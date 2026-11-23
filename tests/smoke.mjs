@@ -7269,6 +7269,10 @@ async function checkEntrena(browser, errors) {
     r.separadas = await separadas();
     await c('[data-hv-tipo="arbol"]'); await c('[data-hv-modo="texto"]');
     r.separadas = r.separadas && await separadas();
+    // A 320 px, cada respuesta y lo que abre forman una tarjeta: la respuesta sin borde propio y lo que abre debajo, dentro
+    r.opcion = await page.evaluate(() => { const o = document.querySelector('.hoja-paso .opcion'); if (!o || innerWidth > 380) return innerWidth > 380;
+      const res = o.querySelector('.res-caja'), resp = o.querySelector('.respuesta-caja'), ro = o.getBoundingClientRect(), rr = res.getBoundingClientRect();
+      return parseFloat(getComputedStyle(o).borderTopWidth) > 0 && getComputedStyle(resp).borderTopStyle === 'none' && rr.top >= resp.getBoundingClientRect().bottom - 1 && rr.bottom <= ro.bottom + 1; });
     await c('[data-hv-tipo="esencia"]');
     await c('[data-acc="inicio"]');
     // Instalable: manifest propio y el service worker de la app
@@ -7305,7 +7309,7 @@ async function checkEntrena(browser, errors) {
     if (!r.version) r.versionDetalle = { enInicio, cabeV, fueraEnJuego, vuelve, cerrado, pie };
     await ctxV.close();
   } catch (e) { r.error = (r.error || '') + ' versión: ' + e.message; }
-  r.ok = !r.error && !r.fallidas?.length && ['region', 'titulos', 'modos', 'pista', 'hoja', 'atras', 'atrasVentana', 'atrasDos', 'sinEntradasSueltas', 'deslizar', 'asa', 'papel', 'pdf', 'kenhub', 'esencia', 'separadas', 'masMenos', 'manifest', 'sw', 'cabe', 'version'].every(k => r[k]);
+  r.ok = !r.error && !r.fallidas?.length && ['region', 'titulos', 'modos', 'pista', 'hoja', 'atras', 'atrasVentana', 'atrasDos', 'sinEntradasSueltas', 'deslizar', 'asa', 'papel', 'pdf', 'kenhub', 'esencia', 'separadas', 'opcion', 'masMenos', 'manifest', 'sw', 'cabe', 'version'].every(k => r[k]);
   return r;
 }
 
@@ -8263,7 +8267,7 @@ const SECCIONES = [
 
   { id: 'entrena', titulo: 'Entrena (entrena.html, el juego de los árboles y los tests, instalable):', run: async ({ browser, errors }) => {
     const r = await checkEntrena(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} carga sin errores ni peticiones fallidas; la región por #región; el menú de región en dos columnas; los títulos de los grupos dicen de qué hoja son; un modo de cada tipo (Flechas, Desliza, «¿En qué paso?», Caso, Completa el paso con pista, Hoja fantasma, los cuatro de la 4b) en lumbar; Atrás desde un juego vuelve al inicio sin salir de la página, y con una ventana abierta (ayuda) la cierra primero; cerrar una ventana con su botón no deja entradas en el historial; deslizar desde el borde izquierdo vuelve al inicio, y no lo hace lejos del borde ni con un recorrido corto; las hojas inferiores llevan asa y arrastrarlas hacia abajo las cierra (poco, no), cancelando el gesto del navegador; la hoja «Papel» es la imagen de docs/esquemas con su PDF versionado; en «Texto», los tests enlazan su anatomía en Kenhub en una pestaña nueva; la esencia con «✨ IA»; tarjetas de la hoja separadas (nunca borde con borde); la región como título en la barra de la hoja y «Más ▾» que abierto dice «Menos ▴»; su manifest propio y el service worker; cabe a 320 px con letra grande; con una versión nueva publicada, el aviso «Actualizar» en el inicio (no durante una partida), que «×» cierra y deja «Actualizar» en el pie${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} carga sin errores ni peticiones fallidas; la región por #región; el menú de región en dos columnas; los títulos de los grupos dicen de qué hoja son; un modo de cada tipo (Flechas, Desliza, «¿En qué paso?», Caso, Completa el paso con pista, Hoja fantasma, los cuatro de la 4b) en lumbar; Atrás desde un juego vuelve al inicio sin salir de la página, y con una ventana abierta (ayuda) la cierra primero; cerrar una ventana con su botón no deja entradas en el historial; deslizar desde el borde izquierdo vuelve al inicio, y no lo hace lejos del borde ni con un recorrido corto; las hojas inferiores llevan asa y arrastrarlas hacia abajo las cierra (poco, no), cancelando el gesto del navegador; la hoja «Papel» es la imagen de docs/esquemas con su PDF versionado; en «Texto», los tests enlazan su anatomía en Kenhub en una pestaña nueva; la esencia con «✨ IA»; tarjetas de la hoja separadas (nunca borde con borde); a 320 px, cada respuesta y lo que abre en una sola tarjeta; la región como título en la barra de la hoja y «Más ▾» que abierto dice «Menos ▴»; su manifest propio y el service worker; cabe a 320 px con letra grande; con una versión nueva publicada, el aviso «Actualizar» en el inicio (no durante una partida), que «×» cierra y deja «Actualizar» en el pie${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 
