@@ -67,6 +67,10 @@ con la última a todo el ancho.
   hoja de confirmación en texto y en la corrección de los modos de la 4b, en una pestaña nueva; el
   artículo en español si existe, si no el inglés marcado «EN». Nunca un iframe.
 
+En pantallas de 380 px o menos, cada respuesta del árbol y lo que abre (hipótesis, derivación o «sin
+hipótesis») forman una sola tarjeta, con lo que abre debajo tras «→», en la hoja en texto y en «Encuentra el
+error» (decisión 2026-11).
+
 ## Navegación
 
 Cada pantalla que no es el inicio añade una entrada al historial y cada ventana otra encima: Atrás (el
