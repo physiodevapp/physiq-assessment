@@ -200,7 +200,7 @@ function resultadoHTML(o, corto = false) {
   if (o.deriv) partes.push('<span class="chip-der ia-excluir">Derivación médica</span>');
   o.h.forEach(id => partes.push(corto ? chipNum(id) : chipHip(id)));
   if (!partes.length) partes.push('<span class="chip-sin ia-excluir">sin hipótesis</span>');
-  return partes.join('');
+  return `<span class="chips">${partes.join('')}</span>`;
 }
 function selHTML(arr) {
   const p = [];
@@ -784,7 +784,7 @@ function finCaso() {
     <section class="tarjeta"><p class="etq">Recorrido en la hoja</p><div class="camino">${c.camino.map(({ s, o }, i) => `
       <div class="camino-fila ${c.mias[i].ok ? 'ok' : 'mal'}"><span class="num-paso">${s.num}</span><div><p><b>${esc(o.t)}</b> → ${esRama(s) ? destinoTxt(o.next) : resultadoHTML(o)}</p>${c.mias[i].ok ? '' : `<p class="tuya">Elegiste: ${c.mias[i].html}</p>${verHojaHTML({ t: { s } })}`}</div></div>`).join('')}</div></section>
     ${deriv ? `<div class="aviso aviso-mal"><p class="tit">Derivación médica</p><p>Este paciente necesita valoración médica; el recorrido sigue.</p></div>` : ''}
-    <section class="tarjeta"><p class="etq">A confirmar en la fase 4b</p><div>${hips.length ? hips.map(chipHip).join(' ') : `<span class="chip-sin">ninguna: ${DATOS[REG.id].inesp}</span>`}</div></section>` }));
+    <section class="tarjeta"><p class="etq">A confirmar en la fase 4b</p><div class="chips">${hips.length ? hips.map(chipHip).join(' ') : `<span class="chip-sin">ninguna: ${DATOS[REG.id].inesp}</span>`}</div></section>` }));
   aciertos === N ? celebrar() : SON.fin();
   cerrarPartida({ modo: 'caso', aciertos });
 }
@@ -801,7 +801,7 @@ function empezarDetective() { iniciar('detective', { seguidos: 0, casos: 0 }); J
 function pintarDetective() {
   const d = J.d, hips = [...new Set(d.pos.flatMap(o => o.h))], deriv = d.pos.some(o => o.deriv);
   vista(`${barra({ centro: `<span class="progreso">Caso ${J.casos + 1}</span>`, derecha: `${J.seguidos}<small>seguidos</small>` })}
-    <section class="tarjeta salta"><p class="etq">El árbol terminó así</p><div>${deriv ? '<span class="chip-der">Derivación médica</span> ' : ''}${hips.map(chipHip).join(' ')}</div>
+    <section class="tarjeta salta"><p class="etq">El árbol terminó así</p><div class="chips">${deriv ? '<span class="chip-der">Derivación médica</span> ' : ''}${hips.map(chipHip).join(' ')}</div>
       <p class="enunciado">¿Qué hallazgos tenía el paciente? Marca todos.</p></section>
     <div class="opciones">${d.opciones.map((o, i) => {
       let est = '', nota = '';
