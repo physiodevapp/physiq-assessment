@@ -1335,7 +1335,7 @@ function pintarHojas(tipo = HV.tipo, ancla = null) {
   HV.tipo = tipo; HV.modo = ancla ? 'texto' : (PREFS.hojaModo || 'papel');
   const esEsencia = tipo === 'esencia';
   const ruta = `${URL_GUIA}#${REG.id}/${tipo === 'esencia' ? 'arbol' : tipo}`;
-  vista(`${barra({ salir: 'Inicio', centro: `<span class="progreso">${esc(REG.nombre)}</span>` })}
+  vista(`${barra({ salir: 'Inicio', centro: `<span class="titulo-hoja">${esc(REG.nombre)}</span>` })}
     <div class="pestanas" role="group" aria-label="Hoja">${[['esencia', 'Esencia'], ['arbol', 'Árbol'], ['confirmacion', 'Confirmación', '4b']].map(([k, t, c]) => `<button data-hv-tipo="${k}" aria-pressed="${k === tipo}" aria-label="${t}">${c ? `<span class="largo">${t}</span><span class="corto">${c}</span>` : t}</button>`).join('')}</div>
     ${esEsencia ? '' : `<div class="pestanas" role="group" aria-label="Formato">${[['papel', 'Papel'], ['texto', 'Texto']].map(([k, t]) => `<button data-hv-modo="${k}" aria-pressed="${k === HV.modo}">${t}</button>`).join('')}</div>`}
     <div id="hojaCuerpo"></div>
@@ -1349,9 +1349,9 @@ const urlPDFHoja = base => `./docs/esquemas/${base}.pdf${HUELLAS?.[base]?.huella
 function pintarCuerpoHoja(ancla) {
   const caja = document.getElementById('hojaCuerpo'), base = archivoHoja(HV.tipo);
   if (HV.tipo === 'esencia') {
-    caja.innerHTML = `<section class="tarjeta"><p class="etq">El árbol en una línea</p><p class="cadena">${PASOS.map(s => `<span><b class="mono">${s.num}</b> ${esc(titPaso(s))}</span>`).join('<span class="flecha" aria-hidden="true">→</span>')}</p></section>
+    caja.innerHTML = `<section class="tarjeta"><p class="etq">El árbol en una línea</p><p class="cadena">${PASOS.map((s, i) => `<span><b class="mono">${s.num}</b> ${esc(titPaso(s))}${i < PASOS.length - 1 ? ' <span class="flecha" aria-hidden="true">→</span>' : ''}</span>`).join('')}</p></section>
       ${PASOS.map(s => `<section class="tarjeta esencia" id="esencia-${s.id}" data-ia-ctx="${attrIA(ctxArbol(REG.id, s.q))}"><div class="esencia-cab"><span class="num-paso">${s.num}</span><b>${esc(titPaso(s))}</b></div>
-        ${s.porque ? `<p>${esc(primeraFrase(s.porque))}${iaParrafoHTML()}</p>${s.porque.length > primeraFrase(s.porque).length + 2 ? `<details class="razon"><summary>Más</summary><p>${esc(s.porque.slice(primeraFrase(s.porque).length).trim())}${iaParrafoHTML()}</p></details>` : ''}` : ''}
+        ${s.porque ? `<p>${esc(primeraFrase(s.porque))}${iaParrafoHTML()}</p>${s.porque.length > primeraFrase(s.porque).length + 2 ? `<details class="razon"><summary><span class="si-cerrado">Más</span><span class="si-abierto">Menos</span></summary><p>${esc(s.porque.slice(primeraFrase(s.porque).length).trim())}${iaParrafoHTML()}</p></details>` : ''}` : ''}
         <button class="ver-hoja ia-excluir" data-ver="${REG.id}|arbol|paso-${s.id}">Ver el paso en la hoja →</button></section>`).join('')}`;
     if (ancla) { const el = document.getElementById(ancla); if (el) { el.scrollIntoView({ block: 'start', behavior: movimiento() }); el.classList.add('destacado-hoja'); } }
     return;
