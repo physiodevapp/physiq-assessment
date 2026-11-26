@@ -7,6 +7,12 @@ elegir, aislar, Kenhub), con pruebas. **Siguiente: paso 3, la revisión anatómi
 Explorar (lista al final). Ningún modo con puntos ni ningún `lugar` de hipótesis antes de esa revisión
 (decisión 11).
 
+**Probarlo en el móvil antes de fusionar:** cada rama tiene su previsualización en Cloudflare
+(`wrangler.jsonc`, conectado el 2026-11-26), en `https://<rama>-physiq-assessment.edu-gamboa-rodriguez.workers.dev`
+(rama en minúsculas, lo que no sea letra o número cambiado por `-`). La de este piloto:
+`https://ccr-ca01d59d-p48brj-physiq-assessment.edu-gamboa-rodriguez.workers.dev/entrena.html#rodilla`
+→ «Explorar en 3D».
+
 ## Qué es y qué no es
 
 - Un **modo nuevo de Entrena** (`entrena.html`) para memorizar *dónde* está cada hipótesis del árbol
