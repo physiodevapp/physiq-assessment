@@ -136,28 +136,41 @@ vasos). Las bursas y los retináculos van con «ligamentos y cápsula»; las fas
 
 ## Interacción (hecha)
 
-- **Girar** con un dedo, **acercar** pellizcando, **mover** con dos dedos (`OrbitControls`). Botón ✥
-  «Mover» en la esquina del visor: con él, un dedo (o el ratón) mueve el modelo en lugar de girarlo
-  (decisión del usuario, 2026-11: mover con dos dedos no se descubría). **Doble toque** sobre una
-  estructura: centra el giro en ese punto y la deja elegida. Una línea bajo el visor dice qué hace cada
-  gesto. Botón ↺ para volver a la vista anterior. Sin giro automático ni amortiguación: solo
-  se dibuja cuando algo cambia (menos batería).
-- **Vistas fijas**: Anterior · Medial · Lateral · Posterior (dos por fila en pantallas de 400 px o
-  menos).
+Al estilo de los atlas 3D (decisión del usuario, 2026-11: quedarse el mayor tiempo posible en el visor,
+sin bajar). El visor ocupa casi toda la pantalla (`clamp(360px, 100dvh − 150px, 760px)`) y todo va
+dentro de él:
+
+- **Barra de iconos** arriba a la derecha (`role="toolbar"`, 44 px): **Estructuras** (lupa),
+  **Vista**, **Capas**, **Tejidos** y **Restablecer**. Cada uno de los cuatro primeros abre un menú
+  junto a la barra; se cierra con el mismo botón, con Escape o tocando fuera, y un toque sobre el modelo
+  para cerrarlo no elige ni suelta nada.
+  - **Estructuras:** buscador (sin distinguir tildes; no se enfoca solo en pantalla táctil, para no
+    abrir el teclado) y un grupo plegado por sistema con su número (`gruposLista()`,
+    `lib/modelo3d.js`); se abre solo el grupo de la pieza elegida, los que abre el usuario y, buscando,
+    los que tienen resultados. Elegir una cierra el menú. Es también la alternativa accesible al toque.
+  - **Vista:** Anterior · Medial · Lateral · Posterior (marca la actual; girar la quita). Se cierra al
+    elegir.
+  - **Capas:** − y + y las 7 capas con su nombre, para saltar a cualquiera; se queda abierto mientras
+    se ajusta. Las capas sin nada con los tejidos encendidos salen apagadas (`capaConPiezas()`). La
+    insignia del botón dice la capa desde la que se ve.
+  - **Tejidos:** los cuatro sistemas (huesos · ligamentos y cápsula · músculos y tendones · nervios y
+    vasos) y «Mostrar todos»; la insignia dice cuántos hay encendidos cuando falta alguno.
+  - Con una pieza aislada, Capas y Tejidos se apagan.
+- **Gestos:** un dedo gira, dos dedos acercan y mueven; con ratón, arrastrar gira, el botón derecho
+  mueve y la rueda acerca (sin botón «Mover»: decisión del usuario, 2026-11). **Doble toque** sobre una
+  estructura: centra el giro en ese punto y la deja elegida. Abajo, dentro del visor, una línea dice los
+  gestos (táctil o ratón, `(pointer: coarse)`) mientras no hay nada elegido.
 - **Tocar** una estructura (un toque que se mueve menos de 8 px; si se mueve más, es girar): se
   resalta en **magenta**, un color que no es el de ningún tejido (decisión del usuario, 2026-11: con el
-  azul de acento una arteria elegida parecía una vena; test unitario), el resto se vuelve translúcido y debajo aparece su nombre,
-  su enlace a Kenhub cuando lo hay (`enlacesAnatomia()`, como en la 4b), «Aislar» y «Quitar
-  selección». Aislar deja solo esa pieza y gira alrededor de ella; «Mostrar todo» vuelve.
-- **Accesible sin 3D**: «Estructuras a la vista (N)», plegado bajo el visor, con las mismas piezas
-  como filas que hacen lo mismo que tocarlas. Dentro, un buscador (sin distinguir tildes) y un grupo
-  plegado por sistema con su número (`gruposLista()`, `lib/modelo3d.js`); se abre solo el grupo de la
-  pieza elegida, los que abre el usuario y, buscando, los que tienen resultados (decisión del usuario,
-  2026-11: 51 botones seguidos eran demasiado scroll en el móvil).
+  azul de acento una arteria elegida parecía una vena; test unitario), el resto se vuelve translúcido y
+  su **ficha** aparece encima del modelo, abajo: nombre, «Anatomía en Kenhub ↗» cuando lo hay
+  (`enlacesAnatomia()`), «Aislar» / «Mostrar todo» y ✕. Aislar deja solo esa pieza y gira alrededor de
+  ella.
 - Sin WebGL, la ficha del inicio sale bloqueada («sin 3D aquí») y no se descarga nada.
 - **El gesto de volver desde el borde izquierdo no se activa sobre el visor** (chocaría con girar).
   Atrás del sistema vuelve al inicio, como en los demás modos, y libera el visor.
 - Fuera de rodilla, la ficha sale bloqueada («solo rodilla»).
+- Debajo del visor solo queda el crédito del modelo y su licencia.
 
 ## Modos (piloto)
 

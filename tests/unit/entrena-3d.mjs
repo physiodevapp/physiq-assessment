@@ -62,6 +62,8 @@ test('anatomía 3D: capas y sistemas (lib/modelo3d.js)', () => {
   const F = L.estadoInicial3d(R); F.sistemas.delete('neurovascular'); F.capa = 3;
   assert.equal(L.quitarCapa(R, F), 5);
   F.capa = 5; assert.equal(L.ponerCapa(R, F), 3);
+  assert.equal(L.capaConPiezas(R, F, 4), false, 'el menú de capas apaga la de nervios y vasos');
+  assert.equal(L.capaConPiezas(R, F, 7), true);
   // Aislar: solo esa pieza, aunque su capa o su sistema estén quitados
   const G = L.estadoInicial3d(R); G.capa = 7; G.aislada = 'lca';
   assert.deepEqual(L.piezasVisibles(R, G).map(p => p.id), ['lca']);
