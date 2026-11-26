@@ -67,6 +67,31 @@ test('anatomía 3D: capas y sistemas (lib/modelo3d.js)', () => {
   assert.deepEqual(L.piezasVisibles(R, G).map(p => p.id), ['lca']);
 });
 
+test('anatomía 3D: la lista de estructuras va agrupada por sistema y se puede buscar (sin tildes)', () => {
+  const E = L.estadoInicial3d(R);
+  const g = L.gruposLista(R, E, SISTEMAS_3D);
+  assert.deepEqual(g.map(x => x.id), SISTEMAS_3D.map(s => s.id), 'un grupo por sistema, en su orden');
+  assert.equal(g.reduce((a, x) => a + x.piezas.length, 0), R.piezas.length);
+  for (const x of g) assert.deepEqual(x.piezas.map(p => p.nombre), [...x.piezas.map(p => p.nombre)].sort((a, b) => a.localeCompare(b, 'es')));
+  const b = L.gruposLista(R, E, SISTEMAS_3D, 'ROTULA');
+  assert.ok(b.length && b.every(x => x.piezas.every(p => /rótul/i.test(p.nombre))), 'sin distinguir mayúsculas ni tildes');
+  assert.ok(b.flatMap(x => x.piezas).some(p => p.id === 'rotula'));
+  assert.deepEqual(L.gruposLista(R, E, SISTEMAS_3D, 'zzz'), []);
+  // Solo lo visible: sin huesos, el grupo de huesos no sale
+  E.sistemas.delete('hueso');
+  assert.ok(!L.gruposLista(R, E, SISTEMAS_3D).some(x => x.id === 'hueso'));
+});
+
+test('anatomía 3D: la pieza elegida se pinta de un color que no es el de ningún tejido', () => {
+  const js = leer('entrena-3d.js');
+  const elegida = js.match(/COLOR_ELEGIDA = (0x[0-9a-f]{6})/i)[1].toLowerCase();
+  const tejidos = [...js.match(/const COLOR = \{([\s\S]*?)\};/)[1].matchAll(/0x[0-9a-f]{6}/gi)].map(m => m[0].toLowerCase());
+  assert.ok(tejidos.length >= 12 && !tejidos.includes(elegida));
+  const rgb = h => [16, 8, 0].map(d => (parseInt(h, 16) >> d) & 255);
+  const [r, g, b] = rgb(elegida);
+  for (const t of tejidos) { const [r2, g2, b2] = rgb(t); assert.ok(Math.hypot(r - r2, g - g2, b - b2) > 120, `demasiado parecido a ${t}`); }
+});
+
 test('anatomía 3D: presupuesto de peso (3 MB) y licencias junto a los archivos', () => {
   assert.ok(bin(R.archivo).length <= 3e6, 'el .glb pasa de 3 MB');
   const lic = leer('modelos', 'LICENCIA.txt');

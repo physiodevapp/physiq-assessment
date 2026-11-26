@@ -7219,9 +7219,37 @@ async function checkEntrena3d(browser, errors) {
     const sinHuesos = await estado();
     await page.click('[data-v3-sis="hueso"]');
     for (let i = 0; i < 6; i++) await page.click('[data-v3="poner"]');
-    await page.click('.v3-lista summary');
+    // La lista va plegada por sistema: abierta, 4 grupos cerrados; el buscador (sin tildes) abre lo que encuentra
+    await page.click('#v3ListaTit');
+    const grupos = await page.$$eval('.v3-grupo', g => ({ n: g.length, abiertos: g.filter(x => x.open).length }));
+    await page.fill('#v3Buscar', 'cruzado anterior');
     await page.click('[data-v3-pieza="lca"]');
-    r.lista = sinHuesos.visibles === 0 && (await estado()).elegida === 'lca' && (await estado()).capa === 1;
+    const conBusqueda = await page.$$eval('.v3-fila', f => f.length);
+    r.lista = sinHuesos.visibles === 0 && grupos.n === 4 && grupos.abiertos === 0 && conBusqueda === 1
+      && (await estado()).elegida === 'lca' && (await estado()).capa === 1;
+    if (!r.lista) r.listaDetalle = { grupos, conBusqueda };
+    await page.fill('#v3Buscar', '');
+    // «Mover»: un dedo mueve en lugar de girar; arrastrar desplaza el centro de giro
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.click('[data-v3="mover"]');
+    const antes = (await estado()).objetivo;
+    const c2 = await page.$eval('.visor-3d', el => { const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+    await page.mouse.move(c2.x, c2.y); await page.mouse.down(); await page.mouse.move(c2.x + 50, c2.y + 30, { steps: 6 }); await page.mouse.up();
+    const tras = await estado();
+    r.mover = tras.mover === true && JSON.stringify(tras.objetivo) !== JSON.stringify(antes)
+      && /Un dedo: mover/.test(await page.textContent('#v3Ayuda'));
+    await page.click('[data-v3="mover"]');
+    // Doble toque: centra el giro en ese punto y deja la pieza elegida (no la alterna)
+    await page.click('[data-v3="restablecer"]');
+    for (let i = 0; i < 6; i++) await page.click('[data-v3="quitar"]');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const objetivo0 = (await estado()).objetivo;
+    const pt2 = await page.evaluate(() => document.querySelector('.visor-3d').proyectar('tibia'));
+    await page.touchscreen.tap(pt2.x, pt2.y); await page.waitForTimeout(80); await page.touchscreen.tap(pt2.x, pt2.y);
+    await page.waitForTimeout(200);
+    const e2 = await estado();
+    r.dobleToque = e2.elegida === 'tibia' && JSON.stringify(e2.objetivo) !== JSON.stringify(objetivo0);
+    for (let i = 0; i < 6; i++) await page.click('[data-v3="poner"]');
     // Cabe a 320 px con letra grande, sin texto cortado en los botones
     r.cabe = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth
       && [...document.querySelectorAll('#anat3d button')].every(b => b.scrollWidth <= b.clientWidth + 1));
@@ -7238,7 +7266,7 @@ async function checkEntrena3d(browser, errors) {
   } catch (e) { r.error = e.message; }
   r.fallidas = fallidas;
   await context.close();
-  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'carga', 'capas', 'tocar', 'kenhub', 'aislar', 'arrastrar', 'lista', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
+  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'carga', 'capas', 'tocar', 'kenhub', 'aislar', 'arrastrar', 'lista', 'mover', 'dobleToque', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
   return r;
 }
 
@@ -8349,7 +8377,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d', titulo: 'Entrena: anatomía 3D de la rodilla (piloto, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3d(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla; three.js y el modelo solo se piden al entrar; carga las 73 piezas sin errores; quitar y poner capas hasta los huesos; tocar la tibia la elige con su enlace a Kenhub; aislar y mostrar todo; arrastrar gira y no elige; sin huesos la capa 7 se vacía; la lista de estructuras elige igual que tocar; cabe a 320 px con letra grande sin texto cortado; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla; three.js y el modelo solo se piden al entrar; carga las 73 piezas sin errores; quitar y poner capas hasta los huesos; tocar la tibia la elige con su enlace a Kenhub; aislar y mostrar todo; arrastrar gira y no elige; sin huesos la capa 7 se vacía; la lista de estructuras, plegada por sistema y con buscador sin tildes, elige igual que tocar; «Mover» desplaza el modelo con un dedo; el doble toque centra el giro en ese punto; cabe a 320 px con letra grande sin texto cortado; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

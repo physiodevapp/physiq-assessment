@@ -136,17 +136,24 @@ vasos). Las bursas y los retináculos van con «ligamentos y cápsula»; las fas
 
 ## Interacción (hecha)
 
-- **Girar** con un dedo, **acercar** pellizcando, **mover** con dos dedos (`OrbitControls`). Botón ↺
-  en la esquina del visor para volver a la vista anterior. Sin giro automático ni amortiguación: solo
+- **Girar** con un dedo, **acercar** pellizcando, **mover** con dos dedos (`OrbitControls`). Botón ✥
+  «Mover» en la esquina del visor: con él, un dedo (o el ratón) mueve el modelo en lugar de girarlo
+  (decisión del usuario, 2026-11: mover con dos dedos no se descubría). **Doble toque** sobre una
+  estructura: centra el giro en ese punto y la deja elegida. Una línea bajo el visor dice qué hace cada
+  gesto. Botón ↺ para volver a la vista anterior. Sin giro automático ni amortiguación: solo
   se dibuja cuando algo cambia (menos batería).
 - **Vistas fijas**: Anterior · Medial · Lateral · Posterior (dos por fila en pantallas de 400 px o
   menos).
 - **Tocar** una estructura (un toque que se mueve menos de 8 px; si se mueve más, es girar): se
-  resalta con el color de acento del tema, el resto se vuelve translúcido y debajo aparece su nombre,
+  resalta en **magenta**, un color que no es el de ningún tejido (decisión del usuario, 2026-11: con el
+  azul de acento una arteria elegida parecía una vena; test unitario), el resto se vuelve translúcido y debajo aparece su nombre,
   su enlace a Kenhub cuando lo hay (`enlacesAnatomia()`, como en la 4b), «Aislar» y «Quitar
   selección». Aislar deja solo esa pieza y gira alrededor de ella; «Mostrar todo» vuelve.
 - **Accesible sin 3D**: «Estructuras a la vista (N)», plegado bajo el visor, con las mismas piezas
-  como botones que hacen lo mismo que tocarlas.
+  como filas que hacen lo mismo que tocarlas. Dentro, un buscador (sin distinguir tildes) y un grupo
+  plegado por sistema con su número (`gruposLista()`, `lib/modelo3d.js`); se abre solo el grupo de la
+  pieza elegida, los que abre el usuario y, buscando, los que tienen resultados (decisión del usuario,
+  2026-11: 51 botones seguidos eran demasiado scroll en el móvil).
 - Sin WebGL, la ficha del inicio sale bloqueada («sin 3D aquí») y no se descarga nada.
 - **El gesto de volver desde el borde izquierdo no se activa sobre el visor** (chocaría con girar).
   Atrás del sistema vuelve al inicio, como en los demás modos, y libera el visor.

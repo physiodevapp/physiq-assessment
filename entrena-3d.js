@@ -7,7 +7,7 @@ import * as THREE from './lib/vendor/three/three.module.js';
 import { OrbitControls } from './lib/vendor/three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from './lib/vendor/three/addons/loaders/GLTFLoader.js';
 import { MODELOS_3D, CAPAS_3D, SISTEMAS_3D } from './data/modelo3d.js';
-import { estadoInicial3d, piezaVisible, piezasVisibles, quitarCapa, ponerCapa, pieza } from './lib/modelo3d.js';
+import { estadoInicial3d, piezaVisible, piezasVisibles, quitarCapa, ponerCapa, pieza, gruposLista } from './lib/modelo3d.js';
 import { enlacesAnatomia } from './lib/tests-4b.js';
 
 // Colores fijos por tipo de tejido (iguales en los dos temas: el fondo es el de la página).
@@ -17,10 +17,13 @@ const COLOR = {
   arteria: 0xd44444, vena: 0x4b6fd4,
 };
 const OPACIDAD = { capsula: 0.55, fascia: 0.5, bursa: 0.85 };
+// Color de la pieza elegida: magenta, que no es el de ningún tejido (azul se confundía con las venas
+// y los meniscos; decisión del usuario, 2026-11). Igual en los dos temas.
+const COLOR_ELEGIDA = 0xff2bd6;
+const DOBLE_TOQUE_MS = 350;          // dos toques en este tiempo = centrar ahí
 const TOQUE_PX = 8;                  // un toque que se mueve más es un giro, no una elección
 
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const cssColor = v => { const c = getComputedStyle(document.documentElement).getPropertyValue(v).trim(); try { return new THREE.Color(c || '#2c66d6'); } catch (e) { return new THREE.Color('#2c66d6'); } };
 
 export function soporta3d() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
@@ -35,8 +38,12 @@ export async function montarVisor(raiz, region) {
     <div class="visor-3d" data-listo="0">
       <canvas aria-label="Modelo 3D de la ${esc(region)} ${esc(M.lado)}. Arrastra para girar, pellizca para acercar y toca una estructura para elegirla. Debajo está la misma lista de estructuras como botones."></canvas>
       <p class="visor-cargando" role="status">Cargando el modelo…</p>
-      <button class="v3-restablecer" data-v3="restablecer" aria-label="Restablecer la vista" title="Restablecer la vista">↺</button>
+      <div class="v3-esquina">
+        <button class="v3-mover" data-v3="mover" aria-pressed="false" aria-label="Mover el modelo con un dedo" title="Mover el modelo con un dedo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg></button>
+        <button class="v3-restablecer" data-v3="restablecer" aria-label="Restablecer la vista" title="Restablecer la vista">↺</button>
+      </div>
     </div>
+    <p class="v3-ayuda" id="v3Ayuda"></p>
     <div class="v3-barra" role="group" aria-label="Vistas">
       ${M.vistas.map(v => `<button class="btn btn-mini" data-v3-vista="${v.id}">${esc(v.nombre)}</button>`).join('')}
     </div>
@@ -47,7 +54,9 @@ export async function montarVisor(raiz, region) {
         <button class="btn btn-mini" data-v3="quitar" aria-label="Quitar capa">−</button></div>
       <div class="v3-sistemas" role="group" aria-label="Sistemas">${SISTEMAS_3D.map(s => `<button class="chip-btn" data-v3-sis="${s.id}" aria-pressed="true">${esc(s.nombre)}</button>`).join('')}</div>
     </section>
-    <details class="tarjeta v3-lista"><summary id="v3ListaTit"></summary><div class="v3-lista-btns" id="v3Lista"></div></details>
+    <details class="tarjeta v3-lista"><summary id="v3ListaTit"></summary>
+      <input type="search" class="v3-buscar" id="v3Buscar" placeholder="Buscar estructura" aria-label="Buscar estructura" autocomplete="off">
+      <div id="v3Lista"></div></details>
     <p class="v3-credito">${esc(M.credito)} <a class="enlace-ext" href="modelos/LICENCIA.txt" target="_blank" rel="noopener noreferrer">Licencia</a></p>`;
 
   const caja = raiz.querySelector('.visor-3d'), canvas = caja.querySelector('canvas');
@@ -58,7 +67,18 @@ export async function montarVisor(raiz, region) {
   escena.add(new THREE.HemisphereLight(0xffffff, 0x8a7f74, 1.6));
   const luz = new THREE.DirectionalLight(0xffffff, 1.6); luz.position.set(0.3, 0.6, 1); camara.add(luz); escena.add(camara);
   const controles = new OrbitControls(camara, canvas);
-  controles.enableDamping = false; controles.rotateSpeed = 0.8;
+  controles.enableDamping = false; controles.rotateSpeed = 0.8; controles.screenSpacePanning = true;
+  // «Mover»: un dedo (o el botón izquierdo) mueve en lugar de girar. Dos dedos mueven siempre.
+  let moviendo = false;
+  const modoMover = on => {
+    moviendo = on;
+    controles.touches.ONE = on ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+    controles.mouseButtons.LEFT = on ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+    raiz.querySelector('[data-v3="mover"]').setAttribute('aria-pressed', String(on));
+    raiz.querySelector('#v3Ayuda').textContent = on
+      ? 'Un dedo: mover · Dos dedos: acercar · Doble toque: centrar ahí · ✥ otra vez para girar'
+      : 'Un dedo: girar · Dos dedos: acercar y mover · Doble toque: centrar ahí';
+  };
 
   const gltf = await new GLTFLoader().loadAsync(M.archivo);
   const mallas = {};
@@ -91,7 +111,7 @@ export async function montarVisor(raiz, region) {
 
   // Visibilidad, resaltado y paneles: todo sale de E.
   function pintar() {
-    const resalte = cssColor('--q');
+    const resalte = COLOR_ELEGIDA;
     for (const p of M.piezas) {
       const m = mallas[p.id], b = m.userData.base;
       m.visible = piezaVisible(p, E);
@@ -108,8 +128,7 @@ export async function montarVisor(raiz, region) {
     raiz.querySelectorAll('[data-v3-sis]').forEach(b => { b.setAttribute('aria-pressed', String(E.sistemas.has(b.dataset.v3Sis))); b.disabled = !!E.aislada; });
     const vis = piezasVisibles(M, E);
     raiz.querySelector('#v3ListaTit').textContent = `Estructuras a la vista (${vis.length})`;
-    raiz.querySelector('#v3Lista').innerHTML = vis.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-      .map(p => `<button class="chip-btn" data-v3-pieza="${p.id}" aria-pressed="${E.elegida === p.id}">${esc(p.nombre)}</button>`).join('');
+    pintarLista();
     const el = raiz.querySelector('#v3Elegida'), pz = E.elegida && pieza(M, E.elegida);
     if (!pz) el.innerHTML = '<p class="v3-pista">Toca una estructura para ver qué es.</p>';
     else {
@@ -123,6 +142,26 @@ export async function montarVisor(raiz, region) {
 
   // Girar alrededor de lo aislado (o del centro de la rodilla), sin cambiar la distancia.
   const enfocar = punto => { const d = punto.clone().sub(controles.target); camara.position.add(d); controles.target.copy(punto); controles.update(); render(); };
+  // Lista accesible: un grupo plegado por sistema, filas compactas, buscador. Abierto: el grupo de la
+  // pieza elegida, los que el usuario abrió y, buscando, todos los que tienen resultados.
+  const abiertos = new Set();
+  function pintarLista() {
+    const q = raiz.querySelector('#v3Buscar').value;
+    const grupos = gruposLista(M, E, SISTEMAS_3D, q);
+    const el = pieza(M, E.elegida || '');
+    raiz.querySelector('#v3Lista').innerHTML = grupos.length ? grupos.map(g => `<details class="v3-grupo" data-v3-grupo="${g.id}" ${q.trim() || abiertos.has(g.id) || (el && el.sistema === g.id) ? 'open' : ''}>
+      <summary>${esc(g.nombre)} <span class="v3-n">${g.piezas.length}</span></summary>
+      <div class="v3-filas">${g.piezas.map(p => `<button class="v3-fila" data-v3-pieza="${p.id}" aria-pressed="${E.elegida === p.id}">${esc(p.nombre)}</button>`).join('')}</div></details>`).join('')
+      : '<p class="v3-pista">Ninguna estructura a la vista con ese nombre.</p>';
+  }
+  // Solo cuenta lo que abre o cierra el usuario (clic o Intro en el título): los grupos que se
+  // abren solos al pintar (pieza elegida, búsqueda) también disparan «toggle» y no deben quedar abiertos.
+  raiz.addEventListener('click', e => {
+    const s = e.target.closest('.v3-grupo > summary'); if (!s) return;
+    const g = s.parentElement, id = g.dataset.v3Grupo;
+    if (g.open) abiertos.delete(id); else abiertos.add(id);
+  });
+  raiz.querySelector('#v3Buscar').addEventListener('input', pintarLista);
   const elegir = id => { E.elegida = id; if (E.aislada && id !== E.aislada) E.aislada = null; pintar(); };
   const alClic = e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -132,6 +171,7 @@ export async function montarVisor(raiz, region) {
     if (d.v3Pieza) return elegir(E.elegida === d.v3Pieza ? null : d.v3Pieza);
     const a = d.v3; if (!a) return;
     if (a === 'restablecer') return ponerVista('anterior');
+    if (a === 'mover') return modoMover(!moviendo);
     if (a === 'quitar') { E.capa = quitarCapa(M, E); if (E.elegida && !piezaVisible(pieza(M, E.elegida), E)) E.elegida = null; return pintar(); }
     if (a === 'poner') { E.capa = ponerCapa(M, E); return pintar(); }
     if (a === 'aislar') { E.aislada = E.elegida; enfocar(new THREE.Box3().setFromObject(mallas[E.aislada]).getCenter(new THREE.Vector3())); return pintar(); }
@@ -142,8 +182,8 @@ export async function montarVisor(raiz, region) {
 
   // Tocar sin arrastrar = elegir lo primero que hay bajo el dedo.
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
-  let ini = null;
-  const abajo = e => { ini = { x: e.clientX, y: e.clientY }; };
+  let ini = null, ultimo = null;
+  const abajo = e => { ini = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; };
   const arriba = e => {
     if (!ini) return; const mov = Math.hypot(e.clientX - ini.x, e.clientY - ini.y); ini = null;
     if (mov > TOQUE_PX) return;
@@ -152,6 +192,11 @@ export async function montarVisor(raiz, region) {
     ray.setFromCamera(ptr, camara);
     const vis = Object.values(mallas).filter(m => m.visible && (!E.elegida || m.name === E.elegida || m.material.opacity > 0.2));
     const hit = ray.intersectObjects(vis, false)[0];
+    // Doble toque: girar alrededor de ese punto (y dejarlo elegido, sin alternar).
+    const ahora = performance.now();
+    const doble = ultimo && ahora - ultimo.t < DOBLE_TOQUE_MS && Math.hypot(e.clientX - ultimo.x, e.clientY - ultimo.y) < 30;
+    ultimo = doble ? null : { t: ahora, x: e.clientX, y: e.clientY };
+    if (doble) { if (hit) { enfocar(hit.point.clone()); elegir(hit.object.name); } return; }
     elegir(hit ? (hit.object.name === E.elegida ? null : hit.object.name) : null);
   };
   canvas.addEventListener('pointerdown', abajo);
@@ -163,9 +208,9 @@ export async function montarVisor(raiz, region) {
     const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ capa: E.capa, elegida: E.elegida, aislada: E.aislada, sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible).length });
+  caja.estado = () => ({ objetivo: controles.target.toArray().map(v => +v.toFixed(4)), mover: moviendo, capa: E.capa, elegida: E.elegida, aislada: E.aislada, sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible).length });
 
-  ajustar(); ponerVista('anterior'); pintar();
+  ajustar(); modoMover(false); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();
   caja.dataset.listo = '1';
 
