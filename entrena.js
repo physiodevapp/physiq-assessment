@@ -7,6 +7,7 @@ import { CIF_TREES, HYPOTHESES } from './data.js';
 import { ORDEN_REGIONES } from './lib/esquemas.js';
 import { VERSION_SHA, textoVersion, esVersionNueva } from './lib/version.js';
 import { datosRegion, columnasPasos, segundosLectura, mulberry32, semilla, codigoResultado as codigoRes, leerCodigo as leerCod } from './lib/entrena.js';
+import { MODELOS_3D } from './data/modelo3d.js';
 import { DESTINOS_IA, destinoIA, guardarDestinoIA, promptPregunta, TIPOS_PREGUNTA, TIPO_PREGUNTA_DEFECTO, MAX_TEXTO_IA, urlIA, NOTA_CUENTAS,
   iaParrafoHTML, attrIA, atributosIA, ctxArbol, ctxTest, initAmpliarIA } from './ampliar-ia.js';
 
@@ -256,7 +257,7 @@ const icono = {
 let J = null, temporizador = null;
 function pararReloj() { if (temporizador) { clearInterval(temporizador); temporizador = null; } }
 function iniciar(modo, extra = {}) {
-  pararReloj(); RNG = Math.random; window.scrollTo(0, 0);
+  cerrar3d(); pararReloj(); RNG = Math.random; window.scrollTo(0, 0);
   J = { modo, derivFallo: false, t0: Date.now(), ...extra, mejorAntes: JSON.parse(JSON.stringify(P.mejor)) };
   P.partidas++; guardar();
 }
@@ -299,7 +300,7 @@ function inicio({ desdeAtras = false } = {}) {
   mostrarAvisoVersion();
 }
 function pintarInicio() {
-  pararReloj(); RNG = Math.random; J = null;
+  cerrar3d(); pararReloj(); RNG = Math.random; J = null;
   if (REG.id !== PREFS.region) { guardar(); usarRegion(PREFS.region); }
   const M = MEZCLA(), hechoMix = M.diarios[hoyStr()], rachaMix = [hoyStr(), ayerStr()].includes(M.racha.ultimo) ? M.racha.n : 0;
   const m = medalla(), r = rachaVigente(), hecho = P.diarios[hoyStr()];
@@ -349,6 +350,10 @@ function pintarInicio() {
       ${fichaHTML('positivo', 'caso', 'i-hyp', 'Positivo si…', rec(P.mejor.positivo), 'Cómo se hace cada test y cuándo es positivo.')}
       ${puntuan >= 8 ? fichaHTML('pesa', 'paso', 'i-hyp', '¿Cuánto pesa?', rec(P.mejor.pesa), 'Confirma, descarta, cluster o solo hallazgo.')
         : fichaHTML('', 'candado', 'i-gris', '¿Cuánto pesa?', 'aquí no', `En ${REG.min} solo ${puntuan} de ${TESTS.length} tests puntúan: juégalo en ${conPesa}.`, { acc: 'pesa-no', clase: 'bloqueada' })}
+    </div></section>
+    <section class="grupo"><h2>Anatomía 3D · piloto</h2><div class="mosaico">
+      ${MODELOS_3D[REG.id] && webgl() ? fichaHTML('anat3d', 'lupa', 'i-q', 'Explorar en 3D', 'piloto · sin puntos', 'Gira la rodilla, quita capas y toca cada estructura para ver qué es.')
+        : fichaHTML('', 'candado', 'i-gris', 'Explorar en 3D', MODELOS_3D[REG.id] ? 'sin 3D aquí' : 'solo rodilla', MODELOS_3D[REG.id] ? 'Este dispositivo o navegador no puede mostrar gráficos 3D (WebGL).' : 'De momento solo hay modelo de la rodilla (piloto). Elige Rodilla en el título.', { acc: 'anat3d-no', clase: 'bloqueada' })}
     </div></section>
     <section class="grupo"><h2>Con un compañero</h2><div class="mosaico">
       ${fichaHTML('turnos', 'desliza', 'i-gris', 'Pasar el móvil', 'por turnos', 'Los dos en el mismo teléfono, la misma pregunta por turnos.')}
@@ -1576,7 +1581,7 @@ function initDeslizarAtras() {
   addEventListener('touchstart', e => {
     if (e.touches.length !== 1 || (!_enPantalla && !CAPAS.length)) return;
     const t = e.touches[0];
-    if (t.clientX > BORDE || e.target.closest?.('.carta-swipe, .lupa-velo, textarea, input')) return;
+    if (t.clientX > BORDE || e.target.closest?.('.carta-swipe, .lupa-velo, .visor-3d, textarea, input')) return;
     ini = { x: t.clientX, y: t.clientY };
   }, { passive: true });
   addEventListener('touchmove', e => {
@@ -1593,13 +1598,35 @@ function initDeslizarAtras() {
   addEventListener('touchcancel', () => fin(false), { passive: true });
 }
 
+/* ---------- Anatomía 3D (docs/entrena-3d.md) ---------- */
+// three.js y el modelo solo se descargan al entrar aquí (import() de entrena-3d.js).
+let _visor3d = null, _visor3dGen = 0;
+function cerrar3d() { _visor3dGen++; if (_visor3d) { try { _visor3d.destruir(); } catch (e) {} _visor3d = null; } }
+function webgl() {
+  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
+}
+function empezarAnat3d() {
+  cerrar3d(); pararReloj(); J = null; window.scrollTo(0, 0);
+  const gen = _visor3dGen;
+  vista(`${barra({ salir: 'Inicio', centro: `<span class="progreso">Anatomía 3D · ${esc(REG.nombre)} derecha</span>` })}
+    <div id="anat3d"><div class="visor-3d"><p class="visor-cargando" role="status">Cargando el modelo…</p></div></div>`);
+  import('./entrena-3d.js').then(m => {
+    const raiz = document.getElementById('anat3d');
+    if (gen !== _visor3dGen || !raiz) return;
+    return m.montarVisor(raiz, REG.id).then(v => { if (gen !== _visor3dGen) v.destruir(); else _visor3d = v; });
+  }).catch(err => {
+    const raiz = document.getElementById('anat3d');
+    if (gen === _visor3dGen && raiz) raiz.innerHTML = `<section class="tarjeta"><p><b>No se ha podido cargar el modelo 3D.</b></p><p>${esc(err && err.message || err)}</p><div class="fila-btn"><button class="btn" data-acc="inicio">Inicio</button><button class="btn btn-pri" data-modo="anat3d">Reintentar</button></div></section>`;
+  });
+}
+
 /* ---------- Eventos ---------- */
 const MODOS = {
   diario: () => empezarRapido('diario', { semilla: 'diario-' + REG.id + '-' + hoyStr() }),
   flechas: () => empezarRapido('flechas'), subita: () => empezarRapido('subita'),
   desliza: empezarDesliza, enpaso: empezarEnPaso, completa: empezarCompleta,
   dequien: () => empezarRapido('dequien'), mezcla: () => empezarRapido('mezcla'), diariomix: () => empezarRapido('diariomix', { semilla: 'diariomix-' + hoyStr() }), positivo: () => empezarRapido('positivo'), pesa: () => empezarRapido('pesa'), bateria: empezarBateria, caso: empezarCaso, detective: empezarDetective,
-  error: empezarError, ordena: empezarOrdena, parejas: empezarParejas, hoja: pintarNiveles, duelo: () => pintarDuelo(), turnos: pintarTurnosInicio
+  error: empezarError, ordena: empezarOrdena, parejas: empezarParejas, hoja: pintarNiveles, duelo: () => pintarDuelo(), turnos: pintarTurnosInicio, anat3d: empezarAnat3d
 };
 $app.addEventListener('click', e => {
   audio();
@@ -1655,7 +1682,7 @@ $app.addEventListener('click', e => {
   if (acc === 'version-actualizar') return recargarVersionNueva();
   if (acc === 'ayuda') return abrirAyuda();
   if (acc === 'preguntar-ia') return preguntarIA();
-  if (acc === 'pesa-no') return avisar(el.title);
+  if (acc === 'pesa-no' || acc === 'anat3d-no') return avisar(el.title, { trofeo: false });
   if (acc === 'sonido') { PREFS.sonido = !PREFS.sonido; guardarPrefs(); if (PREFS.sonido) SON.acierto(1); return inicio(); }
   if (acc === 't-mix') { const t = leerNombres(); t.mix = !t.mix; guardarPrefs(); return pintarTurnosInicio(); }
   if (acc === 't-empezar') return empezarTurnos();

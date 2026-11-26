@@ -7166,6 +7166,82 @@ async function checkLetra(browser, errors) {
 // Guía de consulta (guia.html): la página que abre el QR de cada esquema impreso
 // Entrena (entrena.html): el juego. Lógica en lib/entrena.js (tests/unit/entrena.mjs); aquí, lo
 // que solo se ve en el navegador: Atrás, el gesto del borde, la hoja «Papel» y que cabe.
+// Anatomía 3D de Entrena (entrena-3d.js, docs/entrena-3d.md): WebGL en Chromium sin pantalla
+// (por software). three.js y el modelo solo se piden al entrar en el modo.
+async function checkEntrena3d(browser, errors) {
+  const context = await browser.newContext({ viewport: { width: 320, height: 720 }, hasTouch: true, isMobile: true });
+  await context.addInitScript(() => { try { localStorage.setItem('physiq-assessment-letra', 'grande'); } catch {} });
+  const page = await context.newPage();
+  const fallidas = [], pedidas = [];
+  page.on('pageerror', err => errors.push(`pageerror (entrena-3d): ${err.message}`));
+  page.on('console', msg => { if (msg.type() === 'error' && !KNOWN_NOISE.some(n => msg.text().includes(n))) errors.push(`console (entrena-3d): ${msg.text()}`); });
+  page.on('response', res => { if (res.url().startsWith(BASE_URL) && res.status() >= 400) fallidas.push(`${res.status()} ${res.url()}`); });
+  page.on('request', req => pedidas.push(req.url()));
+  const r = {};
+  const estado = () => page.evaluate(() => document.querySelector('.visor-3d').estado());
+  try {
+    // En otra región, la ficha está bloqueada y no se pide nada de 3D
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#lumbar', { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-modo="flechas"]', { timeout: 10000 });
+    r.bloqueada = await page.$('[data-acc="anat3d-no"]').then(Boolean) && !(await page.$('[data-modo="anat3d"]'));
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-modo="anat3d"]', { timeout: 10000 });
+    r.perezoso = !pedidas.some(u => /three\.module|rodilla\.glb|entrena-3d/.test(u));
+    await page.click('[data-modo="anat3d"]');
+    await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+    r.carga = (await estado()).visibles === 73;
+    // Quitar capas hasta los huesos y volver
+    for (let i = 0; i < 6; i++) await page.click('[data-v3="quitar"]');
+    const e7 = await estado();
+    r.capas = e7.capa === 7 && e7.visibles === 4 && await page.$eval('[data-v3="quitar"]', b => b.disabled);
+    await page.click('[data-v3="poner"]');
+    r.capas = r.capas && (await estado()).capa === 6;
+    await page.click('[data-v3="quitar"]');
+    // Tocar la tibia en el lienzo la elige; luego aislar y mostrar todo
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const pt = await page.evaluate(() => document.querySelector('.visor-3d').proyectar('tibia'));
+    await page.touchscreen.tap(pt.x, pt.y);
+    await page.waitForTimeout(200);
+    r.tocar = (await estado()).elegida === 'tibia' && /Tibia/.test(await page.textContent('#v3Elegida'));
+    r.kenhub = await page.$eval('#v3Elegida .anat a', a => a.target === '_blank' && /kenhub\.com/.test(a.href)).catch(() => false);
+    await page.click('[data-v3="aislar"]');
+    const ais = await estado();
+    await page.click('[data-v3="todo"]');
+    r.aislar = ais.aislada === 'tibia' && ais.visibles === 1 && (await estado()).visibles === 4;
+    // Arrastrar no elige: es girar
+    await page.click('[data-v3="soltar"]');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const caja = await page.$eval('.visor-3d', el => { const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+    await page.mouse.move(caja.x, caja.y); await page.mouse.down(); await page.mouse.move(caja.x + 60, caja.y, { steps: 6 }); await page.mouse.up();
+    r.arrastrar = (await estado()).elegida === null;
+    // Sistemas y lista accesible: sin huesos no queda nada en la capa 7; la lista elige igual que tocar
+    await page.click('[data-v3-sis="hueso"]');
+    const sinHuesos = await estado();
+    await page.click('[data-v3-sis="hueso"]');
+    for (let i = 0; i < 6; i++) await page.click('[data-v3="poner"]');
+    await page.click('.v3-lista summary');
+    await page.click('[data-v3-pieza="lca"]');
+    r.lista = sinHuesos.visibles === 0 && (await estado()).elegida === 'lca' && (await estado()).capa === 1;
+    // Cabe a 320 px con letra grande, sin texto cortado en los botones
+    r.cabe = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth
+      && [...document.querySelectorAll('#anat3d button')].every(b => b.scrollWidth <= b.clientWidth + 1));
+    // El gesto del borde no vuelve sobre el lienzo; Atrás sí vuelve al inicio y suelta el visor
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const { vx, vy } = await page.$eval('.visor-3d', el => { const b = el.getBoundingClientRect(); return { vx: b.left + 4, vy: b.top + 60 }; });
+    const cdp = await context.newCDPSession(page);
+    const toque = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: vy }] });
+    await toque('touchStart', vx); for (const x of [40, 80, 120, 160]) await toque('touchMove', vx + x); await toque('touchEnd');
+    await page.waitForTimeout(300);
+    r.borde = await page.$('.visor-3d').then(Boolean);
+    await page.goBack(); await page.waitForTimeout(300);
+    r.atras = await page.$('[data-modo="anat3d"]').then(Boolean) && !(await page.$('.visor-3d'));
+  } catch (e) { r.error = e.message; }
+  r.fallidas = fallidas;
+  await context.close();
+  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'carga', 'capas', 'tocar', 'kenhub', 'aislar', 'arrastrar', 'lista', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
+  return r;
+}
+
 async function checkEntrena(browser, errors) {
   const context = await browser.newContext({ viewport: { width: 320, height: 720 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
@@ -8268,6 +8344,12 @@ const SECCIONES = [
   { id: 'entrena', titulo: 'Entrena (entrena.html, el juego de los árboles y los tests, instalable):', run: async ({ browser, errors }) => {
     const r = await checkEntrena(browser, errors);
     console.log(`  ${r.ok ? '✓' : '✗'} carga sin errores ni peticiones fallidas; la región por #región; el menú de región en dos columnas; los títulos de los grupos dicen de qué hoja son; un modo de cada tipo (Flechas, Desliza, «¿En qué paso?», Caso, Completa el paso con pista, Hoja fantasma, los cuatro de la 4b) en lumbar; Atrás desde un juego vuelve al inicio sin salir de la página, y con una ventana abierta (ayuda) la cierra primero; cerrar una ventana con su botón no deja entradas en el historial; deslizar desde el borde izquierdo vuelve al inicio, y no lo hace lejos del borde ni con un recorrido corto; las hojas inferiores llevan asa y arrastrarlas hacia abajo las cierra (poco, no), cancelando el gesto del navegador; la hoja «Papel» es la imagen de docs/esquemas con su PDF versionado; en «Texto», los tests enlazan su anatomía en Kenhub en una pestaña nueva; la esencia con «✨ IA»; tarjetas de la hoja separadas (nunca borde con borde); a 320 px, cada respuesta y lo que abre en una sola tarjeta; la región como título en la barra de la hoja y «Más ▾» que abierto dice «Menos ▴»; su manifest propio y el service worker; cabe a 320 px con letra grande; con una versión nueva publicada, el aviso «Actualizar» en el inicio (no durante una partida), que «×» cierra y deja «Actualizar» en el pie${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    return r.ok;
+  } },
+
+  { id: 'entrena-3d', titulo: 'Entrena: anatomía 3D de la rodilla (piloto, 320 px con letra grande):', run: async ({ browser, errors }) => {
+    const r = await checkEntrena3d(browser, errors);
+    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla; three.js y el modelo solo se piden al entrar; carga las 73 piezas sin errores; quitar y poner capas hasta los huesos; tocar la tibia la elige con su enlace a Kenhub; aislar y mostrar todo; arrastrar gira y no elige; sin huesos la capa 7 se vacía; la lista de estructuras elige igual que tocar; cabe a 320 px con letra grande sin texto cortado; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

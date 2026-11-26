@@ -1,0 +1,233 @@
+# ============================================================
+# PhysiQ-Assessment · TOOLS/MODELO-3D/EXPORTAR.PY
+# Exporta la rodilla derecha de Z-Anatomy a modelos/rodilla.glb para el
+# modo 3D de Entrena (docs/entrena-3d.md). No lo carga la app.
+#
+#   python -m venv venv && venv/bin/pip install bpy==5.2.5
+#   venv/bin/python tools/modelo-3d/exportar.py <Startup.blend> <carpeta del repo>
+#
+# Startup.blend sale de Z-Anatomy.zip, en
+# https://github.com/Z-Anatomy/Models-of-human-anatomy (CC BY-SA 4.0,
+# derivado de BodyParts3D, CC BY-SA 2.1 Japón). Probado con el commit de
+# 2024-01 (Startup.blend del 2023-05-02).
+#
+# Qué hace, y es todo lo que se cambia respecto a Z-Anatomy (lo recoge
+# modelos/LICENCIA.txt):
+#   1. Toma SOLO las piezas de PIEZAS (lista cerrada, por nombre exacto):
+#      nunca entra nada no pedido ni ninguna pieza con licencia no
+#      comercial (oído interno, riñón).
+#   2. Aplica sus modificadores y convierte en malla los nervios y vasos
+#      (curvas con grosor).
+#   3. Recorta todo entre Z_MIN y Z_MAX (tercio distal del muslo, tercio
+#      proximal de la pierna).
+#   4. Separa del recto femoral la parte por debajo del vértice de la
+#      rótula, que en Z-Anatomy es el ligamento rotuliano (no tiene pieza
+#      propia).
+#   5. Reduce triángulos (Decimate) hasta TRI_MAX por pieza.
+#   6. Centra la rodilla en el origen (centro de la rótula en X e Y; Z de
+#      la superficie articular de la tibia).
+#   7. Escribe además modelos/rodilla-puntos.json: la posición de los
+#      puntos de referencia de PUNTOS (las etiquetas «.j» de Z-Anatomy),
+#      en el sistema de glTF (Y arriba), para las «zonas» de
+#      data/modelo3d.js.
+# ============================================================
+
+import bpy, bmesh, sys, os, json
+from mathutils import Vector
+
+BLEND, REPO = sys.argv[-2], sys.argv[-1]
+Z_MIN, Z_MAX = 0.29, 0.60          # metros, en el sistema de Z-Anatomy (Z arriba)
+TRI_MAX = 6000                     # por pieza, tras recortar
+TRI_MAX_GRANDE = 9000              # huesos y fascia, que se ven enteros
+
+# (id, nombre en Z-Anatomy sin «.r»)
+PIEZAS = [
+  # Huesos
+  ('femur', 'Femur'), ('tibia', 'Tibia'), ('perone', 'Fibula'), ('rotula', 'Patella'),
+  # Articulación
+  ('lca', 'Anterior cruciate ligament'), ('lcp', 'Posterior cruciate ligament'),
+  ('menisco_medial', 'Medial meniscus'), ('menisco_lateral', 'Lateral meniscus'),
+  ('lig_transverso', 'Transverse ligament of knee'),
+  ('meniscotibial_ant_med', 'Anterior meniscotibial ligament (Medial meniscus)'),
+  ('meniscotibial_ant_lat', 'Anterior meniscotibial ligament (Lateral meniscus)'),
+  ('meniscotibial_post_med', 'Posterior meniscotibial ligament (Medial meniscus)'),
+  ('meniscotibial_post_lat', 'Posterior meniscotibial ligament (Lateral meniscus)'),
+  ('meniscopatelar', 'Meniscopatellar ligament'),
+  ('capsula', 'Articular capsule of knee joint'),
+  ('grasa_hoffa', 'Infrapatellar fat pad'),
+  ('lcm_superficial', 'Superficial part of tibial collateral ligament'),
+  ('lcm_profundo', 'Deep part of tibial collateral ligament'),
+  ('lle', 'Fibular collateral ligament'),
+  ('popliteo_oblicuo', 'Oblique popliteal ligament'),
+  ('popliteo_arqueado', 'Arcuate popliteal ligament'),
+  ('popliteofibular', 'Popliteofibular ligament'),
+  ('capsula_tibioperonea', 'Articular capsule of superior tibiofibular joint'),
+  ('lig_cabeza_perone_ant', 'Anterior ligament of fibular head'),
+  ('lig_cabeza_perone_post', 'Posterior ligament of fibular head'),
+  # Retináculos y fascia
+  ('retinaculo_medial', 'Medial patellar retinaculum'),
+  ('retinaculo_lateral', 'Lateral patellar retinaculum'),
+  ('cintilla_iliotibial', 'Iliotibial tract'),
+  ('fascia_lata', 'Fascia lata'), ('fascia_crural', 'Crural fascia'),
+  ('fascia_poplitea', 'Popliteal fascia'),
+  # Músculos
+  ('recto_femoral', 'Rectus femoris muscle'), ('vasto_lateral', 'Vastus lateralis muscle'),
+  ('vasto_medial', 'Vastus medialis muscle'), ('vasto_intermedio', 'Vastus intermedius muscle'),
+  ('sartorio', 'Sartorius muscle'), ('gracil', 'Gracilis muscle'),
+  ('semitendinoso', 'Semitendinosus muscle'), ('semimembranoso', 'Semimembranosus muscle'),
+  ('biceps_largo', 'Long head of biceps femoris'), ('biceps_corto', 'Short head of biceps femoris'),
+  ('gemelo_medial', 'Medial head of gastrocnemius'), ('gemelo_lateral', 'Lateral head of gastrocnemius'),
+  ('plantar', 'Plantaris muscle'), ('popliteo', 'Popliteus muscle'), ('soleo', 'Soleus muscle'),
+  ('tibial_anterior', 'Tibialis anterior muscle'), ('peroneo_largo', 'Fibularis longus muscle'),
+  # Bursas
+  ('bursa_anserina', 'Anserine bursa'),
+  ('bursa_prerrotuliana_subcutanea', 'Subcutaneous prepatellar bursa'),
+  ('bursa_prerrotuliana_subfascial', 'Subfacial prepatellar bursa'),
+  ('bursa_prerrotuliana_subtendinosa', 'Subtendinous prepatellar bursa'),
+  ('bursa_infrarrotuliana_subcutanea', 'Subcutaneous infrapatellar bursa'),
+  ('bursa_infrarrotuliana_profunda', 'Deep infrapatellar bursa'),
+  ('bursa_tuberosidad', 'Subcutaneous bursa of tuberosity of tibia'),
+  ('bursa_suprarrotuliana', 'Suprapatellar bursa'),
+  ('bursa_semimembranoso', 'Semimembranosus bursa'),
+  ('bursa_gemelo_medial', 'Medial subtendinous bursa of gastrocnemius muscle'),
+  ('bursa_gemelo_lateral', 'Lateral subtendinous bursa of gastrocnemius muscle'),
+  ('bursa_sartorio', 'Subtendinous bursa of sartorius muscle'),
+  ('bursa_biceps', 'Inferior subtendinous bursa of biceps femoris muscle'),
+  # Nervios
+  ('nervio_tibial', 'Tibial nerve'), ('nervio_peroneo_comun', 'Common fibular nerve'),
+  ('nervio_safeno', 'Saphenous nerve'), ('rama_infrarrotuliana', 'Infrapatellar branch of saphenous nerve'),
+  ('nervio_ciatico', 'Sciatic nerve'),
+  # Vasos
+  ('arteria_poplitea', 'Popliteal artery'), ('vena_poplitea', 'Popliteal vein'),
+  ('arteria_femoral', 'Femoral artery'), ('vena_femoral', 'Femoral vein'),
+  ('vena_safena_mayor', 'Great saphenous vein'), ('vena_safena_menor', 'Small saphenous vein'),
+]
+
+GRANDES = {'femur', 'tibia', 'perone', 'fascia_lata', 'fascia_crural', 'cintilla_iliotibial'}
+
+# Puntos de referencia (etiquetas «.j» de Z-Anatomy, sin lado: van en la derecha)
+PUNTOS = [
+  ('tuberosidad_tibial', 'Tibial tuberosity'),
+  ('epicondilo_femoral_lateral', 'Lateral epicondyle of femur'),
+  ('epicondilo_femoral_medial', 'Medial epicondyle of femur'),
+  ('condilo_femoral_lateral', 'Lateral condyle of femur'),
+  ('condilo_femoral_medial', 'Medial condyle of femur'),
+  ('condilo_tibial_lateral', 'Lateral condyle of tibia'),
+  ('condilo_tibial_medial', 'Medial condyle of tibia'),
+  ('meseta_tibial', 'Tibial plateau'),
+  ('cabeza_perone', 'Head of fibula'),
+  ('cuello_perone', 'Neck of fibula'),
+  ('tuberculo_iliotibial', 'Tubercle of iliotibial tract'),
+  ('tuberculo_aductor', 'Adductor tubercle'),
+  ('fosa_intercondilea', 'Intercondylar fossa'),
+  ('superficie_rotuliana_femur', 'Patellar surface of femur'),
+]
+# Puntos que Z-Anatomy no etiqueta: el centro de una zona de inserción
+# (colección «Muscular insertions»: «.or» origen, «.er» inserción, derecha).
+PUNTOS_INSERCION = [
+  ('polo_inferior_rotula', 'Patellar ligament.or'),
+]
+
+bpy.ops.wm.open_mainfile(filepath=BLEND)
+dg = bpy.context.evaluated_depsgraph_get()
+
+def malla_mundo(obj):
+    ev = obj.evaluated_get(dg)
+    m = bpy.data.meshes.new_from_object(ev, preserve_all_data_layers=False, depsgraph=dg)
+    m.transform(obj.matrix_world)
+    return m
+
+def recortar(bm):
+    for z, exterior in ((Z_MIN, 'abajo'), (Z_MAX, 'arriba')):
+        geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+        r = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, z), plane_no=(0, 0, 1),
+                                   clear_inner=(exterior == 'abajo'), clear_outer=(exterior == 'arriba'))
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+
+nueva = bpy.data.collections.new('Exportar')
+bpy.context.scene.collection.children.link(nueva)
+creados = {}
+faltan = []
+for id_, nombre in PIEZAS:
+    src = bpy.data.objects.get(nombre + '.r')
+    if src is None or src.type not in ('MESH', 'CURVE'):
+        faltan.append(nombre); continue
+    m = malla_mundo(src)
+    bm = bmesh.new(); bm.from_mesh(m)
+    recortar(bm)
+    if not bm.faces:
+        bm.free(); faltan.append(nombre + ' (fuera del recorte)'); continue
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.to_mesh(m); bm.free()
+    o = bpy.data.objects.new(id_, m)
+    nueva.objects.link(o)
+    creados[id_] = o
+
+if faltan:
+    print('FALTAN:', faltan); sys.exit(1)
+
+# 4. Ligamento rotuliano = recto femoral por debajo del vértice de la rótula
+rot = bpy.data.objects['Patella.r']
+z_vertice = min((rot.matrix_world @ Vector(c)).z for c in rot.bound_box)
+rf = creados['recto_femoral']
+bm = bmesh.new(); bm.from_mesh(rf.data)
+abajo = [f for f in bm.faces if f.calc_center_median().z < z_vertice]
+m2 = bpy.data.meshes.new('ligamento_rotuliano')
+bm2 = bmesh.new()
+mapa = {}
+for f in abajo:
+    vs = []
+    for v in f.verts:
+        if v not in mapa: mapa[v] = bm2.verts.new(v.co)
+        vs.append(mapa[v])
+    bm2.faces.new(vs)
+bm2.to_mesh(m2); bm2.free()
+bmesh.ops.delete(bm, geom=abajo, context='FACES')
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+bm.to_mesh(rf.data); bm.free()
+o = bpy.data.objects.new('ligamento_rotuliano', m2); nueva.objects.link(o); creados['ligamento_rotuliano'] = o
+
+# 5. Reducir triángulos
+for id_, o in creados.items():
+    t = len(o.data.polygons)
+    tope = TRI_MAX_GRANDE if id_ in GRANDES else TRI_MAX
+    if t > tope:
+        mod = o.modifiers.new('dec', 'DECIMATE'); mod.ratio = tope / t
+        bpy.context.view_layer.objects.active = o
+        with bpy.context.temp_override(object=o, active_object=o):
+            bpy.ops.object.modifier_apply(modifier='dec')
+
+# 6. Centrar
+bb = [rot.matrix_world @ Vector(c) for c in rot.bound_box]
+cx = sum(v.x for v in bb) / 8; cy = sum(v.y for v in bb) / 8
+cz = bpy.data.objects['Superior articular surfaces of tibia.j'].matrix_world.translation.z
+centro = Vector((cx, cy, cz))
+for o in creados.values():
+    o.data.transform(__import__('mathutils').Matrix.Translation(-centro))
+
+def a_gltf(v):   # Blender Z arriba → glTF Y arriba
+    v = v - centro
+    return [round(v.x, 5), round(v.z, 5), round(-v.y, 5)]
+
+puntos = {}
+for id_, nombre in PUNTOS:
+    o = bpy.data.objects.get(nombre + '.j')
+    if o is None: print('FALTA PUNTO', nombre); sys.exit(1)
+    puntos[id_] = a_gltf(o.matrix_world.translation)
+for id_, nombre in PUNTOS_INSERCION:
+    o = bpy.data.objects.get(nombre)
+    m = malla_mundo(o)
+    c = sum((v.co for v in m.vertices), Vector()) / len(m.vertices)
+    puntos[id_] = a_gltf(c)
+
+# 7. Exportar
+for o in bpy.context.scene.objects: o.select_set(False)
+for o in creados.values(): o.select_set(True)
+salida = os.path.join(REPO, 'modelos', 'rodilla.glb')
+os.makedirs(os.path.dirname(salida), exist_ok=True)
+bpy.ops.export_scene.gltf(filepath=salida, export_format='GLB', use_selection=True,
+                          export_apply=True, export_materials='NONE', export_texcoords=False,
+                          export_normals=True, export_yup=True, export_draco_mesh_compression_enable=False)
+json.dump(puntos, open(os.path.join(REPO, 'modelos', 'rodilla-puntos.json'), 'w'), indent=1)
+tot = sum(len(o.data.polygons) for o in creados.values())
+print(f'OK {len(creados)} piezas, {tot} triángulos, {os.path.getsize(salida)/1e6:.2f} MB')

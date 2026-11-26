@@ -1,8 +1,11 @@
 # Entrena 3D: piloto de rodilla
 
-**Estado: propuesta, pendiente de revisión del usuario. No hay nada implementado.** Las decisiones
-están numeradas al final para aceptarlas o cambiarlas una a una. Nace de la conversación de 2026-11
-sobre cómo ubicar en un modelo anatómico las hipótesis del árbol de la fase 4.
+**Estado (2026-11-26):** el usuario aceptó las 11 decisiones de abajo («Adelante con tus
+recomendaciones»). **Hechos los pasos 1 y 2**: inventario de Z-Anatomy, script de exportación,
+`modelos/rodilla.glb` y el modo **Explorar** en Entrena (girar, vistas, capas, sistemas, tocar para
+elegir, aislar, Kenhub), con pruebas. **Siguiente: paso 3, la revisión anatómica del usuario** en
+Explorar (lista al final). Ningún modo con puntos ni ningún `lugar` de hipótesis antes de esa revisión
+(decisión 11).
 
 ## Qué es y qué no es
 
@@ -28,108 +31,120 @@ Descartados como modelo: los atlas de resonancia o TAC (más fieles, pero un pac
 región, pocas regiones y licencia por comprobar; el de rodilla solo se usa para comparar, no se
 distribuye) y BioDigital, Complete Anatomy o Zygote (de pago, sin permiso para redistribuir).
 
-## Lo que aún no sé (se comprueba en el paso 1)
+## Inventario de Z-Anatomy (paso 1, hecho)
 
-- **Qué estructuras de la rodilla trae Z-Anatomy de verdad.** No lo he descargado todavía. Dudo de la
-  grasa de Hoffa, la plica sinovial medial, el ligamento patelofemoral medial, las bursas
-  prerrotuliana, infrarrotuliana, anserina y del semimembranoso, y el cartílago articular separado
-  del hueso. Lo que no esté se marca como zona sobre otra estructura o queda fuera (decisión 6).
-- **El texto exacto de su licencia** y la lista de piezas con licencia no comercial (su README cita el
-  oído interno y un riñón; ninguna hace falta aquí).
-- **Cuánto pesa la rodilla exportada** y si va fluida en un móvil modesto.
-- **Dónde se ejecuta Blender** para exportar: en el contenedor de la sesión (instalarlo es pesado,
-  pero posible) o en tu ordenador con el script del repositorio.
+- **Licencia leída** (`License.txt` del repositorio Models-of-human-anatomy): todo el contenido de
+  Z-Anatomy es CC BY-SA 4.0, con atribución a «Z-Anatomy — The libre 3D atlas of anatomy» y a
+  «BodyParts3D — The Database Center for Life Science — CC-BY-SA 2.1 Japan». Solo dos piezas tienen
+  licencia no comercial (oído interno, riñón); ninguna se usa.
+- **Formato**: `Startup.blend` de 307 MB (dentro de `Z-Anatomy.zip`, versión del 2023-05-02), 4 569
+  mallas y 951 curvas (nervios y vasos). Se abre con Blender como módulo de Python (`pip install
+  bpy==5.2.5`), en el contenedor de la sesión, sin instalar Blender.
+- **Nombres en español**: el repositorio trae `TA2.csv` (Terminologia Anatomica 2 en siete idiomas).
+  Los nombres del modo usan el vocabulario de la app (rótula, peroné), no el de TA2 (patela, fíbula).
+- **Lo que trae la rodilla derecha**: fémur, tibia, peroné y rótula; LCA y LCP; los dos meniscos con
+  sus ligamentos meniscotibiales, el transverso y el meniscorrotuliano; cápsula; grasa de Hoffa; el LCM
+  en sus dos porciones; LLE; ligamentos poplíteo oblicuo, arqueado y popliteoperoneo; la
+  tibioperonea proximal con su cápsula y ligamentos; retináculos rotulianos; cintilla iliotibial y
+  fascias; 17 músculos; 14 bursas (prerrotulianas, infrarrotulianas, anserina, del semimembranoso, de
+  los gemelos, del bíceps, del sartorio, suprarrotuliana, de la tuberosidad); nervios ciático, tibial,
+  peroneo común y safeno; arterias y venas femorales y poplíteas, safenas.
+- **Lo que no trae**: cartílago articular (ni femoral ni tibial ni rotuliano), plica sinovial,
+  ligamento patelofemoral medial, y el **ligamento rotuliano como pieza propia**: va dentro del recto
+  femoral (llega hasta la tuberosidad tibial). El script lo separa por debajo del vértice de la rótula.
+- **Puntos de referencia**: Z-Anatomy trae una etiqueta con posición para cada accidente óseo
+  (tuberosidad tibial, epicóndilos, cuello del peroné, tubérculo de Gerdy…). El script guarda 15 en
+  `modelos/rodilla-puntos.json`, así que **las zonas salen del modelo, no se marcan a mano**; solo
+  haría falta la herramienta de marcar para algo sin etiqueta (la plica, si se decide ubicarla).
 
 ## El modelo
 
-### Preparación (una vez, fuera de la app)
+### Preparación (hecha; se repite si una revisión pide cambiar algo)
 
-1. Descargar Z-Anatomy (formato Blender) y leer su `LICENSE`.
-2. Un script de Blender en el repositorio, `tools/modelo-3d/exportar.py` (no lo carga la app;
-   `blender -b Z-Anatomy.blend -P tools/modelo-3d/exportar.py -- rodilla`), que:
-   - toma **solo** las estructuras de una lista cerrada (la de abajo), nunca por patrón, para que no
-     entre nada no pedido ni ninguna pieza con licencia no comercial;
-   - recorta lo que sobra (el fémur desde el tercio medio, la tibia y el peroné hasta el tercio
-     medio, los músculos del muslo y la pierna en ese tramo), reduce triángulos y exporta un único
-     `modelos/rodilla.glb` con cada estructura como malla con nombre propio;
-   - **rodilla derecha** (decisión 4), en extensión, en la orientación anatómica.
-3. El `.glb` se guarda en el repositorio. Si una revisión pide corregir una pieza, se corrige en el
-   script (o en Blender, dejando escrito qué se cambió) y se vuelve a exportar.
+```
+python -m venv venv && venv/bin/pip install bpy==5.2.5
+venv/bin/python tools/modelo-3d/exportar.py <Startup.blend> <carpeta del repo>
+```
 
-### Estructuras (lista cerrada, por comprobar en el paso 1)
+`tools/modelo-3d/exportar.py` (no lo carga la app; unos 15 s):
 
-Salen de las claves `anatomia` que ya usan los tests de rodilla (`data/anatomia.js`), más lo que hace
-falta para que las capas tengan sentido:
+1. Toma **solo** las 72 piezas de su lista `PIEZAS`, por nombre exacto (nunca por patrón): no entra
+   nada no pedido ni ninguna pieza con licencia no comercial.
+2. Aplica sus modificadores (muchos ligamentos son unas pocas caras con «subdivisión» y «grosor») y
+   convierte en malla los nervios y vasos, que son curvas con grosor.
+3. Recorta entre el tercio distal del muslo y el tercio proximal de la pierna.
+4. Separa del recto femoral, como pieza 73, el **ligamento rotuliano**: la parte por debajo del
+   vértice de la rótula.
+5. Reduce triángulos (6 000 por pieza; 9 000 en huesos, fascias y cintilla) y centra la rodilla.
+6. Escribe `modelos/rodilla.glb` y `modelos/rodilla-puntos.json` (15 etiquetas de Z-Anatomy y el
+   centro de la inserción del ligamento rotuliano en la rótula).
 
-- **Huesos:** fémur distal, tibia proximal, peroné proximal, rótula.
-- **Articular:** cartílago tibiofemoral y patelofemoral (si viene separado), menisco medial y lateral,
-  cápsula, sinovial, grasa de Hoffa.
-- **Ligamentos:** cruzado anterior y posterior, colateral medial y lateral, poplíteo oblicuo y
-  arqueado, patelofemoral medial (si existe), articulación tibioperonea proximal.
-- **Tendones y fascia:** tendón cuadricipital, tendón rotuliano, retináculos, cintilla iliotibial
-  (tramo distal), pata de ganso (sartorio, grácil, semitendinoso).
-- **Músculos (tramo de la rodilla):** vastos, recto femoral, bíceps femoral, semimembranoso,
-  semitendinoso, gastrocnemio (dos cabezas), poplíteo, sóleo (origen).
-- **Bursas:** prerrotuliana, infrarrotuliana, anserina, del semimembranoso-gastrocnemio.
-- **Nervios y vasos:** nervio peroneo común, nervio tibial, arteria y vena poplíteas.
-
-El tensor de la fascia lata, el glúteo medio y la cadera aparecen en los tests (fuerza de cadera,
-descartar cadera) pero no son lugar de ninguna hipótesis de rodilla: no entran.
+Resultado: **73 piezas, 118 931 triángulos, 2,27 MB** (1,86 MB con gzip). Rodilla derecha (decisión 4),
+en extensión.
 
 ### Datos
 
-- `modelos/rodilla.glb` + `modelos/LICENCIA.md` (atribución, licencia, qué se modificó).
-- `data/modelo3d.js`: **datos técnicos, no clínicos.** Por región: archivo, qué malla del `.glb` es
-  cada clave de `ESTRUCTURAS` (una clave puede ser varias mallas: «cuádriceps» = cuatro vastos y recto),
-  a qué capa y a qué sistema pertenece cada malla, las vistas fijas (cámara anterior, medial, lateral,
-  posterior) y las **zonas** con coordenadas: un punto con nombre sobre una estructura, para lo que no
-  es una pieza entera («tuberosidad tibial», «polo inferior de la rótula», «epicóndilo femoral
-  lateral»). Las coordenadas se marcan con una herramienta de desarrollo, `tools/modelo-3d/marcar.html`
-  (tocas el modelo y copia el punto), nunca a ojo.
-- `lugar` en cada hipótesis de `data/rodilla.js`: **dato clínico**, junto al resto del contenido de la
-  región, para que se revise con ella.
+- `modelos/rodilla.glb`, `modelos/rodilla-puntos.json` y `modelos/LICENCIA.txt` (atribución,
+  licencia y qué se cambió; `.txt` para que el navegador lo enseñe en lugar de descargarlo).
+- `data/modelo3d.js`: **datos técnicos, no clínicos.** Cada pieza (`id` = nombre de su malla en el
+  `.glb`) con su nombre en español, tipo (el color), capa, sistema y, cuando la hay, su clave de
+  `ESTRUCTURAS` para el enlace a Kenhub; las zonas (nombre de cada punto de `rodilla-puntos.json`);
+  las vistas; el crédito.
+- `lib/modelo3d.js`: lógica pura (qué se ve con una capa, unos sistemas o una pieza aislada; quitar y
+  poner capa saltando las que quedarían vacías; leer los nombres de malla de un `.glb` para el test).
+- `entrena-3d.js`: el visor (three.js), que `entrena.js` carga con `import()` al entrar en el modo.
+- **Cambio respecto a la propuesta**: el `lugar` de cada hipótesis (paso 4) usará los `id` de las
+  piezas y las zonas de `data/modelo3d.js`, no las claves de `ESTRUCTURAS`. Las piezas son más finas
+  (el LCM son dos, hay bursas sin artículo en Kenhub) y así el juego comprueba el toque contra la malla
+  exacta. Cada pieza sigue enlazando su artículo de Kenhub cuando lo hay.
 
 ```js
-ro5: { …, lugar: { estructuras: ['tendon_rotuliano'], zonas: ['polo_inferior_rotula'] } },
-ro17: { …, lugar: { zonas: ['plica_medial'] } },        // si el modelo no trae la plica
-pq1: no lleva (no está en HYPOTHESES)
+ro5: { …, lugar: { piezas: ['ligamento_rotuliano'], zonas: ['polo_inferior_rotula'] } },
+ro17: { …, lugar: { zonas: ['…'] } },     // la plica no viene en el modelo: zona marcada a mano o sin lugar
 ```
-
-Una hipótesis sin un sitio en el cuerpo llevaría `lugar: null` con su motivo en un comentario; en la
-rodilla no hay ninguna (las de cadera o columna que remite el árbol, pasos 2b y 2c, son de otra
-región).
 
 ## Capas (dato clínico, lo revisa el usuario)
 
-Propuesta de orden, de fuera a dentro; «Quitar capa» quita la de arriba y «Poner capa» la devuelve:
+Como quedó en `data/modelo3d.js` (`CAPAS_3D` y la `capa` de cada pieza), de fuera a dentro. «−» quita
+la capa de fuera de las que quedan y «＋» la devuelve, saltando las que quedarían vacías con los
+sistemas apagados:
 
-1. Fascia, cintilla iliotibial, retináculos y bursas superficiales (prerrotuliana, anserina).
-2. Músculos.
-3. Tendones (cuadricipital, rotuliano, pata de ganso) e inserciones.
-4. Nervios y vasos (no son una capa en sentido estricto: también se ponen y quitan aparte).
-5. Cápsula, colaterales, ligamentos posteriores, bursa del semimembranoso.
-6. Interior de la articulación: cruzados, meniscos, grasa de Hoffa, sinovial, cartílago.
+1. Fascia lata, fascia crural y poplítea, cintilla iliotibial, retináculos rotulianos y bursas
+   subcutáneas (prerrotuliana subcutánea, infrarrotuliana subcutánea, de la tuberosidad).
+2. Músculos (17). Los tendones de la pata de ganso, el cuadricipital y el del bíceps van dentro de su
+   músculo en Z-Anatomy, así que se quitan con él.
+3. Ligamento rotuliano y bursas bajo los tendones (anserina, del sartorio, prerrotulianas subfascial
+   y subtendinosa). **Cambio respecto a la propuesta**: la anserina pasa de la capa 1 a la 3, porque
+   está bajo los tendones de la pata de ganso y en la capa 1 se vería por encima de ellos.
+4. Nervios y vasos.
+5. Cápsula, colaterales, ligamentos posteriores y popliteoperoneo, tibioperonea proximal y bursas
+   profundas (suprarrotuliana, infrarrotuliana profunda, del semimembranoso, de los gemelos, del
+   bíceps).
+6. Interior: cruzados, meniscos y sus ligamentos, grasa de Hoffa (Z-Anatomy no trae cartílago ni
+   sinovial aparte).
 7. Huesos.
 
-Además, cuatro interruptores por sistema (huesos · ligamentos y cápsula · músculos y tendones ·
-nervios y vasos), para combinaciones que el orden no da («solo huesos y ligamentos»).
+Cuatro interruptores por sistema (huesos · ligamentos y cápsula · músculos y tendones · nervios y
+vasos). Las bursas y los retináculos van con «ligamentos y cápsula»; las fascias y la cintilla, con
+«músculos y tendones».
 
-## Interacción
+## Interacción (hecha)
 
-- **Girar** con un dedo, **acercar** pellizcando, **mover** con dos dedos (`OrbitControls`, MIT,
-  copiado con three.js). Doble toque: centra en lo tocado. «Restablecer vista».
-- **Vistas fijas**: Anterior · Medial · Lateral · Posterior, las mismas palabras que las zonas del
-  dolor de la fase 3 (`zonas` de `data/rodilla.js`), para relacionar el modelo con los pasos 3 a 7.
-- **Tocar** una estructura (sin arrastrar: un toque que se mueve menos de 8 px): se resalta, el resto
-  se vuelve translúcido y abajo aparece su nombre con «Anatomía (Kenhub) ↗» (`enlacesAnatomia()`, como
-  en la 4b) y «Aislar» (solo ella) / «Mostrar todo».
-- **Accesible sin 3D**: debajo del lienzo, la lista de estructuras visibles como botones, que hacen lo
-  mismo que tocarlas. Sirve con teclado y lector de pantalla y es lo que usan las pruebas.
-- Sin WebGL, el modo dice que el dispositivo no lo admite y no aparece en el inicio.
-- Sin giro automático; con «reducir movimiento», las transiciones de cámara son inmediatas.
-- **El gesto de volver desde el borde izquierdo de Entrena no se activa sobre el lienzo** (chocaría con
-  girar). Atrás del sistema funciona como en el resto de Entrena.
-- Colores de resaltado de los tokens del tema (`getComputedStyle` al pintar), en claro y oscuro.
+- **Girar** con un dedo, **acercar** pellizcando, **mover** con dos dedos (`OrbitControls`). Botón ↺
+  en la esquina del visor para volver a la vista anterior. Sin giro automático ni amortiguación: solo
+  se dibuja cuando algo cambia (menos batería).
+- **Vistas fijas**: Anterior · Medial · Lateral · Posterior (dos por fila en pantallas de 400 px o
+  menos).
+- **Tocar** una estructura (un toque que se mueve menos de 8 px; si se mueve más, es girar): se
+  resalta con el color de acento del tema, el resto se vuelve translúcido y debajo aparece su nombre,
+  su enlace a Kenhub cuando lo hay (`enlacesAnatomia()`, como en la 4b), «Aislar» y «Quitar
+  selección». Aislar deja solo esa pieza y gira alrededor de ella; «Mostrar todo» vuelve.
+- **Accesible sin 3D**: «Estructuras a la vista (N)», plegado bajo el visor, con las mismas piezas
+  como botones que hacen lo mismo que tocarlas.
+- Sin WebGL, la ficha del inicio sale bloqueada («sin 3D aquí») y no se descarga nada.
+- **El gesto de volver desde el borde izquierdo no se activa sobre el visor** (chocaría con girar).
+  Atrás del sistema vuelve al inicio, como en los demás modos, y libera el visor.
+- Fuera de rodilla, la ficha sale bloqueada («solo rodilla»).
 
 ## Modos (piloto)
 
@@ -147,14 +162,14 @@ nervios y vasos), para combinaciones que el orden no da («solo huesos y ligamen
 Puntos, tiempo por pregunta, récords y Atrás, como los demás modos de Entrena. Lo que se deduce leyendo
 no se pregunta: nunca «¿dónde está la lesión del LCA?» con el LCA ya resaltado.
 
-## Propuesta de `lugar` para las 20 hipótesis (lo revisa el usuario)
+## Propuesta de `lugar` para las 20 hipótesis (paso 4; lo revisa el usuario)
 
 Punto de partida: las claves `anatomia` de sus tests. Donde una clave del test no es el lugar (fuerza,
 complicaciones, descartar otra región) se dice.
 
 | Hipótesis | Lugar propuesto | Nota |
 |---|---|---|
-| ro1 Artrosis | cartílago tibiofemoral (o zonas en cóndilos y meseta) | El test cita el cuádriceps (fuerza): no es lugar |
+| ro1 Artrosis | zonas en cóndilos femorales y meseta tibial | Sin cartílago en el modelo. El test cita el cuádriceps (fuerza): no es lugar |
 | ro2 Lesión meniscal | menisco medial, menisco lateral | |
 | ro3 Dolor patelofemoral | articulación patelofemoral (cara posterior de la rótula, tróclea) | |
 | ro4 LCA | ligamento cruzado anterior | |
@@ -165,34 +180,37 @@ complicaciones, descartar otra región) se dice.
 | ro9 LCP | ligamento cruzado posterior | El cuádriceps sale del test: no es lugar |
 | ro10 LLE y esquina posterolateral | ligamento colateral lateral, poplíteo, poplíteo arqueado | |
 | ro11 Fracturas (rótula o meseta) 🚑 | rótula, zona meseta tibial | Arteria poplítea y nervio peroneo son complicaciones del test: no son lugar |
-| ro12 Inestabilidad rotuliana | rótula, articulación patelofemoral, ligamento patelofemoral medial si existe | |
-| ro13 Grasa de Hoffa | grasa de Hoffa (o zona infrarrotuliana profunda) | Por comprobar en el modelo |
-| ro14 Bursitis pre e infrarrotuliana | bursas prerrotuliana e infrarrotuliana | Por comprobar en el modelo |
+| ro12 Inestabilidad rotuliana | rótula, retináculo rotuliano medial, zona tróclea femoral | Sin ligamento patelofemoral medial en el modelo |
+| ro13 Grasa de Hoffa | grasa de Hoffa | Está en el modelo |
+| ro14 Bursitis pre e infrarrotuliana | las tres prerrotulianas y las dos infrarrotulianas | Están en el modelo |
 | ro15 Apofisitis (Osgood-Schlatter, Sinding-Larsen-Johansson) | zonas tuberosidad tibial y polo inferior de la rótula | La cadera sale del test que la descarta: no es lugar |
-| ro16 Lesión osteocondral | zonas en los cóndilos femorales | Qué cóndilo o cóndilos, lo decides tú |
-| ro17 Plica sinovial medial | plica (o zona en la sinovial medial) | Por comprobar en el modelo |
+| ro16 Lesión osteocondral | zonas en los cóndilos femorales | Sin cartílago en el modelo. Qué cóndilo o cóndilos, lo decides tú |
+| ro17 Plica sinovial medial | zona marcada a mano en la cara medial de la rótula y el cóndilo, o sin lugar | Sin plica ni sinovial en el modelo: lo decides tú |
 | ro18 Tibioperonea proximal | articulación tibioperonea proximal | El bíceps femoral sale del test: no es lugar |
 | ro19 Nervio peroneo común | nervio peroneo común, zona cuello del peroné | |
-| ro20 Quiste poplíteo (Baker) | bursa del semimembranoso-gastrocnemio (o zona entre semimembranoso y gemelo medial) | El menisco medial sale del test: no es lugar |
+| ro20 Quiste poplíteo (Baker) | bursa del semimembranoso y bursa subtendinosa medial del gastrocnemio | El menisco medial sale del test: no es lugar |
 
 ## Peso y rendimiento
 
-- **Se carga solo al entrar en un modo 3D** (`import()` de three.js y `fetch` del `.glb`); el resto de
-  Entrena no cambia de peso.
-- three.js y `OrbitControls` **copiados en `lib/vendor/three/`** con una versión exacta y su `LICENSE`
-  (nada de CDN: Entrena tiene que funcionar sin conexión, y una CDN rompe el «sin dependencias»).
-- Presupuesto de partida: `.glb` de **3 MB o menos** y **unos 150 000 triángulos o menos**, sin
-  compresión que necesite un decodificador aparte (Draco); si no cabe, compresión meshopt (decodificador
-  en JS, pequeño). Densidad de píxeles limitada a 2. Se mide en un móvil modesto antes de los modos.
-- `sw.js` guarda el modelo **al usarlo**, no al instalar (que no pese a quien no usa el modo).
-- `deploy-to-hub.yml` copia `modelos/` y `lib/vendor/three/`; un test unitario lo comprueba, como con
-  el resto de archivos.
+- **Se carga solo al entrar en el modo** (`import()` de `entrena-3d.js`, que trae three.js y el
+  modelo); el resto de Entrena no cambia de peso (test unitario y smoke).
+- three.js 0.186.1 **copiado en `lib/vendor/three/`** con su `LICENSE` y un `LEEME.md` (nada de CDN).
+  El paquete de esa versión no trae archivos minimizados: `three.module.js` + `three.core.js` pesan
+  2,1 MB (unos 420 KB con gzip, que GitHub Pages aplica a los `.js`). Único cambio: la importación
+  `'three'` de los addons pasa a ruta relativa, para no necesitar un import map.
+- Modelo: 2,27 MB y 118 931 triángulos, dentro del presupuesto (decisión 9; test unitario: ≤ 3 MB).
+  Sin Draco ni meshopt: no hizo falta.
+- Densidad de píxeles limitada a 2.
+- `sw.js` no cambia: ya guarda cada archivo propio al usarlo (red primero, caché si no hay red), así
+  que el modelo se guarda la primera vez que se abre el modo, no al instalar.
+- **Pendiente**: medir la fluidez en un móvil modesto real (en Chromium sin pantalla, con WebGL por
+  software, carga en unos 2 s).
 
 ## Licencias
 
 - **three.js** (MIT): su aviso en `lib/vendor/three/LICENSE`.
 - **Modelo**: `modelos/rodilla.glb` es una obra derivada de Z-Anatomy y BodyParts3D, así que **se
-  publica bajo CC BY-SA 4.0**, con `modelos/LICENCIA.md` (atribución a Z-Anatomy y a BodyParts3D ©
+  publica bajo CC BY-SA 4.0**, con `modelos/LICENCIA.txt` (atribución a Z-Anatomy y a BodyParts3D ©
   The Database Center for Life Science, enlace a la licencia y qué se cambió). El crédito se ve en el
   modo, como el de la silueta de la fase 2.
 - El «compartir igual» afecta **solo al archivo del modelo**: no al código de la app ni a las hojas
@@ -200,38 +218,56 @@ complicaciones, descartar otra región) se dice.
 - No se usa ninguna pieza de Z-Anatomy con licencia no comercial (la lista cerrada del script lo
   garantiza; test unitario sobre los nombres del `.glb`).
 
-## Revisión anatómica
+## Revisión anatómica (paso 3, pendiente del usuario)
 
-Antes de cualquier modo con puntos, el usuario revisa el modelo en «Explorar» contra un atlas (Kenhub;
-el SPL Knee Atlas para comparar formas e inserciones), estructura por estructura, con una lista en este
-documento: correcta · corregir · quitar. Lo que no se pueda corregir bien se quita del modelo y su
-hipótesis pasa a una zona sobre otra estructura. Después, la tabla de `lugar` y el orden de capas.
+Abrir Entrena → Rodilla → «Explorar en 3D» y, pieza a pieza (la lista «Estructuras a la vista» sirve
+de guía), comparar con un atlas (Kenhub; el SPL Knee Atlas para formas e inserciones). Para cada una:
+**correcta · corregir (qué) · quitar**. Lo que no se pueda corregir bien se quita del modelo, y su
+hipótesis pasa a una zona sobre otra estructura.
 
-## Pruebas
+Puntos que conviene mirar primero, porque los decidí yo al preparar el modelo:
 
-- **Unitarias** (`tests/unit/entrena-3d.mjs`): cada clave de `data/modelo3d.js` existe en `ESTRUCTURAS`
-  y en el `.glb` (se lee su bloque JSON en Node, sin dependencias); toda hipótesis de rodilla tiene
-  `lugar` y cada estructura o zona existe; el `.glb` solo tiene mallas de la lista cerrada; los módulos
-  3D no importan nada de la sesión; licencias presentes; despliegue.
-- **Smoke** (sección `entrena-3d`): WebGL en Chromium sin pantalla (software), carga sin errores, la
-  lista accesible selecciona y aísla, tocar el punto proyectado de una estructura la elige, un modo con
-  acierto y fallo, Atrás cierra, el borde izquierdo no vuelve sobre el lienzo, 320 px con letra grande,
-  sin WebGL el modo no aparece.
+- **Ligamento rotuliano**: es el recto femoral cortado por debajo del vértice de la rótula. ¿El corte
+  queda en el sitio y el tendón llega bien a la tuberosidad?
+- **Recorte** del muslo y la pierna: ¿sobra o falta?
+- **Nombres en español** de `data/modelo3d.js` (por ejemplo «ligamento popliteoperoneo»,
+  «bursa subtendinosa medial del gastrocnemio»).
+- **Orden de capas** y que la anserina vaya en la 3.
+- **Ligamentos pequeños** (LLE, meniscotibiales, ligamentos de la cabeza del peroné): en Z-Anatomy
+  son unas pocas caras engrosadas; ¿se reconocen?
+- **Colores**: hueso, ligamento, menisco, cápsula, grasa, bursa, fascia, músculo, tendón, nervio,
+  arteria, vena.
+
+Después, la tabla de `lugar` (paso 4).
+
+## Pruebas (hechas para Explorar)
+
+- **Unitarias** (`tests/unit/entrena-3d.mjs`): cada malla del `.glb` es una pieza de
+  `data/modelo3d.js` y al revés; cada pieza con nombre, tipo, capa, sistema y clave de `ESTRUCTURAS`
+  válida, y las estructuras de los tests de rodilla con pieza; las zonas coinciden con
+  `rodilla-puntos.json` y la orientación (medial +X, delante +Z); capas, sistemas y aislar de
+  `lib/modelo3d.js`; el peso (≤ 3 MB); las licencias junto a los archivos; three.js sin importaciones
+  sueltas; que `entrena.js` no importa three.js de forma estática, que nada toca la sesión y el
+  despliegue.
+- **Smoke** (sección `entrena-3d`, 320 px con letra grande, WebGL por software): bloqueada fuera de
+  rodilla; nada de 3D se pide antes de entrar; carga las 73 piezas sin errores; capas hasta los huesos
+  y vuelta; tocar la tibia en el lienzo la elige, con su enlace a Kenhub; aislar y mostrar todo;
+  arrastrar gira y no elige; los sistemas; la lista elige igual que tocar; cabe sin texto cortado; el
+  gesto del borde no vuelve sobre el visor; Atrás vuelve al inicio.
 
 ## Pasos
 
-0. **El usuario acepta este documento** (decisiones de abajo).
-1. Descargar Z-Anatomy, leer la licencia, hacer el inventario de estructuras de la rodilla y apuntarlo
-   aquí (lo que existe, lo que falta, cómo de bien).
-2. Script de exportación, `rodilla.glb`, `data/modelo3d.js` y el modo **Explorar** (sin puntos). Medir
-   peso y fluidez.
+0. ~~El usuario acepta este documento~~ (hecho, 2026-11-26).
+1. ~~Descargar Z-Anatomy, leer la licencia, hacer el inventario~~ (hecho: «Inventario», arriba).
+2. ~~Script de exportación, `rodilla.glb`, `data/modelo3d.js` y el modo **Explorar**~~ (hecho; falta
+   medir la fluidez en un móvil real).
 3. **Revisión anatómica del usuario** en Explorar.
 4. `lugar` de las 20 hipótesis y orden de capas: propuesta → **revisión del usuario**.
 5. Modos ¿Dónde está?, ¿Qué sale aquí? y Del árbol al cuerpo.
 6. Pruebas, despliegue y `docs/entrena.md` al día.
 7. Con el piloto usado, decidir si se extiende a otra región (una por sesión, como las fases D–K).
 
-## Decisiones para aceptar
+## Decisiones (aceptadas por el usuario, 2026-11-26)
 
 1. three.js (MIT), copiado en `lib/vendor/three/`, cargado solo en los modos 3D.
 2. Z-Anatomy como único modelo; el atlas SPL solo para comparar al revisar.

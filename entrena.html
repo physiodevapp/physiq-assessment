@@ -488,6 +488,31 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .ficha-modo b, .ficha-modo small { overflow-wrap: anywhere; }
 .contexto-paso { font-size: .82rem; color: var(--text3); line-height: 1.35; }
 .contexto-paso b { color: var(--text2); font-weight: 600; }
+/* Anatomía 3D (entrena-3d.js, docs/entrena-3d.md). El lienzo se queda con los gestos (girar,
+   pellizcar): touch-action none, y el gesto de volver desde el borde no se activa encima. */
+#anat3d { display: flex; flex-direction: column; gap: 12px; }
+.visor-3d { position: relative; height: min(60vh, 520px); min-height: 300px; border-radius: 14px; background: var(--surface2); border: 1px solid var(--border); overflow: hidden; touch-action: none; }
+.visor-3d canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.visor-cargando { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text2); font-size: .92rem; }
+.v3-barra { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 400px) { .v3-barra { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.v3-restablecer { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--border2); background: var(--surface); color: var(--text); font-size: 1.2rem; }
+.btn-mini { min-height: 44px; padding: 8px 6px; min-width: 0; font-size: .9rem; white-space: nowrap; }
+.v3-capa-fila { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 10px; align-items: center; }
+.v3-capa-fila .btn-mini { font-size: 1.2rem; padding: 0; }
+.v3-capa-txt { font-size: .88rem; color: var(--text2); text-align: center; }
+.v3-capa-txt b { color: var(--text); }
+.v3-sistemas, .v3-lista-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-btn { flex: 1 1 auto; min-height: 40px; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--border2); background: var(--surface); color: var(--text2); font-size: .86rem; font-weight: 600; text-align: center; }
+.chip-btn[aria-pressed="true"] { background: var(--q-bg); border-color: var(--q); color: var(--q); }
+.chip-btn:disabled { opacity: .5; }
+.v3-lista summary { cursor: pointer; font-weight: 600; font-size: .92rem; min-height: 24px; }
+.v3-lista-btns { margin-top: 4px; }
+.v3-lista-btns .chip-btn { border-radius: 10px; font-weight: 500; }
+.v3-ficha { gap: 8px; }
+.v3-nombre { font-weight: 700; font-size: 1.02rem; }
+.v3-pista { font-size: .88rem; color: var(--text3); text-align: center; }
+.v3-credito { font-size: .74rem; color: var(--text3); line-height: 1.4; }
 @keyframes salto { 0% { transform: scale(.96); } 60% { transform: scale(1.02); } 100% { transform: scale(1); } }
 .salta { animation: salto .25s ease-out; }
 @media (prefers-reduced-motion: reduce) { .salta { animation: none; } .op, .carta-swipe { transition: none; } }

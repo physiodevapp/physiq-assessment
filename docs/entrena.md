@@ -99,7 +99,10 @@ región, y por tanto desde el QR de las hojas impresas, y su pie), desde el pane
 ## Modelo 3D (propuesta)
 
 Piloto de rodilla con three.js y Z-Anatomy para ubicar las hipótesis del árbol en un modelo con capas:
-`docs/entrena-3d.md`. Pendiente de revisión del usuario; nada implementado.
+`docs/entrena-3d.md`. Hecho el modo «Explorar en 3D» (grupo «Anatomía 3D · piloto» del inicio, solo
+en rodilla: girar, vistas, quitar capas, sistemas, tocar para elegir, aislar, Kenhub), sin puntos;
+three.js y el modelo solo se descargan al entrar. Pendiente: la revisión anatómica del usuario y,
+después, dónde va cada hipótesis y los modos con puntos.
 
 ## Pruebas
 

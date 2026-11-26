@@ -1,0 +1,77 @@
+{
+ "tuberosidad_tibial": [
+  -0.00377,
+  -0.10158,
+  0.02164
+ ],
+ "epicondilo_femoral_lateral": [
+  -0.09425,
+  -0.03719,
+  -0.04046
+ ],
+ "epicondilo_femoral_medial": [
+  0.1076,
+  -0.0456,
+  -0.04215
+ ],
+ "condilo_femoral_lateral": [
+  -0.01579,
+  -0.0771,
+  -0.05459
+ ],
+ "condilo_femoral_medial": [
+  0.03297,
+  -0.08756,
+  -0.05451
+ ],
+ "condilo_tibial_lateral": [
+  -0.07925,
+  -0.07806,
+  -0.03596
+ ],
+ "condilo_tibial_medial": [
+  0.0915,
+  -0.0897,
+  -0.05016
+ ],
+ "meseta_tibial": [
+  0.0812,
+  -0.08545,
+  -0.04063
+ ],
+ "cabeza_perone": [
+  -0.07601,
+  -0.10059,
+  -0.0475
+ ],
+ "cuello_perone": [
+  -0.06681,
+  -0.11906,
+  -0.04799
+ ],
+ "tuberculo_iliotibial": [
+  -0.056,
+  -0.10901,
+  0.02246
+ ],
+ "tuberculo_aductor": [
+  0.08693,
+  -0.02157,
+  -0.04021
+ ],
+ "fosa_intercondilea": [
+  0.00916,
+  -0.05652,
+  -0.11399
+ ],
+ "superficie_rotuliana_femur": [
+  0.00342,
+  -0.04766,
+  0.06386
+ ],
+ "polo_inferior_rotula": [
+  -0.00089,
+  -0.07374,
+  -0.00187
+ ]
+}

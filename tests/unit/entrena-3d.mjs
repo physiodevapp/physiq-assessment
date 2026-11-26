@@ -1,0 +1,100 @@
+// Entrena · «Anatomía 3D» (entrena-3d.js, docs/entrena-3d.md): el modelo de la rodilla, sus datos
+// (data/modelo3d.js), la lógica pura (lib/modelo3d.js), three.js copiado y las licencias.
+// Se ejecuta desde tests/unit.js.
+import { assert, leer, test } from './comun.mjs';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, TIPOS_PIEZA } = await import('../../data/modelo3d.js');
+const L = await import('../../lib/modelo3d.js');
+const { ESTRUCTURAS } = await import('../../data/anatomia.js');
+
+const raiz = fileURLToPath(new URL('../../', import.meta.url));
+const bin = ruta => new Uint8Array(readFileSync(raiz + ruta));
+const R = MODELOS_3D.rodilla;
+
+test('anatomía 3D: cada malla del .glb es una pieza de data/modelo3d.js, y al revés', () => {
+  const mallas = L.mallasGLB(bin(R.archivo));
+  const ids = R.piezas.map(p => p.id);
+  assert.equal(new Set(ids).size, ids.length, 'ids repetidos');
+  assert.deepEqual([...mallas].sort(), [...ids].sort());
+});
+
+test('anatomía 3D: cada pieza con nombre, tipo, capa (1–7), sistema y, si la lleva, una clave de ESTRUCTURAS', () => {
+  const sis = SISTEMAS_3D.map(s => s.id);
+  assert.deepEqual(CAPAS_3D.map(c => c.n), [1, 2, 3, 4, 5, 6, 7]);
+  for (const p of R.piezas) {
+    assert.ok(p.nombre && /^[A-ZÁÉÍÓÚ]/.test(p.nombre), p.id);
+    assert.ok(TIPOS_PIEZA.includes(p.tipo), `${p.id}: tipo ${p.tipo}`);
+    assert.ok(Number.isInteger(p.capa) && p.capa >= 1 && p.capa <= 7, p.id);
+    assert.ok(sis.includes(p.sistema), `${p.id}: sistema ${p.sistema}`);
+    if (p.anatomia) assert.ok(ESTRUCTURAS[p.anatomia], `${p.id}: ${p.anatomia} no está en data/anatomia.js`);
+  }
+  // Toda capa tiene algo y los huesos son la última
+  for (const c of CAPAS_3D) assert.ok(R.piezas.some(p => p.capa === c.n), `capa ${c.n} vacía`);
+  assert.ok(R.piezas.filter(p => p.capa === 7).every(p => p.tipo === 'hueso'));
+  // Las estructuras de rodilla que enlazan los tests y tienen pieza: su pieza las enlaza también
+  for (const k of ['rotula', 'tibia', 'perone', 'femur', 'lca', 'lcp', 'lcm', 'lle', 'menisco_medial', 'menisco_lateral', 'grasa_hoffa', 'tendon_rotuliano', 'banda_iliotibial', 'pata_ganso', 'popliteo', 'semimembranoso', 'biceps_femoral', 'gastrocnemio', 'nervio_peroneo_comun', 'arteria_poplitea', 'art_tibioperonea', 'bursa_prerrotuliana', 'cuadriceps'])
+    assert.ok(R.piezas.some(p => p.anatomia === k), `ninguna pieza enlaza ${k}`);
+});
+
+test('anatomía 3D: las zonas están en el archivo de puntos que escribe el script', () => {
+  const puntos = JSON.parse(leer(R.puntos));
+  assert.deepEqual(Object.keys(puntos).sort(), R.zonas.map(z => z.id).sort());
+  for (const [k, v] of Object.entries(puntos)) {
+    assert.equal(v.length, 3, k);
+    assert.ok(v.every(x => Number.isFinite(x) && Math.abs(x) < 0.4), `${k}: fuera de la rodilla`);
+  }
+  // Rodilla derecha, Y arriba y Z delante: medial = +X, la tuberosidad delante de la fosa intercondílea
+  assert.ok(puntos.epicondilo_femoral_medial[0] > 0 && puntos.epicondilo_femoral_lateral[0] < 0);
+  assert.ok(puntos.tuberosidad_tibial[2] > puntos.fosa_intercondilea[2]);
+  assert.ok(puntos.tuberosidad_tibial[1] < puntos.epicondilo_femoral_medial[1]);
+});
+
+test('anatomía 3D: capas y sistemas (lib/modelo3d.js)', () => {
+  const E = L.estadoInicial3d(R);
+  assert.equal(L.piezasVisibles(R, E).length, R.piezas.length, 'al empezar se ve todo');
+  const vistas = [];
+  for (;;) { vistas.push(E.capa); const c = L.quitarCapa(R, E); if (c === E.capa) break; E.capa = c; }
+  assert.deepEqual(vistas, [1, 2, 3, 4, 5, 6, 7]);
+  assert.ok(L.piezasVisibles(R, E).every(p => p.capa === 7));
+  assert.equal(L.ponerCapa(R, E), 6);
+  // Sin nervios y vasos, «Quitar capa» se salta la 4 (quedaría vacía)
+  const F = L.estadoInicial3d(R); F.sistemas.delete('neurovascular'); F.capa = 3;
+  assert.equal(L.quitarCapa(R, F), 5);
+  F.capa = 5; assert.equal(L.ponerCapa(R, F), 3);
+  // Aislar: solo esa pieza, aunque su capa o su sistema estén quitados
+  const G = L.estadoInicial3d(R); G.capa = 7; G.aislada = 'lca';
+  assert.deepEqual(L.piezasVisibles(R, G).map(p => p.id), ['lca']);
+});
+
+test('anatomía 3D: presupuesto de peso (3 MB) y licencias junto a los archivos', () => {
+  assert.ok(bin(R.archivo).length <= 3e6, 'el .glb pasa de 3 MB');
+  const lic = leer('modelos', 'LICENCIA.txt');
+  for (const t of ['CC BY-SA 4.0', 'Z-Anatomy', 'BodyParts3D', 'CC BY-SA 2.1', 'Qué se ha cambiado']) assert.ok(lic.includes(t), t);
+  assert.ok(R.credito.includes('Z-Anatomy') && R.credito.includes('BodyParts3D'), 'crédito visible en el modo');
+  assert.match(leer('lib', 'vendor', 'three', 'LICENSE'), /The MIT License/);
+  // three.js sin tocar salvo la importación de 'three' de los addons
+  for (const f of ['controls/OrbitControls.js', 'loaders/GLTFLoader.js', 'utils/BufferGeometryUtils.js', 'utils/SkeletonUtils.js']) {
+    const js = leer('lib', 'vendor', 'three', 'addons', ...f.split('/'));
+    assert.ok(!/from ['"]three['"]/.test(js), `${f}: importa 'three' sin ruta`);
+  }
+  assert.match(leer('lib', 'vendor', 'three', 'three.core.js'), /const REVISION = '186'/);
+  // El script solo toma piezas de su lista cerrada (nada con licencia no comercial)
+  const py = leer('tools', 'modelo-3d', 'exportar.py');
+  assert.ok(!/inner ear|kidney/i.test(py.replace(/#.*$/gm, '')), 'ninguna pieza no comercial en la lista');
+});
+
+test('anatomía 3D: se carga solo al entrar en el modo, no toca la sesión y se despliega', () => {
+  const ent = leer('entrena.js'), v3 = leer('entrena-3d.js'), lib = leer('lib', 'modelo3d.js');
+  assert.ok(!/from '\.\/(entrena-3d|lib\/vendor)/.test(ent), 'entrena.js no importa three.js de forma estática');
+  assert.match(ent, /import\('\.\/entrena-3d\.js'\)/);
+  for (const js of [v3, lib]) {
+    const imports = [...js.matchAll(/from '([^']+)'/g)].map(m => m[1]);
+    for (const m of imports) assert.ok(!/\/(app|state|phase4b?|formulario|informe-ia|grabadora|plan)\.js$/.test(m), m);
+    assert.ok(!/indexedDB|BroadcastChannel|localStorage|\bstate\./.test(js), 'no guarda nada');
+  }
+  assert.ok(ent.includes(".visor-3d, textarea"), 'el gesto de volver desde el borde no se activa sobre el visor');
+  const deploy = leer('.github', 'workflows', 'deploy-to-hub.yml');
+  for (const f of ['entrena-3d.js', 'lib/modelo3d.js', 'cp -r lib/vendor/three', 'modelos/rodilla.glb', 'modelos/rodilla-puntos.json', 'modelos/LICENCIA.txt'])
+    assert.ok(deploy.includes(f), f);
+});
