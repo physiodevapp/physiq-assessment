@@ -96,6 +96,11 @@ sin conexión tras la primera visita. Se llega desde la guía (el árbol y la co
 región, y por tanto desde el QR de las hojas impresas, y su pie), desde el panel de sesión de la app
 («Entrena ↗», en la región de la valoración) y por `entrena.html#<región>`.
 
+## Modelo 3D (propuesta)
+
+Piloto de rodilla con three.js y Z-Anatomy para ubicar las hipótesis del árbol en un modelo con capas:
+`docs/entrena-3d.md`. Pendiente de revisión del usuario; nada implementado.
+
 ## Pruebas
 
 `tests/unit/entrena.mjs` (datos de las 7 regiones contra la fase 4 y `pesoTest`, el filtro de
