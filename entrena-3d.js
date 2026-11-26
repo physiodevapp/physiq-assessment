@@ -49,7 +49,10 @@ export function soporta3d() {
 }
 
 // Pinta el visor en `raiz` (vacía). Devuelve { destruir }.
-export async function montarVisor(raiz, region) {
+// opciones.ayuda: mostrar la línea de gestos (Entrena guarda si el usuario la ocultó, en sus
+// preferencias: este módulo no escribe nada); opciones.alOcultarAyuda: avisa al ocultarla con su ✕.
+export async function montarVisor(raiz, region, { ayuda = true, alOcultarAyuda = () => {} } = {}) {
+  let conAyuda = ayuda;
   const M = MODELOS_3D[region];
   if (!M) throw new Error('sin modelo 3D para ' + region);
   const E = estadoInicial3d(M);
@@ -116,7 +119,8 @@ export async function montarVisor(raiz, region) {
   // con el mismo botón, tocando fuera o con Escape (que no cierra nada más de Entrena).
   let menu = null;
   const menuHTML = {
-    vista: () => `<p class="v3-pop-tit">Vista</p>${M.vistas.map(v => `<button class="v3-op" data-v3-vista="${v.id}" aria-pressed="${vistaActual === v.id}">${ICONO.marca}<span>${esc(v.nombre)}</span></button>`).join('')}`,
+    vista: () => `<p class="v3-pop-tit">Vista</p>${M.vistas.map(v => `<button class="v3-op" data-v3-vista="${v.id}" aria-pressed="${vistaActual === v.id}">${ICONO.marca}<span>${esc(v.nombre)}</span></button>`).join('')}
+      <p class="v3-pop-nota v3-gestos">${tactil ? AYUDA_TACTIL : AYUDA_RATON}. Doble toque: centrar el giro ahí.</p>`,
     capas: () => `<p class="v3-pop-tit">Capas</p>
       <div class="v3-capa-fila"><button class="v3-paso" data-v3="poner" aria-label="Poner capa" ${ponerCapa(M, E) === E.capa ? 'disabled' : ''}>＋</button>
         <p class="v3-capa-txt"><b>Capa ${E.capa} de 7</b></p>
@@ -139,7 +143,7 @@ export async function montarVisor(raiz, region) {
   };
   function abrirMenu(k) {
     if (menu === k) return cerrarMenu();
-    menu = k; pintarMenu(); pop.hidden = false; pop.dataset.menu = k;
+    menu = k; pintarMenu(); pop.hidden = false; pop.dataset.menu = k; pintarPie();
     raiz.querySelectorAll('[data-v3-menu]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.v3Menu === k)));
     // El buscador no se enfoca solo en pantalla táctil: abriría el teclado tapando el modelo.
     (k === 'lista' && !tactil ? pop.querySelector('#v3Buscar') : pop.querySelector('button:not([disabled])'))?.focus({ preventScroll: true });
@@ -149,6 +153,7 @@ export async function montarVisor(raiz, region) {
     const btn = raiz.querySelector(`[data-v3-menu="${menu}"]`);
     menu = null; pop.hidden = true; pop.innerHTML = '';
     raiz.querySelectorAll('[data-v3-menu]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+    pintarPie();
     if (foco) btn?.focus({ preventScroll: true });
   }
   // Un toque sobre el modelo con un menú abierto solo cierra el menú: no elige ni suelta nada.
@@ -181,8 +186,15 @@ export async function montarVisor(raiz, region) {
       b.disabled = !!E.aislada; b.title = E.aislada ? 'Con una pieza aislada no se aplica: «Mostrar todo» para volver' : (k === 'capas' ? 'Capas' : 'Tejidos');
     }
     if (E.aislada && (menu === 'capas' || menu === 'tejidos')) cerrarMenu(); else pintarMenu();
+    pintarPie();
+    render();
+  }
+  // Abajo, dentro del visor: la ficha de la pieza elegida o, si no hay ninguna, la línea de gestos.
+  // La línea se oculta con su ✕ (Entrena lo recuerda) y mientras hay un menú abierto (lo tapaba);
+  // los gestos siguen al pie del menú Vista (decisión del usuario, 2026-11).
+  function pintarPie() {
     const el = raiz.querySelector('#v3Elegida'), pz = E.elegida && pieza(M, E.elegida);
-    if (!pz) el.innerHTML = `<p class="v3-ayuda">${tactil ? AYUDA_TACTIL : AYUDA_RATON}</p>`;
+    if (!pz) el.innerHTML = conAyuda && !menu ? `<p class="v3-ayuda"><span>${tactil ? AYUDA_TACTIL : AYUDA_RATON}</span><button class="v3-ayuda-x" data-v3="ocultar-ayuda" aria-label="Ocultar la ayuda de gestos (sigue en el menú Vista)" title="Ocultar (sigue en el menú Vista)">${ICONO.cerrar}</button></p>` : '';
     else {
       const an = pz.anatomia ? enlacesAnatomia({ anatomia: [pz.anatomia] }) : [];
       el.innerHTML = `<div class="v3-ficha">
@@ -191,7 +203,6 @@ export async function montarVisor(raiz, region) {
         ${E.aislada ? '<button class="v3-ficha-btn" data-v3="todo">Mostrar todo</button>' : '<button class="v3-ficha-btn" data-v3="aislar">Aislar</button>'}
         <button class="v3-ficha-x" data-v3="soltar" aria-label="Quitar selección" title="Quitar selección">${ICONO.cerrar}</button></div>`;
     }
-    render();
   }
 
   // Girar alrededor de lo aislado (o del centro de la rodilla), sin cambiar la distancia.
@@ -230,6 +241,7 @@ export async function montarVisor(raiz, region) {
     if (d.v3Pieza) { cerrarMenu(); return elegir(E.elegida === d.v3Pieza ? null : d.v3Pieza); }
     const a = d.v3; if (!a) return;
     if (a === 'restablecer') { cerrarMenu(); return ponerVista('anterior'); }
+    if (a === 'ocultar-ayuda') { conAyuda = false; alOcultarAyuda(); return pintarPie(); }
     if (a === 'quitar') { E.capa = quitarCapa(M, E); sinElegidaOculta(); return pintar(); }
     if (a === 'poner') { E.capa = ponerCapa(M, E); return pintar(); }
     if (a === 'tejidos-todos') { SISTEMAS_3D.forEach(s => E.sistemas.add(s.id)); return pintar(); }
@@ -268,7 +280,7 @@ export async function montarVisor(raiz, region) {
     const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ objetivo: controles.target.toArray().map(v => +v.toFixed(4)), vista: vistaActual, menu, capa: E.capa, elegida: E.elegida, aislada: E.aislada, sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible).length });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), vista: vistaActual, menu, capa: E.capa, elegida: E.elegida, aislada: E.aislada, sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible).length });
 
   ajustar(); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();

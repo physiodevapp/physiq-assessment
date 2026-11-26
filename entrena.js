@@ -1613,7 +1613,7 @@ function empezarAnat3d() {
   import('./entrena-3d.js').then(m => {
     const raiz = document.getElementById('anat3d');
     if (gen !== _visor3dGen || !raiz) return;
-    return m.montarVisor(raiz, REG.id).then(v => { if (gen !== _visor3dGen) v.destruir(); else _visor3d = v; });
+    return m.montarVisor(raiz, REG.id, { ayuda: PREFS.ayuda3d !== false, alOcultarAyuda: () => { PREFS.ayuda3d = false; guardarPrefs(); } }).then(v => { if (gen !== _visor3dGen) v.destruir(); else _visor3d = v; });
   }).catch(err => {
     const raiz = document.getElementById('anat3d');
     if (gen === _visor3dGen && raiz) raiz.innerHTML = `<section class="tarjeta"><p><b>No se ha podido cargar el modelo 3D.</b></p><p>${esc(err && err.message || err)}</p><div class="fila-btn"><button class="btn" data-acc="inicio">Inicio</button><button class="btn btn-pri" data-modo="anat3d">Reintentar</button></div></section>`;

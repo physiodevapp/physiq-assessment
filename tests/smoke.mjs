@@ -7198,8 +7198,9 @@ async function checkEntrena3d(browser, errors) {
       return v.bottom <= innerHeight && v.height >= 360 && !!document.querySelector('.visor-3d .v3-herr')
         && document.querySelector('.visor-3d #v3Elegida').textContent.includes('Dos dedos');
     });
-    // Vista: el menú cambia la vista y se cierra
+    // Vista: con un menú abierto la línea de gestos se oculta (lo tapaba) y los gestos están al pie del menú Vista
     await menu('vista');
+    r.ayudaMenu = (await estado()).ayuda === false && /Dos dedos/.test(await page.textContent('#v3Pop .v3-gestos'));
     await page.click('[data-v3-vista="medial"]');
     const ev = await estado();
     r.vista = ev.vista === 'medial' && ev.menu === null && await page.$eval('#v3Pop', p => p.hidden);
@@ -7278,6 +7279,16 @@ async function checkEntrena3d(browser, errors) {
     await page.waitForTimeout(200);
     const e2 = await estado();
     r.dobleToque = e2.elegida === 'tibia' && JSON.stringify(e2.objetivo) !== JSON.stringify(objetivo0);
+    // La línea de gestos se oculta con su ✕ y no vuelve al entrar otra vez (se guarda en las preferencias de Entrena)
+    await page.click('[data-v3="soltar"]');
+    const conAyuda = (await estado()).ayuda;
+    await page.click('[data-v3="ocultar-ayuda"]');
+    const sinAyuda = (await estado()).ayuda === false;
+    await page.goBack(); await page.waitForSelector('[data-modo="anat3d"]');
+    await page.click('[data-modo="anat3d"]');
+    await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+    r.ocultarAyuda = conAyuda && sinAyuda && (await estado()).ayuda === false
+      && await page.evaluate(() => JSON.parse(localStorage.getItem('physiq-entrena-prefs')).ayuda3d === false);
     // Cabe a 320 px con letra grande, sin texto cortado, también con los menús abiertos
     r.cabe = true;
     // (los botones de icono de la barra se dejan fuera: su insignia sobresale a propósito)
@@ -7301,7 +7312,7 @@ async function checkEntrena3d(browser, errors) {
   } catch (e) { r.error = e.message; }
   r.fallidas = fallidas;
   await context.close();
-  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'carga', 'visor', 'vista', 'capas', 'escape', 'tocar', 'kenhub', 'fichaDentro', 'aislar', 'arrastrar', 'mover', 'tejidos', 'lista', 'fuera', 'dobleToque', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
+  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'carga', 'visor', 'ayudaMenu', 'ocultarAyuda', 'vista', 'capas', 'escape', 'tocar', 'kenhub', 'fichaDentro', 'aislar', 'arrastrar', 'mover', 'tejidos', 'lista', 'fuera', 'dobleToque', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
   return r;
 }
 
@@ -8412,7 +8423,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d', titulo: 'Entrena: anatomía 3D de la rodilla (piloto, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3d(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla; three.js y el modelo solo se piden al entrar; carga las 73 piezas sin errores; el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); menú Capas (− y + sin cerrarse, saltar a una capa, insignia); Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; aislar (capas y tejidos apagados) y mostrar todo; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla; three.js y el modelo solo se piden al entrar; carga las 73 piezas sin errores; el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); menú Capas (− y + sin cerrarse, saltar a una capa, insignia); Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; aislar (capas y tejidos apagados) y mostrar todo; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que Entrena recuerda al volver a entrar; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 
