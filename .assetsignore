@@ -1,0 +1,9 @@
+# Lo que no se publica en la previsualización de Cloudflare (wrangler.jsonc).
+.git
+.github
+.claude
+node_modules
+tests
+tools
+wrangler.jsonc
+.assetsignore
