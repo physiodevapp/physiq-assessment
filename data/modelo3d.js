@@ -39,6 +39,9 @@ export const CAPAS_3D = [
   { n: 7, nombre: 'Huesos' },
 ];
 
+// Opacidad de los tejidos translúcidos en el visor (los demás, opacos): se ve a través de ellos y
+// un toque los atraviesa hasta la primera pieza opaca (entrena-3d.js y el test de alcance).
+export const OPACIDAD_3D = { capsula: 0.55, fascia: 0.5, bursa: 0.85 };
 export const TIPOS_PIEZA = ['hueso', 'ligamento', 'menisco', 'capsula', 'grasa', 'bursa', 'fascia', 'musculo', 'tendon', 'nervio', 'arteria', 'vena'];
 
 const P = (id, nombre, tipo, capa, sistema, anatomia) => ({ id, nombre, tipo, capa, sistema, ...(anatomia ? { anatomia } : {}) });

@@ -215,21 +215,68 @@ dentro de él:
 - Fuera de rodilla, la ficha sale bloqueada («solo rodilla»).
 - Debajo del visor solo queda el crédito del modelo y su licencia.
 
-## Modos (piloto)
+## Modos (piloto; con puntos, hechos en el paso 5, 2026-11)
 
 1. **Explorar** (sin puntos): capas, aislar, vistas y Kenhub. Es también donde el usuario revisa el
    modelo (paso 3).
-2. **¿Dónde está?**: el nombre de una hipótesis; hay que tocar su lugar. Acierta si el toque cae en una
-   malla de sus `estructuras` o a menos de un radio de una de sus `zonas`. Con un fallo, se resalta el
-   lugar correcto y se dice qué se tocó. Las de derivación (`ro11`, fracturas) llevan «🚑» como en las
-   hojas.
-3. **¿Qué sale aquí?**: se resalta un lugar; se elige la hipótesis entre las del mismo paso del árbol
-   (las vecinas, como «¿De quién es este test?»), con el número del paso de la hoja.
-4. **Del árbol al cuerpo**: un paso (p. ej. «Paso 5 — Dolor medial persistente»); hay que ubicar todas
-   sus hipótesis.
+2. **¿Dónde está?**: sale una hipótesis (su número de la hoja y su nombre, «🚑» si es de derivar, como
+   `ro11`); hay que tocar su lugar. 10 preguntas, 3 vidas, 45 s cada una.
+3. **¿Qué sale aquí?**: se resalta un lugar en magenta, con lo demás en transparente y desde la vista
+   fija que más de frente lo deja (lo posterior, desde detrás); se elige la hipótesis entre cuatro: la
+   buena y tres vecinas del árbol (las mismas que «¿De quién es este test?»), nunca dos con el mismo
+   lugar. 10 preguntas, 3 vidas, 25 s cada una.
+4. **Del árbol al cuerpo**: tres pasos al azar con dos o más hipótesis con lugar (hoy los pasos 1, 3,
+   4, 5, 6 y 7); se ubican todas las hipótesis de cada paso, una tras otra («Paso 5 · Dolor medial
+   persistente · 1 de 2»). Sin vidas, 45 s cada una.
 
-Puntos, tiempo por pregunta, récords y Atrás, como los demás modos de Entrena. Lo que se deduce leyendo
-no se pregunta: nunca «¿dónde está la lesión del LCA?» con el LCA ya resaltado.
+Como los demás modos de Entrena: puntos (10, más hasta 15 por el tiempo que sobra, más el combo),
+récord por modo, el repaso de los fallos al final, Atrás vuelve al inicio, y el 📖 pausa el reloj y deja
+la partida sin récord. Cada acierto sube la tarjeta `3d:<hipótesis>` del progreso de la región, que elige
+antes las que más se fallan. La plica (`ro17`, sin lugar) no sale.
+
+**Cómo se juega en el visor** (`montarVisor(…, { juego })`, `entrena-3d.js`). Cada pregunta empieza con
+el modelo como al entrar (todas las capas, todos los tejidos, vista anterior): para llegar a lo
+profundo hay que girar y quitar capas, que es lo que se entrena. Sin el botón «Estructuras» (su
+buscador daría la respuesta) ni ficha de la pieza tocada. Un toque pone una marca magenta y activa
+«Comprobar»: así un dedo torpe en 3D no cuesta una vida; tocar otro sitio la mueve, y el doble toque
+además centra el giro. Si se acaba el tiempo con la marca puesta, se comprueba. Al corregir, el lugar
+correcto se ve en verde (lo demás en transparente, las zonas con su círculo) y la marca se vuelve verde
+o roja; con un fallo se dice qué se tocó. Lo que se deduce leyendo no se pregunta: el lugar nunca está
+resaltado en ¿Dónde está?.
+
+**Cuándo acierta un toque** (`aciertaToque()`, `lib/modelo3d.js`, puro y con tests). El visor da las
+piezas bajo el dedo hasta la primera opaca incluida (cápsula, fascias y bursas son translúcidas y se
+ven y se tocan a través), el primer punto de hueso en esa línea aunque lo tapen partes blandas, y la
+línea del toque. Acierta si toca una **pieza** del lugar, o si una **zona** queda bajo el dedo: a menos
+de 2,5 cm de la línea del toque (`RADIO_ZONA`: el círculo que se dibuja al corregir, así que lo que se
+ve es lo que se acepta) y no más de 4 cm por detrás del primer hueso bajo el dedo
+(`PROFUNDIDAD_ZONA`). Las zonas son sitios del hueso y se tocan «encima», como al palpar.
+
+Medido sobre el modelo (rayo desde cada vista fija que pasa por el punto: distancia del punto al primer
+hueso que encuentra, en cm):
+
+| Zona | Anterior | Medial | Lateral | Posterior |
+|---|---|---|---|---|
+| Tuberosidad tibial | 0,0 | 0,7 | 0,0 | 4,5 |
+| Polo inferior de la rótula | 0,2 | 0,5 | 0,8 | 5,5 |
+| Tróclea femoral | 2,2 (rótula) | 2,7 | 2,5 | 3,1 |
+| Cóndilo femoral medial | 3,3 | 0,1 | 0,3 | 0,0 |
+| Cóndilo femoral lateral | 5,9 (rótula) | 6,2 | 0,3 | 0,0 |
+| Meseta tibial | 0,0 | 0,0 | 7,5 | 1,1 |
+| Epicóndilo femoral lateral | 0,0 | 8,3 | 0,0 | 0,6 |
+| Cabeza del peroné | — | 7,9 | 0,0 | — |
+| Cuello del peroné | 0,0 | 5,3 | 0,0 | 0,8 |
+
+Con 4 cm: la tróclea se acierta a través de la rótula y el cóndilo medial de frente, pero no el cuello
+del peroné tocando la tibia por medial, ni la tuberosidad desde atrás, ni el cóndilo lateral a través de
+la rótula. Un fallo con la zona en la línea del dedo pero detrás del hueso lo explica: «Lo que buscas
+queda detrás del hueso que tocaste: gira la rodilla».
+
+**Todas se pueden acertar** (test unitario «cada hipótesis con lugar se puede acertar tocando»): rayos
+desde la cámara del visor en las cuatro vistas fijas hacia cada pieza (su centro y 12 vértices) y cada
+zona, con la capa de la pieza, con «Solo esta» y con todas las capas, y las mismas reglas que el visor.
+Hoy las 19 hipótesis con lugar se aciertan; si un nuevo `.glb` o un cambio de `lugar` deja alguna
+tapada siempre, el test la nombra.
 
 ## `lugar` de las 20 hipótesis (paso 4, hecho: aceptado por el usuario, 2026-11)
 
@@ -354,7 +401,7 @@ femororrotuliano medial, los ligamentos meniscofemorales, el ligamento anterolat
 cuádriceps como pieza propia. Las hipótesis que los necesitan (condropatía, inestabilidad rotuliana)
 señalarán una **zona** sobre el hueso en su `lugar` (paso 4).
 
-## Pruebas (hechas para Explorar)
+## Pruebas
 
 - **Unitarias** (`tests/unit/entrena-3d.mjs`): cada malla del `.glb` es una pieza de
   `data/modelo3d.js` y al revés; cada pieza con nombre, tipo, capa, sistema y clave de `ESTRUCTURAS`
@@ -368,6 +415,16 @@ señalarán una **zona** sobre el hueso en su `lugar` (paso 4).
   y vuelta; tocar la tibia en el lienzo la elige, con su enlace a Kenhub; aislar y mostrar todo;
   arrastrar gira y no elige; los sistemas; la lista elige igual que tocar; cabe sin texto cortado; el
   gesto del borde no vuelve sobre el visor; Atrás vuelve al inicio.
+- **Modos con puntos:** unitarias de `aciertaToque()` (pieza, zona bajo el dedo a 2 y 3 cm, zona
+  detrás del hueso), `mismoLugar()`, `lugarTexto()` y el alcance de las 19 hipótesis (arriba). Smoke
+  `entrena-3d-juego` (390 px): los tres modos solo en rodilla; ¿Dónde está? sin «Estructuras»,
+  Comprobar tras la marca, acierto (marca verde, puntos, la siguiente empieza como al entrar), fallo
+  (marca roja, el lugar en verde, «Tocaste: …», una vida menos) y fin sin vidas con el repaso y el
+  récord; ¿Qué sale aquí? con el lugar resaltado sin poder tocar y cuatro hipótesis con lugares
+  distintos; Del árbol al cuerpo con su paso y «1 de n»; Atrás.
+- **Opacidad:** three.js compila cada material como opaco o transparente, así que al pasar de uno a
+  otro el visor lo recompila (`needsUpdate`); sin eso, lo atenuado (pieza elegida, «Solo esta», el
+  lugar de los modos con puntos) se seguía viendo entero.
 
 ## Planos de corte y paletas de imagen (apunte para más adelante)
 
@@ -404,7 +461,7 @@ fuente leída y lo revisa el usuario** antes de publicarse, como el resto del co
 3. ~~Revisión anatómica~~ (hecha por Claude con permiso del usuario, 2026-11: «Revisión anatómica», arriba).
 4. ~~`lugar` de las 20 hipótesis~~ (hecho, aceptado por el usuario, 2026-11: «`lugar` de las 20
    hipótesis», arriba).
-5. Modos ¿Dónde está?, ¿Qué sale aquí? y Del árbol al cuerpo.
+5. ~~Modos ¿Dónde está?, ¿Qué sale aquí? y Del árbol al cuerpo~~ (hechos, 2026-11: «Modos», arriba).
 6. Pruebas, despliegue y `docs/entrena.md` al día.
 7. Plano de corte arrastrable y paletas de imagen (TC, RM, ecografía; ver «Planos de corte y paletas
    de imagen»), con los tonos por tejido de fuente leída y **revisión del usuario**.

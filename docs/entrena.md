@@ -96,13 +96,14 @@ sin conexión tras la primera visita. Se llega desde la guía (el árbol y la co
 región, y por tanto desde el QR de las hojas impresas, y su pie), desde el panel de sesión de la app
 («Entrena ↗», en la región de la valoración) y por `entrena.html#<región>`.
 
-## Modelo 3D (propuesta)
+## Modelo 3D (piloto)
 
 Piloto de rodilla con three.js y Z-Anatomy para ubicar las hipótesis del árbol en un modelo con capas:
-`docs/entrena-3d.md`. Hecho el modo «Explorar en 3D» (grupo «Anatomía 3D · piloto» del inicio, solo
-en rodilla: girar, vistas, quitar capas, sistemas, tocar para elegir, aislar, Kenhub), sin puntos;
-three.js y el modelo solo se descargan al entrar. Pendiente: la revisión anatómica del usuario y,
-después, dónde va cada hipótesis y los modos con puntos.
+`docs/entrena-3d.md`. Grupo «Anatomía 3D · piloto» del inicio, solo en rodilla y justo después de «Hoy»:
+«Explorar en 3D» (girar, vistas, quitar capas, tejidos, tocar para elegir, aislar, Kenhub; sin puntos) y
+tres modos con puntos que usan el `lugar` de cada hipótesis: «¿Dónde está?» (tocar su lugar), «¿Qué
+sale aquí?» (se resalta un lugar y se elige la hipótesis entre las vecinas del árbol) y «Del árbol al
+cuerpo» (ubicar todas las hipótesis de un paso). three.js y el modelo solo se descargan al entrar.
 
 ## Pruebas
 

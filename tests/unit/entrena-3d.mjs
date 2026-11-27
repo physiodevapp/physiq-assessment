@@ -195,3 +195,70 @@ test('anatomía 3D: el lugar de cada hipótesis de rodilla usa piezas y zonas de
   }
   for (const h of Object.values(HYPOTHESES)) if (h.region !== 'rodilla') assert.ok(!('lugar' in h), `${h.id}: lugar sin modelo 3D`);
 });
+
+// ---- Modos con puntos (paso 5) ----
+test('anatomía 3D: cuándo un toque acierta el lugar (piezas, zonas bajo el dedo, no detrás del hueso)', () => {
+  const lugar = { piezas: ['menisco_medial'], zonas: ['tuberosidad_tibial'] }, P = PUNTOS.tuberosidad_tibial;
+  const rayo = (desde, hasta) => { const d = hasta.map((x, i) => x - desde[i]), n = Math.hypot(...d); return { o: desde, d: d.map(x => x / n) }; };
+  assert.ok(!L.aciertaToque(lugar, null, PUNTOS));
+  assert.ok(L.aciertaToque(lugar, { ids: ['menisco_medial'], puntos: [], hueso: null, rayo: rayo([0, 0, 1], [0, 0, 0]) }, PUNTOS), 'pieza del lugar');
+  assert.ok(!L.aciertaToque(lugar, { ids: ['tibia'], puntos: [[1, 1, 1]], hueso: [1, 1, 1], rayo: rayo([1, 1, 2], [1, 1, 1]) }, PUNTOS), 'lejos');
+  // De frente, el dedo justo encima de la tuberosidad: el hueso bajo el dedo está ahí mismo
+  const frente = [P[0], P[1], P[2] + 0.5];
+  assert.ok(L.aciertaToque(lugar, { ids: ['fascia_crural'], puntos: [[P[0], P[1], P[2] + 0.01]], hueso: P, rayo: rayo(frente, P) }, PUNTOS), 'bajo el dedo, a través de partes blandas');
+  // A 2 cm de la línea del dedo, sí; a 3 cm, no (radio 2,5 cm)
+  for (const [dx, ok] of [[0.02, true], [0.03, false]]) {
+    const o = [P[0] + dx, P[1], P[2] + 0.5], h = [P[0] + dx, P[1], P[2]];
+    assert.equal(L.aciertaToque(lugar, { ids: ['tibia'], puntos: [h], hueso: h, rayo: rayo(o, h) }, PUNTOS), ok, `a ${dx * 100} cm`);
+  }
+  // Desde atrás, el primer hueso queda 5 cm antes de la tuberosidad: está detrás, no cuenta, y se explica
+  const atras = [P[0], P[1], P[2] - 0.5], hueso = [P[0], P[1], P[2] - 0.05];
+  const t = { ids: ['tibia'], puntos: [hueso], hueso, rayo: rayo(atras, P) };
+  assert.ok(!L.aciertaToque(lugar, t, PUNTOS)); assert.ok(L.zonaDetras(lugar, t, PUNTOS));
+  assert.ok(L.mismoLugar({ piezas: ['a', 'b'], zonas: [] }, { piezas: ['b', 'a'], zonas: [] }));
+  assert.ok(!L.mismoLugar({ piezas: ['a'], zonas: [] }, { piezas: ['a'], zonas: ['z'] }));
+  assert.equal(L.lugarTexto(R, HYPOTHESES.ro2.lugar), 'Menisco medial y menisco lateral');
+  assert.equal(L.lugarTexto(R, HYPOTHESES.ro1.lugar), 'Cóndilo femoral medial, cóndilo femoral lateral y meseta tibial');
+});
+
+// Cada hipótesis con lugar se puede acertar tocando: rayos desde la cámara del visor (las cuatro
+// vistas fijas) hacia su lugar, con las capas y «Solo esta» que lo dejan a la vista, y las mismas
+// reglas que el visor (piezas visibles hasta la primera opaca; el primer hueso bajo el dedo).
+const THREE = await import('../../lib/vendor/three/three.module.js');
+const { GLTFLoader } = await import('../../lib/vendor/three/addons/loaders/GLTFLoader.js');
+const { OPACIDAD_3D } = await import('../../data/modelo3d.js');
+const glb = readFileSync(raiz + R.archivo);
+const escena = (await new Promise((ok, ko) => new GLTFLoader().parse(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '', ok, ko))).scene;
+escena.updateMatrixWorld(true);
+test('anatomía 3D: cada hipótesis con lugar se puede acertar tocando desde alguna vista y capa', () => {
+  const mallas = {}; escena.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; mallas[o.name] = o; } });
+  const caja = new THREE.Box3().setFromObject(escena), centro = caja.getCenter(new THREE.Vector3());
+  const dist = caja.getBoundingSphere(new THREE.Sphere()).radius / Math.sin(THREE.MathUtils.degToRad(35 / 2)) * 0.95;
+  const huesos = R.piezas.filter(p => p.tipo === 'hueso').map(p => mallas[p.id]);
+  const ray = new THREE.Raycaster();
+  const muestras = id => { // centro de la pieza y 12 de sus vértices
+    const m = mallas[id], pos = m.geometry.attributes.position, out = [new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3())];
+    for (let k = 0; k < 12; k++) out.push(new THREE.Vector3().fromBufferAttribute(pos, Math.floor(k * pos.count / 12)).applyMatrix4(m.matrixWorld));
+    return out;
+  };
+  const sinAlcance = [];
+  for (const h of Object.values(HYPOTHESES).filter(h => h.region === 'rodilla' && h.lugar)) {
+    const objetivos = [...h.lugar.piezas.map(id => ({ capa: R.piezas.find(p => p.id === id).capa, pts: muestras(id) })), ...h.lugar.zonas.map(z => ({ capa: 1, pts: [new THREE.Vector3(...PUNTOS[z])] }))];
+    const alcanza = objetivos.some(o => [{ capa: o.capa, soloCapa: false }, { capa: o.capa, soloCapa: true }, { capa: 1, soloCapa: false }].some(est => {
+      const E = { ...L.estadoInicial3d(R), ...est };
+      const vis = R.piezas.filter(p => L.piezaVisible(p, E)).map(p => mallas[p.id]);
+      return R.vistas.some(v => {
+        const cam = centro.clone().add(new THREE.Vector3(...v.dir).multiplyScalar(dist));
+        return o.pts.some(pt => {
+          ray.set(cam, pt.clone().sub(cam).normalize());
+          const hasta = [];
+          for (const x of ray.intersectObjects(vis, false)) { hasta.push(x); if (!OPACIDAD_3D[R.piezas.find(p => p.id === x.object.name).tipo]) break; }
+          const hueso = ray.intersectObjects(huesos, false)[0];
+          return L.aciertaToque(h.lugar, { ids: hasta.map(x => x.object.name), puntos: hasta.map(x => x.point.toArray()), hueso: hueso ? hueso.point.toArray() : null, rayo: { o: cam.toArray(), d: ray.ray.direction.toArray() } }, PUNTOS);
+        });
+      });
+    }));
+    if (!alcanza) sinAlcance.push(h.id);
+  }
+  assert.deepEqual(sinAlcance, [], 'hipótesis que no se pueden acertar tocando');
+});

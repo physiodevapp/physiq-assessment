@@ -495,6 +495,23 @@ span.chips { display: inline-flex; vertical-align: middle; }
    (decisión del usuario, 2026-11, al estilo de los atlas 3D). */
 .visor-3d { position: relative; height: clamp(360px, calc(100dvh - 150px), 760px); border-radius: 14px; background: var(--surface2); border: 1px solid var(--border); overflow: hidden; touch-action: none; }
 .visor-3d canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+/* Modos con puntos: la pregunta arriba, el visor algo más bajo y debajo el panel (Comprobar o las
+   cuatro hipótesis de ¿Qué sale aquí?, en dos columnas), para que todo quepa sin bajar. */
+.j3-preg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 36px; }
+.j3-etq { font-size: .92rem; font-weight: 600; color: var(--text2); }
+.j3-de { font-family: var(--f-mono); font-weight: 500; color: var(--text3); font-size: .8rem; margin-left: 4px; }
+/* mínimo 280 px: cabe la barra de cinco botones (260 px) */
+#anat3d.j3 .visor-3d { height: clamp(280px, calc(100dvh - 300px), 640px); }
+#anat3d.j3.j3-con-ops .visor-3d { height: clamp(280px, calc(100dvh - 380px), 600px); }
+.j3-panel { display: flex; flex-direction: column; gap: 8px; }
+.j3-fila { display: flex; align-items: center; gap: 10px; }
+.j3-pista { flex: 1; font-size: .88rem; color: var(--text2); }
+.j3-fila .btn { flex: none; }
+.j3-ops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.j3-ops .op { min-height: 48px; padding: 8px; min-width: 0; }
+.j3-ops .chip { min-width: 0; overflow-wrap: break-word; }
+@media (max-width: 359px) { .j3-ops { grid-template-columns: 1fr; } }
+.j3-bien { font-size: .92rem; color: var(--text); }
 .visor-cargando { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text2); font-size: .92rem; }
 .v3-herr { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 8px; }
 .v3-herr-btn { position: relative; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border2); background: var(--surface); color: var(--text); display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }

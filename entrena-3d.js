@@ -11,8 +11,8 @@
 import * as THREE from './lib/vendor/three/three.module.js';
 import { OrbitControls } from './lib/vendor/three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from './lib/vendor/three/addons/loaders/GLTFLoader.js';
-import { MODELOS_3D, CAPAS_3D, SISTEMAS_3D } from './data/modelo3d.js';
-import { estadoInicial3d, piezaVisible, piezaFondo, piezasVisibles, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista } from './lib/modelo3d.js';
+import { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, OPACIDAD_3D as OPACIDAD } from './data/modelo3d.js';
+import { estadoInicial3d, piezaVisible, piezaFondo, piezasVisibles, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
 import { enlacesAnatomia } from './lib/tests-4b.js';
 
 // Colores fijos por tipo de tejido (iguales en los dos temas: el fondo es el de la página).
@@ -21,13 +21,17 @@ const COLOR = {
   bursa: 0x7fb0e6, fascia: 0xd6cdc2, musculo: 0xb4544b, tendon: 0xebe6da, nervio: 0xf0c53f,
   arteria: 0xd44444, vena: 0x4b6fd4,
 };
-const OPACIDAD = { capsula: 0.55, fascia: 0.5, bursa: 0.85 };
 const OPACIDAD_FONDO = 0.14;
 // Color de la superficie de corte (cara interior): el del tejido, un 22 % más oscuro.
 const colorCorte = c => new THREE.Color(c).multiplyScalar(0.78); // huesos de fondo con «Solo esta capa»
 // Color de la pieza elegida: magenta, que no es el de ningún tejido (azul se confundía con las venas
 // y los meniscos; decisión del usuario, 2026-11). Igual en los dos temas.
 const COLOR_ELEGIDA = 0xff2bd6;
+// Modos con puntos: el lugar que se pregunta va en magenta (el color de lo elegido), el lugar
+// correcto al corregir en verde (ningún tejido lo usa) y la marca del dedo, magenta hasta
+// corregir; luego verde o roja.
+const COLOR_LUGAR = { pregunta: COLOR_ELEGIDA, correcto: 0x22c55e };
+const COLOR_MARCA = { puesta: COLOR_ELEGIDA, bien: 0x22c55e, mal: 0xff3b30 };
 const DOBLE_TOQUE_MS = 350;          // dos toques en este tiempo = centrar ahí
 const TOQUE_PX = 8;                  // un toque que se mueve más es un giro, no una elección
 
@@ -57,8 +61,12 @@ export function soporta3d() {
 // opciones.ayuda: mostrar la línea de gestos (Entrena guarda si el usuario la ocultó, en sus
 // preferencias: este módulo no escribe nada); opciones.alCambiarAyuda(v): avisa al ocultarla con su ✕
 // (false) o al volver a abrirla con el ⓘ que queda en su lugar (true).
-export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda = () => {} } = {}) {
-  let conAyuda = ayuda;
+// opciones.juego (modos con puntos): sin «Estructuras» (sus nombres darían la respuesta), sin ficha
+// ni elegir; un toque pone una marca y llama a juego.alTocar(toque) con lo que hay bajo el dedo
+// (ver aciertaToque, lib/modelo3d.js). El visor devuelve además lugar(), sinLugar(), marca(),
+// bloquear(), reiniciar() y puntos (las zonas del modelo).
+export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda = () => {}, juego = null } = {}) {
+  let conAyuda = ayuda && !juego;
   const M = MODELOS_3D[region];
   if (!M) throw new Error('sin modelo 3D para ' + region);
   const E = estadoInicial3d(M);
@@ -69,7 +77,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       <canvas aria-label="Modelo 3D de la ${esc(region)} ${esc(M.lado)}. Arrastra para girar, pellizca para acercar y toca una estructura para elegirla. El botón Estructuras tiene la misma lista como botones, con buscador."></canvas>
       <p class="visor-cargando" role="status">Cargando el modelo…</p>
       <div class="v3-herr" role="toolbar" aria-label="Herramientas del visor" aria-orientation="vertical">
-        ${herr('lista', 'Estructuras')}${herr('vista', 'Vista')}${herr('capas', 'Capas')}${herr('tejidos', 'Tejidos')}
+        ${juego ? '' : herr('lista', 'Estructuras')}${herr('vista', 'Vista')}${herr('capas', 'Capas')}${herr('tejidos', 'Tejidos')}
         <button class="v3-herr-btn" data-v3="encuadrar" aria-label="Encuadrar: vuelve a la vista de entrada sin tocar capas, tejidos ni selección" title="Encuadrar">${ICONO.encuadrar}</button>
         <button class="v3-herr-btn" data-v3="restablecer" aria-label="Restablecer todo: vista, capas, tejidos y selección" title="Restablecer todo">${ICONO.restablecer}</button>
       </div>
@@ -88,7 +96,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const controles = new OrbitControls(camara, canvas);
   controles.enableDamping = false; controles.rotateSpeed = 0.8; controles.screenSpacePanning = true;
 
-  const gltf = await new GLTFLoader().loadAsync(M.archivo);
+  const [gltf, puntos] = await Promise.all([new GLTFLoader().loadAsync(M.archivo),
+    juego ? fetch(M.puntos).then(r => { if (!r.ok) throw new Error('puntos ' + r.status); return r.json(); }) : {}]);
   const mallas = {};
   gltf.scene.traverse(o => {
     if (!o.isMesh) return;
@@ -198,17 +207,41 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   document.addEventListener('keydown', tecla, true);
 
   // Visibilidad, resaltado y paneles: todo sale de E.
+  // Lugar resaltado (modos con puntos): sus piezas se ven siempre, en su color, y lo demás queda
+  // en transparente (los huesos algo más, para no perder la orientación); sus zonas, esferas del
+  // radio que se acepta. Mientras se ve, Capas y Tejidos no aplican.
+  let LUGAR = null;
+  const grupoLugar = new THREE.Group(); grupoLugar.renderOrder = 10; escena.add(grupoLugar);
+  const esfera = (r, color, opacidad) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: opacidad, depthTest: false, depthWrite: false }));
+    m.renderOrder = 10; m.raycast = () => {}; return m;
+  };
+  const vaciar = g => { while (g.children.length) { const c = g.children.pop(); c.geometry.dispose(); c.material.dispose(); } };
+  // three.js compila cada material como opaco o transparente: al cambiar de uno a otro hay que
+  // recompilarlo (needsUpdate), o la opacidad se ignora y la pieza se sigue viendo entera.
+  const opacidad = (m, op) => {
+    const t = op < 1; m.material.opacity = op; m.material.depthWrite = !t;
+    if (m.material.transparent !== t) { m.material.transparent = t; m.material.needsUpdate = true; }
+  };
   function pintar() {
     for (const p of M.piezas) {
-      const m = mallas[p.id], b = m.userData.base, fondo = piezaFondo(p, E);
-      m.visible = piezaVisible(p, E) || fondo; m.userData.fondo = fondo;
+      const m = mallas[p.id], b = m.userData.base, enLugar = !!LUGAR && LUGAR.piezas.has(p.id);
+      const fondo = !LUGAR && piezaFondo(p, E);
+      m.visible = enLugar || piezaVisible(p, E) || fondo; m.userData.fondo = fondo || (!!LUGAR && !enLugar);
+      if (LUGAR) {
+        const c = enLugar ? LUGAR.color : b.color, op = enLugar ? 1 : p.tipo === 'hueso' ? 0.3 : Math.min(b.opacidad, 0.07);
+        m.material.color.set(c); m.material.emissive.set(enLugar ? c : 0x000000); m.material.emissiveIntensity = enLugar ? 0.35 : 0;
+        opacidad(m, op);
+        if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorCorte(c)); }
+        continue;
+      }
       // Aislada, la pieza ya es la única a la vista: se ve con el color de su tejido, sin el magenta de la
       // selección (decisión del usuario, 2026-11); la ficha sigue abajo.
       const elegida = E.elegida === p.id, resaltada = elegida && !E.aislada, apagada = E.elegida && !elegida && !E.aislada;
       m.material.color.set(resaltada ? COLOR_ELEGIDA : b.color);
       m.material.emissive.set(resaltada ? COLOR_ELEGIDA : 0x000000); m.material.emissiveIntensity = resaltada ? 0.35 : 0;
       const op = fondo ? OPACIDAD_FONDO : apagada ? Math.min(b.opacidad, 0.18) : b.opacidad;
-      m.material.opacity = op; m.material.transparent = op < 1; m.material.depthWrite = op >= 1;
+      opacidad(m, op);
       // El interior solo con la pieza opaca: translúcida (fondo, apagada) se vería a través de ella.
       if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorCorte(resaltada ? COLOR_ELEGIDA : b.color)); }
     }
@@ -218,9 +251,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     raiz.querySelector('[data-v3-insignia="tejidos"]').textContent = E.sistemas.size < SISTEMAS_3D.length ? E.sistemas.size : '';
     for (const k of ['capas', 'tejidos']) {
       const b = raiz.querySelector(`[data-v3-menu="${k}"]`);
-      b.disabled = !!E.aislada; b.title = E.aislada ? 'Con una pieza aislada no se aplica: «Mostrar todo» para volver' : (k === 'capas' ? 'Capas' : 'Tejidos');
+      b.disabled = !!E.aislada || !!LUGAR; b.title = LUGAR ? 'No se aplica mientras se ve el lugar' : E.aislada ? 'Con una pieza aislada no se aplica: «Mostrar todo» para volver' : (k === 'capas' ? 'Capas' : 'Tejidos');
     }
-    if (E.aislada && (menu === 'capas' || menu === 'tejidos')) cerrarMenu(); else pintarMenu();
+    if ((E.aislada || LUGAR) && (menu === 'capas' || menu === 'tejidos')) cerrarMenu(); else pintarMenu();
     pintarPie();
     render();
   }
@@ -230,6 +263,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // menú Vista (decisiones del usuario, 2026-11).
   function pintarPie() {
     const el = raiz.querySelector('#v3Elegida'), pz = E.elegida && pieza(M, E.elegida);
+    if (juego) { el.innerHTML = ''; return; } // en los modos con puntos, abajo va la pregunta de Entrena
     el.classList.toggle('v3-pie-info', !pz && !conAyuda && !menu);
     if (!pz) el.innerHTML = menu ? ''
       : conAyuda ? `<p class="v3-ayuda"><span>${tactil ? AYUDA_TACTIL : AYUDA_RATON}</span><button class="v3-ayuda-x" data-v3="ocultar-ayuda" aria-label="Ocultar la ayuda de gestos" title="Ocultar (queda el botón ⓘ)">${ICONO.cerrar}</button></p>`
@@ -291,6 +325,11 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const soltarCapa = e => { if (arrastre === e.pointerId) arrastre = null; };
   pop.addEventListener('pointerup', soltarCapa);
   pop.addEventListener('pointercancel', soltarCapa);
+  const restablecer = () => {
+    Object.assign(E, { capa: 1, soloCapa: false, elegida: null, aislada: null });
+    SISTEMAS_3D.forEach(s => E.sistemas.add(s.id));
+    ponerVista('anterior'); pintar();
+  };
   const sinElegidaOculta = () => { if (E.elegida && !piezaVisible(pieza(M, E.elegida), E)) E.elegida = null; };
   const elegir = id => { E.elegida = id; if (E.aislada && id !== E.aislada) E.aislada = null; pintar(); };
   const alClic = e => {
@@ -308,12 +347,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // Restablecer = todo como al entrar: vista anterior, todas las capas («Hacia dentro»), todos los
     // tejidos, sin pieza elegida ni aislada (decisión del usuario, 2026-11). Solo la vista se cambia
     // desde el menú Vista, que ya la recoloca sin tocar lo demás.
-    if (a === 'restablecer') {
-      cerrarMenu();
-      Object.assign(E, { capa: 1, soloCapa: false, elegida: null, aislada: null });
-      SISTEMAS_3D.forEach(s => E.sistemas.add(s.id));
-      ponerVista('anterior'); return pintar();
-    }
+    if (a === 'restablecer') { cerrarMenu(); return restablecer(); }
     if (a === 'ocultar-ayuda' || a === 'mostrar-ayuda') {
       conAyuda = a === 'mostrar-ayuda'; alCambiarAyuda(conAyuda); pintarPie();
       return raiz.querySelector(conAyuda ? '[data-v3="ocultar-ayuda"]' : '[data-v3="mostrar-ayuda"]')?.focus();
@@ -339,6 +373,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const r = canvas.getBoundingClientRect();
     ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ptr, camara);
+    if (juego) return tocarJuego(e);
     const vis = Object.values(mallas).filter(m => m.visible && !m.userData.fondo && (!E.elegida || m.name === E.elegida || m.material.opacity > 0.2));
     const hit = ray.intersectObjects(vis, false)[0];
     // Doble toque: girar alrededor de ese punto (y dejarlo elegido, sin alternar).
@@ -348,6 +383,27 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (doble) { if (hit) { enfocar(hit.point.clone()); elegir(hit.object.name); } return; }
     elegir(hit ? (hit.object.name === E.elegida ? null : hit.object.name) : null);
   };
+  // Modos con puntos: el toque pone la marca y avisa a Entrena con lo que hay bajo el dedo: las
+  // piezas hasta la primera opaca (incluida) y el primer punto de hueso, aunque lo tapen partes
+  // blandas. El doble toque, además, centra el giro ahí. Bloqueado (corrigiendo o en ¿Qué sale
+  // aquí?) solo gira.
+  let bloqueado = false, ultimoToque = null;
+  const marcaMalla = esfera(0.0045, COLOR_MARCA.puesta, 1); marcaMalla.visible = false; escena.add(marcaMalla);
+  const huesos = Object.values(mallas).filter(m => pieza(M, m.name)?.tipo === 'hueso');
+  function tocarJuego(e) {
+    const ahora = performance.now();
+    const doble = ultimo && ahora - ultimo.t < DOBLE_TOQUE_MS && Math.hypot(e.clientX - ultimo.x, e.clientY - ultimo.y) < 30;
+    ultimo = doble ? null : { t: ahora, x: e.clientX, y: e.clientY };
+    if (bloqueado || !juego.alTocar) return;
+    const hasta = [];
+    for (const h of ray.intersectObjects(Object.values(mallas).filter(m => m.visible && !m.userData.fondo), false)) { hasta.push(h); if (h.object.material.opacity >= 1) break; }
+    const hueso = ray.intersectObjects(huesos, false)[0];
+    const sitio = (hasta[0] || hueso)?.point;
+    if (!sitio) { marcaMalla.visible = false; render(); return juego.alTocar(ultimoToque = null); }
+    if (doble) enfocar(sitio.clone());
+    marcaMalla.position.copy(sitio); marcaMalla.material.color.set(COLOR_MARCA.puesta); marcaMalla.visible = true; render();
+    juego.alTocar(ultimoToque = { ids: [...new Set(hasta.map(h => h.object.name))], puntos: hasta.map(h => h.point.toArray()), hueso: hueso ? hueso.point.toArray() : null, rayo: { o: ray.ray.origin.toArray(), d: ray.ray.direction.toArray() } });
+  }
   canvas.addEventListener('pointerdown', abajo);
   canvas.addEventListener('pointerup', arriba);
 
@@ -357,18 +413,52 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
+  // Para las pruebas: poner capa, «Solo esta» y una vista fija sin pasar por los menús.
+  caja.preparar = ({ capa = 1, soloCapa = false, vista = 'anterior' } = {}) => { Object.assign(E, { capa, soloCapa }); ponerVista(vista); pintar(); };
+  caja.proyectarPunto = v => {
+    const c = new THREE.Vector3(...v).project(camara), r = canvas.getBoundingClientRect();
+    return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
+  };
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.piezas] : null, zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
 
   ajustar(); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();
   caja.dataset.listo = '1';
 
   return {
+    puntos,
+    // Resalta un lugar ({ piezas, zonas }) en el color de 'pregunta' o 'correcto' y centra el giro en él.
+    lugar(l, tono = 'pregunta') {
+      LUGAR = { piezas: new Set(l.piezas), color: COLOR_LUGAR[tono] };
+      vaciar(grupoLugar);
+      const caja3 = new THREE.Box3();
+      for (const id of l.piezas) caja3.expandByObject(mallas[id]);
+      for (const z of l.zonas) {
+        const p = new THREE.Vector3(...puntos[z]); caja3.expandByPoint(p);
+        const halo = esfera(RADIO_ZONA, LUGAR.color, 0.28), punto = esfera(0.004, LUGAR.color, 1);
+        halo.position.copy(p); punto.position.copy(p); grupoLugar.add(halo, punto);
+      }
+      // Al preguntar (¿Qué sale aquí?), desde la vista fija que más de frente lo deja (lo posterior,
+      // desde detrás); al corregir se queda la vista desde la que se tocó.
+      const c = caja3.getCenter(new THREE.Vector3());
+      if (tono === 'pregunta') {
+        const d = c.clone().sub(centro), v = d.length() > 0.01 ? M.vistas.reduce((a, x) => new THREE.Vector3(...x.dir).dot(d) > new THREE.Vector3(...a.dir).dot(d) ? x : a) : M.vistas[0];
+        ponerVista(v.id);
+      }
+      cerrarMenu(); enfocar(c); pintar();
+    },
+    sinLugar() { LUGAR = null; vaciar(grupoLugar); pintar(); },
+    // La marca del dedo: 'bien' o 'mal' al corregir; null la quita.
+    marca(tono) { if (!tono) marcaMalla.visible = false; else marcaMalla.material.color.set(COLOR_MARCA[tono]); render(); },
+    bloquear(v) { bloqueado = !!v; },
+    // Cada pregunta empieza igual: todo como al entrar (capas, tejidos, vista), sin marca ni lugar.
+    reiniciar() { cerrarMenu(); LUGAR = null; vaciar(grupoLugar); marcaMalla.visible = false; bloqueado = false; restablecer(); },
     destruir() {
       clearTimeout(saliendo); ro.disconnect(); controles.dispose(); raiz.removeEventListener('click', alClic);
       document.removeEventListener('pointerdown', fuera, true); document.removeEventListener('keydown', tecla, true);
       canvas.removeEventListener('pointerdown', abajo); canvas.removeEventListener('pointerup', arriba);
       gltf.scene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+      vaciar(grupoLugar); marcaMalla.geometry.dispose(); marcaMalla.material.dispose();
       renderer.dispose();
     },
   };
