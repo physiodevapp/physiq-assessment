@@ -2883,7 +2883,10 @@ async function checkGuiaPlegables(browser) {
       const s = el.querySelector(':scope > summary'), fijaAlto = s.getBoundingClientRect().height, conFija = abs();
       const sinRecuento = getComputedStyle(s.querySelector('.guia-meta-linea')).display === 'none';
       window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 200);
-      await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+      // El evento scroll llega en el fotograma siguiente y la guía repinta en otro rAF: con la CI
+      // cargada dos fotogramas no bastaban (fallo intermitente, 2026-11); se espera a que suelte, hasta 1 s.
+      for (let i = 0; i < 60 && el.classList.contains('fija'); i++) await new Promise(res => requestAnimationFrame(res));
+      await new Promise(res => requestAnimationFrame(res));
       const libre = !el.classList.contains('fija'), altoLibre = s.getBoundingClientRect().height;
       return el.classList.contains('fija') === false && libre && sinRecuento && fijaAlto < altoLibre && Math.abs(abs() - conFija) <= 1;
     });
