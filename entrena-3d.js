@@ -67,7 +67,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       <p class="visor-cargando" role="status">Cargando el modelo…</p>
       <div class="v3-herr" role="toolbar" aria-label="Herramientas del visor" aria-orientation="vertical">
         ${herr('lista', 'Estructuras')}${herr('vista', 'Vista')}${herr('capas', 'Capas')}${herr('tejidos', 'Tejidos')}
-        <button class="v3-herr-btn" data-v3="restablecer" aria-label="Restablecer la vista" title="Restablecer la vista">${ICONO.restablecer}</button>
+        <button class="v3-herr-btn" data-v3="restablecer" aria-label="Restablecer todo: vista, capas, tejidos y selección" title="Restablecer todo">${ICONO.restablecer}</button>
       </div>
       <div class="v3-pop" id="v3Pop" hidden></div>
       <div class="v3-pie" id="v3Elegida" aria-live="polite"></div>
@@ -285,7 +285,15 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (d.v3Capa) { E.capa = +d.v3Capa; sinElegidaOculta(); return pintar(); }
     if (d.v3Pieza) { cerrarMenu(); return elegir(E.elegida === d.v3Pieza ? null : d.v3Pieza); }
     const a = d.v3; if (!a) return;
-    if (a === 'restablecer') { cerrarMenu(); return ponerVista('anterior'); }
+    // Restablecer = todo como al entrar: vista anterior, todas las capas («Hacia dentro»), todos los
+    // tejidos, sin pieza elegida ni aislada (decisión del usuario, 2026-11). Solo la vista se cambia
+    // desde el menú Vista, que ya la recoloca sin tocar lo demás.
+    if (a === 'restablecer') {
+      cerrarMenu();
+      Object.assign(E, { capa: 1, soloCapa: false, elegida: null, aislada: null });
+      SISTEMAS_3D.forEach(s => E.sistemas.add(s.id));
+      ponerVista('anterior'); return pintar();
+    }
     if (a === 'ocultar-ayuda' || a === 'mostrar-ayuda') {
       conAyuda = a === 'mostrar-ayuda'; alCambiarAyuda(conAyuda); pintarPie();
       return raiz.querySelector(conAyuda ? '[data-v3="ocultar-ayuda"]' : '[data-v3="mostrar-ayuda"]')?.focus();

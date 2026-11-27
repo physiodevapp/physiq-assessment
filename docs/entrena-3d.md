@@ -146,6 +146,9 @@ dentro de él:
   para cerrarlo no elige ni suelta nada. Abre con una animación corta que sale del propio botón
   (desvanecido y leve desplazamiento, 0,17 s) y cierra igual, más rápido y sin recibir toques mientras se
   desvanece; sin animación si el sistema pide reducir el movimiento (decisión del usuario, 2026-11).
+  **Restablecer** lo deja todo como al entrar: vista anterior, todas las capas («Hacia dentro»), todos
+  los tejidos, sin pieza elegida ni aislada, así que las insignias desaparecen; para recolocar solo la
+  cámara sin tocar capas ni tejidos está el menú Vista (decisión del usuario, 2026-11).
   - **Estructuras:** buscador (sin distinguir tildes; no se enfoca solo en pantalla táctil, para no
     abrir el teclado) y un grupo plegado por sistema con su número (`gruposLista()`,
     `lib/modelo3d.js`); se abre solo el grupo de la pieza elegida, los que abre el usuario y, buscando,
