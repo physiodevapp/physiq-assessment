@@ -505,6 +505,12 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-insignia:empty { display: none; }
 .v3-pop { position: absolute; top: 8px; right: 60px; width: min(280px, calc(100% - 76px)); max-height: calc(100% - 16px); overflow: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--border2); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
 .v3-pop[hidden] { display: none; }
+/* Menús: aparecen desde su botón (un desvanecido y un leve desplazamiento) y se van igual, más rápido */
+@keyframes v3-entra { from { opacity: 0; transform: translateX(8px) scale(.96); } }
+@keyframes v3-sale { to { opacity: 0; transform: translateX(8px) scale(.96); } }
+.v3-pop { animation: v3-entra .17s cubic-bezier(.2, .7, .3, 1) both; }
+.v3-pop.v3-pop-sale { animation: v3-sale .12s ease-in both; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .v3-pop, .v3-pop.v3-pop-sale { animation: none; } }
 .v3-pop[data-menu="lista"] { width: min(320px, calc(100% - 76px)); height: calc(100% - 16px); }
 .v3-pop .v3-buscar { margin-bottom: 4px; }
 .v3-pop-tit { font-family: var(--f-mono); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text3); padding: 4px 8px 6px; }
@@ -518,6 +524,20 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-op-todos { color: var(--q); font-weight: 600; justify-content: center; border-top: 1px solid var(--border); border-radius: 0 0 10px 10px; margin-top: 4px; }
 @media (hover: hover) { .v3-op:hover:not(:disabled) { background: var(--surface2); } }
 .v3-num { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--surface2); color: var(--text2); font-family: var(--f-mono); font-size: .74rem; display: grid; place-items: center; }
+/* Capas: un carril vertical que une los números (las paradas); lo que se ve, desde la capa elegida
+   hacia dentro, va en color; lo quitado, en gris. Arrastrar por los números cambia de capa en vivo. */
+.v3-capas { display: flex; flex-direction: column; gap: 2px; }
+.v3-parada { position: relative; flex: none; align-self: stretch; width: 38px; margin: -8px 0 -8px -8px; display: grid; place-items: center; touch-action: none; cursor: ns-resize; }
+.v3-parada::before, .v3-parada::after { content: ''; position: absolute; left: 50%; width: 2px; margin-left: -1px; background: var(--border2); }
+.v3-parada::before { top: -1px; bottom: 50%; }
+.v3-parada::after { top: 50%; bottom: -1px; }
+.v3-op-capa:first-child .v3-parada::before, .v3-op-capa:last-child .v3-parada::after { display: none; }
+.v3-op-capa[data-rel="dentro"] .v3-parada::before, .v3-op-capa[data-rel="dentro"] .v3-parada::after, .v3-op-capa[data-rel="actual"] .v3-parada::after { background: var(--q); }
+.v3-parada .v3-num { position: relative; z-index: 1; transition: background .12s, color .12s, transform .12s; }
+.v3-op-capa[data-rel="dentro"] .v3-num { background: var(--surface); color: var(--q); box-shadow: inset 0 0 0 2px var(--q); }
+.v3-op-capa[data-rel="actual"] .v3-num { background: var(--q); color: var(--sobre); transform: scale(1.18); }
+.v3-op-capa:disabled .v3-num { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border2); }
+@media (prefers-reduced-motion: reduce) { .v3-parada .v3-num { transition: none; } }
 .v3-capa-fila { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; align-items: center; padding: 0 4px 6px; }
 .v3-paso { height: 44px; border-radius: 10px; border: 1px solid var(--border2); background: var(--surface2); color: var(--text); font-size: 1.2rem; }
 .v3-paso:disabled { opacity: .4; }

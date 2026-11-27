@@ -143,15 +143,24 @@ dentro de él:
 - **Barra de iconos** arriba a la derecha (`role="toolbar"`, 44 px): **Estructuras** (lupa),
   **Vista**, **Capas**, **Tejidos** y **Restablecer**. Cada uno de los cuatro primeros abre un menú
   junto a la barra; se cierra con el mismo botón, con Escape o tocando fuera, y un toque sobre el modelo
-  para cerrarlo no elige ni suelta nada.
+  para cerrarlo no elige ni suelta nada. Abre con una animación corta que sale del propio botón
+  (desvanecido y leve desplazamiento, 0,17 s) y cierra igual, más rápido y sin recibir toques mientras se
+  desvanece; sin animación si el sistema pide reducir el movimiento (decisión del usuario, 2026-11).
   - **Estructuras:** buscador (sin distinguir tildes; no se enfoca solo en pantalla táctil, para no
     abrir el teclado) y un grupo plegado por sistema con su número (`gruposLista()`,
     `lib/modelo3d.js`); se abre solo el grupo de la pieza elegida, los que abre el usuario y, buscando,
     los que tienen resultados. Elegir una cierra el menú. Es también la alternativa accesible al toque.
+    Sin rueda giratoria: con 73 estructuras, escribir tres letras o abrir un grupo es más rápido que
+    girar, la rueda enseña muy pocas a la vez y su inercia competiría con el giro del modelo.
   - **Vista:** Anterior · Medial · Lateral · Posterior (marca la actual; girar la quita). Se cierra al
     elegir.
   - **Capas:** − y + y las 7 capas con su nombre, para saltar a cualquiera; se queda abierto mientras
-    se ajusta. Las capas sin nada con los tejidos encendidos salen apagadas (`capaConPiezas()`). La
+    se ajusta. Los números de las capas van unidos por un **carril vertical**: arrastrar el dedo por él
+    pasa de capa en capa y el modelo cambia mientras se arrastra; la capa elegida es la parada grande, lo
+    que se ve (de ella hacia dentro) va en color y lo quitado en gris. No es una rueda giratoria: con 7
+    capas en orden, un carril con paradas no se pasa de largo por la inercia ni tapa el modelo, y los
+    botones de cada capa siguen siendo la vía accesible (decisión del usuario, 2026-11). Las capas sin
+    nada con los tejidos encendidos salen apagadas y el carril se las salta (`capaConPiezas()`). La
     insignia del botón dice la capa desde la que se ve.
   - **Tejidos:** los cuatro sistemas (huesos · ligamentos y cápsula · músculos y tendones · nervios y
     vasos) y «Mostrar todos»; la insignia dice cuántos hay encendidos cuando falta alguno.

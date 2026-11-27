@@ -7198,12 +7198,23 @@ async function checkEntrena3d(browser, errors) {
       return v.bottom <= innerHeight && v.height >= 360 && !!document.querySelector('.visor-3d .v3-herr')
         && document.querySelector('.visor-3d #v3Elegida').textContent.includes('Dos dedos');
     });
-    // Vista: con un menú abierto la línea de gestos se oculta (lo tapaba) y los gestos están al pie del menú Vista
+    // Vista: con un menú abierto la línea de gestos se oculta (lo tapaba) y los gestos están al pie del menú Vista;
+    // el menú entra con su animación corta, desde la altura de su botón
     await menu('vista');
+    const anim = await page.evaluate(() => {
+      const p = document.querySelector('#v3Pop'), b = document.querySelector('[data-v3-menu="vista"]').getBoundingClientRect();
+      const y = parseFloat(getComputedStyle(p).transformOrigin.split(' ')[1]);
+      return { nombre: getComputedStyle(p).animationName, origen: Math.abs(p.getBoundingClientRect().top + y - (b.top + b.height / 2)) < 12 };
+    });
     r.ayudaMenu = (await estado()).ayuda === false && !(await estado()).info && /Dos dedos/.test(await page.textContent('#v3Pop .v3-gestos'));
     await page.click('[data-v3-vista="medial"]');
     const ev = await estado();
-    r.vista = ev.vista === 'medial' && ev.menu === null && await page.$eval('#v3Pop', p => p.hidden);
+    // Al cerrar se desvanece sin recibir toques y luego se oculta
+    const saliendo = await page.$eval('#v3Pop', p => !p.hidden && getComputedStyle(p).pointerEvents === 'none' && getComputedStyle(p).animationName === 'v3-sale');
+    await page.waitForFunction(() => document.querySelector('#v3Pop').hidden, null, { timeout: 2000 });
+    r.vista = ev.vista === 'medial' && ev.menu === null;
+    r.animacion = anim.nombre === 'v3-entra' && anim.origen && saliendo;
+    if (!r.animacion) r.animacionDetalle = { anim, saliendo };
     // Capas: el menú se queda abierto con − y +; tocar una capa salta a ella
     await page.click('[data-v3="restablecer"]');
     await menu('capas');
@@ -7215,6 +7226,21 @@ async function checkEntrena3d(browser, errors) {
     r.capas = r.capas && (await estado()).capa === 6;
     await page.click('[data-v3-capa="7"]');
     r.capas = r.capas && (await estado()).capa === 7;
+    // Carril de capas: arrastrar por los números cambia de capa mientras se arrastra (el modelo en vivo), sin
+    // cerrar el menú; la capa elegida es la parada grande y lo de dentro va en color
+    const parada = n => page.$eval(`[data-v3-capa="${n}"] .v3-parada`, el => { const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+    const p1 = await parada(1), p3 = await parada(3), p5 = await parada(5);
+    await page.mouse.move(p1.x, p1.y); await page.mouse.down();
+    const enUno = (await estado()).capa;
+    await page.mouse.move(p3.x, p3.y, { steps: 5 });
+    const enTres = await estado();
+    await page.mouse.move(p5.x, p5.y, { steps: 5 }); await page.mouse.up();
+    const enCinco = await estado();
+    const rel = await page.$$eval('[data-v3-capa]', bs => bs.map(b => b.dataset.rel).join(','));
+    r.carril = enUno === 1 && enTres.capa === 3 && enTres.visibles < 73 && enCinco.capa === 5 && enCinco.menu === 'capas'
+      && rel === 'fuera,fuera,fuera,fuera,actual,dentro,dentro' && (await page.textContent('[data-v3-insignia="capas"]')) === '5';
+    if (!r.carril) r.carrilDetalle = { enUno, enTres, enCinco, rel };
+    await page.click('[data-v3-capa="7"]');
     // Escape cierra el menú sin salir del modo
     await page.keyboard.press('Escape');
     r.escape = (await estado()).menu === null && !!(await page.$('.visor-3d'));
@@ -7324,8 +7350,20 @@ async function checkEntrena3d(browser, errors) {
     r.atras = await page.$('[data-modo="anat3d"]').then(Boolean) && !(await page.$('.visor-3d'));
   } catch (e) { r.error = e.message; }
   r.fallidas = fallidas;
+  // Con «reducir movimiento» del sistema, los menús abren y cierran sin animación
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-modo="anat3d"]', { timeout: 10000 });
+    await page.click('[data-modo="anat3d"]');
+    await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+    await menu('capas');
+    const nombre = await page.$eval('#v3Pop', p => getComputedStyle(p).animationName);
+    await page.keyboard.press('Escape');
+    r.sinMovimiento = nombre === 'none' && await page.$eval('#v3Pop', p => p.hidden);
+  } catch (e) { r.error = r.error || e.message; }
   await context.close();
-  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'carga', 'visor', 'ayudaMenu', 'ocultarAyuda', 'vista', 'capas', 'escape', 'tocar', 'kenhub', 'fichaDentro', 'aislar', 'arrastrar', 'mover', 'tejidos', 'lista', 'fuera', 'dobleToque', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
+  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'carga', 'visor', 'ayudaMenu', 'animacion', 'ocultarAyuda', 'vista', 'capas', 'carril', 'sinMovimiento', 'escape', 'tocar', 'kenhub', 'fichaDentro', 'aislar', 'arrastrar', 'mover', 'tejidos', 'lista', 'fuera', 'dobleToque', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
   return r;
 }
 
@@ -8436,7 +8474,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d', titulo: 'Entrena: anatomía 3D de la rodilla (piloto, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3d(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla; three.js y el modelo solo se piden al entrar; carga las 73 piezas sin errores; el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); menú Capas (− y + sin cerrarse, saltar a una capa, insignia); Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; aislar (capas y tejidos apagados) y mostrar todo; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que deja un ⓘ abajo a la izquierda para volver a abrirla; Entrena recuerda lo último al volver a entrar; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla; three.js y el modelo solo se piden al entrar; carga las 73 piezas sin errores; el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); los menús entran desde su botón con una animación corta y se desvanecen sin recibir toques, y sin animación con «reducir movimiento»; menú Capas (− y + sin cerrarse, saltar a una capa, insignia) y su carril (arrastrar por los números cambia de capa en vivo sin cerrar el menú); Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; aislar (capas y tejidos apagados) y mostrar todo; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que deja un ⓘ abajo a la izquierda para volver a abrirla; Entrena recuerda lo último al volver a entrar; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

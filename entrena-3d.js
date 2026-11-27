@@ -119,7 +119,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // ---- Menús de la barra (Vista, Capas, Tejidos) ----
   // Vista se cierra al elegir; Capas y Tejidos se quedan abiertos mientras se ajustan. Se cierran
   // con el mismo botón, tocando fuera o con Escape (que no cierra nada más de Entrena).
-  let menu = null;
+  let menu = null, arrastre = null;
   const menuHTML = {
     vista: () => `<p class="v3-pop-tit">Vista</p>${M.vistas.map(v => `<button class="v3-op" data-v3-vista="${v.id}" aria-pressed="${vistaActual === v.id}">${ICONO.marca}<span>${esc(v.nombre)}</span></button>`).join('')}
       <p class="v3-pop-nota v3-gestos">${tactil ? AYUDA_TACTIL : AYUDA_RATON}. Doble toque: centrar el giro ahí.</p>`,
@@ -127,8 +127,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       <div class="v3-capa-fila"><button class="v3-paso" data-v3="poner" aria-label="Poner capa" ${ponerCapa(M, E) === E.capa ? 'disabled' : ''}>＋</button>
         <p class="v3-capa-txt"><b>Capa ${E.capa} de 7</b></p>
         <button class="v3-paso" data-v3="quitar" aria-label="Quitar capa" ${quitarCapa(M, E) === E.capa ? 'disabled' : ''}>−</button></div>
-      ${CAPAS_3D.map(c => `<button class="v3-op v3-op-capa" data-v3-capa="${c.n}" aria-pressed="${E.capa === c.n}" ${capaConPiezas(M, E, c.n) ? '' : 'disabled'}><span class="v3-num">${c.n}</span><span>${esc(c.nombre)}</span></button>`).join('')}
-      <p class="v3-pop-nota">Toca una capa para ver desde ella hacia dentro.</p>`,
+      <div class="v3-capas">${CAPAS_3D.map(c => `<button class="v3-op v3-op-capa" data-v3-capa="${c.n}" data-rel="${c.n < E.capa ? 'fuera' : c.n === E.capa ? 'actual' : 'dentro'}" aria-pressed="${E.capa === c.n}" ${capaConPiezas(M, E, c.n) ? '' : 'disabled'}><span class="v3-parada" aria-hidden="true"><span class="v3-num">${c.n}</span></span><span>${esc(c.nombre)}</span></button>`).join('')}</div>
+      <p class="v3-pop-nota">Desliza por los números o toca una capa para ver desde ella hacia dentro.</p>`,
     tejidos: () => `<p class="v3-pop-tit">Tejidos</p>${SISTEMAS_3D.map(s => `<button class="v3-op" data-v3-sis="${s.id}" aria-pressed="${E.sistemas.has(s.id)}">${ICONO.marca}<span>${esc(s.nombre)}</span></button>`).join('')}
       <button class="v3-op v3-op-todos" data-v3="tejidos-todos" ${E.sistemas.size === SISTEMAS_3D.length ? 'disabled' : ''}><span>Mostrar todos</span></button>`,
   };
@@ -143,9 +143,19 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     pop.innerHTML = menuHTML[menu]();
     if (menu === 'lista') pintarLista();
   };
+  // Abrir y cerrar con una animación corta que sale del propio botón (decisión del usuario, 2026-11);
+  // sin ella si el sistema pide menos movimiento. Al cerrar, el menú ya no cuenta (menu = null) y no
+  // recibe toques mientras se desvanece.
+  const sinMovimiento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let saliendo = null;
+  const ocultarPop = () => { clearTimeout(saliendo); saliendo = null; pop.classList.remove('v3-pop-sale'); pop.hidden = true; pop.innerHTML = ''; };
   function abrirMenu(k) {
     if (menu === k) return cerrarMenu();
-    menu = k; pintarMenu(); pop.hidden = false; pop.dataset.menu = k; pintarPie();
+    if (saliendo) ocultarPop();
+    menu = k; pop.hidden = false; pop.dataset.menu = k; pintarMenu(); pintarPie();
+    const b = raiz.querySelector(`[data-v3-menu="${k}"]`).getBoundingClientRect(), pr = pop.getBoundingClientRect();
+    pop.style.transformOrigin = `right ${Math.round(b.top + b.height / 2 - pr.top)}px`;
+    pop.style.animation = 'none'; void pop.offsetWidth; pop.style.animation = '';
     raiz.querySelectorAll('[data-v3-menu]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.v3Menu === k)));
     // El buscador no se enfoca solo en pantalla táctil: abriría el teclado tapando el modelo.
     (k === 'lista' && !tactil ? pop.querySelector('#v3Buscar') : pop.querySelector('button:not([disabled])'))?.focus({ preventScroll: true });
@@ -153,7 +163,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   function cerrarMenu({ foco = false } = {}) {
     if (!menu) return;
     const btn = raiz.querySelector(`[data-v3-menu="${menu}"]`);
-    menu = null; pop.hidden = true; pop.innerHTML = '';
+    menu = null; arrastre = null;
+    if (sinMovimiento()) ocultarPop();
+    else { pop.classList.add('v3-pop-sale'); saliendo = setTimeout(ocultarPop, 130); }
     raiz.querySelectorAll('[data-v3-menu]').forEach(b => b.setAttribute('aria-expanded', 'false'));
     pintarPie();
     if (foco) btn?.focus({ preventScroll: true });
@@ -235,6 +247,29 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (g.open) abiertos.delete(id); else abiertos.add(id);
   });
   pop.addEventListener('input', e => { if (e.target.id === 'v3Buscar') pintarLista(); });
+  // Carril de capas: arrastrar por la columna de números pasa de capa en capa mientras se mueve el
+  // dedo, y el modelo cambia en vivo; se salta las capas que no tienen nada con los tejidos encendidos.
+  // Los botones de cada capa siguen siendo la vía accesible (teclado, lector de pantalla).
+  const capaEnY = y => {
+    const filas = [...pop.querySelectorAll('[data-v3-capa]:not([disabled])')];
+    let mejor = null, d = Infinity;
+    for (const f of filas) { const r = f.getBoundingClientRect(), dd = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0; if (dd < d) { d = dd; mejor = f; } }
+    return mejor ? +mejor.dataset.v3Capa : null;
+  };
+  const moverCapa = e => {
+    const n = capaEnY(e.clientY);
+    if (n && n !== E.capa) { E.capa = n; sinElegidaOculta(); pintar(); }
+  };
+  pop.addEventListener('pointerdown', e => {
+    if (menu !== 'capas' || !e.isPrimary || !e.target.closest('.v3-parada')) return;
+    e.preventDefault(); arrastre = e.pointerId;
+    try { pop.setPointerCapture(e.pointerId); } catch (_) {}
+    moverCapa(e);
+  });
+  pop.addEventListener('pointermove', e => { if (arrastre === e.pointerId) moverCapa(e); });
+  const soltarCapa = e => { if (arrastre === e.pointerId) arrastre = null; };
+  pop.addEventListener('pointerup', soltarCapa);
+  pop.addEventListener('pointercancel', soltarCapa);
   const sinElegidaOculta = () => { if (E.elegida && !piezaVisible(pieza(M, E.elegida), E)) E.elegida = null; };
   const elegir = id => { E.elegida = id; if (E.aislada && id !== E.aislada) E.aislada = null; pintar(); };
   const alClic = e => {
@@ -297,7 +332,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
 
   return {
     destruir() {
-      ro.disconnect(); controles.dispose(); raiz.removeEventListener('click', alClic);
+      clearTimeout(saliendo); ro.disconnect(); controles.dispose(); raiz.removeEventListener('click', alClic);
       document.removeEventListener('pointerdown', fuera, true); document.removeEventListener('keydown', tecla, true);
       canvas.removeEventListener('pointerdown', abajo); canvas.removeEventListener('pointerup', arriba);
       gltf.scene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
