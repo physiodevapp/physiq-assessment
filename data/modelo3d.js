@@ -15,8 +15,8 @@
 // Pieza: { id, nombre, tipo, capa, sistema, anatomia? }
 //   tipo     — de qué color se pinta (TIPOS_PIEZA).
 //   capa     — 1 (la de fuera) a 7 (huesos): «Quitar capa» quita la de
-//              fuera de las que quedan. Orden propuesto, lo revisa el
-//              usuario.
+//              fuera de las que quedan. Orden revisado en la revisión
+//              anatómica (docs/entrena-3d.md, 2026-11).
 //   sistema  — uno de SISTEMAS_3D: interruptores que se combinan con la capa.
 //   anatomia — clave de ESTRUCTURAS (data/anatomia.js) para el enlace a
 //              Kenhub, cuando la hay.
@@ -30,7 +30,7 @@ export const SISTEMAS_3D = [
 ];
 
 export const CAPAS_3D = [
-  { n: 1, nombre: 'Fascia, cintilla iliotibial, retináculos y bursas subcutáneas' },
+  { n: 1, nombre: 'Fascia, cintilla iliotibial, retináculos, bursas subcutáneas y venas y nervio superficiales' },
   { n: 2, nombre: 'Músculos' },
   { n: 3, nombre: 'Ligamento rotuliano y bursas bajo los tendones' },
   { n: 4, nombre: 'Nervios y vasos' },
@@ -83,13 +83,20 @@ const PIEZAS_RODILLA = [
   P('nervio_tibial', 'Nervio tibial', 'nervio', 4, 'neurovascular'),
   P('nervio_peroneo_comun', 'Nervio peroneo común', 'nervio', 4, 'neurovascular', 'nervio_peroneo_comun'),
   P('nervio_safeno', 'Nervio safeno', 'nervio', 4, 'neurovascular'),
-  P('rama_infrarrotuliana', 'Rama infrarrotuliana del nervio safeno', 'nervio', 4, 'neurovascular'),
+  P('nervio_peroneo_superficial', 'Nervio peroneo superficial', 'nervio', 4, 'neurovascular'),
+  P('nervio_peroneo_profundo', 'Nervio peroneo profundo', 'nervio', 4, 'neurovascular'),
   P('arteria_femoral', 'Arteria femoral', 'arteria', 4, 'neurovascular', 'arteria_femoral'),
   P('arteria_poplitea', 'Arteria poplítea', 'arteria', 4, 'neurovascular', 'arteria_poplitea'),
   P('vena_femoral', 'Vena femoral', 'vena', 4, 'neurovascular', 'venas_miembro_inferior'),
   P('vena_poplitea', 'Vena poplítea', 'vena', 4, 'neurovascular', 'vena_poplitea'),
-  P('vena_safena_mayor', 'Vena safena mayor', 'vena', 4, 'neurovascular', 'venas_miembro_inferior'),
-  P('vena_safena_menor', 'Vena safena menor', 'vena', 4, 'neurovascular', 'venas_miembro_inferior'),
+  P('arteria_tibial_anterior', 'Arteria tibial anterior', 'arteria', 4, 'neurovascular'),
+  P('arteria_tibial_posterior', 'Arteria tibial posterior', 'arteria', 4, 'neurovascular', 'arteria_tibial_posterior'),
+  P('arteria_peronea', 'Arteria peronea', 'arteria', 4, 'neurovascular'),
+  P('geniculada_sup_med', 'Arteria geniculada superior medial', 'arteria', 4, 'neurovascular'),
+  P('geniculada_sup_lat', 'Arteria geniculada superior lateral', 'arteria', 4, 'neurovascular'),
+  P('geniculada_inf_med', 'Arteria geniculada inferior medial', 'arteria', 4, 'neurovascular'),
+  P('geniculada_inf_lat', 'Arteria geniculada inferior lateral', 'arteria', 4, 'neurovascular'),
+  P('geniculada_media', 'Arteria geniculada media', 'arteria', 4, 'neurovascular'),
   // Ligamento rotuliano y bursas bajo los tendones
   P('ligamento_rotuliano', 'Ligamento (tendón) rotuliano', 'tendon', 3, 'musculo', 'tendon_rotuliano'),
   P('bursa_anserina', 'Bursa anserina', 'bursa', 3, 'articular', 'pata_ganso'),
@@ -114,6 +121,8 @@ const PIEZAS_RODILLA = [
   P('soleo', 'Sóleo', 'musculo', 2, 'musculo'),
   P('tibial_anterior', 'Tibial anterior', 'musculo', 2, 'musculo'),
   P('peroneo_largo', 'Peroneo largo', 'musculo', 2, 'musculo'),
+  P('extensor_largo_dedos', 'Extensor largo de los dedos', 'musculo', 2, 'musculo'),
+  P('aductor_mayor', 'Aductor mayor', 'musculo', 2, 'musculo', 'aductores_cadera'),
   // Fascia, cintilla, retináculos y bursas subcutáneas
   P('fascia_lata', 'Fascia lata', 'fascia', 1, 'musculo'),
   P('fascia_crural', 'Fascia crural', 'fascia', 1, 'musculo'),
@@ -124,6 +133,10 @@ const PIEZAS_RODILLA = [
   P('bursa_prerrotuliana_subcutanea', 'Bursa prerrotuliana subcutánea', 'bursa', 1, 'articular', 'bursa_prerrotuliana'),
   P('bursa_infrarrotuliana_subcutanea', 'Bursa infrarrotuliana subcutánea', 'bursa', 1, 'articular'),
   P('bursa_tuberosidad', 'Bursa subcutánea de la tuberosidad tibial', 'bursa', 1, 'articular'),
+  // Venas y nervio subcutáneos: se quitan con la capa de fuera (revisión anatómica, 2026-11)
+  P('vena_safena_mayor', 'Vena safena mayor', 'vena', 1, 'neurovascular', 'venas_miembro_inferior'),
+  P('vena_safena_menor', 'Vena safena menor', 'vena', 1, 'neurovascular', 'venas_miembro_inferior'),
+  P('rama_infrarrotuliana', 'Rama infrarrotuliana del nervio safeno', 'nervio', 1, 'neurovascular'),
 ];
 
 // Puntos de referencia: posición en modelos/rodilla-puntos.json (la escribe

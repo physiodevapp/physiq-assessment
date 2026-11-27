@@ -20,7 +20,7 @@ tienen la suya.
 Lo hace `tools/modelo-3d/exportar.py`, a partir de `Startup.blend` de Z-Anatomy (versión del
 2023-05-02, en `Z-Anatomy.zip`):
 
-1. Se toman solo 72 piezas de la rodilla derecha, de una lista cerrada. No se usa ninguna de las
+1. Se toman solo 84 piezas de la rodilla derecha, de una lista cerrada. No se usa ninguna de las
    piezas que Z-Anatomy marca con licencia no comercial (oído interno, riñón).
 2. Se aplican sus modificadores y los nervios y vasos (curvas) se convierten en malla.
 3. Se recorta todo entre el tercio distal del muslo y el tercio proximal de la pierna.

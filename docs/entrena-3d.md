@@ -74,12 +74,12 @@ venv/bin/python tools/modelo-3d/exportar.py <Startup.blend> <carpeta del repo>
 
 `tools/modelo-3d/exportar.py` (no lo carga la app; unos 15 s):
 
-1. Toma **solo** las 72 piezas de su lista `PIEZAS`, por nombre exacto (nunca por patrón): no entra
+1. Toma **solo** las 84 piezas de su lista `PIEZAS`, por nombre exacto (nunca por patrón): no entra
    nada no pedido ni ninguna pieza con licencia no comercial.
 2. Aplica sus modificadores (muchos ligamentos son unas pocas caras con «subdivisión» y «grosor») y
    convierte en malla los nervios y vasos, que son curvas con grosor.
 3. Recorta entre el tercio distal del muslo y el tercio proximal de la pierna.
-4. Separa del recto femoral, como pieza 73, el **ligamento rotuliano**: la parte por debajo del
+4. Separa del recto femoral, como pieza 85, el **ligamento rotuliano**: la parte por debajo del
    vértice de la rótula, con un corte plano.
 5. Reduce triángulos (6 000 por pieza; 9 000 en huesos, fascias y cintilla), **cierra cada pieza**
    con tapas planas donde quedó abierta (cortes del recorte y del rotuliano, extremos de nervios y
@@ -94,7 +94,7 @@ venv/bin/python tools/modelo-3d/exportar.py <Startup.blend> <carpeta del repo>
 6. Escribe `modelos/rodilla.glb` y `modelos/rodilla-puntos.json` (15 etiquetas de Z-Anatomy y el
    centro de la inserción del ligamento rotuliano en la rótula).
 
-Resultado: **73 piezas, 121 514 triángulos, 2,25 MB** (1,87 MB con gzip). Rodilla derecha (decisión 4),
+Resultado: **85 piezas, 148 378 triángulos, 2,74 MB** (2,27 MB con gzip; 12 piezas añadidas en la revisión anatómica). Rodilla derecha (decisión 4),
 en extensión.
 
 ### Datos
@@ -169,7 +169,7 @@ dentro de él:
     abrir el teclado) y un grupo plegado por sistema con su número (`gruposLista()`,
     `lib/modelo3d.js`); se abre solo el grupo de la pieza elegida, los que abre el usuario y, buscando,
     los que tienen resultados. Elegir una cierra el menú. Es también la alternativa accesible al toque.
-    Sin rueda giratoria: con 73 estructuras, escribir tres letras o abrir un grupo es más rápido que
+    Sin rueda giratoria: con 85 estructuras, escribir tres letras o abrir un grupo es más rápido que
     girar, la rueda enseña muy pocas a la vez y su inercia competiría con el giro del modelo.
   - **Vista:** Anterior · Medial · Lateral · Posterior (marca la actual; girar la quita). Se cierra al
     elegir.
@@ -260,7 +260,7 @@ complicaciones, descartar otra región) se dice.
   El paquete de esa versión no trae archivos minimizados: `three.module.js` + `three.core.js` pesan
   2,1 MB (unos 420 KB con gzip, que GitHub Pages aplica a los `.js`). Único cambio: la importación
   `'three'` de los addons pasa a ruta relativa, para no necesitar un import map.
-- Modelo: 2,25 MB y 121 514 triángulos, dentro del presupuesto (decisión 9; test unitario: ≤ 3 MB).
+- Modelo: 2,74 MB y 148 378 triángulos, dentro del presupuesto (decisión 9; test unitario: ≤ 3 MB).
   Sin Draco ni meshopt: no hizo falta.
 - Densidad de píxeles limitada a 2.
 - `sw.js` no cambia: ya guarda cada archivo propio al usarlo (red primero, caché si no hay red), así
@@ -280,27 +280,59 @@ complicaciones, descartar otra región) se dice.
 - No se usa ninguna pieza de Z-Anatomy con licencia no comercial (la lista cerrada del script lo
   garantiza; test unitario sobre los nombres del `.glb`).
 
-## Revisión anatómica (paso 3, pendiente del usuario)
+## Revisión anatómica (paso 3, hecha, 2026-11)
 
-Abrir Entrena → Rodilla → «Explorar en 3D» y, pieza a pieza (la lista «Estructuras a la vista» sirve
-de guía), comparar con un atlas (Kenhub; el SPL Knee Atlas para formas e inserciones). Para cada una:
-**correcta · corregir (qué) · quitar**. Lo que no se pueda corregir bien se quita del modelo, y su
-hipótesis pasa a una zona sobre otra estructura.
+El usuario la delegó en Claude y aceptó de antemano sus recomendaciones (2026-11). **Método:** cada
+pieza aislada en magenta, con los huesos translúcidos de fondo, desde delante, medial, detrás y lateral,
+comparada con la anatomía de la rodilla (posición, lado, origen e inserción, relaciones); además, la
+malla medida (cerrada o abierta) y el tamaño de cada pieza. **Límite:** es una revisión sobre imágenes
+del propio modelo y conocimiento anatómico general, sin un atlas al lado ni una persona experta; si al
+usarlo se ve algo raro, se corrige como cualquier otro dato.
 
-Puntos que conviene mirar primero, porque los decidí yo al preparar el modelo:
+**Resultado por grupo** (ninguna pieza mal situada, de lado cambiado ni mal nombrada):
 
-- **Ligamento rotuliano**: es el recto femoral cortado por debajo del vértice de la rótula. ¿El corte
-  queda en el sitio y el tendón llega bien a la tuberosidad?
-- **Recorte** del muslo y la pierna: ¿sobra o falta?
-- **Nombres en español** de `data/modelo3d.js` (por ejemplo «ligamento popliteoperoneo»,
-  «bursa subtendinosa medial del gastrocnemio»).
-- **Orden de capas** y que la anserina vaya en la 3.
-- **Ligamentos pequeños** (LLE, meniscotibiales, ligamentos de la cabeza del peroné): en Z-Anatomy
-  son unas pocas caras engrosadas; ¿se reconocen?
-- **Colores**: hueso, ligamento, menisco, cápsula, grasa, bursa, fascia, músculo, tendón, nervio,
-  arteria, vena.
+- **Huesos:** fémur (cóndilos, tróclea, epicóndilos), tibia (meseta, tuberosidad), peroné (cabeza y
+  cuello) y rótula, correctos.
+- **Interior:** LCA de la cara medial del cóndilo lateral a la zona intercondílea anterior; LCP de la
+  cara lateral del cóndilo medial a la zona intercondílea posterior; menisco medial en C y lateral casi
+  en O; transverso, meniscotibiales y meniscorrotulianos en su sitio. Los cruzados y el LLE son cordones
+  finos: así vienen en Z-Anatomy. La **grasa de Hoffa** está en su sitio pero es estrecha (1,2 cm de
+  ancho, menos que en el adulto real): se deja, porque lo que se aprende es dónde está.
+- **Colaterales y ligamentos posteriores:** LCM superficial, LCM profundo (con sus dos fascículos,
+  meniscofemoral y meniscotibial), LLE del epicóndilo lateral a la cabeza del peroné, poplíteo oblicuo
+  (de la inserción del semimembranoso hacia el cóndilo lateral), arqueado y popliteoperoneo: correctos.
+- **Bursas (13):** todas en su sitio.
+- **Músculos:** orígenes, trayectos e inserciones correctos, cada uno en su lado (vasto medial y pata de
+  ganso mediales; bíceps, cintilla y plantar laterales; poplíteo del cóndilo lateral a la tibia
+  posteromedial).
+- **Ligamento rotuliano:** el corte queda a la altura del vértice de la rótula y llega a la
+  tuberosidad (5,3 cm). Lo que queda del recto femoral cubre la cara anterior de la rótula hasta el
+  vértice: es la expansión prerrotuliana del tendón del cuádriceps; se deja.
+- **Recorte:** unos 15 cm por encima y por debajo de la interlínea; entra todo lo que usan las
+  hipótesis de rodilla (pata de ganso y su bursa, tuberosidad, cabeza y cuello del peroné con el nervio
+  peroneo, fosa poplítea). Sin cambios.
+- **Nombres:** términos clínicos de uso en España (peroneo, colateral medial y lateral, safena mayor y
+  menor), aunque la Terminología Anatómica actual diga fibular o colateral tibial y peroneo. Sin cambios.
+- **Colores:** sin cambios.
 
-Después, la tabla de `lugar` (paso 4).
+**Cambios hechos:**
+
+1. **12 piezas nuevas (73 → 85):**
+   - Nervios **peroneo superficial y profundo**: el peroneo común acababa en seco en el cuello del
+     peroné, justo donde se atrapa; ahora se ve cómo se divide.
+   - Arterias **tibial anterior, tibial posterior y peronea**: la poplítea acababa en seco; ahora se ve su
+     división, que importa en la luxación de rodilla.
+   - Las cinco **arterias geniculadas** (superiores medial y lateral, inferiores medial y lateral, media):
+     la red propia de la rodilla.
+   - **Aductor mayor** (su tendón al tubérculo del aductor, referencia medial) y **extensor largo de los
+     dedos** (compartimento anterolateral, junto a la cabeza del peroné).
+2. **Capas:** las venas safenas mayor y menor y la rama infrarrotuliana del safeno son subcutáneas;
+   pasan de la capa 4 a la 1 y se quitan con la fascia.
+
+**Lo que Z-Anatomy no tiene** y por eso no se puede añadir: el cartílago articular, el ligamento
+femororrotuliano medial, los ligamentos meniscofemorales, el ligamento anterolateral y el tendón del
+cuádriceps como pieza propia. Las hipótesis que los necesitan (condropatía, inestabilidad rotuliana)
+señalarán una **zona** sobre el hueso en su `lugar` (paso 4).
 
 ## Pruebas (hechas para Explorar)
 
@@ -312,7 +344,7 @@ Después, la tabla de `lugar` (paso 4).
   sueltas; que `entrena.js` no importa three.js de forma estática, que nada toca la sesión y el
   despliegue.
 - **Smoke** (sección `entrena-3d`, 320 px con letra grande, WebGL por software): bloqueada fuera de
-  rodilla; nada de 3D se pide antes de entrar; carga las 73 piezas sin errores; capas hasta los huesos
+  rodilla; nada de 3D se pide antes de entrar; carga todas las piezas sin errores; capas hasta los huesos
   y vuelta; tocar la tibia en el lienzo la elige, con su enlace a Kenhub; aislar y mostrar todo;
   arrastrar gira y no elige; los sistemas; la lista elige igual que tocar; cabe sin texto cortado; el
   gesto del borde no vuelve sobre el visor; Atrás vuelve al inicio.
@@ -349,7 +381,7 @@ fuente leída y lo revisa el usuario** antes de publicarse, como el resto del co
 1. ~~Descargar Z-Anatomy, leer la licencia, hacer el inventario~~ (hecho: «Inventario», arriba).
 2. ~~Script de exportación, `rodilla.glb`, `data/modelo3d.js` y el modo **Explorar**~~ (hecho; falta
    medir la fluidez en un móvil real).
-3. **Revisión anatómica del usuario** en Explorar.
+3. ~~Revisión anatómica~~ (hecha por Claude con permiso del usuario, 2026-11: «Revisión anatómica», arriba).
 4. `lugar` de las 20 hipótesis y orden de capas: propuesta → **revisión del usuario**.
 5. Modos ¿Dónde está?, ¿Qué sale aquí? y Del árbol al cuerpo.
 6. Pruebas, despliegue y `docs/entrena.md` al día.

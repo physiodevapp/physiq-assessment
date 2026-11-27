@@ -7168,6 +7168,7 @@ async function checkLetra(browser, errors) {
 // que solo se ve en el navegador: Atrás, el gesto del borde, la hoja «Papel» y que cabe.
 // Anatomía 3D de Entrena (entrena-3d.js, docs/entrena-3d.md): WebGL en Chromium sin pantalla
 // (por software). three.js y el modelo solo se piden al entrar en el modo.
+let TOTAL3D = 0;
 async function checkEntrena3d(browser, errors) {
   const context = await browser.newContext({ viewport: { width: 320, height: 720 }, hasTouch: true, isMobile: true });
   await context.addInitScript(() => { try { localStorage.setItem('physiq-assessment-letra', 'grande'); } catch {} });
@@ -7199,8 +7200,9 @@ async function checkEntrena3d(browser, errors) {
     await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
     const e0 = await estado();
     const { MODELOS_3D: M3 } = await import('../data/modelo3d.js');
+    TOTAL3D = M3.rodilla.piezas.length;
     // Cada pieza opaca lleva su cara interior pintada como superficie de corte; las translúcidas no
-    r.carga = e0.visibles === 73 && e0.interiores === M3.rodilla.piezas.filter(p => !['capsula', 'fascia', 'bursa'].includes(p.tipo)).length;
+    r.carga = e0.visibles === M3.rodilla.piezas.length && e0.interiores === M3.rodilla.piezas.filter(p => !['capsula', 'fascia', 'bursa'].includes(p.tipo)).length;
     if (!r.carga) r.cargaDetalle = e0;
     // Todo en el visor: entero en pantalla sin bajar, con la barra y la ayuda de gestos dentro
     r.visor = await page.evaluate(() => {
@@ -7251,7 +7253,7 @@ async function checkEntrena3d(browser, errors) {
     await page.mouse.move(p5.x, p5.y, { steps: 5 }); await page.mouse.up();
     const enCinco = await estado();
     const rel = await page.$$eval('[data-v3-capa]', bs => bs.map(b => b.dataset.rel).join(','));
-    r.carril = enUno === 1 && enTres.capa === 3 && enTres.visibles < 73 && enCinco.capa === 5 && enCinco.menu === 'capas'
+    r.carril = enUno === 1 && enTres.capa === 3 && enTres.visibles < TOTAL3D && enCinco.capa === 5 && enCinco.menu === 'capas'
       && rel === 'fuera,fuera,fuera,fuera,actual,dentro,dentro' && (await page.textContent('[data-v3-insignia="capas"]')) === '5';
     if (!r.carril) r.carrilDetalle = { enUno, enTres, enCinco, rel };
     // «Solo esta»: solo las piezas de la capa elegida, con los huesos de fondo (que no cuentan ni se eligen);
@@ -7370,7 +7372,7 @@ async function checkEntrena3d(browser, errors) {
     const insignias = await page.$$eval('[data-v3-insignia]', xs => xs.map(x => x.textContent).join(''));
     r.restablecer = antesR.capa === 5 && antesR.soloCapa && antesR.sistemas.length === 3 && !!antesR.elegida
       && trasR.capa === 1 && !trasR.soloCapa && trasR.sistemas.length === 4 && !trasR.elegida && !trasR.aislada
-      && trasR.vista === 'anterior' && trasR.visibles === 73 && trasR.fondo === 0 && trasR.menu === null && insignias === '';
+      && trasR.vista === 'anterior' && trasR.visibles === TOTAL3D && trasR.fondo === 0 && trasR.menu === null && insignias === '';
     if (!r.restablecer) r.restablecerDetalle = { antesR, trasR, insignias };
     // Cabe a 320 px con letra grande, sin texto cortado, también con los menús abiertos
     r.cabe = true;
@@ -8518,7 +8520,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d', titulo: 'Entrena: anatomía 3D de la rodilla (piloto, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3d(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla, donde se queda abajo; en rodilla, su sección justo después de «Hoy»; three.js y el modelo solo se piden al entrar; carga las 73 piezas sin errores, las opacas con su cara interior pintada como superficie de corte; el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); los menús entran desde su botón con una animación corta y se desvanecen sin recibir toques, y sin animación con «reducir movimiento»; menú Capas (− y + sin cerrarse, saltar a una capa, insignia) y su carril (arrastrar por los números cambia de capa en vivo sin cerrar el menú); «Solo esta» enseña solo esa capa con los huesos de fondo, y «Hacia dentro» vuelve; Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; aislar (capas y tejidos apagados) y mostrar todo; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que deja un ⓘ abajo a la izquierda para volver a abrirla; Entrena recuerda lo último al volver a entrar; Restablecer lo deja todo como al entrar (capas, tejidos, selección, vista) y quita las insignias; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla, donde se queda abajo; en rodilla, su sección justo después de «Hoy»; three.js y el modelo solo se piden al entrar; carga todas las piezas sin errores, las opacas con su cara interior pintada como superficie de corte; el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); los menús entran desde su botón con una animación corta y se desvanecen sin recibir toques, y sin animación con «reducir movimiento»; menú Capas (− y + sin cerrarse, saltar a una capa, insignia) y su carril (arrastrar por los números cambia de capa en vivo sin cerrar el menú); «Solo esta» enseña solo esa capa con los huesos de fondo, y «Hacia dentro» vuelve; Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; aislar (capas y tejidos apagados) y mostrar todo; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que deja un ⓘ abajo a la izquierda para volver a abrirla; Entrena recuerda lo último al volver a entrar; Restablecer lo deja todo como al entrar (capas, tejidos, selección, vista) y quita las insignias; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

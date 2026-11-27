@@ -84,6 +84,7 @@ PIEZAS = [
   ('gemelo_medial', 'Medial head of gastrocnemius'), ('gemelo_lateral', 'Lateral head of gastrocnemius'),
   ('plantar', 'Plantaris muscle'), ('popliteo', 'Popliteus muscle'), ('soleo', 'Soleus muscle'),
   ('tibial_anterior', 'Tibialis anterior muscle'), ('peroneo_largo', 'Fibularis longus muscle'),
+  ('extensor_largo_dedos', 'Extensor digitorum longus'), ('aductor_mayor', 'Adductor magnus'),
   # Bursas
   ('bursa_anserina', 'Anserine bursa'),
   ('bursa_prerrotuliana_subcutanea', 'Subcutaneous prepatellar bursa'),
@@ -102,10 +103,16 @@ PIEZAS = [
   ('nervio_tibial', 'Tibial nerve'), ('nervio_peroneo_comun', 'Common fibular nerve'),
   ('nervio_safeno', 'Saphenous nerve'), ('rama_infrarrotuliana', 'Infrapatellar branch of saphenous nerve'),
   ('nervio_ciatico', 'Sciatic nerve'),
+  ('nervio_peroneo_superficial', 'Superficial fibular nerve'), ('nervio_peroneo_profundo', 'Deep fibular nerve'),
   # Vasos
   ('arteria_poplitea', 'Popliteal artery'), ('vena_poplitea', 'Popliteal vein'),
   ('arteria_femoral', 'Femoral artery'), ('vena_femoral', 'Femoral vein'),
   ('vena_safena_mayor', 'Great saphenous vein'), ('vena_safena_menor', 'Small saphenous vein'),
+  ('arteria_tibial_anterior', 'Anterior tibial artery'), ('arteria_tibial_posterior', 'Posterior tibial artery'),
+  ('arteria_peronea', 'Fibular artery'),
+  ('geniculada_sup_med', 'Superior medial genicular artery'), ('geniculada_sup_lat', 'Superior lateral genicular artery'),
+  ('geniculada_inf_med', 'Inferior medial genicular artery'), ('geniculada_inf_lat', 'Inferior lateral genicular artery'),
+  ('geniculada_media', 'Middle genicular artery'),
 ]
 
 GRANDES = {'femur', 'tibia', 'perone', 'fascia_lata', 'fascia_crural', 'cintilla_iliotibial'}
