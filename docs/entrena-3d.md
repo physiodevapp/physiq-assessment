@@ -586,6 +586,141 @@ Opinión de Claude: **sí como escenario, no como obligación**.
      tests (Fase K) ↔ `anatomia` de cada pieza en `data/modelo3d.js`.
   4. Probarlo primero en rodilla como disposición alternativa, y decidir con el uso (como el paso 8).
 
+## Plan de extensión a las 7 regiones (propuesta, 2026-11-27; pendiente de que el usuario la acepte)
+
+Objetivo: llevar la anatomía 3D, con movimiento y tejidos en tensión, a las 7 regiones de Entrena
+(cervical, hombro, codo, lumbar, cadera, rodilla, tobillo y pie), y usar el visor como escenario de lo
+que tiene sitio en el cuerpo. Desarrolla las ideas A y B de arriba. Seguimiento por región: **Fase R**
+de `MIGRATION_PLAN.md`. **Nada de esto está hecho ni aceptado**: ninguna línea de código hasta que el
+usuario acepte las decisiones de abajo.
+
+### Decisiones que tiene que tomar el usuario antes de empezar
+
+1. **Movimiento en vivo, no vídeo.** Deslizador por movimiento dentro del visor, calculado en el
+   navegador (three.js), con Blender solo para preparar el modelo. Propuesta: sí.
+2. **Qué significa «en tensión».** Alargamiento de cada ligamento o unidad músculo-tendón respecto a
+   su longitud en la posición de referencia, en color, rotulado «esquema». Nunca fuerza ni carga.
+   Cada «se tensa en…» con fuente leída. Propuesta: sí.
+3. **De dónde sale el movimiento.** Rangos articulares y acoplamientos de una fuente leída y, para
+   la cinemática (rodamiento-deslizamiento, ritmo escapulohumeral, acoplamiento vertebral), de un
+   modelo validado de OpenSim cuya licencia permita derivar y publicar. Nunca a ojo. Propuesta: sí.
+4. **Orden de regiones** (propuesta, razonada en «Orden» abajo): rodilla → tobillo y pie → cadera →
+   hombro → codo → lumbar → cervical.
+5. **El visor como inicio** de las regiones con modelo, con los modos en una hoja inferior. Los modos
+   abstractos (Flechas, ¿En qué paso?, Ordena, Hoja fantasma, duelo) siguen con su pantalla.
+   Propuesta: sí, primero como disposición alternativa en rodilla.
+6. **Banderas rojas en 3D quietas** (dónde está y qué comprime), sin animación. Arteria vertebral:
+   sin animar su «estiramiento» con la rotación cervical (mecanismo discutido). Propuesta: sí.
+7. **Tests de la 4b**: el movimiento que produce el test y la estructura que carga. Las manos del
+   examinador como flechas o marcas, nunca un avatar. La técnica se aprende con vídeo de personas
+   (enlace, como Kenhub). Propuesta: sí.
+
+### Bloque 0: común, una vez y en rodilla (antes de ninguna región nueva)
+
+Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las hipótesis.
+
+- **0.1 Índice por estructura.** Tocar una pieza abre una hoja con todo lo que la toca: hipótesis
+  (`lugar`), tests de la 4b que la nombran (`anatomia` de la Fase K ↔ `anatomia` de cada pieza en
+  `data/modelo3d.js`), pasos del árbol que llevan a esas hipótesis, preguntas de cribado y banderas
+  rojas con esa estructura, y Kenhub. Sin dato clínico nuevo: solo cruza lo que ya existe. Un test
+  unitario comprueba que cada clave `anatomia` de rodilla tiene pieza o un motivo escrito.
+- **0.2 El visor como inicio (disposición alternativa).** En el móvil: visor a pantalla completa,
+  barra de iconos arriba, hoja inferior de tres alturas (asomada con el nombre de la región; media
+  con los modos; completa con la lista), pregunta como tarjeta flotante en la zona del pulgar, nada
+  bajo la barra del sistema. Un interruptor para volver a la disposición actual. Smoke a 320 px con
+  letra grande, como hoy.
+- **0.3 Motor de movimiento procedural.** Cada movimiento es un dato: `{ id, nombre, articulación,
+  eje, rango: [min, max], referencia, fuente }`, más los acoplamientos (p. ej., rotación tibial en
+  los últimos grados de extensión). Huesos que mueven, pivote y eje desde el modelo; ligamentos y
+  tendones como tubos entre sus inserciones (puntos marcados en Blender), recalculados en cada
+  fotograma, coloreados por alargamiento. Una sola escala de color con leyenda. Dibujar solo cuando
+  algo cambia, como el visor actual. Tests: cada movimiento con fuente del registro; los rangos dentro
+  de la fuente; las inserciones existen en el `.glb`; en la posición de referencia todo alargamiento
+  es 0.
+- **0.4 Primer movimiento y primer test** en rodilla: flexión-extensión 0–140° con LCA, LCP y
+  colaterales en color, más Lachman o cajón anterior (la tibia hacia delante con la rodilla a 20–30°
+  o a 90°). Cada «se tensa en…» con fuente leída y **revisión del usuario**.
+- **0.5 Prueba de la cadena Blender + OpenSim**, sin publicar nada: elegir el modelo de OpenSim de
+  miembro inferior, leer su licencia, llevar su cinemática de rodilla a los huesos de Z-Anatomy y
+  comparar con 0.3. Si la licencia no permite publicar un derivado, se usa solo para comprobar los
+  rangos y la cinemática se escribe a partir de la fuente leída.
+- **0.6 Medida en un móvil real** (fluidez, batería en 10 min, peso). Umbral propuesto: ≥ 30 fps al
+  mover en un móvil de gama media, ≤ 4 MB por región. Si no pasa, se simplifica antes de seguir.
+- **0.7 Revisión del usuario** de todo el bloque en la vista previa del móvil. Solo entonces se
+  abre la primera región nueva.
+
+### Paso a paso por región (una región por sesión o por varias; revisión del usuario antes de `main`)
+
+Lo de rodilla que ya está hecho se marca así en la tabla de la Fase R.
+
+1. **Inventario** de Z-Anatomy para la región: piezas, capas, sistemas, lo que falta (como el paso 1
+   de rodilla). Lista cerrada de piezas, sin nada con licencia no comercial.
+2. **Exportación** con `tools/modelo-3d/exportar.py`: recorte, piezas cerradas, músculos bajo la
+   fascia, `modelos/<region>.glb` + `<region>-puntos.json` + crédito en `modelos/LICENCIA.txt`.
+   `data/modelo3d.js` con nombre, tipo, capa, sistema y `anatomia` de cada pieza. `node tests/unit.js`.
+3. **Revisión anatómica** (como la de rodilla): piezas que faltan, capas, nombres en español.
+4. **`lugar` de las hipótesis** de la región en `data/<region>.js` (piezas y zonas), con la prueba
+   de rayos del test unitario. **Revisión del usuario.**
+5. **Modos puntuados** (¿Dónde está?, ¿Qué sale aquí?, Del árbol al cuerpo, Recorre el árbol): salen
+   solos con 2–4; solo se comprueban. Smoke por región.
+6. **Índice por estructura** (0.1) en la región: claves `anatomia` de sus tests y su cribado con su
+   pieza.
+7. **Inserciones** de ligamentos y unidades músculo-tendón de la región, marcadas en Blender y
+   exportadas como puntos.
+8. **Movimientos de la región** (lista propuesta abajo), cada uno con rango, acoplamientos y fuente.
+   Cinemática del modelo de OpenSim de la región si la licencia lo permite (0.5).
+   **Revisión del usuario.**
+9. **Tests de la 4b con movimiento**: solo los que son un movimiento o una carga reconocible
+   (traslación, estrés en varo o valgo, rotación, compresión). Para cada uno: movimiento, posición
+   de partida, estructura que carga y fuente. Tentativo: un campo `carga3d` en el test o en
+   `data/modelo3d.js`. Los de palpación, fuerza o gesto testigo no se animan. **Revisión del
+   usuario.**
+10. **Banderas rojas en 3D quietas**: preguntas de cribado de la región con un sitio (qué estructura
+    o zona resaltar y qué comprime). Tentativo: `lugar3d` en la pregunta. Sin animación.
+    **Revisión del usuario.**
+11. **Pruebas**: unitarias (claves, inserciones, rangos con fuente, rayos) y smoke `entrena-3d-<región>`
+    (carga, cabe a 320 px con letra grande, mover cada deslizador, Atrás).
+12. **Documentación**: este archivo, `docs/entrena.md`, la Fase R y el crédito.
+
+### Orden propuesto y lo propio de cada región
+
+| Orden | Región | Por qué en este orden | Movimientos (propuesta) | Cuidado especial |
+|---|---|---|---|---|
+| 1 | Rodilla | Modelo y `lugar` hechos | Flexión-extensión con rotación terminal; varo-valgo; rotación tibial | Cinemática de rodamiento-deslizamiento |
+| 2 | Tobillo y pie | Misma cadena y mismo modelo de OpenSim que rodilla; muchos esguinces (ligamentos) | Flexión dorsal y plantar; inversión-eversión (subastragalina); prono-supinación del antepié | Muchos huesos pequeños: peso y piezas que se tocan |
+| 3 | Cadera | Mismo modelo de OpenSim de miembro inferior | Flexión-extensión; abducción-aducción; rotaciones; FADIR y FABER como posiciones | Articulación profunda: capas y labrum visible |
+| 4 | Hombro | Primer miembro superior; cuatro articulaciones | Elevación en flexión y abducción con ritmo escapulohumeral; rotaciones a 0° y 90° | Escapulotorácica y clavícula acopladas; modelo de OpenSim del hombro |
+| 5 | Codo | Comparte modelo de miembro superior con hombro | Flexión-extensión; prono-supinación (radiocubitales); varo-valgo | La rotación del antebrazo mueve el radio alrededor del cúbito |
+| 6 | Lumbar | Varios segmentos, discos, raíces y cauda equina (banderas rojas con sitio) | Flexión-extensión; inclinación; rotación; repartido por segmento | Acoplamiento vertebral discutido: solo lo que diga la fuente |
+| 7 | Cervical | La más delicada: médula y arterias | Flexión-extensión; rotación (C1–C2 y resto); inclinación | Arteria vertebral sin animar su «estiramiento»; médula y raíces quietas |
+
+El orden es una propuesta: si el usuario prefiere lumbar antes por frecuencia clínica, se cambia aquí y
+en la Fase R.
+
+### Herramientas y modelos de OpenSim candidatos (de memoria: comprobar existencia y licencia en 0.5)
+
+- Blender (GPL; lo que se exporta es nuestro + Z-Anatomy, CC BY-SA): rig, inserciones, exportación.
+- OpenSim (Stanford, gratis), modelos candidatos: cuerpo entero o miembro inferior (Rajagopal 2016,
+  Arnold 2010) para rodilla, tobillo y cadera; miembro superior (Holzbaur 2005 / Saul 2015) para
+  codo; hombro toracoescapular (Seth 2016); columna lumbar (Christophy 2012); cuello (Vasavada 1998).
+  Cada uno con su licencia y su artículo leídos antes de usarlo. Si un modelo entra en una fuente,
+  va al registro de referencias.
+- three.js (ya en `lib/vendor/three/`): movimiento y tubos en vivo, sin animaciones horneadas.
+- Descartados: Maya, 3ds Max, Cinema 4D (de pago, sin ventaja), Unity y Godot (demasiado para una
+  web), atlas comerciales con animaciones (licencia de pago, no se pueden integrar).
+
+### Riesgos
+
+- **Falsa precisión**: un esquema que parece medido. Se rotula «esquema», y cada afirmación lleva su
+  fuente y la revisión del usuario.
+- **Peso y batería** en móviles modestos: medida 0.6 por región; cargar el modelo solo al entrar,
+  como hoy.
+- **Accesibilidad**: el 3D no sirve con lector de pantalla. El índice por estructura y los modos de
+  texto siguen siendo la vía accesible.
+- **Licencias**: Z-Anatomy obliga a publicar los derivados como CC BY-SA 4.0; un modelo de OpenSim con
+  licencia incompatible no se publica derivado (solo para comprobar).
+- **Tiempo**: cada región son varias sesiones. El juego actual sigue funcionando entero mientras tanto.
+
 ## Pasos
 
 0. ~~El usuario acepta este documento~~ (hecho, 2026-11-26).
@@ -600,6 +735,7 @@ Opinión de Claude: **sí como escenario, no como obligación**.
 7. Plano de corte arrastrable y paletas de imagen (TC, RM, ecografía; ver «Planos de corte y paletas
    de imagen»), con los tonos por tejido de fuente leída y **revisión del usuario**.
 8. Con el piloto usado, decidir si se extiende a otra región (una por sesión, como las fases D–K).
+   Propuesta para eso: «Plan de extensión a las 7 regiones», arriba, y la Fase R de `MIGRATION_PLAN.md`.
 
 ## Decisiones (aceptadas por el usuario, 2026-11-26)
 
