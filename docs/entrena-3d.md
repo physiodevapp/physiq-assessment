@@ -136,6 +136,13 @@ vasos). Las bursas y los retináculos van con «ligamentos y cápsula»; las fas
 
 ## Interacción (hecha)
 
+**Dónde está en el inicio** (decisión del usuario, 2026-11): en rodilla, la sección «Anatomía 3D ·
+piloto» va justo después de «Hoy», con una sola ficha a todo el ancho y el icono del cubo (el mismo del
+menú Vista): es otra forma de estudiar, no un modo más del árbol. No va como icono en la cabecera, junto
+a la racha: la cabecera tiene tres botones que caben justos a 320 px, un icono suelto se descubre peor
+que una ficha con nombre y en las demás regiones aparecería y desaparecería, moviendo los otros. En las
+regiones sin modelo, su ficha bloqueada se queda abajo, para no ocupar arriba un botón que no se usa.
+
 Al estilo de los atlas 3D (decisión del usuario, 2026-11: quedarse el mayor tiempo posible en el visor,
 sin bajar). El visor ocupa casi toda la pantalla (`clamp(360px, 100dvh − 150px, 760px)`) y todo va
 dentro de él:
