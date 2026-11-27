@@ -203,7 +203,9 @@ dentro de él:
   resalta en **magenta**, un color que no es el de ningún tejido (decisión del usuario, 2026-11: con el
   azul de acento una arteria elegida parecía una vena; test unitario), el resto se vuelve translúcido y
   su **ficha** aparece encima del modelo, abajo: nombre, «Anatomía en Kenhub ↗» cuando lo hay
-  (`enlacesAnatomia()`), «Aislar» / «Mostrar todo» y ✕. Aislar deja solo esa pieza y gira alrededor de
+  (`enlacesAnatomia()`), «Aislar» / «Mostrar todo» y ✕. Aislada, la pieza se ve con el color de su
+  tejido, sin el magenta de la selección, porque ya es la única a la vista (decisión del usuario,
+  2026-11). Aislar deja solo esa pieza y gira alrededor de
   ella.
 - Sin WebGL, la ficha del inicio sale bloqueada («sin 3D aquí») y no se descarga nada.
 - **El gesto de volver desde el borde izquierdo no se activa sobre el visor** (chocaría con girar).
@@ -227,7 +229,7 @@ dentro de él:
 Puntos, tiempo por pregunta, récords y Atrás, como los demás modos de Entrena. Lo que se deduce leyendo
 no se pregunta: nunca «¿dónde está la lesión del LCA?» con el LCA ya resaltado.
 
-## Propuesta de `lugar` para las 20 hipótesis (paso 4; lo revisa el usuario)
+## `lugar` de las 20 hipótesis (paso 4, hecho: aceptado por el usuario, 2026-11)
 
 Con el modelo revisado (85 piezas) y los puntos de referencia corregidos. **Antes de esta propuesta los
 puntos estaban mal:** el script tomaba la posición del texto de cada etiqueta de Z-Anatomy, que está
@@ -261,8 +263,12 @@ la lesión, no lo que el test explora (fuerza, complicaciones, descartar otra re
 | ro19 Nervio peroneo común | nervio peroneo común | cuello del peroné | |
 | ro20 Quiste poplíteo (Baker) | bursa del semimembranoso, bursa subtendinosa medial del gastrocnemio | — | |
 
-Imágenes de la propuesta (cada `lugar` en magenta, zonas en verde, sobre los huesos): se envían al
-usuario para la revisión; no se guardan en el repositorio.
+Imágenes de la propuesta (cada `lugar` en magenta, zonas en verde, sobre los huesos): se enviaron al
+usuario para la revisión; no se guardan en el repositorio. El usuario aceptó la propuesta tal cual
+(2026-11): cada hipótesis de `data/rodilla.js` lleva `lugar: { piezas, zonas }`, y ro17 `lugar: null`.
+Test unitario: piezas y zonas existen en el modelo, solo ro17 va sin lugar, y ninguna hipótesis de otra
+región lleva `lugar` mientras no tenga modelo. Es un dato del juego: no entra en el payload, los resúmenes
+ni el prompt de la IA. Lo usarán los modos con puntos (paso 5).
 
 ## Peso y rendimiento
 
@@ -394,7 +400,8 @@ fuente leída y lo revisa el usuario** antes de publicarse, como el resto del co
 2. ~~Script de exportación, `rodilla.glb`, `data/modelo3d.js` y el modo **Explorar**~~ (hecho; falta
    medir la fluidez en un móvil real).
 3. ~~Revisión anatómica~~ (hecha por Claude con permiso del usuario, 2026-11: «Revisión anatómica», arriba).
-4. `lugar` de las 20 hipótesis y orden de capas: propuesta → **revisión del usuario**.
+4. ~~`lugar` de las 20 hipótesis~~ (hecho, aceptado por el usuario, 2026-11: «`lugar` de las 20
+   hipótesis», arriba).
 5. Modos ¿Dónde está?, ¿Qué sale aquí? y Del árbol al cuerpo.
 6. Pruebas, despliegue y `docs/entrena.md` al día.
 7. Plano de corte arrastrable y paletas de imagen (TC, RM, ecografía; ver «Planos de corte y paletas

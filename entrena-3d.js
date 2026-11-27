@@ -200,13 +200,15 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     for (const p of M.piezas) {
       const m = mallas[p.id], b = m.userData.base, fondo = piezaFondo(p, E);
       m.visible = piezaVisible(p, E) || fondo; m.userData.fondo = fondo;
-      const elegida = E.elegida === p.id, apagada = E.elegida && !elegida && !E.aislada;
-      m.material.color.set(elegida ? COLOR_ELEGIDA : b.color);
-      m.material.emissive.set(elegida ? COLOR_ELEGIDA : 0x000000); m.material.emissiveIntensity = elegida ? 0.35 : 0;
+      // Aislada, la pieza ya es la única a la vista: se ve con el color de su tejido, sin el magenta de la
+      // selección (decisión del usuario, 2026-11); la ficha sigue abajo.
+      const elegida = E.elegida === p.id, resaltada = elegida && !E.aislada, apagada = E.elegida && !elegida && !E.aislada;
+      m.material.color.set(resaltada ? COLOR_ELEGIDA : b.color);
+      m.material.emissive.set(resaltada ? COLOR_ELEGIDA : 0x000000); m.material.emissiveIntensity = resaltada ? 0.35 : 0;
       const op = fondo ? OPACIDAD_FONDO : apagada ? Math.min(b.opacidad, 0.18) : b.opacidad;
       m.material.opacity = op; m.material.transparent = op < 1; m.material.depthWrite = op >= 1;
       // El interior solo con la pieza opaca: translúcida (fondo, apagada) se vería a través de ella.
-      if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorCorte(elegida ? COLOR_ELEGIDA : b.color)); }
+      if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorCorte(resaltada ? COLOR_ELEGIDA : b.color)); }
     }
     // Insignias: la capa desde la que se ve y si hay tejidos ocultos. Con una pieza aislada, capas y
     // tejidos no aplican: sus botones se apagan y su menú se cierra.
@@ -350,7 +352,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
 
   ajustar(); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();

@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 const { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, TIPOS_PIEZA } = await import('../../data/modelo3d.js');
 const L = await import('../../lib/modelo3d.js');
 const { ESTRUCTURAS } = await import('../../data/anatomia.js');
+const { HYPOTHESES } = await import('../../data.js');
+const PUNTOS = JSON.parse(readFileSync(fileURLToPath(new URL('../../modelos/rodilla-puntos.json', import.meta.url)), 'utf8'));
 
 const raiz = fileURLToPath(new URL('../../', import.meta.url));
 const bin = ruta => new Uint8Array(readFileSync(raiz + ruta));
@@ -176,4 +178,20 @@ test('anatomía 3D: se carga solo al entrar en el modo, no toca la sesión y se 
   const deploy = leer('.github', 'workflows', 'deploy-to-hub.yml');
   for (const f of ['entrena-3d.js', 'lib/modelo3d.js', 'cp -r lib/vendor/three', 'modelos/rodilla.glb', 'modelos/rodilla-puntos.json', 'modelos/LICENCIA.txt'])
     assert.ok(deploy.includes(f), f);
+});
+
+test('anatomía 3D: el lugar de cada hipótesis de rodilla usa piezas y zonas del modelo (paso 4)', () => {
+  // Dato clínico revisado por el usuario (docs/entrena-3d.md, paso 4). Solo la rodilla tiene modelo.
+  const ids = new Set(R.piezas.map(p => p.id)), zonas = new Set(R.zonas.map(z => z.id));
+  const rodilla = Object.values(HYPOTHESES).filter(h => h.region === 'rodilla');
+  assert.equal(rodilla.length, 20);
+  for (const h of rodilla) {
+    assert.ok('lugar' in h, `${h.id} sin lugar`);
+    if (h.lugar === null) { assert.equal(h.id, 'ro17', 'solo la plica va sin lugar'); continue; }
+    assert.deepEqual(Object.keys(h.lugar).sort(), ['piezas', 'zonas'], h.id);
+    assert.ok(h.lugar.piezas.length + h.lugar.zonas.length > 0, h.id);
+    for (const p of h.lugar.piezas) assert.ok(ids.has(p), `${h.id}: pieza ${p}`);
+    for (const z of h.lugar.zonas) assert.ok(zonas.has(z) && PUNTOS[z], `${h.id}: zona ${z}`);
+  }
+  for (const h of Object.values(HYPOTHESES)) if (h.region !== 'rodilla') assert.ok(!('lugar' in h), `${h.id}: lugar sin modelo 3D`);
 });
