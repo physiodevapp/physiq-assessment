@@ -1785,7 +1785,7 @@ function abrirRepaso3d(i0) {
     capa.querySelector('#r3Num').textContent = `${k + 1} de ${hids.length}`;
     capa.querySelector('[data-r3="ant"]').disabled = k === 0; capa.querySelector('[data-r3="sig"]').disabled = k === hids.length - 1;
     capa.querySelector('#r3Hip').innerHTML = `<div>${chip3d(id)}</div><p>En verde: <b>${esc(lugarTexto(M3, HIP[id].lugar))}</b>. Toca lo verde para ver su nombre.</p>`;
-    if (visor) visor.lugar(HIP[id].lugar, 'correcto', { vista: true });
+    if (visor) visor.lugar(HIP[id].lugar, 'correcto', { vista: true, etiqueta: `${HIP[id].n} ${nombreCorto(id)}` });
   };
   const tecla = e => {
     if (e.key === 'Escape') cerrar();
@@ -1837,6 +1837,9 @@ function empezarRecorrer3d() {
     });
   }).catch(err => { if (gen === _visor3dGen) error3d(err); });
 }
+// Una respuesta que manda a valorar otra región («Tratar el origen: valorar en la región Cadera»): su región,
+// para enlazarla (usuario, 2026-11). Cuando esa región tenga modelo 3D, el enlace podrá ir a su Recorre el árbol.
+const otraRegion = o => { const m = `${o.t} ${o.d}`.match(/valorar en la región ([\p{L} ]+?)(?:[.,;]|$)/u); return m ? Object.keys(DATOS).find(k => DATOS[k].nombre.toLowerCase() === m[1].trim().toLowerCase()) || null : null; };
 function pintarRecorrer({ vista = false } = {}) {
   const s = PASOS[R3.i], hs = hipsPaso3d(s), color = id => COLORES_LUGARES[hs.indexOf(id) % COLORES_LUGARES.length];
   const sel = R3.sel, siguiente = PASOS[R3.i + 1]?.id || null;
@@ -1851,10 +1854,10 @@ function pintarRecorrer({ vista = false } = {}) {
     ${s.opts.map((o, k) => `<div class="r3-op ${sel?.op === k ? 'activa' : ''}">
       <button class="r3-op-btn" data-r3o="${k}" aria-pressed="${sel?.op === k}"><b>${esc(o.t)}</b>${o.d ? `<span>${esc(o.d)}</span>` : ''}</button>
       <div class="r3-res">${o.h.map(chipR3).join('')}${o.deriv ? '<span class="chip-der">Derivar</span>' : ''}${!o.h.length && !o.deriv ? '<span class="chip-sin">Sin hipótesis</span>' : ''}
-        ${o.next && o.next !== siguiente ? `<button class="enlace" data-r3ir="${o.next}">${destinoTxt(o.next)} ›</button>` : ''}</div></div>`).join('')}`;
+        ${o.next && o.next !== siguiente ? `<button class="enlace" data-r3ir="${o.next}">${destinoTxt(o.next)} ›</button>` : ''}${otraRegion(o) ? `<button class="enlace" data-reg="${otraRegion(o)}">Ir a ${esc(DATOS[otraRegion(o)].nombre)} en Entrena ›</button>` : ''}</div></div>`).join('')}`;
   if (!_visor3d) return;
   const ids = sel?.hip ? [sel.hip] : sel?.op != null ? s.opts[sel.op].h.filter(id => HIP[id].lugar) : hs;
-  if (ids.length) _visor3d.lugares([...new Set(ids)].map(id => ({ ...HIP[id].lugar, color: color(id) })), { vista });
+  if (ids.length) _visor3d.lugares([...new Set(ids)].map(id => ({ ...HIP[id].lugar, color: color(id), etiqueta: `${HIP[id].n} ${nombreCorto(id)}` })), { vista });
   else { _visor3d.sinLugar(); if (vista) _visor3d.reiniciar(); }
 }
 function irRecorrer(i) {

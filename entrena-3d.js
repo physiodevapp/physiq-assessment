@@ -273,6 +273,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       const an = pz.anatomia ? enlacesAnatomia({ anatomia: [pz.anatomia] }) : [];
       el.innerHTML = `<div class="v3-ficha">
         <div class="v3-ficha-txt"><p class="v3-nombre">${esc(pz.nombre)}</p>
+        ${LUGAR?.etiquetas.get(pz.id) ? `<p class="v3-de">De: ${LUGAR.etiquetas.get(pz.id).map(esc).join(' · ')}</p>` : ''}
         ${E.aislada ? '' : `<p class="v3-pista-ficha">${E.natural ? 'Toca fuera otra vez para soltarla' : 'Toca fuera para verla en su color'}</p>`}
         ${an.map(e => `<p class="anat"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" title="Abrir en Kenhub${e.ingles ? ' (sin versión en español)' : ''}${e.nota ? ' · ' + esc(e.nota) : ''}">Anatomía en Kenhub${e.ingles ? ' <span class="anat-en">EN</span>' : ''} ↗</a></p>`).join('')}</div>
         ${E.aislada ? '<button class="v3-ficha-btn" data-v3="todo">Mostrar todo</button>' : '<button class="v3-ficha-btn" data-v3="aislar">Aislar</button>'}
@@ -430,7 +431,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Vector3(...v).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
 
   ajustar(); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();
@@ -441,16 +442,20 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // Resalta un lugar ({ piezas, zonas }) en el color de 'pregunta' o 'correcto' y centra el giro en él.
     // Al preguntar (¿Qué sale aquí?), desde la vista fija que más de frente lo deja (lo posterior, desde
     // detrás); al corregir se queda la vista desde la que se tocó.
-    lugar(l, tono = 'pregunta', { vista = tono === 'pregunta' } = {}) { this.lugares([{ ...l, color: COLOR_LUGAR[tono] }], { vista }); },
+    lugar(l, tono = 'pregunta', { vista = tono === 'pregunta', etiqueta = '' } = {}) { this.lugares([{ ...l, color: COLOR_LUGAR[tono], etiqueta }], { vista }); },
     // Varios lugares, cada uno en su color ({ piezas, zonas, color }; Recorre el árbol): una pieza en dos
     // lugares se queda con el color del primero. Sin pieza elegida ni aislada, para no mezclar colores.
     lugares(lista, { vista = false } = {}) {
-      LUGAR = { color: new Map() };
+      LUGAR = { color: new Map(), etiquetas: new Map() };
       vaciar(grupoLugar);
       Object.assign(E, { elegida: null, aislada: null, natural: false });
       const caja3 = new THREE.Box3();
       for (const l of lista) {
-        for (const id of l.piezas) { if (!LUGAR.color.has(id)) LUGAR.color.set(id, l.color); caja3.expandByObject(mallas[id]); }
+        for (const id of l.piezas) {
+          if (!LUGAR.color.has(id)) LUGAR.color.set(id, l.color);
+          if (l.etiqueta) LUGAR.etiquetas.set(id, [...(LUGAR.etiquetas.get(id) || []), l.etiqueta]);
+          caja3.expandByObject(mallas[id]);
+        }
         for (const z of l.zonas) {
           const p = new THREE.Vector3(...puntos[z]); caja3.expandByPoint(p);
           const halo = esfera(RADIO_ZONA, l.color, 0.28), punto = esfera(0.004, l.color, 1);

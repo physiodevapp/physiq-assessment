@@ -7287,6 +7287,16 @@ async function checkEntrena3dJuego(browser, errors) {
     await page.click(`[data-r3o="${kop}"]`); const rOp = await col();
     const h0 = conLugar(paso1.options[kop].hypothesis)[0];
     await page.click(`[data-r3h="${h0}"]`); const rHip = await col();
+    // Tocar una pieza del lugar: su ficha dice de qué hipótesis es
+    const pz = HYP[h0].lugar.piezas[0];
+    let deFicha = null;
+    // (el centro de la caja de una pieza oblicua, como el LCA, puede caer en un hueco: se prueba alrededor)
+    if (pz) { const pt = await page.evaluate(id => document.querySelector('.visor-3d').proyectar(id), pz);
+      for (const [dx, dy] of [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10], [20, 0], [-20, 0], [0, 20], [0, -20], [14, 14], [-14, -14], [14, -14], [-14, 14]]) {
+        await page.touchscreen.tap(pt.x + dx, pt.y + dy); await page.waitForTimeout(400);
+        deFicha = (await estado()).deFicha; if (deFicha) break;
+      } }
+    const fichaBien = !pz || (deFicha || '').includes(HYP[h0].name.split(' (')[0]);
     await page.click(`[data-r3h="${h0}"]`); const rVuelta = await col();
     // Tocar fuera: los lugares en su color real y otro toque, en sus colores
     const vac = await page.$eval('.visor-3d canvas', c => { const b = c.getBoundingClientRect(); return { x: b.left + 12, y: b.top + 70 }; });
@@ -7298,8 +7308,19 @@ async function checkEntrena3dJuego(browser, errors) {
     if (salto) { const dest = await salto.getAttribute('data-r3ir'); await salto.click(); const n = await page.$eval('.r3-tit .num-paso', el => el.textContent);
       const { datosRegion } = await import('../lib/entrena.js');
       saltaBien = n === datosRegion('rodilla', ARB, HYP).steps.find(x => x.id === dest).num; }
-    r.recorrer = r0 === hs1.length && rOp === conLugar(paso1.options[kop].hypothesis).length && rHip === 1 && rVuelta === r0 && natR && colR && tit2 !== tit1 && tit1 === '1' && saltaBien;
-    if (!r.recorrer) r.recorrerDetalle = { r0, hs1: hs1.length, rOp, rHip, rVuelta, natR, colR, tit1, tit2, saltaBien };
+    // «Valorar en la región Cadera» enlaza a Entrena en esa región
+    const k2c = ARB.rodilla.steps.findIndex(x => x.options.some(o => /valorar en la región Cadera/.test(o.label)));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    for (let n = 0; n < 15; n++) {
+      const actual = parseInt(await page.$eval('.r3-tit small', e => e.textContent)) - 1;
+      if (actual === k2c) break;
+      await page.click(`[data-r3p="${actual < k2c ? 1 : -1}"]`);
+    }
+    const enlaceCadera = await page.$('[data-reg="cadera"]');
+    let vaCadera = false;
+    if (enlaceCadera) { await enlaceCadera.click(); await page.waitForSelector('.titulo-region'); vaCadera = /Cadera/.test(await page.$eval('.titulo-region', e => e.textContent)) && !(await page.$('.visor-3d')); }
+    r.recorrer = r0 === hs1.length && rOp === conLugar(paso1.options[kop].hypothesis).length && rHip === 1 && rVuelta === r0 && natR && colR && fichaBien && tit2 !== tit1 && tit1 === '1' && saltaBien && vaCadera;
+    if (!r.recorrer) r.recorrerDetalle = { r0, hs1: hs1.length, rOp, rHip, rVuelta, natR, colR, deFicha, tit1, tit2, saltaBien, vaCadera };
 
     // ¿Qué sale aquí?: el lugar resaltado sin poder tocar; cuatro hipótesis distintas, ninguna con el mismo lugar
     await entrar('quesale3d');
@@ -8711,7 +8732,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d-juego', titulo: 'Entrena: modos con puntos de la anatomía 3D (¿Dónde está?, ¿Qué sale aquí?, Del árbol al cuerpo):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dJuego(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} los tres modos en la sección 3D de rodilla y en ninguna otra región; ¿Dónde está? sin «Estructuras», con Comprobar solo tras poner la marca; acertar pone la marca en verde, suma puntos y pasa sola a la siguiente pregunta, que empieza con el modelo como al entrar; fallar la pone en roja, enseña el lugar en verde y qué se tocó, y quita una vida; con tres fallos termina y guarda el récord, y cada fallo del repaso abre el visor con su lugar en verde (‹ › entre fallos; Escape y Atrás vuelven al resultado); Recorre el árbol pinta cada hipótesis del paso en su color, una respuesta deja las suyas y una hipótesis la suya, tocar fuera las enseña en su color real, y ‹ › y «sigue en el paso» cambian de paso; ¿Qué sale aquí? resalta el lugar sin dejar tocar y da cuatro hipótesis distintas, ninguna con el mismo lugar; Del árbol al cuerpo dice el paso y «1 de n», sin vidas; Atrás vuelve al inicio y suelta el visor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} los tres modos en la sección 3D de rodilla y en ninguna otra región; ¿Dónde está? sin «Estructuras», con Comprobar solo tras poner la marca; acertar pone la marca en verde, suma puntos y pasa sola a la siguiente pregunta, que empieza con el modelo como al entrar; fallar la pone en roja, enseña el lugar en verde y qué se tocó, y quita una vida; con tres fallos termina y guarda el récord, y cada fallo del repaso abre el visor con su lugar en verde (‹ › entre fallos; Escape y Atrás vuelven al resultado); Recorre el árbol pinta cada hipótesis del paso en su color, una respuesta deja las suyas y una hipótesis la suya, tocar fuera las enseña en su color real, al tocar una pieza su ficha dice de qué hipótesis es, ‹ › y «sigue en el paso» cambian de paso, y «valorar en la región Cadera» lleva a Entrena en cadera; ¿Qué sale aquí? resalta el lugar sin dejar tocar y da cuatro hipótesis distintas, ninguna con el mismo lugar; Del árbol al cuerpo dice el paso y «1 de n», sin vidas; Atrás vuelve al inicio y suelta el visor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

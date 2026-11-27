@@ -156,7 +156,12 @@ puntos. Es la forma típica, una cinta de hasta 10 mm de ancho (más estrecha en
 grosor, que se extiende desde ese borde hacia el centro de la tróclea, con 2,5 mm de margen al fémur, y es
 un volumen cerrado como las demás. La plica es muy variable (no está en todas las rodillas y su forma
 cambia), así que su nombre lo dice: «Plica medial (esquemática, dibujada por PhysiQ)», y el crédito del modo
-y `modelos/LICENCIA.txt` también. Tejido propio, `sinovial` (salmón claro, `0xe9b3a0`), capa 5, sistema
+y `modelos/LICENCIA.txt` también. **Sin fuente leída** (lo preguntó el usuario, 2026-11): ni imágenes ni
+textos de artículos o libros se consultaron para dibujarla; su recorrido sigue la descripción anatómica
+habitual de la plica mediopatelar (pared medial de la bolsa suprarrotuliana → borde medial de la tróclea →
+sinovial sobre la grasa de Hoffa) y su forma (cinta, repisa) y medidas son las de un esquema. **Pendiente:
+contrastarla con una fuente** (una revisión con figuras o la clasificación de Sakakibara de los tipos de
+plica) cuando el usuario la aporte, y ajustar el exportador si no cuadra. Tejido propio, `sinovial` (salmón claro, `0xe9b3a0`), capa 5, sistema
 articular. El `lugar` de ro17 es solo esta pieza.
 
 ## Interacción (hecha)
@@ -305,7 +310,10 @@ de la hoja, el modelo fijo arriba y la pregunta y sus respuestas debajo. Al entr
 los lugares de todas sus hipótesis, cada una en su color (`COLORES_LUGARES`, `data/modelo3d.js`: ninguno es
 el de un tejido) con su punto junto a la hipótesis; tocar una respuesta deja solo los lugares de lo que abre
 y tocar una hipótesis solo el suyo (otro toque vuelve a todos); «sigue en el paso X» salta a donde lleva esa
-respuesta. Los pasos sin hipótesis con lugar (2b, 2c: cadera y columna) lo dicen; una hipótesis sin lugar
+respuesta. Una respuesta que manda a valorar otra región («Tratar el origen: valorar en la región Cadera»)
+lleva «Ir a Cadera en Entrena ›», que abre Entrena en esa región (cuando tenga modelo 3D, podrá ir a su
+Recorre el árbol). Tocar una pieza resaltada abre su ficha con «De: 12 Inestabilidad rotuliana» (las
+hipótesis cuyo lugar la incluye; también en el repaso). Los pasos sin hipótesis con lugar (2b, 2c: cadera y columna) lo dicen; una hipótesis sin lugar
 saldría «sin sitio en el modelo» (hoy ninguna: la plica va por su recorrido). El visor resalta varios lugares a la vez (`lugares()`; una pieza en dos lugares se queda con
 el color del primero).
 
@@ -466,7 +474,11 @@ señalarán una **zona** sobre el hueso en su `lugar` (paso 4).
 
 ## Planos de corte y paletas de imagen (apunte para más adelante)
 
-Pedido del usuario (2026-11), sin hacer todavía. El plano de corte (frontal, sagital, transversal,
+Pedido del usuario (2026-11), sin hacer todavía. Con él irá también el **aspecto de la superficie de
+corte** (otra petición del usuario, 2026-11): en vez de un color plano, el músculo con fascículos y el hueso
+con su cortical, el hueso esponjoso y la cavidad medular. Z-Anatomy solo trae la superficie de cada pieza
+(no hay datos de fascículos ni de médula), así que será un dibujo ilustrativo, con las proporciones de una
+fuente leída y revisión del usuario. El plano de corte (frontal, sagital, transversal,
 arrastrable) ya tiene la base: piezas cerradas y cara interior pintada (ver «El modelo»). Cuando se
 haga, el color del corte se podrá **elegir como una prueba de imagen**:
 
