@@ -229,31 +229,40 @@ no se pregunta: nunca «¿dónde está la lesión del LCA?» con el LCA ya resal
 
 ## Propuesta de `lugar` para las 20 hipótesis (paso 4; lo revisa el usuario)
 
-Punto de partida: las claves `anatomia` de sus tests. Donde una clave del test no es el lugar (fuerza,
-complicaciones, descartar otra región) se dice.
+Con el modelo revisado (85 piezas) y los puntos de referencia corregidos. **Antes de esta propuesta los
+puntos estaban mal:** el script tomaba la posición del texto de cada etiqueta de Z-Anatomy, que está
+fuera del cuerpo, y no el extremo de su línea que toca la estructura; quedaban a 1,6–7,5 cm del hueso
+(tróclea, epicóndilos, cabeza y cuello del peroné, tuberosidad en la vista lateral). Corregido en
+`tools/modelo-3d/exportar.py` (paso 7) y comprobado con imágenes: ahora todos caen sobre el hueso.
 
-| Hipótesis | Lugar propuesto | Nota |
-|---|---|---|
-| ro1 Artrosis | zonas en cóndilos femorales y meseta tibial | Sin cartílago en el modelo. El test cita el cuádriceps (fuerza): no es lugar |
-| ro2 Lesión meniscal | menisco medial, menisco lateral | |
-| ro3 Dolor patelofemoral | articulación patelofemoral (cara posterior de la rótula, tróclea) | |
-| ro4 LCA | ligamento cruzado anterior | |
-| ro5 Tendinopatía rotuliana | tendón rotuliano, zona polo inferior de la rótula | |
-| ro6 Banda iliotibial | cintilla iliotibial, zona epicóndilo femoral lateral | TFL, glúteo medio y fémur salen de los tests: no son lugar |
-| ro7 Bursitis de la pata de ganso | pata de ganso, bursa anserina | |
-| ro8 LCM | ligamento colateral medial | |
-| ro9 LCP | ligamento cruzado posterior | El cuádriceps sale del test: no es lugar |
-| ro10 LLE y esquina posterolateral | ligamento colateral lateral, poplíteo, poplíteo arqueado | |
-| ro11 Fracturas (rótula o meseta) 🚑 | rótula, zona meseta tibial | Arteria poplítea y nervio peroneo son complicaciones del test: no son lugar |
-| ro12 Inestabilidad rotuliana | rótula, retináculo rotuliano medial, zona tróclea femoral | Sin ligamento patelofemoral medial en el modelo |
-| ro13 Grasa de Hoffa | grasa de Hoffa | Está en el modelo |
-| ro14 Bursitis pre e infrarrotuliana | las tres prerrotulianas y las dos infrarrotulianas | Están en el modelo |
-| ro15 Apofisitis (Osgood-Schlatter, Sinding-Larsen-Johansson) | zonas tuberosidad tibial y polo inferior de la rótula | La cadera sale del test que la descarta: no es lugar |
-| ro16 Lesión osteocondral | zonas en los cóndilos femorales | Sin cartílago en el modelo. Qué cóndilo o cóndilos, lo decides tú |
-| ro17 Plica sinovial medial | zona marcada a mano en la cara medial de la rótula y el cóndilo, o sin lugar | Sin plica ni sinovial en el modelo: lo decides tú |
-| ro18 Tibioperonea proximal | articulación tibioperonea proximal | El bíceps femoral sale del test: no es lugar |
-| ro19 Nervio peroneo común | nervio peroneo común, zona cuello del peroné | |
-| ro20 Quiste poplíteo (Baker) | bursa del semimembranoso y bursa subtendinosa medial del gastrocnemio | El menisco medial sale del test: no es lugar |
+`lugar` = piezas (ids de `data/modelo3d.js`) y zonas (puntos de `rodilla-puntos.json`). Solo el sitio de
+la lesión, no lo que el test explora (fuerza, complicaciones, descartar otra región).
+
+| Hipótesis | Piezas | Zonas | Nota |
+|---|---|---|---|
+| ro1 Artrosis | — | cóndilo femoral medial, cóndilo femoral lateral, meseta tibial | Sin cartílago en el modelo |
+| ro2 Lesión meniscal | menisco medial, menisco lateral | — | |
+| ro3 Dolor patelofemoral | rótula | tróclea femoral | |
+| ro4 LCA | ligamento cruzado anterior | — | |
+| ro5 Tendinopatía rotuliana | ligamento rotuliano | polo inferior de la rótula | |
+| ro6 Banda iliotibial | cintilla iliotibial | epicóndilo femoral lateral | |
+| ro7 Pata de ganso | bursa anserina, sartorio, grácil, semitendinoso | — | Los tres tendones forman la pata de ganso |
+| ro8 LCM | LCM superficial, LCM profundo | — | |
+| ro9 LCP | ligamento cruzado posterior | — | |
+| ro10 LLE y esquina posterolateral | LLE, poplíteo, poplíteo arqueado, popliteoperoneo | — | |
+| ro11 Fracturas (rótula o meseta) 🚑 | rótula | meseta tibial, cóndilo tibial medial, cóndilo tibial lateral | |
+| ro12 Inestabilidad rotuliana | rótula, retináculo rotuliano medial | tróclea femoral | Sin ligamento femororrotuliano medial en Z-Anatomy |
+| ro13 Grasa de Hoffa | grasa de Hoffa | — | |
+| ro14 Bursitis pre e infrarrotuliana | las tres prerrotulianas, las dos infrarrotulianas y la subcutánea de la tuberosidad | — | |
+| ro15 Apofisitis (Osgood-Schlatter, Sinding-Larsen-Johansson) | — | tuberosidad tibial, polo inferior de la rótula | |
+| ro16 Lesión osteocondral | — | cóndilo femoral medial, cóndilo femoral lateral | |
+| ro17 Plica sinovial medial | — | — | **Sin lugar** (recomendado): ni plica ni sinovial en el modelo, y un punto puesto a mano sería inventado; queda fuera de los modos de localizar |
+| ro18 Tibioperonea proximal | cápsula tibioperonea, ligamentos anterior y posterior de la cabeza del peroné | cabeza del peroné | |
+| ro19 Nervio peroneo común | nervio peroneo común | cuello del peroné | |
+| ro20 Quiste poplíteo (Baker) | bursa del semimembranoso, bursa subtendinosa medial del gastrocnemio | — | |
+
+Imágenes de la propuesta (cada `lugar` en magenta, zonas en verde, sobre los huesos): se envían al
+usuario para la revisión; no se guardan en el repositorio.
 
 ## Peso y rendimiento
 

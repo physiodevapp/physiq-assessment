@@ -32,7 +32,8 @@
 #   6. Centra la rodilla en el origen (centro de la rótula en X e Y; Z de
 #      la superficie articular de la tibia).
 #   7. Escribe además modelos/rodilla-puntos.json: la posición de los
-#      puntos de referencia de PUNTOS (las etiquetas «.j» de Z-Anatomy),
+#      puntos de referencia de PUNTOS (el extremo que toca la estructura de
+#      la línea de cada etiqueta «.j» de Z-Anatomy),
 #      en el sistema de glTF (Y arriba), para las «zonas» de
 #      data/modelo3d.js.
 # ============================================================
@@ -262,7 +263,13 @@ puntos = {}
 for id_, nombre in PUNTOS:
     o = bpy.data.objects.get(nombre + '.j')
     if o is None: print('FALTA PUNTO', nombre); sys.exit(1)
-    puntos[id_] = a_gltf(o.matrix_world.translation)
+    # «.j» es la línea de la etiqueta: dos vértices, uno junto al texto (el origen del objeto) y otro
+    # enganchado (Hook) a la estructura. El punto es este último, no el origen: tomar el origen dejaba
+    # los puntos flotando fuera del hueso (revisión del paso 4, 2026-11).
+    m = malla_mundo(o)
+    origen = o.matrix_world.translation
+    punta = max((v.co.copy() for v in m.vertices), key=lambda c: (c - origen).length)
+    puntos[id_] = a_gltf(punta)
 for id_, nombre in PUNTOS_INSERCION:
     o = bpy.data.objects.get(nombre)
     m = malla_mundo(o)
