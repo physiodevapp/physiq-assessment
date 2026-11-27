@@ -7,7 +7,7 @@ import { CIF_TREES, HYPOTHESES } from './data.js';
 import { ORDEN_REGIONES } from './lib/esquemas.js';
 import { VERSION_SHA, textoVersion, esVersionNueva } from './lib/version.js';
 import { datosRegion, columnasPasos, segundosLectura, mulberry32, semilla, codigoResultado as codigoRes, leerCodigo as leerCod } from './lib/entrena.js';
-import { MODELOS_3D } from './data/modelo3d.js';
+import { MODELOS_3D, COLORES_LUGARES } from './data/modelo3d.js';
 import { aciertaToque, zonaDetras, mismoLugar, lugarTexto, pieza as pieza3d } from './lib/modelo3d.js';
 import { DESTINOS_IA, destinoIA, guardarDestinoIA, promptPregunta, TIPOS_PREGUNTA, TIPO_PREGUNTA_DEFECTO, MAX_TEXTO_IA, urlIA, NOTA_CUENTAS,
   iaParrafoHTML, attrIA, atributosIA, ctxArbol, ctxTest, initAmpliarIA } from './ampliar-ia.js';
@@ -318,6 +318,7 @@ function pintarInicio() {
   const con3d = !!MODELOS_3D[REG.id] && webgl();
   const bloque3d = `<section class="grupo"><h2>Anatomía 3D · piloto</h2><div class="mosaico">
       ${con3d ? fichaHTML('anat3d', 'cubo', 'i-q', 'Explorar en 3D', 'sin puntos', 'Gira la rodilla, quita capas y toca cada estructura para ver qué es.')
+        + fichaHTML('recorrer3d', 'paso', 'i-q', 'Recorre el árbol', 'paso a paso', 'Cada paso del árbol con el sitio de sus hipótesis en la rodilla, adelante y atrás.')
         + fichaHTML('donde3d', 'diana', 'i-hyp', '¿Dónde está?', rec(P.mejor.donde3d), 'Sale una hipótesis: toca en la rodilla dónde está.')
         + fichaHTML('quesale3d', 'lupa', 'i-hyp', '¿Qué sale aquí?', rec(P.mejor.quesale3d), 'Se resalta un sitio de la rodilla: elige su hipótesis entre las vecinas del árbol.')
         + fichaHTML('arbol3d', 'paso', 'i-ok', 'Del árbol al cuerpo', rec(P.mejor.arbol3d), 'Un paso del árbol: ubica en la rodilla todas sus hipótesis.')
@@ -1706,6 +1707,7 @@ function pregunta3d() {
   if (!_visor3d) return;
   if (J.vidas <= 0 || J.n >= J.lista.length) return fin3d();
   const q = J.q = J.lista[J.n]; J.n++; J.resp = false; J.toque = null;
+  const fl = document.getElementById('flota'); if (fl) fl.innerHTML = ''; // el «+14» de la anterior no se queda
   _visor3d.reiniciar();
   if (J.modo === 'quesale3d') { q.opciones = opcionesQueSale(q.hid); _visor3d.lugar(HIP[q.hid].lugar, 'pregunta'); _visor3d.bloquear(true); }
   document.querySelector('.barra-juego .centro').innerHTML = centro3d();
@@ -1752,10 +1754,113 @@ function fin3d() {
   const modo = J.modo, M3 = MODELOS_3D[REG.id], rec = J.puntos > P.mejor[modo];
   if (rec) P.mejor[modo] = J.puntos; J.celebra = rec && J.puntos > 0;
   const texto = (rec ? 'Nuevo récord. ' : `Récord: ${P.mejor[modo]}. `) + `${J.aciertos} de ${J.n}.` + (J.vidas <= 0 ? ' Sin vidas.' : '');
-  const vistos = new Set(), repaso = repasoHTML(J.fallos.filter(q => !vistos.has(q.hid) && vistos.add(q.hid)).map(q => `${chip3d(q.hid)}: ${esc(lugarTexto(M3, HIP[q.hid].lugar))}`));
-  vista(finHTML({ etq: J.c.etq + ' · ' + REG.min, grande: J.puntos, texto, extra: repaso, otra: modo }));
+  const vistos = new Set();
+  REPASO3D = J.fallos.filter(q => !vistos.has(q.hid) && vistos.add(q.hid)).map(q => q.hid);
+  vista(finHTML({ etq: J.c.etq + ' · ' + REG.min, grande: J.puntos, texto, extra: repaso3dHTML(REPASO3D, M3), otra: modo }));
   if (J.celebra) celebrar(); else SON.fin();
   cerrarPartida({ modo, vidas: J.vidas, n: J.n, puntos: J.puntos });
+}
+
+// Repaso en 3D de los fallos (usuario, 2026-11): cada tarjeta del final abre el visor a pantalla completa
+// con el lugar correcto en verde, desde la vista que mejor lo deja ver; tocar una estructura verde da su
+// nombre y Kenhub, y ‹ › pasan de un fallo a otro. Atrás, Escape o «‹ Resultado» vuelven al resultado.
+let REPASO3D = [];
+function repaso3dHTML(hids, M3) {
+  if (!hids.length) return '';
+  return `<section class="tarjeta repaso"><p class="etq">Para repasar: toca uno para verlo en 3D</p><div class="repaso3d-lista">${hids.map((id, i) =>
+    `<button class="repaso3d-btn" data-repaso3d="${i}"><span class="repaso3d-txt"><span>${chip3d(id)}</span><small>${esc(lugarTexto(M3, HIP[id].lugar))}</small></span><span class="repaso3d-ver" aria-hidden="true">${icono.cubo}</span></button>`).join('')}</div></section>`;
+}
+function abrirRepaso3d(i0) {
+  const hids = REPASO3D, M3 = MODELOS_3D[REG.id]; if (!hids.length || !M3) return;
+  const origen = document.activeElement;
+  const capa = document.createElement('div');
+  capa.className = 'repaso3d'; capa.setAttribute('role', 'dialog'); capa.setAttribute('aria-modal', 'true'); capa.setAttribute('aria-label', 'Repaso en 3D');
+  capa.innerHTML = `<div class="repaso3d-cab"><button class="salir" data-r3="cerrar">‹ Resultado</button><span class="progreso" id="r3Num"></span>
+      <span class="repaso3d-nav"><button class="btn r3-flecha" data-r3="ant" aria-label="Fallo anterior">‹</button><button class="btn r3-flecha" data-r3="sig" aria-label="Fallo siguiente">›</button></span></div>
+    <div class="repaso3d-hip" id="r3Hip"></div>
+    <div class="repaso3d-visor" id="r3Visor"><div class="visor-3d"><p class="visor-cargando" role="status">Cargando el modelo…</p></div></div>`;
+  let k = i0, visor = null, vivo = true;
+  const pintar = () => {
+    const id = hids[k];
+    capa.querySelector('#r3Num').textContent = `${k + 1} de ${hids.length}`;
+    capa.querySelector('[data-r3="ant"]').disabled = k === 0; capa.querySelector('[data-r3="sig"]').disabled = k === hids.length - 1;
+    capa.querySelector('#r3Hip').innerHTML = `<div>${chip3d(id)}</div><p>En verde: <b>${esc(lugarTexto(M3, HIP[id].lugar))}</b>. Toca lo verde para ver su nombre.</p>`;
+    if (visor) visor.lugar(HIP[id].lugar, 'correcto', { vista: true });
+  };
+  const tecla = e => {
+    if (e.key === 'Escape') cerrar();
+    else if (e.key === 'ArrowLeft' && k > 0) { k--; pintar(); }
+    else if (e.key === 'ArrowRight' && k < hids.length - 1) { k++; pintar(); }
+  };
+  const cerrar = (o = {}) => {
+    if (!vivo) return; vivo = false;
+    try { visor?.destruir(); } catch (e) {}
+    capa.remove(); soltarCapa(cerrar, o); document.removeEventListener('keydown', tecla);
+    origen?.focus?.({ preventScroll: true });
+  };
+  capa.addEventListener('click', e => {
+    const b = e.target.closest('[data-r3]'); if (!b || b.disabled) return;
+    if (b.dataset.r3 === 'cerrar') return cerrar();
+    k = Math.max(0, Math.min(hids.length - 1, k + (b.dataset.r3 === 'sig' ? 1 : -1))); pintar();
+  });
+  document.body.appendChild(capa); abrirCapa(cerrar); document.addEventListener('keydown', tecla);
+  pintar(); capa.querySelector('[data-r3="cerrar"]').focus({ preventScroll: true });
+  import('./entrena-3d.js').then(m => m.montarVisor(capa.querySelector('#r3Visor'), REG.id, { ayuda: false }))
+    .then(v => { if (!vivo) return v.destruir(); visor = v; pintar(); })
+    .catch(err => { const r = capa.querySelector('#r3Visor'); if (vivo && r) r.innerHTML = `<p class="aviso aviso-mal">No se ha podido cargar el modelo 3D: ${esc(err && err.message || err)}</p>`; });
+}
+
+// Recorre el árbol en 3D (usuario, 2026-11): sin puntos. Paso a paso con ‹ ›, en el orden de la hoja; al
+// entrar en un paso se ven a la vez los lugares de todas sus hipótesis, cada una en su color; tocar una
+// respuesta deja solo los de lo que abre, y tocar una hipótesis, solo el suyo (otro toque vuelve a todo).
+// «Sigue en el paso X» salta al paso al que lleva esa respuesta. La plica (sin lugar) sale como «sin sitio».
+let R3 = null;
+function empezarRecorrer3d() {
+  cerrar3d(); pararReloj(); J = null; window.scrollTo(0, 0);
+  const gen = _visor3dGen;
+  R3 = { i: 0, sel: null };
+  vista(`${barra({ salir: 'Inicio', centro: `<span class="progreso">Recorre el árbol · ${esc(REG.min)}</span>` })}
+    <div class="r3-fijo"><div class="r3-nav" id="r3Nav"></div>
+      <div id="anat3d" class="j3 r3"><div class="visor-3d"><p class="visor-cargando" role="status">Cargando el modelo…</p></div></div></div>
+    <div class="r3-cuerpo" id="r3Cuerpo"></div>`);
+  const b = document.querySelector('.barra-juego'); if (b) document.documentElement.style.setProperty('--barra-alto', b.offsetHeight + 'px');
+  pintarRecorrer();
+  import('./entrena-3d.js').then(m => {
+    const raiz = document.getElementById('anat3d');
+    if (gen !== _visor3dGen || !raiz) return;
+    // Sin la línea de gestos (queda el ⓘ): con el visor más bajo, tapaba el último botón de la barra.
+    return m.montarVisor(raiz, REG.id, { ayuda: false }).then(v => {
+      if (gen !== _visor3dGen) return v.destruir();
+      _visor3d = v;
+      const cr = raiz.querySelector('.v3-credito'), cuerpo = document.getElementById('r3Cuerpo'); if (cr && cuerpo) cuerpo.after(cr);
+      pintarRecorrer({ vista: true });
+    });
+  }).catch(err => { if (gen === _visor3dGen) error3d(err); });
+}
+function pintarRecorrer({ vista = false } = {}) {
+  const s = PASOS[R3.i], hs = hipsPaso3d(s), color = id => COLORES_LUGARES[hs.indexOf(id) % COLORES_LUGARES.length];
+  const sel = R3.sel, siguiente = PASOS[R3.i + 1]?.id || null;
+  document.getElementById('r3Nav').innerHTML = `<button class="btn r3-flecha" data-r3p="-1" ${R3.i === 0 ? 'disabled' : ''} aria-label="Paso anterior">‹</button>
+    <p class="r3-tit"><span class="num-paso">${s.num}</span><b>${esc(titPaso(s))}</b><small>${R3.i + 1} de ${PASOS.length}</small></p>
+    <button class="btn r3-flecha" data-r3p="1" ${R3.i === PASOS.length - 1 ? 'disabled' : ''} aria-label="Paso siguiente">›</button>`;
+  const chipR3 = id => HIP[id].lugar
+    ? `<button class="r3-hip" data-r3h="${id}" aria-pressed="${sel?.hip === id}"><span class="r3-punto" style="background:${color(id)}" aria-hidden="true"></span>${chip3d(id)}</button>`
+    : `<span class="r3-hip r3-sin">${chip3d(id)}<small>sin sitio en el modelo</small></span>`;
+  document.getElementById('r3Cuerpo').innerHTML = `<p class="r3-q" ${ctxPasoAttr(s)}>${esc(s.q)}</p>
+    ${hs.length ? '' : '<p class="progreso">Este paso no abre nada con sitio en la rodilla.</p>'}
+    ${s.opts.map((o, k) => `<div class="r3-op ${sel?.op === k ? 'activa' : ''}">
+      <button class="r3-op-btn" data-r3o="${k}" aria-pressed="${sel?.op === k}"><b>${esc(o.t)}</b>${o.d ? `<span>${esc(o.d)}</span>` : ''}</button>
+      <div class="r3-res">${o.h.map(chipR3).join('')}${o.deriv ? '<span class="chip-der">Derivar</span>' : ''}${!o.h.length && !o.deriv ? '<span class="chip-sin">Sin hipótesis</span>' : ''}
+        ${o.next && o.next !== siguiente ? `<button class="enlace" data-r3ir="${o.next}">${destinoTxt(o.next)} ›</button>` : ''}</div></div>`).join('')}`;
+  if (!_visor3d) return;
+  const ids = sel?.hip ? [sel.hip] : sel?.op != null ? s.opts[sel.op].h.filter(id => HIP[id].lugar) : hs;
+  if (ids.length) _visor3d.lugares([...new Set(ids)].map(id => ({ ...HIP[id].lugar, color: color(id) })), { vista });
+  else { _visor3d.sinLugar(); if (vista) _visor3d.reiniciar(); }
+}
+function irRecorrer(i) {
+  if (!R3 || i < 0 || i >= PASOS.length) return;
+  R3 = { i, sel: null }; pintarRecorrer({ vista: true });
+  window.scrollTo({ top: 0, behavior: movimiento() });
 }
 
 /* ---------- Eventos ---------- */
@@ -1765,7 +1870,7 @@ const MODOS = {
   desliza: empezarDesliza, enpaso: empezarEnPaso, completa: empezarCompleta,
   dequien: () => empezarRapido('dequien'), mezcla: () => empezarRapido('mezcla'), diariomix: () => empezarRapido('diariomix', { semilla: 'diariomix-' + hoyStr() }), positivo: () => empezarRapido('positivo'), pesa: () => empezarRapido('pesa'), bateria: empezarBateria, caso: empezarCaso, detective: empezarDetective,
   error: empezarError, ordena: empezarOrdena, parejas: empezarParejas, hoja: pintarNiveles, duelo: () => pintarDuelo(), turnos: pintarTurnosInicio, anat3d: empezarAnat3d,
-  donde3d: () => empezar3d('donde3d'), quesale3d: () => empezar3d('quesale3d'), arbol3d: () => empezar3d('arbol3d')
+  recorrer3d: empezarRecorrer3d, donde3d: () => empezar3d('donde3d'), quesale3d: () => empezar3d('quesale3d'), arbol3d: () => empezar3d('arbol3d')
 };
 $app.addEventListener('click', e => {
   audio();
@@ -1795,6 +1900,11 @@ $app.addEventListener('click', e => {
   if (d.slot) { const s = J.orden.splice(+d.slot, 1)[0]; J.pool.push(s); return pintarOrdena(); }
   if (d.par) return tocarCarta(+d.par);
   if (d.q3) return responder3d(+d.q3);
+  if (d.repaso3d) return abrirRepaso3d(+d.repaso3d);
+  if (d.r3p) return irRecorrer(R3.i + +d.r3p);
+  if (d.r3ir) return irRecorrer(PASOS.findIndex(x => x.id === d.r3ir));
+  if (d.r3o) { const k = +d.r3o; R3.sel = R3.sel?.op === k ? null : { op: k }; return pintarRecorrer(); }
+  if (d.r3h) { R3.sel = R3.sel?.hip === d.r3h ? null : { hip: d.r3h }; return pintarRecorrer(); }
   if (d.hueco) return abrirHueco(d.hueco);
   const acc = d.acc; if (!acc) return;
   if (acc === 'inicio') { window.scrollTo(0, 0); return inicio(); }

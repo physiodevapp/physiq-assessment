@@ -42,6 +42,9 @@ export const CAPAS_3D = [
 // Opacidad de los tejidos translúcidos en el visor (los demás, opacos): se ve a través de ellos y
 // un toque los atraviesa hasta la primera pieza opaca (entrena-3d.js y el test de alcance).
 export const OPACIDAD_3D = { capsula: 0.55, fascia: 0.5, bursa: 0.85 };
+// Colores de los lugares en «Recorre el árbol» (uno por hipótesis del paso, en su orden): ninguno es el
+// de un tejido (ni el rojo de las arterias, ni el azul de las venas, ni el amarillo de los nervios).
+export const COLORES_LUGARES = ['#ff2bd6', '#22c55e', '#f59e0b', '#06b6d4', '#8b5cf6', '#a3e635', '#c2410c'];
 export const TIPOS_PIEZA = ['hueso', 'ligamento', 'menisco', 'capsula', 'grasa', 'bursa', 'fascia', 'musculo', 'tendon', 'nervio', 'arteria', 'vena'];
 
 const P = (id, nombre, tipo, capa, sistema, anatomia) => ({ id, nombre, tipo, capa, sistema, ...(anatomia ? { anatomia } : {}) });

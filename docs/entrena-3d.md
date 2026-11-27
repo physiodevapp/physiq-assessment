@@ -278,6 +278,26 @@ zona, con la capa de la pieza, con «Solo esta» y con todas las capas, y las mi
 Hoy las 19 hipótesis con lugar se aciertan; si un nuevo `.glb` o un cambio de `lugar` deja alguna
 tapada siempre, el test la nombra.
 
+**Repaso en 3D de los fallos** (usuario, 2026-11). Al acabar una partida, cada fallo es una tarjeta («Para
+repasar: toca uno para verlo en 3D»): abre el visor a pantalla completa con el lugar correcto en verde,
+desde la vista fija que mejor lo deja ver; tocar una estructura verde da su nombre y Kenhub, ‹ › pasan de
+un fallo a otro, y «‹ Resultado», Escape o Atrás vuelven al resultado.
+
+**Recorre el árbol** (usuario, 2026-11; sin puntos). El árbol de la fase 4 paso a paso, con ‹ › en el orden
+de la hoja, el modelo fijo arriba y la pregunta y sus respuestas debajo. Al entrar en un paso se ven a la vez
+los lugares de todas sus hipótesis, cada una en su color (`COLORES_LUGARES`, `data/modelo3d.js`: ninguno es
+el de un tejido) con su punto junto a la hipótesis; tocar una respuesta deja solo los lugares de lo que abre
+y tocar una hipótesis solo el suyo (otro toque vuelve a todos); «sigue en el paso X» salta a donde lleva esa
+respuesta. Los pasos sin hipótesis con lugar (2b, 2c: cadera y columna) lo dicen. La plica sale «sin sitio
+en el modelo». El visor resalta varios lugares a la vez (`lugares()`; una pieza en dos lugares se queda con
+el color del primero).
+
+**Las fascias ya no dejan ver manchas de músculo** (usuario, 2026-11). Z-Anatomy dibuja los músculos pegados
+a la fascia y en algunos puntos por fuera, y a través de la fascia translúcida se veían manchas rojas. El
+exportador (paso 5c) mete 1,5 mm por dentro de la fascia los puntos de la cara externa de los músculos y del
+ligamento rotuliano que quedaban fuera o pegados (4 779 vértices); la fascia no se toca: hincharla tapaba la
+safena, que va por fuera.
+
 ## `lugar` de las 20 hipótesis (paso 4, hecho: aceptado por el usuario, 2026-11)
 
 Con el modelo revisado (85 piezas) y los puntos de referencia corregidos. **Antes de esta propuesta los

@@ -512,6 +512,40 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .j3-ops .chip { min-width: 0; overflow-wrap: break-word; }
 @media (max-width: 359px) { .j3-ops { grid-template-columns: 1fr; } }
 .j3-bien { font-size: .92rem; color: var(--text); }
+/* Repaso en 3D de los fallos: lista al final y una capa a pantalla completa con el visor. */
+.repaso3d-lista { display: flex; flex-direction: column; gap: 8px; }
+.repaso3d-btn { display: flex; align-items: center; gap: 10px; text-align: left; background: var(--surface); border: 1.5px solid var(--border2); border-radius: 12px; padding: 10px 12px; min-height: 52px; }
+.repaso3d-txt { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.repaso3d-txt small { color: var(--text2); font-size: .82rem; }
+.repaso3d-ver { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--q-bg); color: var(--q); }
+.repaso3d-ver svg { width: 20px; height: 20px; }
+.repaso3d { position: fixed; inset: 0; z-index: 25; background: var(--bg); display: flex; flex-direction: column; gap: 8px; overflow: auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px calc(env(safe-area-inset-bottom, 0px) + 12px); }
+.repaso3d > * { width: 100%; max-width: 520px; margin: 0 auto; }
+.repaso3d-cab { display: flex; align-items: center; gap: 8px; }
+.repaso3d-cab .progreso { flex: 1; text-align: center; }
+.repaso3d-nav { display: flex; gap: 6px; }
+.r3-flecha { min-width: 44px; min-height: 44px; padding: 0; font-size: 1.4rem; line-height: 1; }
+.repaso3d-hip { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: var(--text2); }
+.repaso3d-visor .visor-3d { height: clamp(280px, calc(100dvh - 200px), 720px); }
+/* Recorre el árbol: los pasos y el modelo fijos arriba; la pregunta y las respuestas pasan por debajo. */
+.r3-fijo { position: sticky; top: var(--barra-alto, 64px); z-index: 3; background: var(--bg); display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
+.r3-nav { display: flex; align-items: center; gap: 8px; }
+.r3-tit { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .95rem; }
+.r3-tit small { color: var(--text3); font-family: var(--f-mono); font-size: .75rem; }
+#anat3d.r3 .visor-3d { height: clamp(330px, 46dvh, 480px); } /* 330 px: cabe la barra de seis botones */
+.r3-cuerpo { display: flex; flex-direction: column; gap: 10px; }
+.r3-q { font-weight: 600; }
+.r3-op { border: 1.5px solid var(--border2); border-radius: 12px; background: var(--surface); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.r3-op.activa { border-color: var(--q); background: var(--q-bg); }
+.r3-op-btn { text-align: left; background: none; border: 0; padding: 4px; display: flex; flex-direction: column; gap: 2px; min-height: 40px; }
+.r3-op-btn span { color: var(--text2); font-size: .86rem; }
+.r3-res { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.r3-hip { display: inline-flex; align-items: center; gap: 6px; background: none; border: 2px solid transparent; border-radius: 10px; padding: 2px; min-height: 40px; }
+.r3-hip[aria-pressed="true"] { border-color: var(--q); }
+.r3-punto { width: 14px; height: 14px; border-radius: 50%; flex: none; border: 1.5px solid var(--surface); box-shadow: 0 0 0 1px var(--border2); }
+.r3-sin { flex-wrap: wrap; }
+.r3-sin small { color: var(--text3); font-size: .78rem; }
 .visor-cargando { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text2); font-size: .92rem; }
 .v3-herr { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 8px; }
 .v3-herr-btn { position: relative; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border2); background: var(--surface); color: var(--text); display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }

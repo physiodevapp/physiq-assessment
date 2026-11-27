@@ -29,6 +29,13 @@
 #      cerrado y no se vea hueca, ni ahora ni en un plano de corte futuro
 #      (decisión del usuario, 2026-11). Salvo LAMINAS (cápsula y fascias),
 #      que son membranas.
+#   5c. Mete bajo la fascia los músculos y el ligamento rotuliano: Z-Anatomy
+#      los dibuja pegados a ella y en algunos puntos por fuera, y a través
+#      de la fascia translúcida se veían manchas rojas (usuario, 2026-11).
+#      Cada vértice que queda por fuera o a menos de BAJO_FASCIA por dentro
+#      se mueve a BAJO_FASCIA por dentro, a lo largo de la normal de la
+#      fascia. No se toca la fascia (hincharla tapaba la safena, que va por
+#      fuera) ni las venas y nervios.
 #   6. Centra la rodilla en el origen (centro de la rótula en X e Y; Z de
 #      la superficie articular de la tibia).
 #   7. Escribe además modelos/rodilla-puntos.json: la posición de los
@@ -246,6 +253,38 @@ for id_, o in creados.items():
     n = bordes(o.data)
     if n: abiertas.append(f'{id_} ({n})')
 if abiertas: print('SIGUEN ABIERTAS:', abiertas)
+
+# 5c. Meter bajo la fascia (ver cabecera). Árbol BVH de todas las fascias juntas. «Fuera» es la normal de
+# la fascia orientada hacia fuera de la pierna (desde el eje del fémur y la tibia, en horizontal), y solo
+# se mueven los vértices del músculo cuya normal también mira hacia fuera (su cara externa): con la
+# normal del propio músculo, la cara interna se iba hacia fuera de la fascia (primer intento, 2026-11).
+from mathutils.bvhtree import BVHTree
+BAJO_FASCIA = 0.0015
+FASCIAS = ['fascia_lata', 'fascia_crural', 'fascia_poplitea', 'cintilla_iliotibial', 'retinaculo_medial', 'retinaculo_lateral']
+BAJO = ['ligamento_rotuliano', 'recto_femoral', 'vasto_lateral', 'vasto_medial', 'vasto_intermedio', 'sartorio', 'gracil',
+        'semitendinoso', 'semimembranoso', 'biceps_largo', 'biceps_corto', 'gemelo_medial', 'gemelo_lateral', 'plantar',
+        'popliteo', 'soleo', 'tibial_anterior', 'peroneo_largo', 'extensor_largo_dedos', 'aductor_mayor']
+ejes = [v.co for id_ in ('femur', 'tibia') for v in creados[id_].data.vertices]
+eje = Vector((sum(c.x for c in ejes) / len(ejes), sum(c.y for c in ejes) / len(ejes), 0))
+bmf = bmesh.new()
+for id_ in FASCIAS: bmf.from_mesh(creados[id_].data)
+bmf.normal_update(); bmf.faces.ensure_lookup_table()
+arbol = BVHTree.FromBMesh(bmf)
+movidos = 0
+for id_ in BAJO:
+    me = creados[id_].data
+    for v in me.vertices:
+        loc, nf, _, d = arbol.find_nearest(v.co, 0.008)
+        if loc is None: continue
+        radial = Vector((loc.x - eje.x, loc.y - eje.y, 0))
+        if radial.length < 1e-6 or abs(nf.dot(radial.normalized())) < 0.3: continue
+        fuera = nf if nf.dot(radial) > 0 else -nf
+        if v.normal.dot(fuera) < 0.5: continue
+        if (v.co - loc).dot(fuera) > -BAJO_FASCIA:
+            v.co = loc - fuera * BAJO_FASCIA; movidos += 1
+    me.update()
+bmf.free()
+print(f'Bajo la fascia: {movidos} vértices movidos')
 
 # 6. Centrar
 bb = [rot.matrix_world @ Vector(c) for c in rot.bound_box]

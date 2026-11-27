@@ -97,7 +97,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   controles.enableDamping = false; controles.rotateSpeed = 0.8; controles.screenSpacePanning = true;
 
   const [gltf, puntos] = await Promise.all([new GLTFLoader().loadAsync(M.archivo),
-    juego ? fetch(M.puntos).then(r => { if (!r.ok) throw new Error('puntos ' + r.status); return r.json(); }) : {}]);
+    fetch(M.puntos).then(r => { if (!r.ok) throw new Error('puntos ' + r.status); return r.json(); })]);
   const mallas = {};
   gltf.scene.traverse(o => {
     if (!o.isMesh) return;
@@ -225,11 +225,11 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   };
   function pintar() {
     for (const p of M.piezas) {
-      const m = mallas[p.id], b = m.userData.base, enLugar = !!LUGAR && LUGAR.piezas.has(p.id);
-      const fondo = !LUGAR && piezaFondo(p, E);
+      const m = mallas[p.id], b = m.userData.base, enLugar = !!LUGAR && LUGAR.color.has(p.id);
+      const fondo = !LUGAR && piezaFondo(p, E), colorLugar = enLugar ? LUGAR.color.get(p.id) : null;
       m.visible = enLugar || piezaVisible(p, E) || fondo; m.userData.fondo = fondo || (!!LUGAR && !enLugar);
       if (LUGAR) {
-        const c = enLugar ? LUGAR.color : b.color, op = enLugar ? 1 : p.tipo === 'hueso' ? 0.3 : Math.min(b.opacidad, 0.07);
+        const c = enLugar ? colorLugar : b.color, op = enLugar ? 1 : p.tipo === 'hueso' ? 0.3 : Math.min(b.opacidad, 0.07);
         m.material.color.set(c); m.material.emissive.set(enLugar ? c : 0x000000); m.material.emissiveIntensity = enLugar ? 0.35 : 0;
         opacidad(m, op);
         if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorCorte(c)); }
@@ -419,7 +419,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Vector3(...v).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.piezas] : null, zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
 
   ajustar(); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();
@@ -428,20 +428,26 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   return {
     puntos,
     // Resalta un lugar ({ piezas, zonas }) en el color de 'pregunta' o 'correcto' y centra el giro en él.
-    lugar(l, tono = 'pregunta') {
-      LUGAR = { piezas: new Set(l.piezas), color: COLOR_LUGAR[tono] };
+    // Al preguntar (¿Qué sale aquí?), desde la vista fija que más de frente lo deja (lo posterior, desde
+    // detrás); al corregir se queda la vista desde la que se tocó.
+    lugar(l, tono = 'pregunta', { vista = tono === 'pregunta' } = {}) { this.lugares([{ ...l, color: COLOR_LUGAR[tono] }], { vista }); },
+    // Varios lugares, cada uno en su color ({ piezas, zonas, color }; Recorre el árbol): una pieza en dos
+    // lugares se queda con el color del primero. Sin pieza elegida ni aislada, para no mezclar colores.
+    lugares(lista, { vista = false } = {}) {
+      LUGAR = { color: new Map() };
       vaciar(grupoLugar);
+      Object.assign(E, { elegida: null, aislada: null });
       const caja3 = new THREE.Box3();
-      for (const id of l.piezas) caja3.expandByObject(mallas[id]);
-      for (const z of l.zonas) {
-        const p = new THREE.Vector3(...puntos[z]); caja3.expandByPoint(p);
-        const halo = esfera(RADIO_ZONA, LUGAR.color, 0.28), punto = esfera(0.004, LUGAR.color, 1);
-        halo.position.copy(p); punto.position.copy(p); grupoLugar.add(halo, punto);
+      for (const l of lista) {
+        for (const id of l.piezas) { if (!LUGAR.color.has(id)) LUGAR.color.set(id, l.color); caja3.expandByObject(mallas[id]); }
+        for (const z of l.zonas) {
+          const p = new THREE.Vector3(...puntos[z]); caja3.expandByPoint(p);
+          const halo = esfera(RADIO_ZONA, l.color, 0.28), punto = esfera(0.004, l.color, 1);
+          halo.position.copy(p); punto.position.copy(p); grupoLugar.add(halo, punto);
+        }
       }
-      // Al preguntar (¿Qué sale aquí?), desde la vista fija que más de frente lo deja (lo posterior,
-      // desde detrás); al corregir se queda la vista desde la que se tocó.
-      const c = caja3.getCenter(new THREE.Vector3());
-      if (tono === 'pregunta') {
+      const c = caja3.isEmpty() ? centro.clone() : caja3.getCenter(new THREE.Vector3());
+      if (vista) {
         const d = c.clone().sub(centro), v = d.length() > 0.01 ? M.vistas.reduce((a, x) => new THREE.Vector3(...x.dir).dot(d) > new THREE.Vector3(...a.dir).dot(d) ? x : a) : M.vistas[0];
         ponerVista(v.id);
       }

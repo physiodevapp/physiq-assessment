@@ -100,10 +100,11 @@ región, y por tanto desde el QR de las hojas impresas, y su pie), desde el pane
 
 Piloto de rodilla con three.js y Z-Anatomy para ubicar las hipótesis del árbol en un modelo con capas:
 `docs/entrena-3d.md`. Grupo «Anatomía 3D · piloto» del inicio, solo en rodilla y justo después de «Hoy»:
-«Explorar en 3D» (girar, vistas, quitar capas, tejidos, tocar para elegir, aislar, Kenhub; sin puntos) y
+«Explorar en 3D» (girar, vistas, quitar capas, tejidos, tocar para elegir, aislar, Kenhub; sin puntos),
+«Recorre el árbol» (cada paso con el sitio de sus hipótesis, en colores, adelante y atrás; sin puntos) y
 tres modos con puntos que usan el `lugar` de cada hipótesis: «¿Dónde está?» (tocar su lugar), «¿Qué
 sale aquí?» (se resalta un lugar y se elige la hipótesis entre las vecinas del árbol) y «Del árbol al
-cuerpo» (ubicar todas las hipótesis de un paso). three.js y el modelo solo se descargan al entrar.
+cuerpo» (ubicar todas las hipótesis de un paso), cuyos fallos se repasan en 3D al acabar. three.js y el modelo solo se descargan al entrar.
 
 ## Pruebas
 
