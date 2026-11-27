@@ -84,7 +84,10 @@ venv/bin/python tools/modelo-3d/exportar.py <Startup.blend> <carpeta del repo>
 5. Reduce triángulos (6 000 por pieza; 9 000 en huesos, fascias y cintilla), **cierra cada pieza**
    con tapas planas donde quedó abierta (cortes del recorte y del rotuliano, extremos de nervios y
    vasos; decisión del usuario, 2026-11, para que nada parezca hueco ni ahora ni en un plano de corte
-   futuro) y centra la rodilla. Quedan abiertas solo la cápsula y las fascias (`LAMINAS`), que son
+   futuro) y centra la rodilla. El corte va **escalonado por tejido**: vasos y nervios asoman 1 mm y
+   huesos 0,5 mm más allá del corte de los músculos, porque si todos se cortan a la misma altura las
+   tapas de un vaso encajado en un músculo quedan en el mismo plano y salen rayas que cambian al girar
+   (lo vio el usuario en el móvil, 2026-11). Quedan abiertas solo la cápsula y las fascias (`LAMINAS`), que son
    membranas, y dos agujeros de menos de 1 mm en el gemelo medial que el exportador de glTF deja al
    quitar dos triángulos (en Blender está cerrado). Test unitario: «volúmenes cerrados».
    En el visor, cada pieza opaca pinta su cara de fuera con luz y la de dentro de un color plano, el

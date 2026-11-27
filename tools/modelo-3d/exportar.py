@@ -166,8 +166,21 @@ def bordes(me):
     bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
     n = sum(1 for e in bm.edges if e.is_boundary); bm.free(); return n
 
-def recortar(bm):
-    for z, exterior in ((Z_MIN, 'abajo'), (Z_MAX, 'arriba')):
+# Corte escalonado por tejido: si todo se corta a la misma altura, las tapas de un vaso encajado en un
+# músculo (o de un hueso con el músculo pegado) quedan en el mismo plano y el visor no sabe cuál va
+# delante: salen rayas que cambian al girar (lo vio el usuario, 2026-11). Los vasos y nervios asoman
+# 1 mm y los huesos 0,5 mm más allá del corte de los músculos, así sus tapas nunca coinciden.
+NEUROVASCULAR = {'nervio_ciatico', 'nervio_tibial', 'nervio_peroneo_comun', 'nervio_safeno', 'rama_infrarrotuliana',
+                 'nervio_peroneo_superficial', 'nervio_peroneo_profundo', 'arteria_poplitea', 'vena_poplitea',
+                 'arteria_femoral', 'vena_femoral', 'vena_safena_mayor', 'vena_safena_menor', 'arteria_tibial_anterior',
+                 'arteria_tibial_posterior', 'arteria_peronea', 'geniculada_sup_med', 'geniculada_sup_lat',
+                 'geniculada_inf_med', 'geniculada_inf_lat', 'geniculada_media'}
+HUESOS = {'femur', 'tibia', 'perone'}
+def margen(id_):
+    return 0.001 if id_ in NEUROVASCULAR else 0.0005 if id_ in HUESOS else 0.0
+
+def recortar(bm, m=0.0):
+    for z, exterior in ((Z_MIN - m, 'abajo'), (Z_MAX + m, 'arriba')):
         geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
         r = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, z), plane_no=(0, 0, 1),
                                    clear_inner=(exterior == 'abajo'), clear_outer=(exterior == 'arriba'))
@@ -184,7 +197,7 @@ for id_, nombre in PIEZAS:
     m = malla_mundo(src)
     bm = bmesh.new(); bm.from_mesh(m)
     bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
-    recortar(bm)
+    recortar(bm, margen(id_))
     if not bm.faces:
         bm.free(); faltan.append(nombre + ' (fuera del recorte)'); continue
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
