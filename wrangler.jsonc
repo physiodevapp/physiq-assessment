@@ -1,0 +1,16 @@
+{
+  // Previsualización por rama en Cloudflare Workers, con archivos estáticos (sin código de
+  // servidor ni compilación: la raíz del repositorio ya es la app), como radiostasis.
+  // Workers Builds: el resto de ramas → `npx wrangler preview` (una dirección por rama);
+  // `main` → `npx wrangler deploy`. La app en uso sigue publicándose solo por
+  // deploy-to-hub.yml en el hub; esto es solo para probar una rama en el móvil antes de fusionar.
+  "name": "physiq-assessment",
+  "compatibility_date": "2026-10-13",
+  "assets": {
+    "directory": "."
+  },
+  "workers_dev": true,
+  "preview_urls": true,
+  // Obligatorio para `wrangler preview` aunque vaya vacío.
+  "previews": {}
+}

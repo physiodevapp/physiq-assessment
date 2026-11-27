@@ -1,0 +1,264 @@
+// Entrena · «Anatomía 3D» (entrena-3d.js, docs/entrena-3d.md): el modelo de la rodilla, sus datos
+// (data/modelo3d.js), la lógica pura (lib/modelo3d.js), three.js copiado y las licencias.
+// Se ejecuta desde tests/unit.js.
+import { assert, leer, test } from './comun.mjs';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, TIPOS_PIEZA } = await import('../../data/modelo3d.js');
+const L = await import('../../lib/modelo3d.js');
+const { ESTRUCTURAS } = await import('../../data/anatomia.js');
+const { HYPOTHESES } = await import('../../data.js');
+const PUNTOS = JSON.parse(readFileSync(fileURLToPath(new URL('../../modelos/rodilla-puntos.json', import.meta.url)), 'utf8'));
+
+const raiz = fileURLToPath(new URL('../../', import.meta.url));
+const bin = ruta => new Uint8Array(readFileSync(raiz + ruta));
+const R = MODELOS_3D.rodilla;
+
+test('anatomía 3D: cada malla del .glb es una pieza de data/modelo3d.js, y al revés', () => {
+  const mallas = L.mallasGLB(bin(R.archivo));
+  const ids = R.piezas.map(p => p.id);
+  assert.equal(new Set(ids).size, ids.length, 'ids repetidos');
+  assert.deepEqual([...mallas].sort(), [...ids].sort());
+});
+
+// Aristas de borde (usadas por un solo triángulo) de cada malla del .glb, uniendo vértices por posición.
+function bordesGLB(buffer) {
+  const dv = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  const largo = dv.getUint32(12, true), json = JSON.parse(new TextDecoder().decode(buffer.subarray(20, 20 + largo)));
+  const bin = 20 + largo + 8;
+  const leer = i => {
+    const a = json.accessors[i], v = json.bufferViews[a.bufferView], ini = bin + (v.byteOffset || 0) + (a.byteOffset || 0);
+    const k = a.type === 'VEC3' ? 3 : 1, tam = { 5126: 4, 5125: 4, 5123: 2, 5121: 1 }[a.componentType], paso = v.byteStride || tam * k;
+    const fn = { 5126: 'getFloat32', 5125: 'getUint32', 5123: 'getUint16', 5121: 'getUint8' }[a.componentType];
+    return Array.from({ length: a.count }, (_, n) => Array.from({ length: k }, (_, c) => dv[fn](ini + n * paso + c * tam, true)));
+  };
+  const out = {};
+  for (const nodo of json.nodes.filter(n => n.mesh !== undefined)) {
+    let bordes = 0;
+    for (const p of json.meshes[nodo.mesh].primitives) {
+      const pos = leer(p.attributes.POSITION), idx = leer(p.indices).map(x => x[0]);
+      const clave = new Map(), id = pos.map(q => { const c = q.map(x => x.toFixed(5)).join(); if (!clave.has(c)) clave.set(c, clave.size); return clave.get(c); });
+      const aristas = new Map();
+      for (let t = 0; t < idx.length; t += 3) {
+        const [a, b, c] = [id[idx[t]], id[idx[t + 1]], id[idx[t + 2]]];
+        for (const [u, v] of [[a, b], [b, c], [c, a]]) { const e = u < v ? `${u},${v}` : `${v},${u}`; aristas.set(e, (aristas.get(e) || 0) + 1); }
+      }
+      for (const n of aristas.values()) if (n === 1) bordes++;
+    }
+    out[nodo.name] = bordes;
+  }
+  return out;
+}
+
+test('anatomía 3D: las piezas son volúmenes cerrados (no se ven huecas), salvo la cápsula y las fascias', () => {
+  // tools/modelo-3d/exportar.py tapa los cortes del recorte y del ligamento rotuliano y los extremos de
+  // nervios y vasos. Las membranas (LAMINAS del script) se quedan abiertas a propósito. El gemelo medial
+  // conserva dos agujeros de 3 aristas, de menos de 1 mm, que el exportador de glTF deja al quitar dos
+  // triángulos (en Blender está cerrado); los tapa a la vista la cara interior pintada (entrena-3d.js).
+  const LAMINAS = ['capsula', 'fascia_lata', 'fascia_crural', 'fascia_poplitea', 'cintilla_iliotibial'];
+  const TOLERADAS = { gemelo_medial: 6 };
+  const b = bordesGLB(bin(R.archivo));
+  const abiertas = Object.entries(b).filter(([id, n]) => n > 0 && !LAMINAS.includes(id) && n > (TOLERADAS[id] || 0));
+  assert.deepEqual(abiertas, [], 'piezas abiertas: vuelve a exportar con tools/modelo-3d/exportar.py');
+  const py = leer('tools', 'modelo-3d', 'exportar.py');
+  assert.ok(LAMINAS.every(id => py.includes(`'${id}'`)) && /LAMINAS = \{/.test(py), 'las mismas láminas que el script');
+});
+
+test('anatomía 3D: cada pieza con nombre, tipo, capa (1–7), sistema y, si la lleva, una clave de ESTRUCTURAS', () => {
+  const sis = SISTEMAS_3D.map(s => s.id);
+  assert.deepEqual(CAPAS_3D.map(c => c.n), [1, 2, 3, 4, 5, 6, 7]);
+  for (const p of R.piezas) {
+    assert.ok(p.nombre && /^[A-ZÁÉÍÓÚ]/.test(p.nombre), p.id);
+    assert.ok(TIPOS_PIEZA.includes(p.tipo), `${p.id}: tipo ${p.tipo}`);
+    assert.ok(Number.isInteger(p.capa) && p.capa >= 1 && p.capa <= 7, p.id);
+    assert.ok(sis.includes(p.sistema), `${p.id}: sistema ${p.sistema}`);
+    if (p.anatomia) assert.ok(ESTRUCTURAS[p.anatomia], `${p.id}: ${p.anatomia} no está en data/anatomia.js`);
+  }
+  // Toda capa tiene algo y los huesos son la última
+  for (const c of CAPAS_3D) assert.ok(R.piezas.some(p => p.capa === c.n), `capa ${c.n} vacía`);
+  assert.ok(R.piezas.filter(p => p.capa === 7).every(p => p.tipo === 'hueso'));
+  // Las estructuras de rodilla que enlazan los tests y tienen pieza: su pieza las enlaza también
+  for (const k of ['rotula', 'tibia', 'perone', 'femur', 'lca', 'lcp', 'lcm', 'lle', 'menisco_medial', 'menisco_lateral', 'grasa_hoffa', 'tendon_rotuliano', 'banda_iliotibial', 'pata_ganso', 'popliteo', 'semimembranoso', 'biceps_femoral', 'gastrocnemio', 'nervio_peroneo_comun', 'arteria_poplitea', 'art_tibioperonea', 'bursa_prerrotuliana', 'cuadriceps'])
+    assert.ok(R.piezas.some(p => p.anatomia === k), `ninguna pieza enlaza ${k}`);
+});
+
+test('anatomía 3D: las zonas están en el archivo de puntos que escribe el script', () => {
+  const puntos = JSON.parse(leer(R.puntos));
+  assert.deepEqual(Object.keys(puntos).sort(), R.zonas.map(z => z.id).sort());
+  for (const [k, v] of Object.entries(puntos)) {
+    assert.equal(v.length, 3, k);
+    assert.ok(v.every(x => Number.isFinite(x) && Math.abs(x) < 0.4), `${k}: fuera de la rodilla`);
+  }
+  // Rodilla derecha, Y arriba y Z delante: medial = +X, la tuberosidad delante de la fosa intercondílea
+  assert.ok(puntos.epicondilo_femoral_medial[0] > 0 && puntos.epicondilo_femoral_lateral[0] < 0);
+  assert.ok(puntos.tuberosidad_tibial[2] > puntos.fosa_intercondilea[2]);
+  assert.ok(puntos.tuberosidad_tibial[1] < puntos.epicondilo_femoral_medial[1]);
+});
+
+test('anatomía 3D: capas y sistemas (lib/modelo3d.js)', () => {
+  const E = L.estadoInicial3d(R);
+  assert.equal(L.piezasVisibles(R, E).length, R.piezas.length, 'al empezar se ve todo');
+  const vistas = [];
+  for (;;) { vistas.push(E.capa); const c = L.quitarCapa(R, E); if (c === E.capa) break; E.capa = c; }
+  assert.deepEqual(vistas, [1, 2, 3, 4, 5, 6, 7]);
+  assert.ok(L.piezasVisibles(R, E).every(p => p.capa === 7));
+  assert.equal(L.ponerCapa(R, E), 6);
+  // Sin nervios y vasos, «Quitar capa» se salta la 4 (quedaría vacía)
+  const F = L.estadoInicial3d(R); F.sistemas.delete('neurovascular'); F.capa = 3;
+  assert.equal(L.quitarCapa(R, F), 5);
+  F.capa = 5; assert.equal(L.ponerCapa(R, F), 3);
+  assert.equal(L.capaConPiezas(R, F, 4), false, 'el menú de capas apaga la de nervios y vasos');
+  assert.equal(L.capaConPiezas(R, F, 7), true);
+  // «Solo esta capa»: solo las piezas de esa capa; los huesos, de fondo (no visibles ni elegibles)
+  const S = L.estadoInicial3d(R); S.soloCapa = true; S.capa = 4;
+  assert.ok(L.piezasVisibles(R, S).length && L.piezasVisibles(R, S).every(p => p.capa === 4));
+  assert.deepEqual(R.piezas.filter(p => L.piezaFondo(p, S)).map(p => p.id).sort(), R.piezas.filter(p => p.tipo === 'hueso').map(p => p.id).sort());
+  assert.ok(R.piezas.every(p => !(L.piezaFondo(p, S) && L.piezaVisible(p, S))), 'una pieza de fondo no cuenta como visible');
+  S.capa = 7; assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'en la capa de los huesos no hay fondo');
+  S.capa = 4; S.sistemas.delete('hueso'); assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'sin huesos en Tejidos, sin fondo');
+  S.sistemas.add('hueso'); S.aislada = 'lca'; assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'aislando, sin fondo');
+  assert.ok(!R.piezas.some(p => L.piezaFondo(p, L.estadoInicial3d(R))), 'hacia dentro, sin fondo');
+  // Aislar: solo esa pieza, aunque su capa o su sistema estén quitados
+  const G = L.estadoInicial3d(R); G.capa = 7; G.aislada = 'lca';
+  assert.deepEqual(L.piezasVisibles(R, G).map(p => p.id), ['lca']);
+});
+
+test('anatomía 3D: la lista de estructuras va agrupada por sistema y se puede buscar (sin tildes)', () => {
+  const E = L.estadoInicial3d(R);
+  const g = L.gruposLista(R, E, SISTEMAS_3D);
+  assert.deepEqual(g.map(x => x.id), SISTEMAS_3D.map(s => s.id), 'un grupo por sistema, en su orden');
+  assert.equal(g.reduce((a, x) => a + x.piezas.length, 0), R.piezas.length);
+  for (const x of g) assert.deepEqual(x.piezas.map(p => p.nombre), [...x.piezas.map(p => p.nombre)].sort((a, b) => a.localeCompare(b, 'es')));
+  const b = L.gruposLista(R, E, SISTEMAS_3D, 'ROTULA');
+  assert.ok(b.length && b.every(x => x.piezas.every(p => /rótul/i.test(p.nombre))), 'sin distinguir mayúsculas ni tildes');
+  assert.ok(b.flatMap(x => x.piezas).some(p => p.id === 'rotula'));
+  assert.deepEqual(L.gruposLista(R, E, SISTEMAS_3D, 'zzz'), []);
+  // Solo lo visible: sin huesos, el grupo de huesos no sale
+  E.sistemas.delete('hueso');
+  assert.ok(!L.gruposLista(R, E, SISTEMAS_3D).some(x => x.id === 'hueso'));
+});
+
+test('anatomía 3D: la pieza elegida se pinta de un color que no es el de ningún tejido', () => {
+  const js = leer('entrena-3d.js');
+  const elegida = js.match(/COLOR_ELEGIDA = (0x[0-9a-f]{6})/i)[1].toLowerCase();
+  const tejidos = [...js.match(/const COLOR = \{([\s\S]*?)\};/)[1].matchAll(/0x[0-9a-f]{6}/gi)].map(m => m[0].toLowerCase());
+  assert.ok(tejidos.length >= 12 && !tejidos.includes(elegida));
+  const rgb = h => [16, 8, 0].map(d => (parseInt(h, 16) >> d) & 255);
+  const [r, g, b] = rgb(elegida);
+  for (const t of tejidos) { const [r2, g2, b2] = rgb(t); assert.ok(Math.hypot(r - r2, g - g2, b - b2) > 120, `demasiado parecido a ${t}`); }
+});
+
+test('anatomía 3D: presupuesto de peso (3 MB) y licencias junto a los archivos', () => {
+  assert.ok(bin(R.archivo).length <= 3e6, 'el .glb pasa de 3 MB');
+  const lic = leer('modelos', 'LICENCIA.txt');
+  for (const t of ['CC BY-SA 4.0', 'Z-Anatomy', 'BodyParts3D', 'CC BY-SA 2.1', 'Qué se ha cambiado']) assert.ok(lic.includes(t), t);
+  assert.ok(R.credito.includes('Z-Anatomy') && R.credito.includes('BodyParts3D'), 'crédito visible en el modo');
+  assert.match(leer('lib', 'vendor', 'three', 'LICENSE'), /The MIT License/);
+  // three.js sin tocar salvo la importación de 'three' de los addons
+  for (const f of ['controls/OrbitControls.js', 'loaders/GLTFLoader.js', 'utils/BufferGeometryUtils.js', 'utils/SkeletonUtils.js']) {
+    const js = leer('lib', 'vendor', 'three', 'addons', ...f.split('/'));
+    assert.ok(!/from ['"]three['"]/.test(js), `${f}: importa 'three' sin ruta`);
+  }
+  assert.match(leer('lib', 'vendor', 'three', 'three.core.js'), /const REVISION = '186'/);
+  // El script solo toma piezas de su lista cerrada (nada con licencia no comercial)
+  const py = leer('tools', 'modelo-3d', 'exportar.py');
+  assert.ok(!/inner ear|kidney/i.test(py.replace(/#.*$/gm, '')), 'ninguna pieza no comercial en la lista');
+});
+
+test('anatomía 3D: se carga solo al entrar en el modo, no toca la sesión y se despliega', () => {
+  const ent = leer('entrena.js'), v3 = leer('entrena-3d.js'), lib = leer('lib', 'modelo3d.js');
+  assert.ok(!/from '\.\/(entrena-3d|lib\/vendor)/.test(ent), 'entrena.js no importa three.js de forma estática');
+  assert.match(ent, /import\('\.\/entrena-3d\.js'\)/);
+  for (const js of [v3, lib]) {
+    const imports = [...js.matchAll(/from '([^']+)'/g)].map(m => m[1]);
+    for (const m of imports) assert.ok(!/\/(app|state|phase4b?|formulario|informe-ia|grabadora|plan)\.js$/.test(m), m);
+    assert.ok(!/indexedDB|BroadcastChannel|localStorage|\bstate\./.test(js), 'no guarda nada');
+  }
+  assert.ok(ent.includes(".visor-3d, textarea"), 'el gesto de volver desde el borde no se activa sobre el visor');
+  const deploy = leer('.github', 'workflows', 'deploy-to-hub.yml');
+  for (const f of ['entrena-3d.js', 'lib/modelo3d.js', 'cp -r lib/vendor/three', 'modelos/rodilla.glb', 'modelos/rodilla-puntos.json', 'modelos/LICENCIA.txt'])
+    assert.ok(deploy.includes(f), f);
+});
+
+test('anatomía 3D: el lugar de cada hipótesis de rodilla usa piezas y zonas del modelo (paso 4)', () => {
+  // Dato clínico revisado por el usuario (docs/entrena-3d.md, paso 4). Solo la rodilla tiene modelo.
+  const ids = new Set(R.piezas.map(p => p.id)), zonas = new Set(R.zonas.map(z => z.id));
+  const rodilla = Object.values(HYPOTHESES).filter(h => h.region === 'rodilla');
+  assert.equal(rodilla.length, 20);
+  for (const h of rodilla) {
+    assert.ok('lugar' in h, `${h.id} sin lugar`);
+    assert.ok(h.lugar, `${h.id} sin lugar`); // también la plica, por su recorrido (2026-11)
+    assert.deepEqual(Object.keys(h.lugar).sort(), ['piezas', 'zonas'], h.id);
+    assert.ok(h.lugar.piezas.length + h.lugar.zonas.length > 0, h.id);
+    for (const p of h.lugar.piezas) assert.ok(ids.has(p), `${h.id}: pieza ${p}`);
+    for (const z of h.lugar.zonas) assert.ok(zonas.has(z) && PUNTOS[z], `${h.id}: zona ${z}`);
+  }
+  for (const h of Object.values(HYPOTHESES)) if (h.region !== 'rodilla') assert.ok(!('lugar' in h), `${h.id}: lugar sin modelo 3D`);
+});
+
+// ---- Modos con puntos (paso 5) ----
+test('anatomía 3D: cuándo un toque acierta el lugar (piezas, zonas bajo el dedo, no detrás del hueso)', () => {
+  const lugar = { piezas: ['menisco_medial'], zonas: ['tuberosidad_tibial'] }, P = PUNTOS.tuberosidad_tibial;
+  const rayo = (desde, hasta) => { const d = hasta.map((x, i) => x - desde[i]), n = Math.hypot(...d); return { o: desde, d: d.map(x => x / n) }; };
+  assert.ok(!L.aciertaToque(lugar, null, PUNTOS));
+  assert.ok(L.aciertaToque(lugar, { ids: ['menisco_medial'], puntos: [], hueso: null, rayo: rayo([0, 0, 1], [0, 0, 0]) }, PUNTOS), 'pieza del lugar');
+  assert.ok(!L.aciertaToque(lugar, { ids: ['tibia'], puntos: [[1, 1, 1]], hueso: [1, 1, 1], rayo: rayo([1, 1, 2], [1, 1, 1]) }, PUNTOS), 'lejos');
+  // De frente, el dedo justo encima de la tuberosidad: el hueso bajo el dedo está ahí mismo
+  const frente = [P[0], P[1], P[2] + 0.5];
+  assert.ok(L.aciertaToque(lugar, { ids: ['fascia_crural'], puntos: [[P[0], P[1], P[2] + 0.01]], hueso: P, rayo: rayo(frente, P) }, PUNTOS), 'bajo el dedo, a través de partes blandas');
+  // A 2 cm de la línea del dedo, sí; a 3 cm, no (radio 2,5 cm)
+  for (const [dx, ok] of [[0.02, true], [0.03, false]]) {
+    const o = [P[0] + dx, P[1], P[2] + 0.5], h = [P[0] + dx, P[1], P[2]];
+    assert.equal(L.aciertaToque(lugar, { ids: ['tibia'], puntos: [h], hueso: h, rayo: rayo(o, h) }, PUNTOS), ok, `a ${dx * 100} cm`);
+  }
+  // Desde atrás, el primer hueso queda 5 cm antes de la tuberosidad: está detrás, no cuenta, y se explica
+  const atras = [P[0], P[1], P[2] - 0.5], hueso = [P[0], P[1], P[2] - 0.05];
+  const t = { ids: ['tibia'], puntos: [hueso], hueso, rayo: rayo(atras, P) };
+  assert.ok(!L.aciertaToque(lugar, t, PUNTOS)); assert.ok(L.zonaDetras(lugar, t, PUNTOS));
+  assert.ok(L.mismoLugar({ piezas: ['a', 'b'], zonas: [] }, { piezas: ['b', 'a'], zonas: [] }));
+  assert.ok(!L.mismoLugar({ piezas: ['a'], zonas: [] }, { piezas: ['a'], zonas: ['z'] }));
+  assert.equal(L.lugarTexto(R, HYPOTHESES.ro2.lugar), 'Menisco medial y menisco lateral');
+  assert.equal(L.lugarTexto(R, HYPOTHESES.ro1.lugar), 'Cóndilo femoral medial, cóndilo femoral lateral y meseta tibial');
+});
+
+// Cada hipótesis con lugar se puede acertar tocando: rayos desde la cámara del visor (las cuatro
+// vistas fijas) hacia su lugar, con las capas y «Solo esta» que lo dejan a la vista, y las mismas
+// reglas que el visor (piezas visibles hasta la primera opaca; el primer hueso bajo el dedo).
+const THREE = await import('../../lib/vendor/three/three.module.js');
+const { GLTFLoader } = await import('../../lib/vendor/three/addons/loaders/GLTFLoader.js');
+const { OPACIDAD_3D } = await import('../../data/modelo3d.js');
+const glb = readFileSync(raiz + R.archivo);
+const escena = (await new Promise((ok, ko) => new GLTFLoader().parse(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '', ok, ko))).scene;
+escena.updateMatrixWorld(true);
+test('anatomía 3D: cada hipótesis con lugar se puede acertar tocando desde alguna vista y capa', () => {
+  const mallas = {}; escena.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; mallas[o.name] = o; } });
+  const caja = new THREE.Box3().setFromObject(escena), centro = caja.getCenter(new THREE.Vector3());
+  const dist = caja.getBoundingSphere(new THREE.Sphere()).radius / Math.sin(THREE.MathUtils.degToRad(35 / 2)) * 0.95;
+  const huesos = R.piezas.filter(p => p.tipo === 'hueso').map(p => mallas[p.id]);
+  const ray = new THREE.Raycaster();
+  const muestras = id => { // centro de la pieza y 12 de sus vértices
+    const m = mallas[id], pos = m.geometry.attributes.position, out = [new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3())];
+    for (let k = 0; k < 12; k++) out.push(new THREE.Vector3().fromBufferAttribute(pos, Math.floor(k * pos.count / 12)).applyMatrix4(m.matrixWorld));
+    return out;
+  };
+  const sinAlcance = [];
+  for (const h of Object.values(HYPOTHESES).filter(h => h.region === 'rodilla' && h.lugar)) {
+    const objetivos = [...h.lugar.piezas.map(id => ({ capa: R.piezas.find(p => p.id === id).capa, pts: muestras(id) })), ...h.lugar.zonas.map(z => ({ capa: 1, pts: [new THREE.Vector3(...PUNTOS[z])] }))];
+    const alcanza = objetivos.some(o => [{ capa: o.capa, soloCapa: false }, { capa: o.capa, soloCapa: true }, { capa: 1, soloCapa: false }].some(est => {
+      const E = { ...L.estadoInicial3d(R), ...est };
+      const vis = R.piezas.filter(p => L.piezaVisible(p, E)).map(p => mallas[p.id]);
+      return R.vistas.some(v => {
+        const cam = centro.clone().add(new THREE.Vector3(...v.dir).multiplyScalar(dist));
+        return o.pts.some(pt => {
+          ray.set(cam, pt.clone().sub(cam).normalize());
+          const hasta = [];
+          for (const x of ray.intersectObjects(vis, false)) { hasta.push(x); if (!OPACIDAD_3D[R.piezas.find(p => p.id === x.object.name).tipo]) break; }
+          const hueso = ray.intersectObjects(huesos, false)[0];
+          return L.aciertaToque(h.lugar, { ids: hasta.map(x => x.object.name), puntos: hasta.map(x => x.point.toArray()), hueso: hueso ? hueso.point.toArray() : null, rayo: { o: cam.toArray(), d: ray.ray.direction.toArray() } }, PUNTOS);
+        });
+      });
+    }));
+    if (!alcanza) sinAlcance.push(h.id);
+  }
+  assert.deepEqual(sinAlcance, [], 'hipótesis que no se pueden acertar tocando');
+});

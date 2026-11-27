@@ -2878,15 +2878,22 @@ async function checkGuiaPlegables(browser) {
     r[k('sistemaFijo')] = await fija(sis);
     // Fija arriba, barra compacta sin el recuento, y nada salta debajo (el alto perdido
     // vuelve como margen): la posición absoluta de una pregunta no cambia al fijarse
-    r[k('sistemaCompacto')] = await sis.evaluate(async el => {
+    // (espera a que la guía la haya fijado: lo hace en un rAF tras el evento scroll, y con la CI cargada
+    // 150 ms no siempre bastaban; fallo intermitente, 2026-11)
+    await sis.evaluate(el => new Promise(res => { let n = 0; const mira = () => (el.classList.contains('fija') || ++n > 120) ? res() : requestAnimationFrame(mira); mira(); }));
+    const compacto = await sis.evaluate(async el => {
       const it = el.querySelectorAll('.guia-item')[1], abs = () => it.getBoundingClientRect().top + scrollY;
-      const s = el.querySelector(':scope > summary'), fijaAlto = s.getBoundingClientRect().height, conFija = abs();
+      const s = el.querySelector(':scope > summary'), fijaAlto = s.getBoundingClientRect().height, conFija = abs(), eraFija = el.classList.contains('fija');
       const sinRecuento = getComputedStyle(s.querySelector('.guia-meta-linea')).display === 'none';
       window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 200);
-      await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
-      const libre = !el.classList.contains('fija'), altoLibre = s.getBoundingClientRect().height;
-      return el.classList.contains('fija') === false && libre && sinRecuento && fijaAlto < altoLibre && Math.abs(abs() - conFija) <= 1;
+      // El evento scroll llega en el fotograma siguiente y la guía repinta en otro rAF: se espera a que suelte, hasta 2 s.
+      for (let i = 0; i < 120 && el.classList.contains('fija'); i++) await new Promise(res => requestAnimationFrame(res));
+      await new Promise(res => requestAnimationFrame(res));
+      const libre = !el.classList.contains('fija'), altoLibre = s.getBoundingClientRect().height, salto = abs() - conFija;
+      return { eraFija, sinRecuento, fijaAlto, altoLibre, libre, salto };
     });
+    r[k('sistemaCompacto')] = compacto.eraFija && compacto.libre && compacto.sinRecuento && compacto.fijaAlto < compacto.altoLibre && Math.abs(compacto.salto) <= 1;
+    if (!r[k('sistemaCompacto')]) r[k('sistemaCompactoDetalle')] = compacto;
     await sis.evaluate(d => window.scrollTo(0, d.getBoundingClientRect().top + scrollY + 300));
     await page.waitForTimeout(150);
     const rep = sis.locator(':scope > .guia-bloque-cuerpo > .guia-replegar');
@@ -7166,6 +7173,452 @@ async function checkLetra(browser, errors) {
 // Guía de consulta (guia.html): la página que abre el QR de cada esquema impreso
 // Entrena (entrena.html): el juego. Lógica en lib/entrena.js (tests/unit/entrena.mjs); aquí, lo
 // que solo se ve en el navegador: Atrás, el gesto del borde, la hoja «Papel» y que cabe.
+// Anatomía 3D de Entrena (entrena-3d.js, docs/entrena-3d.md): WebGL en Chromium sin pantalla
+// (por software). three.js y el modelo solo se piden al entrar en el modo.
+let TOTAL3D = 0;
+// Modos con puntos de la anatomía 3D (paso 5): ¿Dónde está?, ¿Qué sale aquí?, Del árbol al cuerpo.
+async function checkEntrena3dJuego(browser, errors) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  page.on('pageerror', err => errors.push(`pageerror (entrena-3d-juego): ${err.message}`));
+  page.on('console', msg => { if (msg.type() === 'error' && !KNOWN_NOISE.some(n => msg.text().includes(n))) errors.push(`console (entrena-3d-juego): ${msg.text()}`); });
+  const r = {};
+  const { MODELOS_3D: M3 } = await import('../data/modelo3d.js');
+  const L3 = await import('../lib/modelo3d.js');
+  const { HYPOTHESES: HYP } = await import('../data.js');
+  const PUNTOS = JSON.parse((await import('node:fs')).readFileSync(new URL('../modelos/rodilla-puntos.json', import.meta.url), 'utf8'));
+  const R3 = M3.rodilla;
+  const estado = () => page.evaluate(() => document.querySelector('.visor-3d').estado());
+  const hid = () => page.$eval('#j3Preg', el => el.dataset.hid);
+  const entrar = async modo => {
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+    await page.click(`[data-modo="${modo}"]`);
+    await page.waitForSelector('#j3Preg[data-hid]', { timeout: 60000 });
+  };
+  // Toca donde haga falta (capa, «Solo esta», vista) hasta que el toque acierte el lugar de la hipótesis.
+  const tocarSitio = async (h, quiereAcierto = true) => {
+    const lugar = HYP[h].lugar, box = await page.$eval('.visor-3d canvas', el => el.getBoundingClientRect().toJSON());
+    const objetivos = quiereAcierto ? [...lugar.piezas.map(id => ({ id, capa: R3.piezas.find(p => p.id === id).capa })), ...lugar.zonas.map(z => ({ p: PUNTOS[z], capa: 1 }))]
+      : [{ id: h === 'ro6' ? 'vasto_medial' : 'vasto_lateral', capa: 2 }];
+    // Primero «Solo esta» con la capa de la pieza (lo demás no tapa y los huesos de fondo no se tocan),
+    // que casi siempre acierta al primer toque: con la CI lenta, probar de más agotaba los 45 s de la pregunta.
+    let intentos = 0;
+    for (const o of objetivos) for (const est of [{ capa: o.capa, soloCapa: o.capa > 1 }, { capa: o.capa, soloCapa: false }, { capa: 1, soloCapa: false }]) for (const vista of ['anterior', 'medial', 'lateral', 'posterior']) {
+      if (await page.evaluate(() => document.querySelector('.visor-3d').estado().bloqueado)) { tocarSitio.ultimo = { intentos, bloqueado: true }; return false; }
+      await page.evaluate(e => document.querySelector('.visor-3d').preparar(e), { ...est, vista });
+      const pt = await page.evaluate(o => o.id ? document.querySelector('.visor-3d').proyectar(o.id) : document.querySelector('.visor-3d').proyectarPunto(o.p), o);
+      if (!pt || pt.x < box.x + 4 || pt.x > box.x + box.width - 64 || pt.y < box.y + 4 || pt.y > box.y + box.height - 4) continue;
+      await page.touchscreen.tap(pt.x, pt.y); await page.waitForTimeout(380); intentos++;
+      const t = (await estado()).toque;
+      if (t && L3.aciertaToque(lugar, t, PUNTOS) === quiereAcierto) { tocarSitio.ultimo = { intentos }; return true; }
+    }
+    tocarSitio.ultimo = { intentos };
+    return false;
+  };
+  try {
+    // Inicio: los tres modos en la sección 3D de rodilla, ninguno en lumbar
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#lumbar', { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-modo="flechas"]', { timeout: 10000 });
+    const enLumbar = await page.$$eval('[data-modo="recorrer3d"], [data-modo="donde3d"], [data-modo="quesale3d"], [data-modo="arbol3d"]', xs => xs.length);
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-modo="anat3d"]', { timeout: 10000 });
+    r.fichas = enLumbar === 0 && await page.$$eval('section.grupo', ss => { const g = ss.find(s => s.querySelector('h2').textContent.startsWith('Anatomía 3D')); return ['anat3d', 'recorrer3d', 'donde3d', 'quesale3d', 'arbol3d'].every(m => g && g.querySelector(`[data-modo="${m}"]`)); });
+
+    // ¿Dónde está?: sin «Estructuras»; Comprobar se activa al poner la marca; acertar suma y pasa sola a la siguiente
+    await entrar('donde3d');
+    const e0 = await estado(), h1 = await hid();
+    const desactivado = await page.$eval('[data-acc="comprobar-3d"]', b => b.disabled);
+    const tocado = await tocarSitio(h1);
+    const activo = await page.$eval('[data-acc="comprobar-3d"]', b => !b.disabled);
+    const intentosAcierto = tocarSitio.ultimo;
+    await page.click('[data-acc="comprobar-3d"]');
+    await page.waitForSelector('.j3-bien, .aviso-mal', { timeout: 5000 });
+    const e1 = await estado(), puntos = await page.$eval('.marcador', el => parseInt(el.textContent));
+    const panel1 = await page.$eval('#j3Panel', el => el.textContent.trim().slice(0, 200));
+    if (await page.$('.aviso-mal [data-acc="siguiente-3d"]')) await page.click('[data-acc="siguiente-3d"]');
+    await page.waitForFunction(() => /^2\//.test(document.querySelector('.barra-juego .centro .progreso')?.textContent || ''), null, { timeout: 5000 });
+    const e2 = await estado();
+    r.dondeAcierto = !e0.herramientas.includes('lista') && desactivado && tocado && activo && e1.marca === '#22c55e' && e1.bloqueado && puntos > 0
+      && e2.capa === 1 && !e2.lugar && !e2.marca && !e2.bloqueado;
+    if (!r.dondeAcierto) r.dondeAciertoDetalle = { h1, intentosAcierto, panel: panel1, herramientas: e0.herramientas, desactivado, tocado, activo, e1: { marca: e1.marca, bloqueado: e1.bloqueado }, puntos, e2: { capa: e2.capa, lugar: e2.lugar, marca: e2.marca } };
+    // Fallar: marca roja, el lugar en verde, «Tocaste: …», una vida menos y Siguiente; tres fallos acaban la partida
+    const h2 = await hid();
+    await tocarSitio(h2, false); await page.click('[data-acc="comprobar-3d"]');
+    await page.waitForSelector('.aviso-mal [data-acc="siguiente-3d"]');
+    const ef = await estado(), aviso = await page.$eval('#j3Panel', el => el.textContent);
+    const vidas = await page.$$eval('.vidas > span:not(.vacia)', xs => xs.length);
+    r.dondeFallo = ef.marca === '#ff3b30' && ef.lugar !== null && /Tocaste: Vasto/.test(aviso) && vidas === 2;
+    if (!r.dondeFallo) r.dondeFalloDetalle = { h2, marca: ef.marca, lugar: ef.lugar, aviso, vidas };
+    for (let k = 0; k < 2; k++) {
+      await page.click('[data-acc="siguiente-3d"]'); await page.waitForSelector('#j3Panel [data-acc="comprobar-3d"]');
+      await tocarSitio(await hid(), false); await page.click('[data-acc="comprobar-3d"]'); await page.waitForSelector('.aviso-mal [data-acc="siguiente-3d"]');
+    }
+    await page.click('[data-acc="siguiente-3d"]');
+    await page.waitForSelector('.gran-num', { timeout: 5000 });
+    const nRepaso = await page.$$eval('.repaso3d-btn', xs => xs.length);
+    r.dondeFin = await page.$eval('.tarjeta.salta', el => /Sin vidas/.test(el.textContent)) && nRepaso >= 1
+      && !(await page.$('.visor-3d')) && await page.evaluate(() => JSON.parse(localStorage.getItem('physiq-entrena-rodilla-v1')).mejor.donde3d > 0);
+    // Repaso en 3D: cada fallo abre el visor con su lugar en verde; ‹ › pasan de uno a otro; Escape y Atrás vuelven al resultado
+    await page.click('.repaso3d-btn');
+    await page.waitForSelector('.repaso3d .visor-3d[data-listo="1"]', { timeout: 60000 });
+    const er = await page.evaluate(() => document.querySelector('.repaso3d .visor-3d').estado());
+    const num1 = await page.$eval('#r3Num', el => el.textContent);
+    let pasa = true;
+    if (nRepaso > 1) { await page.click('.repaso3d [data-r3="sig"]'); pasa = (await page.$eval('#r3Num', el => el.textContent)).startsWith('2 de'); }
+    await page.keyboard.press('Escape');
+    const cerradoEsc = !(await page.$('.repaso3d')) && !!(await page.$('.repaso3d-btn'));
+    await page.click('.repaso3d-btn'); await page.waitForSelector('.repaso3d .visor-3d[data-listo="1"]', { timeout: 60000 });
+    await page.goBack(); await page.waitForTimeout(300);
+    const cerradoAtras = !(await page.$('.repaso3d')) && !!(await page.$('.repaso3d-btn'));
+    r.repaso = (er.lugar.length > 0 || er.zonasLugar > 0) && er.coloresLugar.join() === '#22c55e' && num1 === `1 de ${nRepaso}` && pasa && cerradoEsc && cerradoAtras;
+    if (!r.repaso) r.repasoDetalle = { nRepaso, er: { lugar: er.lugar, zonas: er.zonasLugar, colores: er.coloresLugar }, num1, pasa, cerradoEsc, cerradoAtras };
+
+    // Recorre el árbol: paso 1 con un color por hipótesis con lugar; una respuesta deja las suyas, una
+    // hipótesis la suya y otro toque vuelve a todas; ‹ › y «sigue en el paso X» cambian de paso
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+    await page.click('[data-modo="recorrer3d"]');
+    await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+    const { CIF_TREES: ARB } = await import('../data.js');
+    const conLugar = ids => [...new Set(ids)].filter(id => HYP[id].lugar);
+    const paso1 = ARB.rodilla.steps[0], hs1 = conLugar(paso1.options.flatMap(o => o.hypothesis || []));
+    const col = async () => (await estado()).coloresLugar.length;
+    const r0 = await col();
+    const kop = paso1.options.findIndex(o => conLugar(o.hypothesis || []).length);
+    await page.click(`[data-r3o="${kop}"]`); const rOp = await col();
+    const h0 = conLugar(paso1.options[kop].hypothesis)[0];
+    await page.click(`[data-r3h="${h0}"]`); const rHip = await col();
+    // Tocar una pieza del lugar: su ficha dice de qué hipótesis es
+    const pz = HYP[h0].lugar.piezas[0];
+    let deFicha = null;
+    // (el centro de la caja de una pieza oblicua, como el LCA, puede caer en un hueco: se prueba alrededor)
+    if (pz) { const pt = await page.evaluate(id => document.querySelector('.visor-3d').proyectar(id), pz);
+      for (const [dx, dy] of [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10], [20, 0], [-20, 0], [0, 20], [0, -20], [14, 14], [-14, -14], [14, -14], [-14, 14]]) {
+        await page.touchscreen.tap(pt.x + dx, pt.y + dy); await page.waitForTimeout(400);
+        deFicha = (await estado()).deFicha; if (deFicha) break;
+      } }
+    const fichaBien = !pz || (deFicha || '').includes(HYP[h0].name.split(' (')[0]);
+    await page.click(`[data-r3h="${h0}"]`); const rVuelta = await col();
+    // Tocar fuera: los lugares en su color real y otro toque, en sus colores
+    const vac = await page.$eval('.visor-3d canvas', c => { const b = c.getBoundingClientRect(); return { x: b.left + 12, y: b.top + 70 }; });
+    await page.touchscreen.tap(vac.x, vac.y); await page.waitForTimeout(400); const natR = (await estado()).natural;
+    await page.touchscreen.tap(vac.x, vac.y); await page.waitForTimeout(400); const colR = !(await estado()).natural;
+    await page.click('[data-r3p="1"]'); const tit2 = await page.$eval('.r3-tit .num-paso', el => el.textContent);
+    await page.click('[data-r3p="-1"]'); const tit1 = await page.$eval('.r3-tit .num-paso', el => el.textContent);
+    const salto = await page.$('[data-r3ir]'); let saltaBien = true;
+    if (salto) { const dest = await salto.getAttribute('data-r3ir'); await salto.click(); const n = await page.$eval('.r3-tit .num-paso', el => el.textContent);
+      const { datosRegion } = await import('../lib/entrena.js');
+      saltaBien = n === datosRegion('rodilla', ARB, HYP).steps.find(x => x.id === dest).num; }
+    // «Valorar en la región Cadera» enlaza a Entrena en esa región
+    const k2c = ARB.rodilla.steps.findIndex(x => x.options.some(o => /valorar en la región Cadera/.test(o.label)));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    for (let n = 0; n < 15; n++) {
+      const actual = parseInt(await page.$eval('.r3-tit small', e => e.textContent)) - 1;
+      if (actual === k2c) break;
+      await page.click(`[data-r3p="${actual < k2c ? 1 : -1}"]`);
+    }
+    const enlaceCadera = await page.$('[data-reg="cadera"]');
+    let vaCadera = false;
+    if (enlaceCadera) { await enlaceCadera.click(); await page.waitForSelector('.titulo-region'); vaCadera = /Cadera/.test(await page.$eval('.titulo-region', e => e.textContent)) && !(await page.$('.visor-3d')); }
+    r.recorrer = r0 === hs1.length && rOp === conLugar(paso1.options[kop].hypothesis).length && rHip === 1 && rVuelta === r0 && natR && colR && fichaBien && tit2 !== tit1 && tit1 === '1' && saltaBien && vaCadera;
+    if (!r.recorrer) r.recorrerDetalle = { r0, hs1: hs1.length, rOp, rHip, rVuelta, natR, colR, deFicha, tit1, tit2, saltaBien, vaCadera };
+
+    // ¿Qué sale aquí?: el lugar resaltado sin poder tocar; cuatro hipótesis distintas, ninguna con el mismo lugar
+    await entrar('quesale3d');
+    const q = await estado(), hq = await hid();
+    const ops = await page.$$eval('[data-q3]', bs => bs.map(b => b.textContent.replace(/\s+/g, ' ').trim()));
+    const nombres = Object.fromEntries(Object.values(HYP).filter(h => h.region === 'rodilla').map(h => [h.id, h.name.split(' (')[0]]));
+    const idsOps = ops.map(t => Object.keys(nombres).find(id => t.endsWith(nombres[id])));
+    const buena = idsOps.indexOf(hq);
+    r.queSale = q.bloqueado && (q.lugar.length > 0 || q.zonasLugar > 0) && ops.length === 4 && new Set(idsOps).size === 4 && buena >= 0
+      && idsOps.filter(id => id !== hq).every(id => HYP[id].lugar && !L3.mismoLugar(HYP[id].lugar, HYP[hq].lugar));
+    await page.click(`[data-q3="${buena}"]`);
+    r.queSale = r.queSale && await page.$eval(`[data-q3="${buena}"]`, b => b.classList.contains('ok')) && await page.$eval('.marcador', el => parseInt(el.textContent) > 0);
+    if (!r.queSale) r.queSaleDetalle = { hq, ops, idsOps, bloqueado: q.bloqueado, lugar: q.lugar, zonas: q.zonasLugar };
+
+    // Del árbol al cuerpo: el paso y «k de n», sin vidas
+    await entrar('arbol3d');
+    const cab = await page.$eval('#j3Preg', el => el.textContent.replace(/\s+/g, ' '));
+    r.arbol = /Paso \S+ · .+ 1 de \d/.test(cab) && !(await page.$('.vidas'));
+    if (!r.arbol) r.arbolDetalle = cab;
+    // Atrás vuelve al inicio y suelta el visor
+    await page.goBack(); await page.waitForTimeout(300);
+    r.atras = !!(await page.$('[data-modo="arbol3d"]')) && !(await page.$('.visor-3d'));
+  } catch (e) { r.error = e.message; }
+  await context.close();
+  r.ok = !r.error && ['fichas', 'dondeAcierto', 'dondeFallo', 'dondeFin', 'repaso', 'recorrer', 'queSale', 'arbol', 'atras'].every(k => r[k] === true);
+  return r;
+}
+
+async function checkEntrena3d(browser, errors) {
+  const context = await browser.newContext({ viewport: { width: 320, height: 720 }, hasTouch: true, isMobile: true });
+  await context.addInitScript(() => { try { localStorage.setItem('physiq-assessment-letra', 'grande'); } catch {} });
+  const page = await context.newPage();
+  const fallidas = [], pedidas = [];
+  page.on('pageerror', err => errors.push(`pageerror (entrena-3d): ${err.message}`));
+  page.on('console', msg => { if (msg.type() === 'error' && !KNOWN_NOISE.some(n => msg.text().includes(n))) errors.push(`console (entrena-3d): ${msg.text()}`); });
+  page.on('response', res => { if (res.url().startsWith(BASE_URL) && res.status() >= 400) fallidas.push(`${res.status()} ${res.url()}`); });
+  page.on('request', req => pedidas.push(req.url()));
+  const r = {};
+  const estado = () => page.evaluate(() => document.querySelector('.visor-3d').estado());
+  const menu = async k => { await page.click(`[data-v3-menu="${k}"]`); await page.waitForSelector(`#v3Pop[data-menu="${k}"]:not([hidden])`); };
+  const arriba = () => page.evaluate(() => window.scrollTo(0, 0));
+  try {
+    // En otra región, la ficha está bloqueada y no se pide nada de 3D
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#lumbar', { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-modo="flechas"]', { timeout: 10000 });
+    r.bloqueada = await page.$('[data-acc="anat3d-no"]').then(Boolean) && !(await page.$('[data-modo="anat3d"]'));
+    const titulosLumbar = await page.$$eval('section.grupo > h2', hs => hs.map(h => h.textContent));
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-modo="anat3d"]', { timeout: 10000 });
+    r.perezoso = !pedidas.some(u => /three\.module|rodilla\.glb|entrena-3d/.test(u));
+    // En rodilla, su sección va justo después de «Hoy»; en lumbar (más arriba) la ficha bloqueada se queda abajo
+    const orden = () => page.$$eval('section.grupo > h2', hs => hs.map(h => h.textContent));
+    const titulosRodilla = await orden();
+    r.seccion = titulosRodilla[0] === 'Hoy' && titulosRodilla[1] === 'Anatomía 3D · piloto' && titulosLumbar.indexOf('Anatomía 3D · piloto') > titulosLumbar.indexOf('Confirmación (4b) · tests');
+    if (!r.seccion) r.seccionDetalle = { titulosRodilla, titulosLumbar };
+    await page.click('[data-modo="anat3d"]');
+    await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+    const e0 = await estado(), entrada = e0;
+    const { MODELOS_3D: M3 } = await import('../data/modelo3d.js');
+    TOTAL3D = M3.rodilla.piezas.length;
+    // Cada pieza opaca lleva su cara interior pintada como superficie de corte; las translúcidas no
+    r.carga = e0.visibles === M3.rodilla.piezas.length && e0.interiores === M3.rodilla.piezas.filter(p => !['capsula', 'fascia', 'bursa'].includes(p.tipo)).length;
+    if (!r.carga) r.cargaDetalle = e0;
+    // Todo en el visor: entero en pantalla sin bajar, con la barra y la ayuda de gestos dentro
+    r.visor = await page.evaluate(() => {
+      const v = document.querySelector('.visor-3d').getBoundingClientRect();
+      return v.bottom <= innerHeight && v.height >= 360 && !!document.querySelector('.visor-3d .v3-herr')
+        && document.querySelector('.visor-3d #v3Elegida').textContent.includes('Dos dedos')
+        // la barra (seis botones) no pisa la línea de gestos
+        && document.querySelector('.v3-herr').getBoundingClientRect().bottom <= document.querySelector('#v3Elegida .v3-ayuda').getBoundingClientRect().top;
+    });
+    // Vista: con un menú abierto la línea de gestos se oculta (lo tapaba) y los gestos están al pie del menú Vista;
+    // el menú entra con su animación corta, desde la altura de su botón
+    await menu('vista');
+    const anim = await page.evaluate(() => {
+      const p = document.querySelector('#v3Pop'), b = document.querySelector('[data-v3-menu="vista"]').getBoundingClientRect();
+      const y = parseFloat(getComputedStyle(p).transformOrigin.split(' ')[1]);
+      return { nombre: getComputedStyle(p).animationName, origen: Math.abs(p.getBoundingClientRect().top + y - (b.top + b.height / 2)) < 12 };
+    });
+    r.ayudaMenu = (await estado()).ayuda === false && !(await estado()).info && /Dos dedos/.test(await page.textContent('#v3Pop .v3-gestos'));
+    // Al cerrar se desvanece sin recibir toques y luego se oculta (se mira en el mismo instante del clic: la
+    // salida dura 0,13 s y en la CI dos viajes de ida y vuelta ya la habían terminado)
+    const saliendo = await page.evaluate(() => {
+      document.querySelector('[data-v3-vista="medial"]').click();
+      const p = document.querySelector('#v3Pop');
+      return !p.hidden && getComputedStyle(p).pointerEvents === 'none' && getComputedStyle(p).animationName === 'v3-sale';
+    });
+    const ev = await estado();
+    await page.waitForFunction(() => document.querySelector('#v3Pop').hidden, null, { timeout: 2000 });
+    r.vista = ev.vista === 'medial' && ev.menu === null;
+    r.animacion = anim.nombre === 'v3-entra' && anim.origen && saliendo;
+    if (!r.animacion) r.animacionDetalle = { anim, saliendo };
+    // Capas: el menú se queda abierto con − y +; tocar una capa salta a ella
+    await page.click('[data-v3="restablecer"]');
+    await menu('capas');
+    for (let i = 0; i < 6; i++) await page.click('[data-v3="quitar"]');
+    const e7 = await estado();
+    r.capas = e7.capa === 7 && e7.visibles === 4 && e7.menu === 'capas' && await page.$eval('[data-v3="quitar"]', b => b.disabled)
+      && (await page.textContent('[data-v3-insignia="capas"]')) === '7';
+    await page.click('[data-v3="poner"]');
+    r.capas = r.capas && (await estado()).capa === 6;
+    await page.click('[data-v3-capa="7"]');
+    r.capas = r.capas && (await estado()).capa === 7;
+    // Carril de capas: arrastrar por los números cambia de capa mientras se arrastra (el modelo en vivo), sin
+    // cerrar el menú; la capa elegida es la parada grande y lo de dentro va en color
+    const parada = n => page.$eval(`[data-v3-capa="${n}"] .v3-parada`, el => { const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+    const p1 = await parada(1), p3 = await parada(3), p5 = await parada(5);
+    await page.mouse.move(p1.x, p1.y); await page.mouse.down();
+    const enUno = (await estado()).capa;
+    await page.mouse.move(p3.x, p3.y, { steps: 5 });
+    const enTres = await estado();
+    await page.mouse.move(p5.x, p5.y, { steps: 5 }); await page.mouse.up();
+    const enCinco = await estado();
+    const rel = await page.$$eval('[data-v3-capa]', bs => bs.map(b => b.dataset.rel).join(','));
+    r.carril = enUno === 1 && enTres.capa === 3 && enTres.visibles < TOTAL3D && enCinco.capa === 5 && enCinco.menu === 'capas'
+      && rel === 'fuera,fuera,fuera,fuera,actual,dentro,dentro' && (await page.textContent('[data-v3-insignia="capas"]')) === '5';
+    if (!r.carril) r.carrilDetalle = { enUno, enTres, enCinco, rel };
+    // «Solo esta»: solo las piezas de la capa elegida, con los huesos de fondo (que no cuentan ni se eligen);
+    // el carril marca solo esa parada y se sigue deslizando de una capa a otra; «Hacia dentro» vuelve
+    const { MODELOS_3D } = await import('../data/modelo3d.js');
+    const enCapa = n => MODELOS_3D.rodilla.piezas.filter(p => p.capa === n).length;
+    await page.click('[data-v3="solo-capa"]');
+    const s5 = await estado();
+    const relSolo = await page.$$eval('[data-v3-capa]', bs => bs.map(b => b.dataset.rel).join(','));
+    const q4 = await parada(4);
+    await page.mouse.move(q4.x, q4.y); await page.mouse.down(); await page.mouse.up();
+    const s4 = await estado();
+    const txtSolo = await page.textContent('.v3-capa-txt');
+    await page.click('[data-v3="hacia-dentro"]');
+    const h4 = await estado();
+    r.soloCapa = s5.soloCapa && s5.capa === 5 && s5.visibles === enCapa(5) && s5.fondo === 4 && s5.menu === 'capas'
+      && relSolo === 'fuera,fuera,fuera,fuera,actual,fuera,fuera' && s4.capa === 4 && s4.visibles === enCapa(4) && s4.fondo === 4
+      && /Solo la capa 4/.test(txtSolo) && !h4.soloCapa && h4.fondo === 0 && h4.visibles === [4, 5, 6, 7].reduce((a, n) => a + enCapa(n), 0);
+    if (!r.soloCapa) r.soloCapaDetalle = { s5, relSolo, s4, txtSolo, h4 };
+    await page.click('[data-v3-capa="7"]');
+    // Escape cierra el menú sin salir del modo
+    await page.keyboard.press('Escape');
+    r.escape = (await estado()).menu === null && !!(await page.$('.visor-3d'));
+    // Tocar la tibia en el lienzo la elige: su ficha sale dentro del visor, con Kenhub
+    await arriba();
+    const pt = await page.evaluate(() => document.querySelector('.visor-3d').proyectar('tibia'));
+    await page.touchscreen.tap(pt.x, pt.y);
+    await page.waitForTimeout(200);
+    r.tocar = (await estado()).elegida === 'tibia' && /Tibia/.test(await page.textContent('.visor-3d #v3Elegida .v3-nombre'));
+    r.kenhub = await page.$eval('#v3Elegida .anat a', a => a.target === '_blank' && /kenhub\.com/.test(a.href)).catch(() => false);
+    r.fichaDentro = await page.evaluate(() => {
+      const v = document.querySelector('.visor-3d').getBoundingClientRect(), f = document.querySelector('.v3-ficha').getBoundingClientRect();
+      return f.top >= v.top && f.bottom <= v.bottom && f.left >= v.left && f.right <= v.right;
+    });
+    const magenta = (await estado()).colorElegida;
+    await page.click('[data-v3="aislar"]');
+    const ais = await estado();
+    const capasApagado = await page.$eval('[data-v3-menu="capas"]', b => b.disabled);
+    await page.click('[data-v3="todo"]');
+    // Aislada se ve con el color de su tejido (hueso), sin el magenta; al mostrar todo vuelve el magenta
+    const trasTodo = await estado();
+    r.aislar = ais.aislada === 'tibia' && ais.visibles === 1 && capasApagado && trasTodo.visibles === 4
+      && magenta === '#ff2bd6' && ais.colorElegida === '#e6d9bd' && trasTodo.colorElegida === '#ff2bd6';
+    if (!r.aislar) r.aislarDetalle = { magenta, ais: ais.colorElegida, trasTodo: trasTodo.colorElegida };
+    // Tocar fuera: la pieza sigue elegida pero en su color (lo demás aún en transparente); otro toque la suelta
+    const vacio = await page.$eval('.visor-3d canvas', c => { const b = c.getBoundingClientRect(); return { x: b.left + 12, y: b.top + 70 }; });
+    await page.touchscreen.tap(vacio.x, vacio.y); await page.waitForTimeout(400);
+    const nat = await estado(), pista = await page.evaluate(() => document.querySelector('.v3-pista-ficha')?.textContent || '');
+    await page.touchscreen.tap(vacio.x, vacio.y); await page.waitForTimeout(400);
+    const suelta = await estado();
+    r.colorNatural = nat.elegida === 'tibia' && nat.natural && nat.colorElegida === '#e6d9bd' && /otra vez/.test(pista) && suelta.elegida === null && !suelta.natural;
+    if (!r.colorNatural) r.colorNaturalDetalle = { nat: { elegida: nat.elegida, natural: nat.natural, color: nat.colorElegida }, pista, suelta: suelta.elegida };
+    { const pt = await page.evaluate(() => document.querySelector('.visor-3d').proyectar('tibia')); await page.touchscreen.tap(pt.x, pt.y); await page.waitForTimeout(400); }
+    // Arrastrar no elige: es girar (y deja de ser una vista fija)
+    await page.click('[data-v3="soltar"]');
+    await arriba();
+    const caja = await page.$eval('.visor-3d', el => { const b = el.getBoundingClientRect(); return { x: b.left + b.width / 3, y: b.top + b.height / 2 }; });
+    await page.mouse.move(caja.x, caja.y); await page.mouse.down(); await page.mouse.move(caja.x + 60, caja.y, { steps: 6 }); await page.mouse.up();
+    const eg = await estado();
+    r.arrastrar = eg.elegida === null && eg.vista === null;
+    // Botón derecho del ratón: mueve el modelo (desplaza el centro de giro)
+    const antes = eg.objetivo;
+    await page.mouse.move(caja.x, caja.y); await page.mouse.down({ button: 'right' }); await page.mouse.move(caja.x + 40, caja.y + 30, { steps: 6 }); await page.mouse.up({ button: 'right' });
+    r.mover = JSON.stringify((await estado()).objetivo) !== JSON.stringify(antes);
+    // Tejidos: sin huesos no queda nada en la capa 7; la insignia cuenta los encendidos; «Mostrar todos»
+    await menu('tejidos');
+    await page.click('[data-v3-sis="hueso"]');
+    const sinHuesos = await estado();
+    const insignia = await page.textContent('[data-v3-insignia="tejidos"]');
+    await page.click('[data-v3="tejidos-todos"]');
+    r.tejidos = sinHuesos.visibles === 0 && insignia === '3' && (await estado()).sistemas.length === 4;
+    await page.keyboard.press('Escape');
+    await menu('capas'); await page.click('[data-v3-capa="1"]'); await page.keyboard.press('Escape');
+    // Estructuras: plegada por sistema y con buscador sin tildes; elegir una cierra el menú
+    await menu('lista');
+    const grupos = await page.$$eval('#v3Pop .v3-grupo', g => ({ n: g.length, abiertos: g.filter(x => x.open).length }));
+    await page.fill('#v3Buscar', 'cruzado anterior');
+    const conBusqueda = await page.$$eval('#v3Pop .v3-fila', f => f.length);
+    await page.click('[data-v3-pieza="lca"]');
+    const el = await estado();
+    r.lista = grupos.n === 4 && grupos.abiertos === 0 && conBusqueda === 1 && el.elegida === 'lca' && el.capa === 1 && el.menu === null;
+    if (!r.lista) r.listaDetalle = { grupos, conBusqueda, el };
+    // Tocar fuera del menú lo cierra
+    await menu('vista');
+    await page.mouse.click(30, 120);
+    const ef = await estado();
+    r.fuera = ef.menu === null && ef.elegida === 'lca';
+    // Doble toque: centra el giro en ese punto y deja la pieza elegida (no la alterna)
+    await page.click('[data-v3="soltar"]');
+    await page.click('[data-v3="restablecer"]');
+    await menu('capas'); await page.click('[data-v3-capa="7"]'); await page.keyboard.press('Escape');
+    await arriba();
+    const objetivo0 = (await estado()).objetivo;
+    const pt2 = await page.evaluate(() => document.querySelector('.visor-3d').proyectar('tibia'));
+    await page.touchscreen.tap(pt2.x, pt2.y); await page.waitForTimeout(80); await page.touchscreen.tap(pt2.x, pt2.y);
+    await page.waitForTimeout(200);
+    const e2 = await estado();
+    r.dobleToque = e2.elegida === 'tibia' && JSON.stringify(e2.objetivo) !== JSON.stringify(objetivo0);
+    // La línea de gestos se oculta con su ✕ y no vuelve al entrar otra vez (se guarda en las preferencias de Entrena)
+    await page.click('[data-v3="soltar"]');
+    const conAyuda = (await estado()).ayuda;
+    await page.click('[data-v3="ocultar-ayuda"]');
+    const sinAyuda = (await estado()).ayuda === false;
+    await page.goBack(); await page.waitForSelector('[data-modo="anat3d"]');
+    await page.click('[data-modo="anat3d"]');
+    await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+    const e3 = await estado();
+    const guardada = await page.evaluate(() => JSON.parse(localStorage.getItem('physiq-entrena-prefs')).ayuda3d);
+    // En su lugar queda un ⓘ abajo a la izquierda, dentro del visor, que la vuelve a abrir (y se recuerda)
+    const info = await page.evaluate(() => {
+      const b = document.querySelector('[data-v3="mostrar-ayuda"]'), v = document.querySelector('.visor-3d');
+      if (!b) return null; const rb = b.getBoundingClientRect(), rv = v.getBoundingClientRect();
+      return { ancho: rb.width, izq: rb.left - rv.left, abajo: rv.bottom - rb.bottom };
+    });
+    await page.click('[data-v3="mostrar-ayuda"]');
+    const e4 = await estado();
+    r.ocultarAyuda = conAyuda && sinAyuda && e3.ayuda === false && e3.info && guardada === false
+      && info && info.ancho >= 44 && info.izq < 24 && info.abajo < 24
+      && e4.ayuda && !e4.info
+      && await page.evaluate(() => JSON.parse(localStorage.getItem('physiq-entrena-prefs')).ayuda3d === true);
+    if (!r.ocultarAyuda) r.ocultarAyudaDetalle = { conAyuda, sinAyuda, e3: { ayuda: e3.ayuda, info: e3.info }, guardada, info, e4: { ayuda: e4.ayuda, info: e4.info } };
+    // Encuadrar devuelve solo la cámara a la de entrada (vista anterior, centro y distancia) y deja
+    // capas, tejidos y la pieza elegida como estaban
+    await menu('capas'); await page.click('[data-v3="solo-capa"]'); await page.click('[data-v3-capa="5"]'); await page.keyboard.press('Escape');
+    await menu('tejidos'); await page.click('[data-v3-sis="musculo"]'); await page.keyboard.press('Escape');
+    await menu('lista'); await page.fill('#v3Buscar', 'bursa'); await page.click('#v3Pop [data-v3-pieza]');
+    await page.mouse.wheel(0, -600); await page.waitForTimeout(150);
+    const antesE = await estado();
+    await page.click('[data-v3="encuadrar"]');
+    const trasE = await estado();
+    r.encuadrar = JSON.stringify(trasE.objetivo) === JSON.stringify(entrada.objetivo) && Math.abs(trasE.distancia - entrada.distancia) < 1e-3
+      && antesE.distancia !== trasE.distancia && trasE.vista === 'anterior' && trasE.menu === null
+      && trasE.capa === 5 && trasE.soloCapa && trasE.sistemas.length === 3 && trasE.elegida === antesE.elegida && !!trasE.elegida;
+    if (!r.encuadrar) r.encuadrarDetalle = { entrada, antesE, trasE };
+    // Restablecer lo deja todo como al entrar: capa 1 hacia dentro, todos los tejidos, sin elegida ni aislada,
+    // vista anterior y sin insignias
+    const antesR = await estado();
+    await page.click('[data-v3="restablecer"]');
+    const trasR = await estado();
+    const insignias = await page.$$eval('[data-v3-insignia]', xs => xs.map(x => x.textContent).join(''));
+    r.restablecer = antesR.capa === 5 && antesR.soloCapa && antesR.sistemas.length === 3 && !!antesR.elegida
+      && trasR.capa === 1 && !trasR.soloCapa && trasR.sistemas.length === 4 && !trasR.elegida && !trasR.aislada
+      && trasR.vista === 'anterior' && trasR.visibles === TOTAL3D && trasR.fondo === 0 && trasR.menu === null && insignias === '';
+    if (!r.restablecer) r.restablecerDetalle = { antesR, trasR, insignias };
+    // Cabe a 320 px con letra grande, sin texto cortado, también con los menús abiertos
+    r.cabe = true;
+    // (los botones de icono de la barra se dejan fuera: su insignia sobresale a propósito)
+    for (const k of ['lista', 'vista', 'capas', 'tejidos']) {
+      await menu(k);
+      r.cabe = r.cabe && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth
+        && [...document.querySelectorAll('#anat3d button:not(.v3-herr-btn)')].filter(b => b.offsetParent).every(b => b.scrollWidth <= b.clientWidth + 1)
+        && (() => { const p = document.querySelector('#v3Pop').getBoundingClientRect(), v = document.querySelector('.visor-3d').getBoundingClientRect(); return p.left >= v.left && p.bottom <= v.bottom + 1; })());
+      await page.keyboard.press('Escape');
+    }
+    // El gesto del borde no vuelve sobre el visor; Atrás sí vuelve al inicio y suelta el visor
+    await arriba();
+    const { vx, vy } = await page.$eval('.visor-3d', el => { const b = el.getBoundingClientRect(); return { vx: b.left + 4, vy: b.top + 60 }; });
+    const cdp = await context.newCDPSession(page);
+    const toque = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: vy }] });
+    await toque('touchStart', vx); for (const x of [40, 80, 120, 160]) await toque('touchMove', vx + x); await toque('touchEnd');
+    await page.waitForTimeout(300);
+    r.borde = await page.$('.visor-3d').then(Boolean);
+    await page.goBack(); await page.waitForTimeout(300);
+    r.atras = await page.$('[data-modo="anat3d"]').then(Boolean) && !(await page.$('.visor-3d'));
+  } catch (e) { r.error = e.message; }
+  r.fallidas = fallidas;
+  // Con «reducir movimiento» del sistema, los menús abren y cierran sin animación
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-modo="anat3d"]', { timeout: 10000 });
+    await page.click('[data-modo="anat3d"]');
+    await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+    await menu('capas');
+    const nombre = await page.$eval('#v3Pop', p => getComputedStyle(p).animationName);
+    await page.keyboard.press('Escape');
+    r.sinMovimiento = nombre === 'none' && await page.$eval('#v3Pop', p => p.hidden);
+  } catch (e) { r.error = r.error || e.message; }
+  await context.close();
+  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'seccion', 'carga', 'visor', 'ayudaMenu', 'animacion', 'ocultarAyuda', 'vista', 'capas', 'carril', 'soloCapa', 'sinMovimiento', 'escape', 'tocar', 'kenhub', 'fichaDentro', 'aislar', 'colorNatural', 'arrastrar', 'mover', 'tejidos', 'lista', 'fuera', 'dobleToque', 'encuadrar', 'restablecer', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
+  return r;
+}
+
 async function checkEntrena(browser, errors) {
   const context = await browser.newContext({ viewport: { width: 320, height: 720 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
@@ -8268,6 +8721,18 @@ const SECCIONES = [
   { id: 'entrena', titulo: 'Entrena (entrena.html, el juego de los árboles y los tests, instalable):', run: async ({ browser, errors }) => {
     const r = await checkEntrena(browser, errors);
     console.log(`  ${r.ok ? '✓' : '✗'} carga sin errores ni peticiones fallidas; la región por #región; el menú de región en dos columnas; los títulos de los grupos dicen de qué hoja son; un modo de cada tipo (Flechas, Desliza, «¿En qué paso?», Caso, Completa el paso con pista, Hoja fantasma, los cuatro de la 4b) en lumbar; Atrás desde un juego vuelve al inicio sin salir de la página, y con una ventana abierta (ayuda) la cierra primero; cerrar una ventana con su botón no deja entradas en el historial; deslizar desde el borde izquierdo vuelve al inicio, y no lo hace lejos del borde ni con un recorrido corto; las hojas inferiores llevan asa y arrastrarlas hacia abajo las cierra (poco, no), cancelando el gesto del navegador; la hoja «Papel» es la imagen de docs/esquemas con su PDF versionado; en «Texto», los tests enlazan su anatomía en Kenhub en una pestaña nueva; la esencia con «✨ IA»; tarjetas de la hoja separadas (nunca borde con borde); a 320 px, cada respuesta y lo que abre en una sola tarjeta; la región como título en la barra de la hoja y «Más ▾» que abierto dice «Menos ▴»; su manifest propio y el service worker; cabe a 320 px con letra grande; con una versión nueva publicada, el aviso «Actualizar» en el inicio (no durante una partida), que «×» cierra y deja «Actualizar» en el pie${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    return r.ok;
+  } },
+
+  { id: 'entrena-3d', titulo: 'Entrena: anatomía 3D de la rodilla (piloto, 320 px con letra grande):', run: async ({ browser, errors }) => {
+    const r = await checkEntrena3d(browser, errors);
+    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla, donde se queda abajo; en rodilla, su sección justo después de «Hoy»; three.js y el modelo solo se piden al entrar; carga todas las piezas sin errores, las opacas con su cara interior pintada como superficie de corte; el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); los menús entran desde su botón con una animación corta y se desvanecen sin recibir toques, y sin animación con «reducir movimiento»; menú Capas (− y + sin cerrarse, saltar a una capa, insignia) y su carril (arrastrar por los números cambia de capa en vivo sin cerrar el menú); «Solo esta» enseña solo esa capa con los huesos de fondo, y «Hacia dentro» vuelve; Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; aislar (capas y tejidos apagados, con el color de su tejido y no el magenta) y mostrar todo; tocar fuera deja la pieza elegida en su color real y otro toque la suelta; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que deja un ⓘ abajo a la izquierda para volver a abrirla; Entrena recuerda lo último al volver a entrar; Encuadrar vuelve solo la cámara a la de entrada sin tocar capas, tejidos ni la pieza elegida; Restablecer lo deja todo como al entrar (capas, tejidos, selección, vista) y quita las insignias; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    return r.ok;
+  } },
+
+  { id: 'entrena-3d-juego', titulo: 'Entrena: modos con puntos de la anatomía 3D (¿Dónde está?, ¿Qué sale aquí?, Del árbol al cuerpo):', run: async ({ browser, errors }) => {
+    const r = await checkEntrena3dJuego(browser, errors);
+    console.log(`  ${r.ok ? '✓' : '✗'} los tres modos en la sección 3D de rodilla y en ninguna otra región; ¿Dónde está? sin «Estructuras», con Comprobar solo tras poner la marca; acertar pone la marca en verde, suma puntos y pasa sola a la siguiente pregunta, que empieza con el modelo como al entrar; fallar la pone en roja, enseña el lugar en verde y qué se tocó, y quita una vida; con tres fallos termina y guarda el récord, y cada fallo del repaso abre el visor con su lugar en verde (‹ › entre fallos; Escape y Atrás vuelven al resultado); Recorre el árbol pinta cada hipótesis del paso en su color, una respuesta deja las suyas y una hipótesis la suya, tocar fuera las enseña en su color real, al tocar una pieza su ficha dice de qué hipótesis es, ‹ › y «sigue en el paso» cambian de paso, y «valorar en la región Cadera» lleva a Entrena en cadera; ¿Qué sale aquí? resalta el lugar sin dejar tocar y da cuatro hipótesis distintas, ninguna con el mismo lugar; Del árbol al cuerpo dice el paso y «1 de n», sin vidas; Atrás vuelve al inicio y suelta el visor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 
