@@ -38,6 +38,7 @@ const ICONO = {
   restablecer: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
   cerrar: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
   marca: svg('<path d="m5 12 5 5 9-10"/>'),
+  info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5h.01"/>'),
 };
 // Con ratón, sus gestos; con dedo, los táctiles (dos dedos ya mueven: no hace falta botón «Mover»,
 // decisión del usuario, 2026-11; con ratón mueve el botón derecho).
@@ -50,8 +51,9 @@ export function soporta3d() {
 
 // Pinta el visor en `raiz` (vacía). Devuelve { destruir }.
 // opciones.ayuda: mostrar la línea de gestos (Entrena guarda si el usuario la ocultó, en sus
-// preferencias: este módulo no escribe nada); opciones.alOcultarAyuda: avisa al ocultarla con su ✕.
-export async function montarVisor(raiz, region, { ayuda = true, alOcultarAyuda = () => {} } = {}) {
+// preferencias: este módulo no escribe nada); opciones.alCambiarAyuda(v): avisa al ocultarla con su ✕
+// (false) o al volver a abrirla con el ⓘ que queda en su lugar (true).
+export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda = () => {} } = {}) {
   let conAyuda = ayuda;
   const M = MODELOS_3D[region];
   if (!M) throw new Error('sin modelo 3D para ' + region);
@@ -190,11 +192,15 @@ export async function montarVisor(raiz, region, { ayuda = true, alOcultarAyuda =
     render();
   }
   // Abajo, dentro del visor: la ficha de la pieza elegida o, si no hay ninguna, la línea de gestos.
-  // La línea se oculta con su ✕ (Entrena lo recuerda) y mientras hay un menú abierto (lo tapaba);
-  // los gestos siguen al pie del menú Vista (decisión del usuario, 2026-11).
+  // La línea se oculta con su ✕ (Entrena lo recuerda) y deja en su sitio un ⓘ que la vuelve a
+  // abrir; no sale mientras hay un menú abierto (lo tapaba); los gestos siguen también al pie del
+  // menú Vista (decisiones del usuario, 2026-11).
   function pintarPie() {
     const el = raiz.querySelector('#v3Elegida'), pz = E.elegida && pieza(M, E.elegida);
-    if (!pz) el.innerHTML = conAyuda && !menu ? `<p class="v3-ayuda"><span>${tactil ? AYUDA_TACTIL : AYUDA_RATON}</span><button class="v3-ayuda-x" data-v3="ocultar-ayuda" aria-label="Ocultar la ayuda de gestos (sigue en el menú Vista)" title="Ocultar (sigue en el menú Vista)">${ICONO.cerrar}</button></p>` : '';
+    el.classList.toggle('v3-pie-info', !pz && !conAyuda && !menu);
+    if (!pz) el.innerHTML = menu ? ''
+      : conAyuda ? `<p class="v3-ayuda"><span>${tactil ? AYUDA_TACTIL : AYUDA_RATON}</span><button class="v3-ayuda-x" data-v3="ocultar-ayuda" aria-label="Ocultar la ayuda de gestos" title="Ocultar (queda el botón ⓘ)">${ICONO.cerrar}</button></p>`
+      : `<button class="v3-info" data-v3="mostrar-ayuda" aria-label="Ver los gestos del visor" title="Ver los gestos">${ICONO.info}</button>`;
     else {
       const an = pz.anatomia ? enlacesAnatomia({ anatomia: [pz.anatomia] }) : [];
       el.innerHTML = `<div class="v3-ficha">
@@ -241,7 +247,10 @@ export async function montarVisor(raiz, region, { ayuda = true, alOcultarAyuda =
     if (d.v3Pieza) { cerrarMenu(); return elegir(E.elegida === d.v3Pieza ? null : d.v3Pieza); }
     const a = d.v3; if (!a) return;
     if (a === 'restablecer') { cerrarMenu(); return ponerVista('anterior'); }
-    if (a === 'ocultar-ayuda') { conAyuda = false; alOcultarAyuda(); return pintarPie(); }
+    if (a === 'ocultar-ayuda' || a === 'mostrar-ayuda') {
+      conAyuda = a === 'mostrar-ayuda'; alCambiarAyuda(conAyuda); pintarPie();
+      return raiz.querySelector(conAyuda ? '[data-v3="ocultar-ayuda"]' : '[data-v3="mostrar-ayuda"]')?.focus();
+    }
     if (a === 'quitar') { E.capa = quitarCapa(M, E); sinElegidaOculta(); return pintar(); }
     if (a === 'poner') { E.capa = ponerCapa(M, E); return pintar(); }
     if (a === 'tejidos-todos') { SISTEMAS_3D.forEach(s => E.sistemas.add(s.id)); return pintar(); }
@@ -280,7 +289,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alOcultarAyuda =
     const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), vista: vistaActual, menu, capa: E.capa, elegida: E.elegida, aislada: E.aislada, sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible).length });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), vista: vistaActual, menu, capa: E.capa, elegida: E.elegida, aislada: E.aislada, sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible).length });
 
   ajustar(); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();

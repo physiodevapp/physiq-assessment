@@ -160,9 +160,10 @@ dentro de él:
   mueve y la rueda acerca (sin botón «Mover»: decisión del usuario, 2026-11). **Doble toque** sobre una
   estructura: centra el giro en ese punto y la deja elegida. Abajo, dentro del visor, una línea dice los
   gestos (táctil o ratón, `(pointer: coarse)`) mientras no hay nada elegido ni un menú abierto (lo
-  tapaba); su ✕ la oculta y Entrena lo recuerda en este dispositivo (`ayuda3d` en
-  `physiq-entrena-prefs`, guardado por `entrena.js`: el visor no escribe nada). Los gestos siguen
-  escritos al pie del menú Vista (decisión del usuario, 2026-11).
+  tapaba); su ✕ la oculta y deja en su sitio, abajo a la izquierda, un ⓘ que la vuelve a abrir;
+  Entrena recuerda lo último en este dispositivo (`ayuda3d` en `physiq-entrena-prefs`, guardado por
+  `entrena.js`: el visor no escribe nada). Los gestos siguen escritos al pie del menú Vista
+  (decisiones del usuario, 2026-11).
 - **Tocar** una estructura (un toque que se mueve menos de 8 px; si se mueve más, es girar): se
   resalta en **magenta**, un color que no es el de ningún tejido (decisión del usuario, 2026-11: con el
   azul de acento una arteria elegida parecía una vena; test unitario), el resto se vuelve translúcido y
