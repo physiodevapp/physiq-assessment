@@ -317,6 +317,32 @@ Después, la tabla de `lugar` (paso 4).
   arrastrar gira y no elige; los sistemas; la lista elige igual que tocar; cabe sin texto cortado; el
   gesto del borde no vuelve sobre el visor; Atrás vuelve al inicio.
 
+## Planos de corte y paletas de imagen (apunte para más adelante)
+
+Pedido del usuario (2026-11), sin hacer todavía. El plano de corte (frontal, sagital, transversal,
+arrastrable) ya tiene la base: piezas cerradas y cara interior pintada (ver «El modelo»). Cuando se
+haga, el color del corte se podrá **elegir como una prueba de imagen**:
+
+| Paleta | Qué imita | Cómo se pinta cada tejido en el corte (a confirmar con fuente) |
+|---|---|---|
+| **Anatómica** | Por defecto | El color de su tejido, como ahora. |
+| **TC** | Tomografía computarizada, por densidad | Escala de grises: hueso blanco, músculo y tendón gris medio, líquido gris oscuro, grasa casi negra. Con **ventana** elegible: ósea (el hueso se ve con detalle, las partes blandas grises sin contraste) o de partes blandas (al revés). |
+| **RM T1** | Resonancia, potenciada en T1 | Grasa y médula ósea brillantes; músculo gris intermedio; líquido, tendón, ligamento, menisco y cortical oscuros. |
+| **RM T2 / DP con supresión grasa** | La secuencia de las lesiones | Líquido brillante (bursas, derrame); grasa oscura; tendón, ligamento, menisco y cortical negros; músculo gris. La más útil para ver bursitis y derrames del modelo. |
+| **Ecografía** | Corte en abanico o rectangular, como una sonda | Hueso: línea muy brillante con **sombra negra detrás**; tendón y ligamento: brillantes, fibrilares; músculo: gris oscuro con tabiques brillantes; nervio: «panal»; líquido y bursa: negros; cartílago hialino: banda negra; menisco: triángulo brillante; grasa: gris variable. |
+| **Radiografía** (opcional) | No es un corte sino una **proyección** | Hueso blanco según su grosor atravesado y partes blandas casi transparentes; sirve para relacionar la anatomía con la placa simple. |
+
+Ideas para la ecografía, que es la más útil para el fisioterapeuta: el plano se mueve como una sonda
+apoyada en la piel, con la imagen en su forma (abanico o rectángulo) y la parte cercana a la sonda
+arriba; la sombra acústica del hueso; y, más adelante, la **anisotropía** del tendón (se ve oscuro si
+la sonda no queda perpendicular), que es un error clásico al aprender.
+
+Límites que habrá que decir en pantalla: es una **simulación por tipo de tejido** con fines docentes,
+no una imagen real; no hay física de la prueba (ruido, volumen parcial, artefactos salvo los que se
+programen a propósito), ni anatomía interna (médula frente a cortical, fascículos) más allá de lo que
+el modelo traiga, ni patología. Los tonos de cada tejido en cada paleta son un **dato que se escribe con
+fuente leída y lo revisa el usuario** antes de publicarse, como el resto del contenido clínico.
+
 ## Pasos
 
 0. ~~El usuario acepta este documento~~ (hecho, 2026-11-26).
@@ -327,7 +353,9 @@ Después, la tabla de `lugar` (paso 4).
 4. `lugar` de las 20 hipótesis y orden de capas: propuesta → **revisión del usuario**.
 5. Modos ¿Dónde está?, ¿Qué sale aquí? y Del árbol al cuerpo.
 6. Pruebas, despliegue y `docs/entrena.md` al día.
-7. Con el piloto usado, decidir si se extiende a otra región (una por sesión, como las fases D–K).
+7. Plano de corte arrastrable y paletas de imagen (TC, RM, ecografía; ver «Planos de corte y paletas
+   de imagen»), con los tonos por tejido de fuente leída y **revisión del usuario**.
+8. Con el piloto usado, decidir si se extiende a otra región (una por sesión, como las fases D–K).
 
 ## Decisiones (aceptadas por el usuario, 2026-11-26)
 
