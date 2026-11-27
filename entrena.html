@@ -538,6 +538,9 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-op-capa[data-rel="actual"] .v3-num { background: var(--q); color: var(--sobre); transform: scale(1.18); }
 .v3-op-capa:disabled .v3-num { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border2); }
 @media (prefers-reduced-motion: reduce) { .v3-parada .v3-num { transition: none; } }
+.v3-modo-capa { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; margin: 0 4px 8px; border-radius: 10px; background: var(--surface2); }
+.v3-modo-btn { min-height: 40px; padding: 6px 4px; border: 0; border-radius: 8px; background: none; color: var(--text2); font: inherit; font-size: .84rem; font-weight: 600; line-height: 1.2; }
+.v3-modo-btn[aria-pressed="true"] { background: var(--surface); color: var(--q); box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
 .v3-capa-fila { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; align-items: center; padding: 0 4px 6px; }
 .v3-paso { height: 44px; border-radius: 10px; border: 1px solid var(--border2); background: var(--surface2); color: var(--text); font-size: 1.2rem; }
 .v3-paso:disabled { opacity: .4; }

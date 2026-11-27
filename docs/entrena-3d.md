@@ -161,7 +161,11 @@ dentro de él:
     capas en orden, un carril con paradas no se pasa de largo por la inercia ni tapa el modelo, y los
     botones de cada capa siguen siendo la vía accesible (decisión del usuario, 2026-11). Las capas sin
     nada con los tejidos encendidos salen apagadas y el carril se las salta (`capaConPiezas()`). La
-    insignia del botón dice la capa desde la que se ve.
+    insignia del botón dice la capa desde la que se ve. Arriba, **«Hacia dentro» / «Solo esta»**: con
+    «Solo esta» se ve solo esa capa (`soloCapa`, `piezaVisible()`), y deslizar por el carril enseña cada
+    capa sola; los huesos quedan de fondo en transparente para no perder la orientación, sin poder
+    elegirse ni contar como visibles (`piezaFondo()`; no en la capa de los huesos, con los huesos
+    apagados en Tejidos ni aislando una pieza) (decisión del usuario, 2026-11).
   - **Tejidos:** los cuatro sistemas (huesos · ligamentos y cápsula · músculos y tendones · nervios y
     vasos) y «Mostrar todos»; la insignia dice cuántos hay encendidos cuando falta alguno.
   - Con una pieza aislada, Capas y Tejidos se apagan.

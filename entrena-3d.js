@@ -12,7 +12,7 @@ import * as THREE from './lib/vendor/three/three.module.js';
 import { OrbitControls } from './lib/vendor/three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from './lib/vendor/three/addons/loaders/GLTFLoader.js';
 import { MODELOS_3D, CAPAS_3D, SISTEMAS_3D } from './data/modelo3d.js';
-import { estadoInicial3d, piezaVisible, piezasVisibles, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista } from './lib/modelo3d.js';
+import { estadoInicial3d, piezaVisible, piezaFondo, piezasVisibles, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista } from './lib/modelo3d.js';
 import { enlacesAnatomia } from './lib/tests-4b.js';
 
 // Colores fijos por tipo de tejido (iguales en los dos temas: el fondo es el de la página).
@@ -22,6 +22,7 @@ const COLOR = {
   arteria: 0xd44444, vena: 0x4b6fd4,
 };
 const OPACIDAD = { capsula: 0.55, fascia: 0.5, bursa: 0.85 };
+const OPACIDAD_FONDO = 0.14; // huesos de fondo con «Solo esta capa»
 // Color de la pieza elegida: magenta, que no es el de ningún tejido (azul se confundía con las venas
 // y los meniscos; decisión del usuario, 2026-11). Igual en los dos temas.
 const COLOR_ELEGIDA = 0xff2bd6;
@@ -124,11 +125,14 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     vista: () => `<p class="v3-pop-tit">Vista</p>${M.vistas.map(v => `<button class="v3-op" data-v3-vista="${v.id}" aria-pressed="${vistaActual === v.id}">${ICONO.marca}<span>${esc(v.nombre)}</span></button>`).join('')}
       <p class="v3-pop-nota v3-gestos">${tactil ? AYUDA_TACTIL : AYUDA_RATON}. Doble toque: centrar el giro ahí.</p>`,
     capas: () => `<p class="v3-pop-tit">Capas</p>
-      <div class="v3-capa-fila"><button class="v3-paso" data-v3="poner" aria-label="Poner capa" ${ponerCapa(M, E) === E.capa ? 'disabled' : ''}>＋</button>
-        <p class="v3-capa-txt"><b>Capa ${E.capa} de 7</b></p>
-        <button class="v3-paso" data-v3="quitar" aria-label="Quitar capa" ${quitarCapa(M, E) === E.capa ? 'disabled' : ''}>−</button></div>
-      <div class="v3-capas">${CAPAS_3D.map(c => `<button class="v3-op v3-op-capa" data-v3-capa="${c.n}" data-rel="${c.n < E.capa ? 'fuera' : c.n === E.capa ? 'actual' : 'dentro'}" aria-pressed="${E.capa === c.n}" ${capaConPiezas(M, E, c.n) ? '' : 'disabled'}><span class="v3-parada" aria-hidden="true"><span class="v3-num">${c.n}</span></span><span>${esc(c.nombre)}</span></button>`).join('')}</div>
-      <p class="v3-pop-nota">Desliza por los números o toca una capa para ver desde ella hacia dentro.</p>`,
+      <div class="v3-modo-capa" role="group" aria-label="Qué se ve">
+        <button class="v3-modo-btn" data-v3="hacia-dentro" aria-pressed="${!E.soloCapa}">Hacia dentro</button>
+        <button class="v3-modo-btn" data-v3="solo-capa" aria-pressed="${E.soloCapa}">Solo esta</button></div>
+      <div class="v3-capa-fila"><button class="v3-paso" data-v3="poner" aria-label="${E.soloCapa ? 'Capa anterior' : 'Poner capa'}" ${ponerCapa(M, E) === E.capa ? 'disabled' : ''}>＋</button>
+        <p class="v3-capa-txt"><b>${E.soloCapa ? `Solo la capa ${E.capa}` : `Capa ${E.capa} de 7`}</b></p>
+        <button class="v3-paso" data-v3="quitar" aria-label="${E.soloCapa ? 'Capa siguiente' : 'Quitar capa'}" ${quitarCapa(M, E) === E.capa ? 'disabled' : ''}>−</button></div>
+      <div class="v3-capas">${CAPAS_3D.map(c => `<button class="v3-op v3-op-capa" data-v3-capa="${c.n}" data-rel="${c.n === E.capa ? 'actual' : c.n > E.capa && !E.soloCapa ? 'dentro' : 'fuera'}" aria-pressed="${E.capa === c.n}" ${capaConPiezas(M, E, c.n) ? '' : 'disabled'}><span class="v3-parada" aria-hidden="true"><span class="v3-num">${c.n}</span></span><span>${esc(c.nombre)}</span></button>`).join('')}</div>
+      <p class="v3-pop-nota">${E.soloCapa ? 'Desliza por los números o toca una capa para verla sola; los huesos quedan de fondo, en transparente.' : 'Desliza por los números o toca una capa para ver desde ella hacia dentro.'}</p>`,
     tejidos: () => `<p class="v3-pop-tit">Tejidos</p>${SISTEMAS_3D.map(s => `<button class="v3-op" data-v3-sis="${s.id}" aria-pressed="${E.sistemas.has(s.id)}">${ICONO.marca}<span>${esc(s.nombre)}</span></button>`).join('')}
       <button class="v3-op v3-op-todos" data-v3="tejidos-todos" ${E.sistemas.size === SISTEMAS_3D.length ? 'disabled' : ''}><span>Mostrar todos</span></button>`,
   };
@@ -183,17 +187,17 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // Visibilidad, resaltado y paneles: todo sale de E.
   function pintar() {
     for (const p of M.piezas) {
-      const m = mallas[p.id], b = m.userData.base;
-      m.visible = piezaVisible(p, E);
+      const m = mallas[p.id], b = m.userData.base, fondo = piezaFondo(p, E);
+      m.visible = piezaVisible(p, E) || fondo; m.userData.fondo = fondo;
       const elegida = E.elegida === p.id, apagada = E.elegida && !elegida && !E.aislada;
       m.material.color.set(elegida ? COLOR_ELEGIDA : b.color);
       m.material.emissive.set(elegida ? COLOR_ELEGIDA : 0x000000); m.material.emissiveIntensity = elegida ? 0.35 : 0;
-      const op = apagada ? Math.min(b.opacidad, 0.18) : b.opacidad;
+      const op = fondo ? OPACIDAD_FONDO : apagada ? Math.min(b.opacidad, 0.18) : b.opacidad;
       m.material.opacity = op; m.material.transparent = op < 1; m.material.depthWrite = op >= 1;
     }
     // Insignias: la capa desde la que se ve y si hay tejidos ocultos. Con una pieza aislada, capas y
     // tejidos no aplican: sus botones se apagan y su menú se cierra.
-    raiz.querySelector('[data-v3-insignia="capas"]').textContent = E.capa > 1 ? E.capa : '';
+    raiz.querySelector('[data-v3-insignia="capas"]').textContent = E.capa > 1 || E.soloCapa ? E.capa : '';
     raiz.querySelector('[data-v3-insignia="tejidos"]').textContent = E.sistemas.size < SISTEMAS_3D.length ? E.sistemas.size : '';
     for (const k of ['capas', 'tejidos']) {
       const b = raiz.querySelector(`[data-v3-menu="${k}"]`);
@@ -287,7 +291,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       return raiz.querySelector(conAyuda ? '[data-v3="ocultar-ayuda"]' : '[data-v3="mostrar-ayuda"]')?.focus();
     }
     if (a === 'quitar') { E.capa = quitarCapa(M, E); sinElegidaOculta(); return pintar(); }
-    if (a === 'poner') { E.capa = ponerCapa(M, E); return pintar(); }
+    if (a === 'poner') { E.capa = ponerCapa(M, E); sinElegidaOculta(); return pintar(); }
+    if (a === 'solo-capa' || a === 'hacia-dentro') { E.soloCapa = a === 'solo-capa'; sinElegidaOculta(); return pintar(); }
     if (a === 'tejidos-todos') { SISTEMAS_3D.forEach(s => E.sistemas.add(s.id)); return pintar(); }
     if (a === 'aislar') { E.aislada = E.elegida; enfocar(new THREE.Box3().setFromObject(mallas[E.aislada]).getCenter(new THREE.Vector3())); return pintar(); }
     if (a === 'todo') { E.aislada = null; enfocar(centro); return pintar(); }
@@ -306,7 +311,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const r = canvas.getBoundingClientRect();
     ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ptr, camara);
-    const vis = Object.values(mallas).filter(m => m.visible && (!E.elegida || m.name === E.elegida || m.material.opacity > 0.2));
+    const vis = Object.values(mallas).filter(m => m.visible && !m.userData.fondo && (!E.elegida || m.name === E.elegida || m.material.opacity > 0.2));
     const hit = ray.intersectObjects(vis, false)[0];
     // Doble toque: girar alrededor de ese punto (y dejarlo elegido, sin alternar).
     const ahora = performance.now();
@@ -324,7 +329,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), vista: vistaActual, menu, capa: E.capa, elegida: E.elegida, aislada: E.aislada, sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible).length });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, elegida: E.elegida, aislada: E.aislada, sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
 
   ajustar(); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();

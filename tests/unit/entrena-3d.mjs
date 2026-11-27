@@ -64,6 +64,15 @@ test('anatomía 3D: capas y sistemas (lib/modelo3d.js)', () => {
   F.capa = 5; assert.equal(L.ponerCapa(R, F), 3);
   assert.equal(L.capaConPiezas(R, F, 4), false, 'el menú de capas apaga la de nervios y vasos');
   assert.equal(L.capaConPiezas(R, F, 7), true);
+  // «Solo esta capa»: solo las piezas de esa capa; los huesos, de fondo (no visibles ni elegibles)
+  const S = L.estadoInicial3d(R); S.soloCapa = true; S.capa = 4;
+  assert.ok(L.piezasVisibles(R, S).length && L.piezasVisibles(R, S).every(p => p.capa === 4));
+  assert.deepEqual(R.piezas.filter(p => L.piezaFondo(p, S)).map(p => p.id).sort(), R.piezas.filter(p => p.tipo === 'hueso').map(p => p.id).sort());
+  assert.ok(R.piezas.every(p => !(L.piezaFondo(p, S) && L.piezaVisible(p, S))), 'una pieza de fondo no cuenta como visible');
+  S.capa = 7; assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'en la capa de los huesos no hay fondo');
+  S.capa = 4; S.sistemas.delete('hueso'); assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'sin huesos en Tejidos, sin fondo');
+  S.sistemas.add('hueso'); S.aislada = 'lca'; assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'aislando, sin fondo');
+  assert.ok(!R.piezas.some(p => L.piezaFondo(p, L.estadoInicial3d(R))), 'hacia dentro, sin fondo');
   // Aislar: solo esa pieza, aunque su capa o su sistema estén quitados
   const G = L.estadoInicial3d(R); G.capa = 7; G.aislada = 'lca';
   assert.deepEqual(L.piezasVisibles(R, G).map(p => p.id), ['lca']);
