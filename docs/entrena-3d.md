@@ -80,12 +80,21 @@ venv/bin/python tools/modelo-3d/exportar.py <Startup.blend> <carpeta del repo>
    convierte en malla los nervios y vasos, que son curvas con grosor.
 3. Recorta entre el tercio distal del muslo y el tercio proximal de la pierna.
 4. Separa del recto femoral, como pieza 73, el **ligamento rotuliano**: la parte por debajo del
-   vértice de la rótula.
-5. Reduce triángulos (6 000 por pieza; 9 000 en huesos, fascias y cintilla) y centra la rodilla.
+   vértice de la rótula, con un corte plano.
+5. Reduce triángulos (6 000 por pieza; 9 000 en huesos, fascias y cintilla), **cierra cada pieza**
+   con tapas planas donde quedó abierta (cortes del recorte y del rotuliano, extremos de nervios y
+   vasos; decisión del usuario, 2026-11, para que nada parezca hueco ni ahora ni en un plano de corte
+   futuro) y centra la rodilla. Quedan abiertas solo la cápsula y las fascias (`LAMINAS`), que son
+   membranas, y dos agujeros de menos de 1 mm en el gemelo medial que el exportador de glTF deja al
+   quitar dos triángulos (en Blender está cerrado). Test unitario: «volúmenes cerrados».
+   En el visor, cada pieza opaca pinta su cara de fuera con luz y la de dentro de un color plano, el
+   de su tejido un 22 % más oscuro (`colorCorte()`), como una superficie de corte; las translúcidas
+   (cápsula, fascias, bursas) siguen con las dos caras iguales. El corte muestra un color por
+   estructura, no su interior (cortical y esponjosa, fascículos): el modelo original no lo trae.
 6. Escribe `modelos/rodilla.glb` y `modelos/rodilla-puntos.json` (15 etiquetas de Z-Anatomy y el
    centro de la inserción del ligamento rotuliano en la rótula).
 
-Resultado: **73 piezas, 118 931 triángulos, 2,27 MB** (1,86 MB con gzip). Rodilla derecha (decisión 4),
+Resultado: **73 piezas, 121 514 triángulos, 2,25 MB** (1,87 MB con gzip). Rodilla derecha (decisión 4),
 en extensión.
 
 ### Datos
@@ -251,7 +260,7 @@ complicaciones, descartar otra región) se dice.
   El paquete de esa versión no trae archivos minimizados: `three.module.js` + `three.core.js` pesan
   2,1 MB (unos 420 KB con gzip, que GitHub Pages aplica a los `.js`). Único cambio: la importación
   `'three'` de los addons pasa a ruta relativa, para no necesitar un import map.
-- Modelo: 2,27 MB y 118 931 triángulos, dentro del presupuesto (decisión 9; test unitario: ≤ 3 MB).
+- Modelo: 2,25 MB y 121 514 triángulos, dentro del presupuesto (decisión 9; test unitario: ≤ 3 MB).
   Sin Draco ni meshopt: no hizo falta.
 - Densidad de píxeles limitada a 2.
 - `sw.js` no cambia: ya guarda cada archivo propio al usarlo (red primero, caché si no hay red), así

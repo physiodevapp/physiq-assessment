@@ -22,7 +22,9 @@ const COLOR = {
   arteria: 0xd44444, vena: 0x4b6fd4,
 };
 const OPACIDAD = { capsula: 0.55, fascia: 0.5, bursa: 0.85 };
-const OPACIDAD_FONDO = 0.14; // huesos de fondo con «Solo esta capa»
+const OPACIDAD_FONDO = 0.14;
+// Color de la superficie de corte (cara interior): el del tejido, un 22 % más oscuro.
+const colorCorte = c => new THREE.Color(c).multiplyScalar(0.78); // huesos de fondo con «Solo esta capa»
 // Color de la pieza elegida: magenta, que no es el de ningún tejido (azul se confundía con las venas
 // y los meniscos; decisión del usuario, 2026-11). Igual en los dos temas.
 const COLOR_ELEGIDA = 0xff2bd6;
@@ -90,8 +92,17 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (!o.isMesh) return;
     const p = pieza(M, o.name); if (!p) return;
     const op = OPACIDAD[p.tipo];
-    o.material = new THREE.MeshStandardMaterial({ color: COLOR[p.tipo], roughness: 0.75, metalness: 0, side: THREE.DoubleSide, transparent: !!op, opacity: op || 1, depthWrite: !op });
+    // Las piezas opacas son volúmenes cerrados (tools/modelo-3d/exportar.py): se pinta su cara de fuera
+    // con luz y la de dentro de un color plano, el de su tejido algo más oscuro, como una superficie de
+    // corte; así nada parece hueco si se ve por dentro (y servirá para los planos de corte). Las
+    // translúcidas (cápsula, fascias, bursas) siguen con las dos caras iguales (decisión del usuario, 2026-11).
+    o.material = new THREE.MeshStandardMaterial({ color: COLOR[p.tipo], roughness: 0.75, metalness: 0, side: op ? THREE.DoubleSide : THREE.FrontSide, transparent: !!op, opacity: op || 1, depthWrite: !op });
     o.userData.base = { color: COLOR[p.tipo], opacidad: op || 1 };
+    if (!op) {
+      const dentro = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({ color: colorCorte(COLOR[p.tipo]), side: THREE.BackSide }));
+      dentro.raycast = () => {}; // no se elige por dentro: el toque va a la pieza
+      o.add(dentro); o.userData.dentro = dentro;
+    }
     mallas[p.id] = o;
   });
   escena.add(gltf.scene);
@@ -194,6 +205,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       m.material.emissive.set(elegida ? COLOR_ELEGIDA : 0x000000); m.material.emissiveIntensity = elegida ? 0.35 : 0;
       const op = fondo ? OPACIDAD_FONDO : apagada ? Math.min(b.opacidad, 0.18) : b.opacidad;
       m.material.opacity = op; m.material.transparent = op < 1; m.material.depthWrite = op >= 1;
+      // El interior solo con la pieza opaca: translúcida (fondo, apagada) se vería a través de ella.
+      if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorCorte(elegida ? COLOR_ELEGIDA : b.color)); }
     }
     // Insignias: la capa desde la que se ve y si hay tejidos ocultos. Con una pieza aislada, capas y
     // tejidos no aplican: sus botones se apagan y su menú se cierra.
@@ -337,7 +350,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, elegida: E.elegida, aislada: E.aislada, sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
 
   ajustar(); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();

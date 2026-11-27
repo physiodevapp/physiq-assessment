@@ -24,6 +24,11 @@
 #      rótula, que en Z-Anatomy es el ligamento rotuliano (no tiene pieza
 #      propia).
 #   5. Reduce triángulos (Decimate) hasta TRI_MAX por pieza.
+#   5b. Cierra cada pieza con una tapa plana donde quedó abierta (los cortes
+#      de 3 y 4, los extremos de nervios y vasos), para que sea un volumen
+#      cerrado y no se vea hueca, ni ahora ni en un plano de corte futuro
+#      (decisión del usuario, 2026-11). Salvo LAMINAS (cápsula y fascias),
+#      que son membranas.
 #   6. Centra la rodilla en el origen (centro de la rótula en X e Y; Z de
 #      la superficie articular de la tibia).
 #   7. Escribe además modelos/rodilla-puntos.json: la posición de los
@@ -104,6 +109,8 @@ PIEZAS = [
 ]
 
 GRANDES = {'femur', 'tibia', 'perone', 'fascia_lata', 'fascia_crural', 'cintilla_iliotibial'}
+# Membranas: se quedan como lámina (en un corte, una línea), sin tapas.
+LAMINAS = {'capsula', 'fascia_lata', 'fascia_crural', 'fascia_poplitea', 'cintilla_iliotibial'}
 
 # Puntos de referencia (etiquetas «.j» de Z-Anatomy, sin lado: van en la derecha)
 PUNTOS = [
@@ -137,6 +144,21 @@ def malla_mundo(obj):
     m.transform(obj.matrix_world)
     return m
 
+def tapar(bm):
+    # Rellena cada agujero (lazo de aristas de borde) con una tapa y la triangula. Antes quita las
+    # caras degeneradas (sin área), que el exportador de glTF descarta dejando un agujero.
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-7, edges=bm.edges[:])
+    borde = [e for e in bm.edges if e.is_boundary]
+    if borde:
+        r = bmesh.ops.holes_fill(bm, edges=borde, sides=0)
+        if r['faces']: bmesh.ops.triangulate(bm, faces=r['faces'], quad_method='BEAUTY', ngon_method='BEAUTY')
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+
+def bordes(me):
+    bm = bmesh.new(); bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
+    n = sum(1 for e in bm.edges if e.is_boundary); bm.free(); return n
+
 def recortar(bm):
     for z, exterior in ((Z_MIN, 'abajo'), (Z_MAX, 'arriba')):
         geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
@@ -154,6 +176,7 @@ for id_, nombre in PIEZAS:
         faltan.append(nombre); continue
     m = malla_mundo(src)
     bm = bmesh.new(); bm.from_mesh(m)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
     recortar(bm)
     if not bm.faces:
         bm.free(); faltan.append(nombre + ' (fuera del recorte)'); continue
@@ -166,25 +189,20 @@ for id_, nombre in PIEZAS:
 if faltan:
     print('FALTAN:', faltan); sys.exit(1)
 
-# 4. Ligamento rotuliano = recto femoral por debajo del vértice de la rótula
+# 4. Ligamento rotuliano = recto femoral por debajo del vértice de la rótula (corte plano)
 rot = bpy.data.objects['Patella.r']
 z_vertice = min((rot.matrix_world @ Vector(c)).z for c in rot.bound_box)
 rf = creados['recto_femoral']
-bm = bmesh.new(); bm.from_mesh(rf.data)
-abajo = [f for f in bm.faces if f.calc_center_median().z < z_vertice]
+def partir(me, quedar):
+    bm = bmesh.new(); bm.from_mesh(me)
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, z_vertice),
+                           plane_no=(0, 0, 1), clear_inner=(quedar == 'arriba'), clear_outer=(quedar == 'abajo'))
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    return bm
 m2 = bpy.data.meshes.new('ligamento_rotuliano')
-bm2 = bmesh.new()
-mapa = {}
-for f in abajo:
-    vs = []
-    for v in f.verts:
-        if v not in mapa: mapa[v] = bm2.verts.new(v.co)
-        vs.append(mapa[v])
-    bm2.faces.new(vs)
-bm2.to_mesh(m2); bm2.free()
-bmesh.ops.delete(bm, geom=abajo, context='FACES')
-bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
-bm.to_mesh(rf.data); bm.free()
+bm2 = partir(rf.data, 'abajo'); bm2.to_mesh(m2); bm2.free()
+bm = partir(rf.data, 'arriba'); bm.to_mesh(rf.data); bm.free()
 o = bpy.data.objects.new('ligamento_rotuliano', m2); nueva.objects.link(o); creados['ligamento_rotuliano'] = o
 
 # 5. Reducir triángulos
@@ -196,6 +214,17 @@ for id_, o in creados.items():
         bpy.context.view_layer.objects.active = o
         with bpy.context.temp_override(object=o, active_object=o):
             bpy.ops.object.modifier_apply(modifier='dec')
+
+# 5b. Tapar (después de reducir: Decimate puede abrir algún agujero pequeño)
+abiertas = []
+for id_, o in creados.items():
+    if id_ in LAMINAS: continue
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
+    tapar(bm); bm.to_mesh(o.data); bm.free()
+    n = bordes(o.data)
+    if n: abiertas.append(f'{id_} ({n})')
+if abiertas: print('SIGUEN ABIERTAS:', abiertas)
 
 # 6. Centrar
 bb = [rot.matrix_world @ Vector(c) for c in rot.bound_box]

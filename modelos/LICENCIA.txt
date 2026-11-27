@@ -27,6 +27,8 @@ Lo hace `tools/modelo-3d/exportar.py`, a partir de `Startup.blend` de Z-Anatomy 
 4. Del recto femoral se separa como pieza propia la parte por debajo del vértice de la rótula: en
    Z-Anatomy es el ligamento rotuliano, que no tiene pieza propia.
 5. Se reduce el número de triángulos de cada pieza y se centra el modelo en la rodilla.
+   Después se cierra cada pieza con tapas planas donde quedó abierta (los cortes de 3 y 4 y los
+   extremos de nervios y vasos), salvo la cápsula y las fascias, que son membranas.
 6. Los nombres de las piezas son identificadores de PhysiQ; su nombre en español está en
    `data/modelo3d.js`.
 7. `rodilla-puntos.json` guarda la posición de 15 etiquetas de Z-Anatomy (tuberosidad tibial,

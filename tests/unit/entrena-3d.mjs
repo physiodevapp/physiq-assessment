@@ -19,6 +19,49 @@ test('anatomía 3D: cada malla del .glb es una pieza de data/modelo3d.js, y al r
   assert.deepEqual([...mallas].sort(), [...ids].sort());
 });
 
+// Aristas de borde (usadas por un solo triángulo) de cada malla del .glb, uniendo vértices por posición.
+function bordesGLB(buffer) {
+  const dv = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  const largo = dv.getUint32(12, true), json = JSON.parse(new TextDecoder().decode(buffer.subarray(20, 20 + largo)));
+  const bin = 20 + largo + 8;
+  const leer = i => {
+    const a = json.accessors[i], v = json.bufferViews[a.bufferView], ini = bin + (v.byteOffset || 0) + (a.byteOffset || 0);
+    const k = a.type === 'VEC3' ? 3 : 1, tam = { 5126: 4, 5125: 4, 5123: 2, 5121: 1 }[a.componentType], paso = v.byteStride || tam * k;
+    const fn = { 5126: 'getFloat32', 5125: 'getUint32', 5123: 'getUint16', 5121: 'getUint8' }[a.componentType];
+    return Array.from({ length: a.count }, (_, n) => Array.from({ length: k }, (_, c) => dv[fn](ini + n * paso + c * tam, true)));
+  };
+  const out = {};
+  for (const nodo of json.nodes.filter(n => n.mesh !== undefined)) {
+    let bordes = 0;
+    for (const p of json.meshes[nodo.mesh].primitives) {
+      const pos = leer(p.attributes.POSITION), idx = leer(p.indices).map(x => x[0]);
+      const clave = new Map(), id = pos.map(q => { const c = q.map(x => x.toFixed(5)).join(); if (!clave.has(c)) clave.set(c, clave.size); return clave.get(c); });
+      const aristas = new Map();
+      for (let t = 0; t < idx.length; t += 3) {
+        const [a, b, c] = [id[idx[t]], id[idx[t + 1]], id[idx[t + 2]]];
+        for (const [u, v] of [[a, b], [b, c], [c, a]]) { const e = u < v ? `${u},${v}` : `${v},${u}`; aristas.set(e, (aristas.get(e) || 0) + 1); }
+      }
+      for (const n of aristas.values()) if (n === 1) bordes++;
+    }
+    out[nodo.name] = bordes;
+  }
+  return out;
+}
+
+test('anatomía 3D: las piezas son volúmenes cerrados (no se ven huecas), salvo la cápsula y las fascias', () => {
+  // tools/modelo-3d/exportar.py tapa los cortes del recorte y del ligamento rotuliano y los extremos de
+  // nervios y vasos. Las membranas (LAMINAS del script) se quedan abiertas a propósito. El gemelo medial
+  // conserva dos agujeros de 3 aristas, de menos de 1 mm, que el exportador de glTF deja al quitar dos
+  // triángulos (en Blender está cerrado); los tapa a la vista la cara interior pintada (entrena-3d.js).
+  const LAMINAS = ['capsula', 'fascia_lata', 'fascia_crural', 'fascia_poplitea', 'cintilla_iliotibial'];
+  const TOLERADAS = { gemelo_medial: 6 };
+  const b = bordesGLB(bin(R.archivo));
+  const abiertas = Object.entries(b).filter(([id, n]) => n > 0 && !LAMINAS.includes(id) && n > (TOLERADAS[id] || 0));
+  assert.deepEqual(abiertas, [], 'piezas abiertas: vuelve a exportar con tools/modelo-3d/exportar.py');
+  const py = leer('tools', 'modelo-3d', 'exportar.py');
+  assert.ok(LAMINAS.every(id => py.includes(`'${id}'`)) && /LAMINAS = \{/.test(py), 'las mismas láminas que el script');
+});
+
 test('anatomía 3D: cada pieza con nombre, tipo, capa (1–7), sistema y, si la lleva, una clave de ESTRUCTURAS', () => {
   const sis = SISTEMAS_3D.map(s => s.id);
   assert.deepEqual(CAPAS_3D.map(c => c.n), [1, 2, 3, 4, 5, 6, 7]);
