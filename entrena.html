@@ -419,6 +419,10 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .ficha-modo.destacado small { color: var(--q); }
 .ficha-modo.hecho small { color: var(--ok); }
 .ficha-modo.bloqueada { opacity: .65; }
+.ficha-modo.con-que { grid-template-rows: auto auto auto; }
+.ficha-modo.con-que .ico { grid-row: 1 / span 3; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ficha-modo .que { font-size: .78rem; color: var(--text2); line-height: 1.25; }
 .logros-det summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; min-height: 32px; }
 .logros-det summary::-webkit-details-marker { display: none; }
 .logros-det .trofeos { display: flex; flex-wrap: wrap; gap: 2px; flex: 1; min-width: 0; }
@@ -531,7 +535,10 @@ span.chips { display: inline-flex; vertical-align: middle; }
 /* Recorre el árbol: los pasos y el modelo fijos arriba; la pregunta y las respuestas pasan por debajo. */
 .r3-fijo { position: sticky; top: var(--barra-alto, 64px); z-index: 3; background: var(--bg); display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
 .r3-nav { display: flex; align-items: center; gap: 8px; }
-.r3-tit { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .95rem; }
+.r3-tit { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 1px; align-items: center; font-size: .95rem; }
+/* El número a la izquierda, en las dos filas: nunca queda solo en una línea (usuario, 2026-11). */
+.r3-tit .num-paso { grid-row: 1 / span 2; }
+.r3-tit b { line-height: 1.2; overflow-wrap: anywhere; }
 .r3-tit small { color: var(--text3); font-family: var(--f-mono); font-size: .75rem; }
 #anat3d.r3 .visor-3d { height: clamp(330px, 46dvh, 480px); } /* 330 px: cabe la barra de seis botones */
 .r3-cuerpo { display: flex; flex-direction: column; gap: 10px; }

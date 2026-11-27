@@ -7223,6 +7223,10 @@ async function checkEntrena3dJuego(browser, errors) {
     await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
     await page.waitForSelector('[data-modo="anat3d"]', { timeout: 10000 });
     r.fichas = enLumbar === 0 && await page.$$eval('section.grupo', ss => { const g = ss.find(s => s.querySelector('h2').textContent.startsWith('Anatomía 3D')); return ['anat3d', 'recorrer3d', 'donde3d', 'quesale3d', 'arbol3d'].every(m => g && g.querySelector(`[data-modo="${m}"]`)); });
+    // Cada modo puntuado dice en pantalla qué hace (el `title` no se ve en táctil)
+    const ques = await page.$$eval('[data-modo="donde3d"] .que, [data-modo="quesale3d"] .que, [data-modo="arbol3d"] .que', xs => xs.map(x => x.offsetHeight > 0 ? x.textContent.replace(/\s+/g, ' ') : ''));
+    r.fichas = r.fichas && ques.join('|') === 'Nombre →a sitio|Sitio →a nombre|Paso →a sus sitios';
+    if (!r.fichas) r.fichasDetalle = { enLumbar, ques };
 
     // ¿Dónde está?: sin «Estructuras»; Comprobar se activa al poner la marca; acertar suma y pasa sola a la siguiente
     await entrar('donde3d');
@@ -7308,6 +7312,20 @@ async function checkEntrena3dJuego(browser, errors) {
     if (salto) { const dest = await salto.getAttribute('data-r3ir'); await salto.click(); const n = await page.$eval('.r3-tit .num-paso', el => el.textContent);
       const { datosRegion } = await import('../lib/entrena.js');
       saltaBien = n === datosRegion('rodilla', ARB, HYP).steps.find(x => x.id === dest).num; }
+    // El número del paso nunca queda solo en una línea: a su derecha el título y «k de n», a 320 px con
+    // letra normal y grande (Entrena sigue el tamaño de letra del navegador: se sube el de la raíz)
+    await page.setViewportSize({ width: 320, height: 720 });
+    const filaPaso = [];
+    for (const raiz of ['', '18px', '21px']) for (let k = 0; k < 6; k++) {
+      await page.evaluate(f => { document.documentElement.style.fontSize = f; }, raiz);
+      filaPaso.push(await page.$eval('.r3-tit', t => { const n = t.querySelector('.num-paso').getBoundingClientRect(), b = t.querySelector('b').getBoundingClientRect(), sm = t.querySelector('small').getBoundingClientRect(), c = t.getBoundingClientRect();
+        return { ok: b.left >= n.right && sm.left >= n.right && b.top < n.bottom && sm.top < c.bottom + 1 && Math.abs(b.left - sm.left) < 1 && b.right <= c.right + 1 && document.documentElement.scrollWidth <= innerWidth, num: t.querySelector('.num-paso').textContent }; }));
+      await page.click(`[data-r3p="${k < 3 ? 1 : -1}"]`);
+    }
+    await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+    await page.setViewportSize({ width: 390, height: 780 });
+    r.filaPaso = filaPaso.every(x => x.ok);
+    if (!r.filaPaso) r.filaPasoDetalle = filaPaso;
     // «Valorar en la región Cadera» enlaza a Entrena en esa región
     const k2c = ARB.rodilla.steps.findIndex(x => x.options.some(o => /valorar en la región Cadera/.test(o.label)));
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -7345,7 +7363,7 @@ async function checkEntrena3dJuego(browser, errors) {
     r.atras = !!(await page.$('[data-modo="arbol3d"]')) && !(await page.$('.visor-3d'));
   } catch (e) { r.error = e.message; }
   await context.close();
-  r.ok = !r.error && ['fichas', 'dondeAcierto', 'dondeFallo', 'dondeFin', 'repaso', 'recorrer', 'queSale', 'arbol', 'atras'].every(k => r[k] === true);
+  r.ok = !r.error && ['fichas', 'dondeAcierto', 'dondeFallo', 'dondeFin', 'repaso', 'recorrer', 'filaPaso', 'queSale', 'arbol', 'atras'].every(k => r[k] === true);
   return r;
 }
 
@@ -8732,7 +8750,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d-juego', titulo: 'Entrena: modos con puntos de la anatomía 3D (¿Dónde está?, ¿Qué sale aquí?, Del árbol al cuerpo):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dJuego(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} los tres modos en la sección 3D de rodilla y en ninguna otra región; ¿Dónde está? sin «Estructuras», con Comprobar solo tras poner la marca; acertar pone la marca en verde, suma puntos y pasa sola a la siguiente pregunta, que empieza con el modelo como al entrar; fallar la pone en roja, enseña el lugar en verde y qué se tocó, y quita una vida; con tres fallos termina y guarda el récord, y cada fallo del repaso abre el visor con su lugar en verde (‹ › entre fallos; Escape y Atrás vuelven al resultado); Recorre el árbol pinta cada hipótesis del paso en su color, una respuesta deja las suyas y una hipótesis la suya, tocar fuera las enseña en su color real, al tocar una pieza su ficha dice de qué hipótesis es, ‹ › y «sigue en el paso» cambian de paso, y «valorar en la región Cadera» lleva a Entrena en cadera; ¿Qué sale aquí? resalta el lugar sin dejar tocar y da cuatro hipótesis distintas, ninguna con el mismo lugar; Del árbol al cuerpo dice el paso y «1 de n», sin vidas; Atrás vuelve al inicio y suelta el visor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} los tres modos en la sección 3D de rodilla y en ninguna otra región, cada uno con su línea de qué hace («Nombre → sitio»…); ¿Dónde está? sin «Estructuras», con Comprobar solo tras poner la marca; acertar pone la marca en verde, suma puntos y pasa sola a la siguiente pregunta, que empieza con el modelo como al entrar; fallar la pone en roja, enseña el lugar en verde y qué se tocó, y quita una vida; con tres fallos termina y guarda el récord, y cada fallo del repaso abre el visor con su lugar en verde (‹ › entre fallos; Escape y Atrás vuelven al resultado); Recorre el árbol pinta cada hipótesis del paso en su color, una respuesta deja las suyas y una hipótesis la suya, tocar fuera las enseña en su color real, al tocar una pieza su ficha dice de qué hipótesis es, ‹ › y «sigue en el paso» cambian de paso, y «valorar en la región Cadera» lleva a Entrena en cadera; a 320 px, con letra normal y grande, el número del paso va a la izquierda con el título y «k de n» a su derecha; ¿Qué sale aquí? resalta el lugar sin dejar tocar y da cuatro hipótesis distintas, ninguna con el mismo lugar; Del árbol al cuerpo dice el paso y «1 de n», sin vidas; Atrás vuelve al inicio y suelta el visor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

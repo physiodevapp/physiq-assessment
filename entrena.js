@@ -290,7 +290,10 @@ function modoHTML(m, ico, color, titulo, texto, rec, destacado = false) {
 // Ficha compacta de un modo: icono, nombre y una línea con su récord o su estado.
 function fichaHTML(m, ico, color, titulo, linea, ayuda, extra = {}) {
   const at = extra.acc ? `data-acc="${extra.acc}"` : `data-modo="${m}"`;
-  return `<button class="ficha-modo ${extra.clase || ''}" ${at} title="${esc(ayuda)}"><span class="ico ${color}">${icono[ico]}</span><b>${titulo}</b><small>${linea}</small></button>`;
+  // `que`: qué hace el modo en dos palabras («Nombre → sitio»), visible también en táctil, donde el
+  // `title` no se ve (usuario, 2026-11). La flecha se lee como «a» con lector de pantalla.
+  const que = extra.que ? `<span class="que">${esc(extra.que).replace(' → ', ' <span aria-hidden="true">→</span><span class="sr">a</span> ')}</span>` : '';
+  return `<button class="ficha-modo ${que ? 'con-que' : ''} ${extra.clase || ''}" ${at} title="${esc(ayuda)}"><span class="ico ${color}">${icono[ico]}</span><b>${titulo}</b>${que}<small>${linea}</small></button>`;
 }
 // Columnas para que las filas de pasos queden iguales y llenen el ancho: 5 → 5, 8 → 4+4, 13 → 7+6.
 // Volver al inicio: con el botón «‹ Salir»/«‹ Inicio» se gasta la entrada del historial de la
@@ -319,9 +322,9 @@ function pintarInicio() {
   const bloque3d = `<section class="grupo"><h2>Anatomía 3D · piloto</h2><div class="mosaico">
       ${con3d ? fichaHTML('anat3d', 'cubo', 'i-q', 'Explorar en 3D', 'sin puntos', 'Gira la rodilla, quita capas y toca cada estructura para ver qué es.')
         + fichaHTML('recorrer3d', 'paso', 'i-q', 'Recorre el árbol', 'paso a paso', 'Cada paso del árbol con el sitio de sus hipótesis en la rodilla, adelante y atrás.')
-        + fichaHTML('donde3d', 'diana', 'i-hyp', '¿Dónde está?', rec(P.mejor.donde3d), 'Sale una hipótesis: toca en la rodilla dónde está.')
-        + fichaHTML('quesale3d', 'lupa', 'i-hyp', '¿Qué sale aquí?', rec(P.mejor.quesale3d), 'Se resalta un sitio de la rodilla: elige su hipótesis entre las vecinas del árbol.')
-        + fichaHTML('arbol3d', 'paso', 'i-ok', 'Del árbol al cuerpo', rec(P.mejor.arbol3d), 'Un paso del árbol: ubica en la rodilla todas sus hipótesis.')
+        + fichaHTML('donde3d', 'diana', 'i-hyp', '¿Dónde está?', rec(P.mejor.donde3d), 'Sale una hipótesis: toca en la rodilla dónde está.', { que: 'Nombre → sitio' })
+        + fichaHTML('quesale3d', 'lupa', 'i-hyp', '¿Qué sale aquí?', rec(P.mejor.quesale3d), 'Se resalta un sitio de la rodilla: elige su hipótesis entre las vecinas del árbol.', { que: 'Sitio → nombre' })
+        + fichaHTML('arbol3d', 'paso', 'i-ok', 'Del árbol al cuerpo', rec(P.mejor.arbol3d), 'Un paso del árbol: ubica en la rodilla todas sus hipótesis.', { que: 'Paso → sus sitios' })
         : fichaHTML('', 'candado', 'i-gris', 'Explorar en 3D', MODELOS_3D[REG.id] ? 'sin 3D aquí' : 'solo rodilla', MODELOS_3D[REG.id] ? 'Este dispositivo o navegador no puede mostrar gráficos 3D (WebGL).' : 'De momento solo hay modelo de la rodilla (piloto). Elige Rodilla en el título.', { acc: 'anat3d-no', clase: 'bloqueada' })}
     </div></section>`;
   const conPesa = Object.keys(DATOS).filter(k => Object.values(DATOS[k].hyp).flatMap(h => h.tests).filter(t => t.c !== 'hallazgo').length >= 8).map(k => DATOS[k].nombre.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' o $1');
