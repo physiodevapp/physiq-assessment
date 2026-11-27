@@ -7198,7 +7198,7 @@ async function checkEntrena3d(browser, errors) {
     if (!r.seccion) r.seccionDetalle = { titulosRodilla, titulosLumbar };
     await page.click('[data-modo="anat3d"]');
     await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
-    const e0 = await estado();
+    const e0 = await estado(), entrada = e0;
     const { MODELOS_3D: M3 } = await import('../data/modelo3d.js');
     TOTAL3D = M3.rodilla.piezas.length;
     // Cada pieza opaca lleva su cara interior pintada como superficie de corte; las translúcidas no
@@ -7208,7 +7208,9 @@ async function checkEntrena3d(browser, errors) {
     r.visor = await page.evaluate(() => {
       const v = document.querySelector('.visor-3d').getBoundingClientRect();
       return v.bottom <= innerHeight && v.height >= 360 && !!document.querySelector('.visor-3d .v3-herr')
-        && document.querySelector('.visor-3d #v3Elegida').textContent.includes('Dos dedos');
+        && document.querySelector('.visor-3d #v3Elegida').textContent.includes('Dos dedos')
+        // la barra (seis botones) no pisa la línea de gestos
+        && document.querySelector('.v3-herr').getBoundingClientRect().bottom <= document.querySelector('#v3Elegida .v3-ayuda').getBoundingClientRect().top;
     });
     // Vista: con un menú abierto la línea de gestos se oculta (lo tapaba) y los gestos están al pie del menú Vista;
     // el menú entra con su animación corta, desde la altura de su botón
@@ -7366,11 +7368,21 @@ async function checkEntrena3d(browser, errors) {
       && e4.ayuda && !e4.info
       && await page.evaluate(() => JSON.parse(localStorage.getItem('physiq-entrena-prefs')).ayuda3d === true);
     if (!r.ocultarAyuda) r.ocultarAyudaDetalle = { conAyuda, sinAyuda, e3: { ayuda: e3.ayuda, info: e3.info }, guardada, info, e4: { ayuda: e4.ayuda, info: e4.info } };
-    // Restablecer lo deja todo como al entrar: capa 1 hacia dentro, todos los tejidos, sin elegida ni aislada,
-    // vista anterior y sin insignias
+    // Encuadrar devuelve solo la cámara a la de entrada (vista anterior, centro y distancia) y deja
+    // capas, tejidos y la pieza elegida como estaban
     await menu('capas'); await page.click('[data-v3="solo-capa"]'); await page.click('[data-v3-capa="5"]'); await page.keyboard.press('Escape');
     await menu('tejidos'); await page.click('[data-v3-sis="musculo"]'); await page.keyboard.press('Escape');
     await menu('lista'); await page.fill('#v3Buscar', 'bursa'); await page.click('#v3Pop [data-v3-pieza]');
+    await page.mouse.wheel(0, -600); await page.waitForTimeout(150);
+    const antesE = await estado();
+    await page.click('[data-v3="encuadrar"]');
+    const trasE = await estado();
+    r.encuadrar = JSON.stringify(trasE.objetivo) === JSON.stringify(entrada.objetivo) && Math.abs(trasE.distancia - entrada.distancia) < 1e-3
+      && antesE.distancia !== trasE.distancia && trasE.vista === 'anterior' && trasE.menu === null
+      && trasE.capa === 5 && trasE.soloCapa && trasE.sistemas.length === 3 && trasE.elegida === antesE.elegida && !!trasE.elegida;
+    if (!r.encuadrar) r.encuadrarDetalle = { entrada, antesE, trasE };
+    // Restablecer lo deja todo como al entrar: capa 1 hacia dentro, todos los tejidos, sin elegida ni aislada,
+    // vista anterior y sin insignias
     const antesR = await estado();
     await page.click('[data-v3="restablecer"]');
     const trasR = await estado();
@@ -7414,7 +7426,7 @@ async function checkEntrena3d(browser, errors) {
     r.sinMovimiento = nombre === 'none' && await page.$eval('#v3Pop', p => p.hidden);
   } catch (e) { r.error = r.error || e.message; }
   await context.close();
-  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'seccion', 'carga', 'visor', 'ayudaMenu', 'animacion', 'ocultarAyuda', 'vista', 'capas', 'carril', 'soloCapa', 'sinMovimiento', 'escape', 'tocar', 'kenhub', 'fichaDentro', 'aislar', 'arrastrar', 'mover', 'tejidos', 'lista', 'fuera', 'dobleToque', 'restablecer', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
+  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'seccion', 'carga', 'visor', 'ayudaMenu', 'animacion', 'ocultarAyuda', 'vista', 'capas', 'carril', 'soloCapa', 'sinMovimiento', 'escape', 'tocar', 'kenhub', 'fichaDentro', 'aislar', 'arrastrar', 'mover', 'tejidos', 'lista', 'fuera', 'dobleToque', 'encuadrar', 'restablecer', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
   return r;
 }
 
@@ -8525,7 +8537,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d', titulo: 'Entrena: anatomía 3D de la rodilla (piloto, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3d(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla, donde se queda abajo; en rodilla, su sección justo después de «Hoy»; three.js y el modelo solo se piden al entrar; carga todas las piezas sin errores, las opacas con su cara interior pintada como superficie de corte; el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); los menús entran desde su botón con una animación corta y se desvanecen sin recibir toques, y sin animación con «reducir movimiento»; menú Capas (− y + sin cerrarse, saltar a una capa, insignia) y su carril (arrastrar por los números cambia de capa en vivo sin cerrar el menú); «Solo esta» enseña solo esa capa con los huesos de fondo, y «Hacia dentro» vuelve; Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; aislar (capas y tejidos apagados, con el color de su tejido y no el magenta) y mostrar todo; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que deja un ⓘ abajo a la izquierda para volver a abrirla; Entrena recuerda lo último al volver a entrar; Restablecer lo deja todo como al entrar (capas, tejidos, selección, vista) y quita las insignias; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla, donde se queda abajo; en rodilla, su sección justo después de «Hoy»; three.js y el modelo solo se piden al entrar; carga todas las piezas sin errores, las opacas con su cara interior pintada como superficie de corte; el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); los menús entran desde su botón con una animación corta y se desvanecen sin recibir toques, y sin animación con «reducir movimiento»; menú Capas (− y + sin cerrarse, saltar a una capa, insignia) y su carril (arrastrar por los números cambia de capa en vivo sin cerrar el menú); «Solo esta» enseña solo esa capa con los huesos de fondo, y «Hacia dentro» vuelve; Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; aislar (capas y tejidos apagados, con el color de su tejido y no el magenta) y mostrar todo; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que deja un ⓘ abajo a la izquierda para volver a abrirla; Entrena recuerda lo último al volver a entrar; Encuadrar vuelve solo la cámara a la de entrada sin tocar capas, tejidos ni la pieza elegida; Restablecer lo deja todo como al entrar (capas, tejidos, selección, vista) y quita las insignias; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

@@ -160,14 +160,16 @@ sin bajar). El visor ocupa casi toda la pantalla (`clamp(360px, 100dvh − 150px
 dentro de él:
 
 - **Barra de iconos** arriba a la derecha (`role="toolbar"`, 44 px): **Estructuras** (lupa),
-  **Vista**, **Capas**, **Tejidos** y **Restablecer**. Cada uno de los cuatro primeros abre un menú
+  **Vista**, **Capas**, **Tejidos**, **Encuadrar** y **Restablecer**. Cada uno de los cuatro primeros abre un menú
   junto a la barra; se cierra con el mismo botón, con Escape o tocando fuera, y un toque sobre el modelo
   para cerrarlo no elige ni suelta nada. Abre con una animación corta que sale del propio botón
   (desvanecido y leve desplazamiento, 0,17 s) y cierra igual, más rápido y sin recibir toques mientras se
   desvanece; sin animación si el sistema pide reducir el movimiento (decisión del usuario, 2026-11).
   **Restablecer** lo deja todo como al entrar: vista anterior, todas las capas («Hacia dentro»), todos
-  los tejidos, sin pieza elegida ni aislada, así que las insignias desaparecen; para recolocar solo la
-  cámara sin tocar capas ni tejidos está el menú Vista (decisión del usuario, 2026-11).
+  los tejidos, sin pieza elegida ni aislada, así que las insignias desaparecen. **Encuadrar** (cuatro
+  esquinas) devuelve solo la cámara a la de entrada —vista anterior, modelo entero, sin zoom— y deja
+  capas, tejidos y la pieza elegida o aislada como estaban; el menú Vista sigue sirviendo para las otras
+  vistas fijas (decisiones del usuario, 2026-11).
   - **Estructuras:** buscador (sin distinguir tildes; no se enfoca solo en pantalla táctil, para no
     abrir el teclado) y un grupo plegado por sistema con su número (`gruposLista()`,
     `lib/modelo3d.js`); se abre solo el grupo de la pieza elegida, los que abre el usuario y, buscando,

@@ -38,6 +38,7 @@ const ICONO = {
   capas: svg('<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/>'),
   tejidos: svg('<path d="M3 5h18l-7 8v6l-4 2v-8z"/>'),
   lista: svg('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>'),
+  encuadrar: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.5"/>'),
   restablecer: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
   cerrar: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
   marca: svg('<path d="m5 12 5 5 9-10"/>'),
@@ -69,6 +70,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       <p class="visor-cargando" role="status">Cargando el modelo…</p>
       <div class="v3-herr" role="toolbar" aria-label="Herramientas del visor" aria-orientation="vertical">
         ${herr('lista', 'Estructuras')}${herr('vista', 'Vista')}${herr('capas', 'Capas')}${herr('tejidos', 'Tejidos')}
+        <button class="v3-herr-btn" data-v3="encuadrar" aria-label="Encuadrar: vuelve a la vista de entrada sin tocar capas, tejidos ni selección" title="Encuadrar">${ICONO.encuadrar}</button>
         <button class="v3-herr-btn" data-v3="restablecer" aria-label="Restablecer todo: vista, capas, tejidos y selección" title="Restablecer todo">${ICONO.restablecer}</button>
       </div>
       <div class="v3-pop" id="v3Pop" hidden></div>
@@ -300,6 +302,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (d.v3Capa) { E.capa = +d.v3Capa; sinElegidaOculta(); return pintar(); }
     if (d.v3Pieza) { cerrarMenu(); return elegir(E.elegida === d.v3Pieza ? null : d.v3Pieza); }
     const a = d.v3; if (!a) return;
+    // Encuadrar = solo la cámara como al entrar (vista anterior, modelo entero, sin zoom): capas,
+    // tejidos, pieza elegida y aislada se quedan como están (decisión del usuario, 2026-11).
+    if (a === 'encuadrar') { cerrarMenu(); return ponerVista('anterior'); }
     // Restablecer = todo como al entrar: vista anterior, todas las capas («Hacia dentro»), todos los
     // tejidos, sin pieza elegida ni aislada (decisión del usuario, 2026-11). Solo la vista se cambia
     // desde el menú Vista, que ya la recoloca sin tocar lo demás.
@@ -352,7 +357,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
 
   ajustar(); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();
