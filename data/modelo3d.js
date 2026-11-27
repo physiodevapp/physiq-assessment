@@ -45,7 +45,7 @@ export const OPACIDAD_3D = { capsula: 0.55, fascia: 0.5, bursa: 0.85 };
 // Colores de los lugares en «Recorre el árbol» (uno por hipótesis del paso, en su orden): ninguno es el
 // de un tejido (ni el rojo de las arterias, ni el azul de las venas, ni el amarillo de los nervios).
 export const COLORES_LUGARES = ['#ff2bd6', '#22c55e', '#f59e0b', '#06b6d4', '#8b5cf6', '#a3e635', '#c2410c'];
-export const TIPOS_PIEZA = ['hueso', 'ligamento', 'menisco', 'capsula', 'grasa', 'bursa', 'fascia', 'musculo', 'tendon', 'nervio', 'arteria', 'vena'];
+export const TIPOS_PIEZA = ['hueso', 'ligamento', 'menisco', 'capsula', 'sinovial', 'grasa', 'bursa', 'fascia', 'musculo', 'tendon', 'nervio', 'arteria', 'vena'];
 
 const P = (id, nombre, tipo, capa, sistema, anatomia) => ({ id, nombre, tipo, capa, sistema, ...(anatomia ? { anatomia } : {}) });
 
@@ -79,6 +79,9 @@ const PIEZAS_RODILLA = [
   P('lig_cabeza_perone_ant', 'Ligamento anterior de la cabeza del peroné', 'ligamento', 5, 'articular', 'art_tibioperonea'),
   P('lig_cabeza_perone_post', 'Ligamento posterior de la cabeza del peroné', 'ligamento', 5, 'articular', 'art_tibioperonea'),
   P('bursa_suprarrotuliana', 'Bursa suprarrotuliana', 'bursa', 5, 'articular'),
+  // La única pieza que no viene de Z-Anatomy: dibujada por PhysiQ, esquemática (tools/modelo-3d/exportar.py, 5d;
+  // decisión del usuario, 2026-11). Su nombre lo dice, para no confundirla con anatomía de la fuente.
+  P('plica_medial', 'Plica medial (esquemática, dibujada por PhysiQ)', 'sinovial', 5, 'articular'),
   P('bursa_infrarrotuliana_profunda', 'Bursa infrarrotuliana profunda', 'bursa', 5, 'articular'),
   P('bursa_semimembranoso', 'Bursa del semimembranoso', 'bursa', 5, 'articular'),
   P('bursa_gemelo_medial', 'Bursa subtendinosa medial del gastrocnemio', 'bursa', 5, 'articular'),
@@ -183,6 +186,6 @@ export const MODELOS_3D = {
     piezas: PIEZAS_RODILLA,
     zonas: ZONAS_RODILLA,
     vistas: VISTAS_RODILLA,
-    credito: 'Modelo: Z-Anatomy (CC BY-SA 4.0), derivado de BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 Japón); recortado y simplificado por PhysiQ. Visor: three.js (MIT).',
+    credito: 'Modelo: Z-Anatomy (CC BY-SA 4.0), derivado de BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 Japón); recortado y simplificado por PhysiQ, que dibujó la plica medial (esquemática). Visor: three.js (MIT).',
   },
 };

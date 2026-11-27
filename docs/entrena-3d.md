@@ -97,7 +97,7 @@ venv/bin/python tools/modelo-3d/exportar.py <Startup.blend> <carpeta del repo>
 6. Escribe `modelos/rodilla.glb` y `modelos/rodilla-puntos.json` (15 etiquetas de Z-Anatomy y el
    centro de la inserción del ligamento rotuliano en la rótula).
 
-Resultado: **85 piezas, 148 378 triángulos, 2,74 MB** (2,27 MB con gzip; 12 piezas añadidas en la revisión anatómica). Rodilla derecha (decisión 4),
+Resultado: **86 piezas, 149 039 triángulos, 2,78 MB** (85 de Z-Anatomy y la plica medial dibujada por PhysiQ, ver abajo; antes 85 piezas, 148 378 triángulos, 2,74 MB) (2,27 MB con gzip; 12 piezas añadidas en la revisión anatómica). Rodilla derecha (decisión 4),
 en extensión.
 
 ### Datos
@@ -146,6 +146,19 @@ Cuatro interruptores por sistema (huesos · ligamentos y cápsula · músculos y
 vasos). Las bursas y los retináculos van con «ligamentos y cápsula»; las fascias y la cintilla, con
 «músculos y tendones».
 
+## La plica dibujada (usuario, 2026-11)
+
+La única pieza que no viene de Z-Anatomy. La genera el exportador (paso 5d), no se dibuja a ojo: nace en la
+pared medial de la bolsa suprarrotuliana (su punto más medial en la mitad inferior), baja por el borde
+anteromedial de la tróclea, 4 mm por fuera del hueso (el modelo no trae cartílago), y termina en el borde
+medial de la grasa de Hoffa (su punto más medial en la mitad superior): una curva de Bézier por esos tres
+puntos. Es la forma típica, una cinta de hasta 10 mm de ancho (más estrecha en los extremos) y 1,5 mm de
+grosor, que se extiende desde ese borde hacia el centro de la tróclea, con 2,5 mm de margen al fémur, y es
+un volumen cerrado como las demás. La plica es muy variable (no está en todas las rodillas y su forma
+cambia), así que su nombre lo dice: «Plica medial (esquemática, dibujada por PhysiQ)», y el crédito del modo
+y `modelos/LICENCIA.txt` también. Tejido propio, `sinovial` (salmón claro, `0xe9b3a0`), capa 5, sistema
+articular. El `lugar` de ro17 es solo esta pieza.
+
 ## Interacción (hecha)
 
 **Dónde está en el inicio** (decisión del usuario, 2026-11): en rodilla, la sección «Anatomía 3D ·
@@ -165,6 +178,10 @@ dentro de él:
   para cerrarlo no elige ni suelta nada. Abre con una animación corta que sale del propio botón
   (desvanecido y leve desplazamiento, 0,17 s) y cierra igual, más rápido y sin recibir toques mientras se
   desvanece; sin animación si el sistema pide reducir el movimiento (decisión del usuario, 2026-11).
+  **Tocar fuera del modelo** (usuario, 2026-11): con una pieza elegida en magenta, la deja en su color real
+  (lo demás sigue en transparente; su ficha lo dice: «Toca fuera para verla en su color»), y otro toque
+  fuera la suelta; con lugares resaltados (Recorre el árbol, el repaso), los pasa a su color real y otro
+  toque los vuelve a sus colores. Las zonas se quedan con su círculo de color.
   **Restablecer** lo deja todo como al entrar: vista anterior, todas las capas («Hacia dentro»), todos
   los tejidos, sin pieza elegida ni aislada, así que las insignias desaparecen. **Encuadrar** (cuatro
   esquinas) devuelve solo la cámara a la de entrada —vista anterior, modelo entero, sin zoom— y deja
@@ -327,7 +344,7 @@ la lesión, no lo que el test explora (fuerza, complicaciones, descartar otra re
 | ro14 Bursitis pre e infrarrotuliana | las tres prerrotulianas, las dos infrarrotulianas y la subcutánea de la tuberosidad | — | |
 | ro15 Apofisitis (Osgood-Schlatter, Sinding-Larsen-Johansson) | — | tuberosidad tibial, polo inferior de la rótula | |
 | ro16 Lesión osteocondral | — | cóndilo femoral medial, cóndilo femoral lateral | |
-| ro17 Plica sinovial medial | bursa suprarrotuliana, grasa de Hoffa | tróclea femoral | **Por su recorrido** (decisión del usuario, 2026-11): Z-Anatomy no trae plica ni sinovial, y dibujarla a mano iría contra la decisión 6; se marca por dónde pasa: nace en la pared medial de la bolsa suprarrotuliana, baja por el borde medial de la tróclea, donde roza, y termina en la grasa de Hoffa. Al principio quedó sin lugar |
+| ro17 Plica sinovial medial | plica medial (esquemática, dibujada por PhysiQ) | — | Z-Anatomy no trae plica ni sinovial. Primero sin lugar, luego por su recorrido (bolsa suprarrotuliana, grasa de Hoffa y tróclea) y al final **dibujada** (decisión del usuario, 2026-11, que levanta la decisión 6 solo para esta pieza; ver «La plica dibujada») |
 | ro18 Tibioperonea proximal | cápsula tibioperonea, ligamentos anterior y posterior de la cabeza del peroné | cabeza del peroné | |
 | ro19 Nervio peroneo común | nervio peroneo común | cuello del peroné | |
 | ro20 Quiste poplíteo (Baker) | bursa del semimembranoso, bursa subtendinosa medial del gastrocnemio | — | |

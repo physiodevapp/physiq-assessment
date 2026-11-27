@@ -17,7 +17,7 @@ import { enlacesAnatomia } from './lib/tests-4b.js';
 
 // Colores fijos por tipo de tejido (iguales en los dos temas: el fondo es el de la página).
 const COLOR = {
-  hueso: 0xe6d9bd, ligamento: 0xc8d3dc, menisco: 0xb9d2e6, capsula: 0xb3c1cc, grasa: 0xeecb6a,
+  hueso: 0xe6d9bd, ligamento: 0xc8d3dc, menisco: 0xb9d2e6, capsula: 0xb3c1cc, sinovial: 0xe9b3a0, grasa: 0xeecb6a,
   bursa: 0x7fb0e6, fascia: 0xd6cdc2, musculo: 0xb4544b, tendon: 0xebe6da, nervio: 0xf0c53f,
   arteria: 0xd44444, vena: 0x4b6fd4,
 };
@@ -229,15 +229,16 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       const fondo = !LUGAR && piezaFondo(p, E), colorLugar = enLugar ? LUGAR.color.get(p.id) : null;
       m.visible = enLugar || piezaVisible(p, E) || fondo; m.userData.fondo = fondo || (!!LUGAR && !enLugar);
       if (LUGAR) {
-        const c = enLugar ? colorLugar : b.color, op = enLugar ? 1 : p.tipo === 'hueso' ? 0.3 : Math.min(b.opacidad, 0.07);
-        m.material.color.set(c); m.material.emissive.set(enLugar ? c : 0x000000); m.material.emissiveIntensity = enLugar ? 0.35 : 0;
+        const c = enLugar && !E.natural ? colorLugar : b.color, op = enLugar ? 1 : p.tipo === 'hueso' ? 0.3 : Math.min(b.opacidad, 0.07);
+        const brilla = enLugar && !E.natural;
+        m.material.color.set(c); m.material.emissive.set(brilla ? c : 0x000000); m.material.emissiveIntensity = brilla ? 0.35 : 0;
         opacidad(m, op);
         if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorCorte(c)); }
         continue;
       }
       // Aislada, la pieza ya es la única a la vista: se ve con el color de su tejido, sin el magenta de la
       // selección (decisión del usuario, 2026-11); la ficha sigue abajo.
-      const elegida = E.elegida === p.id, resaltada = elegida && !E.aislada, apagada = E.elegida && !elegida && !E.aislada;
+      const elegida = E.elegida === p.id, resaltada = elegida && !E.aislada && !E.natural, apagada = E.elegida && !elegida && !E.aislada;
       m.material.color.set(resaltada ? COLOR_ELEGIDA : b.color);
       m.material.emissive.set(resaltada ? COLOR_ELEGIDA : 0x000000); m.material.emissiveIntensity = resaltada ? 0.35 : 0;
       const op = fondo ? OPACIDAD_FONDO : apagada ? Math.min(b.opacidad, 0.18) : b.opacidad;
@@ -272,6 +273,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       const an = pz.anatomia ? enlacesAnatomia({ anatomia: [pz.anatomia] }) : [];
       el.innerHTML = `<div class="v3-ficha">
         <div class="v3-ficha-txt"><p class="v3-nombre">${esc(pz.nombre)}</p>
+        ${E.aislada ? '' : `<p class="v3-pista-ficha">${E.natural ? 'Toca fuera otra vez para soltarla' : 'Toca fuera para verla en su color'}</p>`}
         ${an.map(e => `<p class="anat"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" title="Abrir en Kenhub${e.ingles ? ' (sin versión en español)' : ''}${e.nota ? ' · ' + esc(e.nota) : ''}">Anatomía en Kenhub${e.ingles ? ' <span class="anat-en">EN</span>' : ''} ↗</a></p>`).join('')}</div>
         ${E.aislada ? '<button class="v3-ficha-btn" data-v3="todo">Mostrar todo</button>' : '<button class="v3-ficha-btn" data-v3="aislar">Aislar</button>'}
         <button class="v3-ficha-x" data-v3="soltar" aria-label="Quitar selección" title="Quitar selección">${ICONO.cerrar}</button></div>`;
@@ -326,12 +328,20 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   pop.addEventListener('pointerup', soltarCapa);
   pop.addEventListener('pointercancel', soltarCapa);
   const restablecer = () => {
-    Object.assign(E, { capa: 1, soloCapa: false, elegida: null, aislada: null });
+    Object.assign(E, { capa: 1, soloCapa: false, elegida: null, aislada: null, natural: false });
     SISTEMAS_3D.forEach(s => E.sistemas.add(s.id));
     ponerVista('anterior'); pintar();
   };
   const sinElegidaOculta = () => { if (E.elegida && !piezaVisible(pieza(M, E.elegida), E)) E.elegida = null; };
-  const elegir = id => { E.elegida = id; if (E.aislada && id !== E.aislada) E.aislada = null; pintar(); };
+  const elegir = id => { E.elegida = id; E.natural = false; if (E.aislada && id !== E.aislada) E.aislada = null; pintar(); };
+  // Tocar fuera del modelo (usuario, 2026-11): lo resaltado (la pieza elegida en magenta, o los lugares en
+  // sus colores) se ve primero en su color real, con lo demás aún en transparente; otro toque fuera suelta
+  // la pieza (o, con lugares y sin pieza, vuelve a sus colores).
+  const tocarFuera = () => {
+    if (E.elegida && !E.aislada && !E.natural) { E.natural = true; return pintar(); }
+    if (E.elegida) return elegir(null);
+    if (LUGAR) { E.natural = !E.natural; return pintar(); }
+  };
   const alClic = e => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
@@ -381,7 +391,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const doble = ultimo && ahora - ultimo.t < DOBLE_TOQUE_MS && Math.hypot(e.clientX - ultimo.x, e.clientY - ultimo.y) < 30;
     ultimo = doble ? null : { t: ahora, x: e.clientX, y: e.clientY };
     if (doble) { if (hit) { enfocar(hit.point.clone()); elegir(hit.object.name); } return; }
-    elegir(hit ? (hit.object.name === E.elegida ? null : hit.object.name) : null);
+    if (!hit) return tocarFuera();
+    elegir(hit.object.name === E.elegida ? null : hit.object.name);
   };
   // Modos con puntos: el toque pone la marca y avisa a Entrena con lo que hay bajo el dedo: las
   // piezas hasta la primera opaca (incluida) y el primer punto de hueso, aunque lo tapen partes
@@ -419,7 +430,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Vector3(...v).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
 
   ajustar(); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();
@@ -436,7 +447,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     lugares(lista, { vista = false } = {}) {
       LUGAR = { color: new Map() };
       vaciar(grupoLugar);
-      Object.assign(E, { elegida: null, aislada: null });
+      Object.assign(E, { elegida: null, aislada: null, natural: false });
       const caja3 = new THREE.Box3();
       for (const l of lista) {
         for (const id of l.piezas) { if (!LUGAR.color.has(id)) LUGAR.color.set(id, l.color); caja3.expandByObject(mallas[id]); }
@@ -453,7 +464,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       }
       cerrarMenu(); enfocar(c); pintar();
     },
-    sinLugar() { LUGAR = null; vaciar(grupoLugar); pintar(); },
+    sinLugar() { LUGAR = null; E.natural = false; vaciar(grupoLugar); pintar(); },
     // La marca del dedo: 'bien' o 'mal' al corregir; null la quita.
     marca(tono) { if (!tono) marcaMalla.visible = false; else marcaMalla.material.color.set(COLOR_MARCA[tono]); render(); },
     bloquear(v) { bloqueado = !!v; },

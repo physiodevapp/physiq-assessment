@@ -36,6 +36,9 @@
 #      se mueve a BAJO_FASCIA por dentro, a lo largo de la normal de la
 #      fascia. No se toca la fascia (hincharla tapaba la safena, que va por
 #      fuera) ni las venas y nervios.
+#   5d. Dibuja la plica medial, esquemática (no está en Z-Anatomy), con su
+#      recorrido calculado a partir de la bolsa suprarrotuliana, la tróclea
+#      y la grasa de Hoffa. Es la única pieza dibujada por PhysiQ.
 #   6. Centra la rodilla en el origen (centro de la rótula en X e Y; Z de
 #      la superficie articular de la tibia).
 #   7. Escribe además modelos/rodilla-puntos.json: la posición de los
@@ -285,6 +288,66 @@ for id_ in BAJO:
     me.update()
 bmf.free()
 print(f'Bajo la fascia: {movidos} vértices movidos')
+
+# 5d. Plica medial esquemática, dibujada por PhysiQ (Z-Anatomy no trae plica ni sinovial; decisión del
+# usuario, 2026-11, que levanta para esta pieza la regla de no modelar a mano). No se dibuja a ojo: su
+# recorrido sale de piezas del modelo. Nace en la pared medial de la bolsa suprarrotuliana (su punto más
+# medial en la mitad inferior), baja por el borde anteromedial de la tróclea, 4 mm por fuera del hueso
+# (el modelo no trae cartílago), y termina en el borde medial de la grasa de Hoffa (su punto más medial en
+# la mitad superior). Es la forma típica, una cinta de hasta 10 mm de ancho y 1,5 mm de grosor que se
+# extiende desde ese borde hacia el centro de la tróclea, y nunca se mete en el fémur (2,5 mm de margen).
+import math
+ANTEROMEDIAL = Vector((0.6, -0.8, 0)).normalized()   # Blender: medial +X, delante −Y
+def vertices(id_): return [v.co.copy() for v in creados[id_].data.vertices]
+def tramo(vs, desde, hasta):
+    z0, z1 = min(v.z for v in vs), max(v.z for v in vs)
+    return [v for v in vs if z0 + desde * (z1 - z0) <= v.z <= z0 + hasta * (z1 - z0)]
+p0 = max(tramo(vertices('bursa_suprarrotuliana'), 0, 0.4), key=lambda v: v.x)
+p2 = max(tramo(vertices('grasa_hoffa'), 0.5, 1), key=lambda v: v.x)
+zm = (p0.z + p2.z) / 2
+corte = [v for v in vertices('femur') if abs(v.z - zm) < 0.003]
+p1 = max(corte, key=lambda v: v.dot(ANTEROMEDIAL)) + ANTEROMEDIAL * 0.004
+bmh = bmesh.new(); bmh.from_mesh(creados['femur'].data); bmh.normal_update()
+hueso = BVHTree.FromBMesh(bmh)
+ctrl = 2 * p1 - (p0 + p2) / 2                         # Bézier que pasa por p1 en la mitad
+N, K = 24, 4
+filas = []
+for i in range(N + 1):
+    t = i / N
+    p = (1 - t) ** 2 * p0 + 2 * (1 - t) * t * ctrl + t ** 2 * p2
+    tg = (2 * (1 - t) * (ctrl - p0) + 2 * t * (p2 - ctrl)).normalized()
+    loc, nf, _, _ = hueso.find_nearest(p, 0.05)
+    fuera = (p - loc).normalized() if loc is not None and (p - loc).length > 1e-6 else ANTEROMEDIAL
+    w = tg.cross(fuera).normalized()
+    if w.x > 0: w = -w                                # hacia lateral, hacia el centro de la tróclea
+    ancho = 0.010 * math.sin(math.pi * t) ** 0.6 + 0.0015
+    fila = []
+    for k in range(K + 1):
+        q = p + w * ancho * k / K
+        loc, nf, _, _ = hueso.find_nearest(q, 0.05)
+        if loc is not None:
+            if nf.dot((q - loc)) < 0 or (q - loc).length < 0.0025: q = loc + nf.normalized() * 0.0025
+        fila.append((q, fuera))
+    filas.append(fila)
+bmh.free()
+# Volumen cerrado: cara de fuera y de dentro (± 0,75 mm a lo largo de «fuera») y los cuatro bordes.
+G = 0.00075
+bmp = bmesh.new()
+ext = [[bmp.verts.new(q + n * G) for q, n in fila] for fila in filas]
+inn = [[bmp.verts.new(q - n * G) for q, n in fila] for fila in filas]
+for i in range(N):
+    for k in range(K):
+        bmp.faces.new((ext[i][k], ext[i + 1][k], ext[i + 1][k + 1], ext[i][k + 1]))
+        bmp.faces.new((inn[i][k + 1], inn[i + 1][k + 1], inn[i + 1][k], inn[i][k]))
+borde = [(i, 0) for i in range(N)] + [(N, k) for k in range(K)] + [(i, K) for i in range(N, 0, -1)] + [(0, k) for k in range(K, 0, -1)]
+sig = borde[1:] + borde[:1]
+for (a, b), (c, d) in zip(borde, sig):
+    bmp.faces.new((ext[a][b], inn[a][b], inn[c][d], ext[c][d]))
+bmesh.ops.triangulate(bmp, faces=bmp.faces[:])
+bmesh.ops.recalc_face_normals(bmp, faces=bmp.faces[:])
+mp = bpy.data.meshes.new('plica_medial'); bmp.to_mesh(mp); bmp.free()
+op = bpy.data.objects.new('plica_medial', mp); nueva.objects.link(op); creados['plica_medial'] = op
+print(f'Plica: {len(mp.polygons)} triángulos, {bordes(mp)} aristas de borde')
 
 # 6. Centrar
 bb = [rot.matrix_world @ Vector(c) for c in rot.bound_box]

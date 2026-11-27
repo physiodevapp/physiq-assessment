@@ -31,6 +31,9 @@ Lo hace `tools/modelo-3d/exportar.py`, a partir de `Startup.blend` de Z-Anatomy 
    extremos de nervios y vasos), salvo la cápsula y las fascias, que son membranas.
    La cara externa de los músculos y del ligamento rotuliano se mete 1,5 mm por dentro de la
    fascia donde quedaba por fuera o pegada a ella (a través de la fascia se veían manchas).
+5b. La plica medial no está en Z-Anatomy: la dibuja PhysiQ, esquemática, con su recorrido calculado a
+   partir de la bolsa suprarrotuliana, la tróclea y la grasa de Hoffa. Es la única pieza dibujada y su
+   nombre lo dice: «Plica medial (esquemática, dibujada por PhysiQ)».
 6. Los nombres de las piezas son identificadores de PhysiQ; su nombre en español está en
    `data/modelo3d.js`.
 7. `rodilla-puntos.json` guarda la posición de 15 etiquetas de Z-Anatomy (tuberosidad tibial,
