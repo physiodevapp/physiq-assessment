@@ -7196,14 +7196,19 @@ async function checkEntrena3dJuego(browser, errors) {
     const lugar = HYP[h].lugar, box = await page.$eval('.visor-3d canvas', el => el.getBoundingClientRect().toJSON());
     const objetivos = quiereAcierto ? [...lugar.piezas.map(id => ({ id, capa: R3.piezas.find(p => p.id === id).capa })), ...lugar.zonas.map(z => ({ p: PUNTOS[z], capa: 1 }))]
       : [{ id: h === 'ro6' ? 'vasto_medial' : 'vasto_lateral', capa: 2 }];
-    for (const o of objetivos) for (const est of [{ capa: o.capa, soloCapa: false }, { capa: o.capa, soloCapa: true }, { capa: 1, soloCapa: false }]) for (const vista of ['anterior', 'medial', 'lateral', 'posterior']) {
+    // Primero «Solo esta» con la capa de la pieza (lo demás no tapa y los huesos de fondo no se tocan),
+    // que casi siempre acierta al primer toque: con la CI lenta, probar de más agotaba los 45 s de la pregunta.
+    let intentos = 0;
+    for (const o of objetivos) for (const est of [{ capa: o.capa, soloCapa: o.capa > 1 }, { capa: o.capa, soloCapa: false }, { capa: 1, soloCapa: false }]) for (const vista of ['anterior', 'medial', 'lateral', 'posterior']) {
+      if (await page.evaluate(() => document.querySelector('.visor-3d').estado().bloqueado)) { tocarSitio.ultimo = { intentos, bloqueado: true }; return false; }
       await page.evaluate(e => document.querySelector('.visor-3d').preparar(e), { ...est, vista });
       const pt = await page.evaluate(o => o.id ? document.querySelector('.visor-3d').proyectar(o.id) : document.querySelector('.visor-3d').proyectarPunto(o.p), o);
       if (!pt || pt.x < box.x + 4 || pt.x > box.x + box.width - 64 || pt.y < box.y + 4 || pt.y > box.y + box.height - 4) continue;
-      await page.touchscreen.tap(pt.x, pt.y); await page.waitForTimeout(380);
+      await page.touchscreen.tap(pt.x, pt.y); await page.waitForTimeout(380); intentos++;
       const t = (await estado()).toque;
-      if (t && L3.aciertaToque(lugar, t, PUNTOS) === quiereAcierto) return true;
+      if (t && L3.aciertaToque(lugar, t, PUNTOS) === quiereAcierto) { tocarSitio.ultimo = { intentos }; return true; }
     }
+    tocarSitio.ultimo = { intentos };
     return false;
   };
   try {
@@ -7221,14 +7226,17 @@ async function checkEntrena3dJuego(browser, errors) {
     const desactivado = await page.$eval('[data-acc="comprobar-3d"]', b => b.disabled);
     const tocado = await tocarSitio(h1);
     const activo = await page.$eval('[data-acc="comprobar-3d"]', b => !b.disabled);
+    const intentosAcierto = tocarSitio.ultimo;
     await page.click('[data-acc="comprobar-3d"]');
-    await page.waitForSelector('.j3-bien', { timeout: 3000 });
+    await page.waitForSelector('.j3-bien, .aviso-mal', { timeout: 5000 });
     const e1 = await estado(), puntos = await page.$eval('.marcador', el => parseInt(el.textContent));
+    const panel1 = await page.$eval('#j3Panel', el => el.textContent.trim().slice(0, 200));
+    if (await page.$('.aviso-mal [data-acc="siguiente-3d"]')) await page.click('[data-acc="siguiente-3d"]');
     await page.waitForFunction(() => /^2\//.test(document.querySelector('.barra-juego .centro .progreso')?.textContent || ''), null, { timeout: 5000 });
     const e2 = await estado();
     r.dondeAcierto = !e0.herramientas.includes('lista') && desactivado && tocado && activo && e1.marca === '#22c55e' && e1.bloqueado && puntos > 0
       && e2.capa === 1 && !e2.lugar && !e2.marca && !e2.bloqueado;
-    if (!r.dondeAcierto) r.dondeAciertoDetalle = { h1, herramientas: e0.herramientas, desactivado, tocado, activo, e1: { marca: e1.marca, bloqueado: e1.bloqueado }, puntos, e2: { capa: e2.capa, lugar: e2.lugar, marca: e2.marca } };
+    if (!r.dondeAcierto) r.dondeAciertoDetalle = { h1, intentosAcierto, panel: panel1, herramientas: e0.herramientas, desactivado, tocado, activo, e1: { marca: e1.marca, bloqueado: e1.bloqueado }, puntos, e2: { capa: e2.capa, lugar: e2.lugar, marca: e2.marca } };
     // Fallar: marca roja, el lugar en verde, «Tocaste: …», una vida menos y Siguiente; tres fallos acaban la partida
     const h2 = await hid();
     await tocarSitio(h2, false); await page.click('[data-acc="comprobar-3d"]');
