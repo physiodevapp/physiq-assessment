@@ -519,6 +519,73 @@ fuente leída y lo revisa el usuario** antes de publicarse, como el resto del co
    parte en su propia columna) y «2 de 10» debajo. El smoke `entrena-3d-juego` lo comprueba a
    320 px con letra normal y grande (raíz a 18 y 21 px) en varios pasos, sin desbordar.
 
+## Ideas para valorar (usuario, 2026-11-27; sin código todavía)
+
+### A. Animaciones de movimientos articulares, tests de la 4b y banderas rojas
+
+Idea del usuario: animar los movimientos de cada región con los tejidos poniéndose en tensión, como
+en el modelo actual, y usarlo para los tests de la fase 4b y las banderas rojas por región.
+
+Opinión de Claude:
+- **Un control en vez de un vídeo.** Mejor un deslizador («Flexión 0–140°», «Valgo», «Cajón
+  anterior») que mueve el modelo dentro del visor que una animación cerrada: se puede girar en pausa
+  y siguen valiendo las capas, los tejidos y la selección.
+- **La «tensión» sería nuestra, no medida.** Lo defendible es un esquema: la longitud de cada
+  ligamento o unidad músculo-tendón (distancia entre sus inserciones) respecto a la de reposo,
+  coloreada. Cada movimiento y cada «se tensa aquí» necesita una fuente leída y revisión del usuario,
+  como el resto. Debe rotularse «esquema». Una animación transmite una certeza que el texto no.
+- **La cinemática real no es una bisagra** (en rodilla: rodamiento-deslizamiento, rotación
+  terminal). Inventarla a mano enseña mal. Fuente seria: modelos validados de OpenSim.
+- **Herramientas.** Blender para preparar (ya es el exportador, `bpy`, y Z-Anatomy nace en Blender):
+  esqueleto por articulación, inserciones de cada ligamento y glTF con animación por huesos (no
+  *morph targets*: pesan demasiado con 86 piezas). Alternativas:
+  - **OpenSim** (Stanford, gratis): cinemática y longitudes músculo-tendón validadas. Su geometría es
+    más tosca y la licencia va por modelo, así que conviene usarlo como fuente del movimiento y
+    aplicarlo a los huesos de Z-Anatomy.
+  - **Procedural en three.js**: ángulos por código y ligamentos como tubos entre inserciones,
+    recalculados en vivo. Es lo más ligero, sin animaciones horneadas, y encaja con el visor.
+    Combinación propuesta: Blender (preparar) + datos de OpenSim (movimiento) + three.js (en vivo).
+  - Maya, 3ds Max, Cinema 4D: de pago y sin ventaja aquí. Unity o Godot: demasiado para la web.
+  - Atlas comerciales con animaciones (Complete Anatomy, Primal Pictures, Visible Body, Zygote):
+    licencias de pago y no se pueden integrar.
+- **Tests de la 4b.** Lo que el 3D aporta es qué movimiento produce el test y qué estructura carga
+  (Lachman: la tibia hacia delante → se alarga el LCA). Las manos del examinador como flechas o
+  marcas, no un avatar: animar manos cuesta mucho y enseña menos que un vídeo real. Para la técnica,
+  mejor enlazar vídeos de personas.
+- **Banderas rojas.** Casi ninguna es un movimiento (cauda equina, TVP, cáncer, fractura): les sirve
+  el 3D estático, que resalta dónde está y qué comprime, no una animación. Cuidado especial con la
+  arteria vertebral en la rotación cervical: los estudios de flujo no son concordantes (IFOMPT,
+  Rushton 2023), y una animación de «la arteria se estira» enseñaría un mecanismo discutido.
+- **Orden propuesto:** (1) en rodilla, flexión-extensión con longitud de ligamentos en color, más
+  Lachman o cajón anterior, en procedural y con fuente; (2) medir fluidez en un móvil real y
+  revisión del usuario; (3) solo entonces la cadena Blender + OpenSim por región.
+
+### B. Entrena entera sobre la ventana 3D
+
+Idea del usuario: que toda la gamificación use la ventana 3D como base (explorar, estudiar, todos los
+juegos), con lo demás encima, pensando en el móvil.
+
+Opinión de Claude: **sí como escenario, no como obligación**.
+- **A favor:** el sitio ayuda a recordar; un solo patrón de interacción; la anatomía como índice
+  del contenido.
+- **En contra:**
+  - Solo rodilla tiene modelo, y cada región es un piloto entero (pasos 1–4). Hasta entonces el
+    juego sería de dos tipos.
+  - Muchos modos son de estructura y numeración de las hojas (Flechas, ¿En qué paso?, Ordena, Hoja
+    fantasma, el duelo): un lienzo 3D detrás los hace más lentos sin enseñar más.
+  - Batería, ≈ 3 MB por región, WebGL en móviles viejos, sin conexión.
+  - El 3D no es accesible; los modos de texto sí.
+- **Propuesta:**
+  1. En las regiones con modelo, el inicio de la región es el visor a pantalla completa, con los
+     modos en una hoja inferior de tres alturas (asomada, media, completa) y la pregunta como
+     tarjeta flotante en la zona del pulgar.
+  2. Los modos espaciales (sitio de las hipótesis, tests y estructura cargada, dónde está cada
+     bandera roja, recorrer el árbol) usan el visor; los abstractos siguen con su pantalla.
+  3. Explorar como índice: tocar una estructura lista sus hipótesis, los tests que la cargan, los
+     pasos del árbol, las banderas rojas y Kenhub. El dato casi existe: las claves `anatomia` de los
+     tests (Fase K) ↔ `anatomia` de cada pieza en `data/modelo3d.js`.
+  4. Probarlo primero en rodilla como disposición alternativa, y decidir con el uso (como el paso 8).
+
 ## Pasos
 
 0. ~~El usuario acepta este documento~~ (hecho, 2026-11-26).
