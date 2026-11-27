@@ -1636,8 +1636,8 @@ function empezarAnat3d() {
 /* ---------- Anatomía 3D: modos con puntos (docs/entrena-3d.md, paso 5) ---------- */
 // ¿Dónde está? (sale una hipótesis, se toca su lugar), ¿Qué sale aquí? (se resalta un lugar, se
 // elige la hipótesis entre las vecinas del árbol) y Del árbol al cuerpo (un paso: se ubican todas
-// sus hipótesis). El lugar es el `lugar` de cada hipótesis (data/rodilla.js); las que no tienen
-// (la plica) no salen. Cada pregunta empieza con el modelo como al entrar: se gira y se quitan
+// sus hipótesis). El lugar es el `lugar` de cada hipótesis (data/rodilla.js); una sin lugar no
+// saldría (hoy todas lo tienen; la plica, por su recorrido). Cada pregunta empieza con el modelo como al entrar: se gira y se quitan
 // capas para llegar a lo profundo. El toque pone una marca y se comprueba con «Comprobar», para
 // que un dedo torpe en 3D no cueste una vida; acaba el tiempo con la marca puesta → se comprueba.
 const CONFIG3D = {
@@ -1813,7 +1813,7 @@ function abrirRepaso3d(i0) {
 // Recorre el árbol en 3D (usuario, 2026-11): sin puntos. Paso a paso con ‹ ›, en el orden de la hoja; al
 // entrar en un paso se ven a la vez los lugares de todas sus hipótesis, cada una en su color; tocar una
 // respuesta deja solo los de lo que abre, y tocar una hipótesis, solo el suyo (otro toque vuelve a todo).
-// «Sigue en el paso X» salta al paso al que lleva esa respuesta. La plica (sin lugar) sale como «sin sitio».
+// «Sigue en el paso X» salta al paso al que lleva esa respuesta. Una hipótesis sin lugar saldría «sin sitio».
 let R3 = null;
 function empezarRecorrer3d() {
   cerrar3d(); pararReloj(); J = null; window.scrollTo(0, 0);

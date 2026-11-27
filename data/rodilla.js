@@ -1069,8 +1069,10 @@ export const hypotheses = {
   },
   ro17: {
     id: 'ro17', region: 'rodilla', num: '⑰',
-    // Sin lugar en el modelo 3D: ni plica ni sinovial en Z-Anatomy, y un punto a mano sería inventado (docs/entrena-3d.md, paso 4)
-    lugar: null,
+    // Lugar en el modelo 3D por su recorrido, no la plica en sí (Z-Anatomy no trae plica ni sinovial):
+    // nace en la pared medial de la bolsa suprarrotuliana, baja por el borde medial de la tróclea, donde
+    // roza, y termina en la grasa de Hoffa (decisión del usuario, 2026-11; docs/entrena-3d.md, paso 4)
+    lugar: { piezas: ['bursa_suprarrotuliana', 'grasa_hoffa'], zonas: ['superficie_rotuliana_femur'] },
     name: 'Plica Sinovial Medial',
     prom: 'KOOS',
     dosis: '',

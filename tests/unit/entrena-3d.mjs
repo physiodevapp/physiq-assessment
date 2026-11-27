@@ -187,7 +187,7 @@ test('anatomía 3D: el lugar de cada hipótesis de rodilla usa piezas y zonas de
   assert.equal(rodilla.length, 20);
   for (const h of rodilla) {
     assert.ok('lugar' in h, `${h.id} sin lugar`);
-    if (h.lugar === null) { assert.equal(h.id, 'ro17', 'solo la plica va sin lugar'); continue; }
+    assert.ok(h.lugar, `${h.id} sin lugar`); // también la plica, por su recorrido (2026-11)
     assert.deepEqual(Object.keys(h.lugar).sort(), ['piezas', 'zonas'], h.id);
     assert.ok(h.lugar.piezas.length + h.lugar.zonas.length > 0, h.id);
     for (const p of h.lugar.piezas) assert.ok(ids.has(p), `${h.id}: pieza ${p}`);

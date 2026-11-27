@@ -118,7 +118,7 @@ en extensión.
 
 ```js
 ro5: { …, lugar: { piezas: ['ligamento_rotuliano'], zonas: ['polo_inferior_rotula'] } },
-ro17: { …, lugar: { zonas: ['…'] } },     // la plica no viene en el modelo: zona marcada a mano o sin lugar
+ro17: { …, lugar: { piezas: […], zonas: […] } }, // la plica no viene en el modelo: por su recorrido
 ```
 
 ## Capas (dato clínico, lo revisa el usuario)
@@ -232,7 +232,7 @@ dentro de él:
 Como los demás modos de Entrena: puntos (10, más hasta 15 por el tiempo que sobra, más el combo),
 récord por modo, el repaso de los fallos al final, Atrás vuelve al inicio, y el 📖 pausa el reloj y deja
 la partida sin récord. Cada acierto sube la tarjeta `3d:<hipótesis>` del progreso de la región, que elige
-antes las que más se fallan. La plica (`ro17`, sin lugar) no sale.
+antes las que más se fallan. La plica (`ro17`) sale con su recorrido (ver la tabla de `lugar`).
 
 **Cómo se juega en el visor** (`montarVisor(…, { juego })`, `entrena-3d.js`). Cada pregunta empieza con
 el modelo como al entrar (todas las capas, todos los tejidos, vista anterior): para llegar a lo
@@ -275,7 +275,7 @@ queda detrás del hueso que tocaste: gira la rodilla».
 **Todas se pueden acertar** (test unitario «cada hipótesis con lugar se puede acertar tocando»): rayos
 desde la cámara del visor en las cuatro vistas fijas hacia cada pieza (su centro y 12 vértices) y cada
 zona, con la capa de la pieza, con «Solo esta» y con todas las capas, y las mismas reglas que el visor.
-Hoy las 19 hipótesis con lugar se aciertan; si un nuevo `.glb` o un cambio de `lugar` deja alguna
+Hoy las 20 se aciertan; si un nuevo `.glb` o un cambio de `lugar` deja alguna
 tapada siempre, el test la nombra.
 
 **Repaso en 3D de los fallos** (usuario, 2026-11). Al acabar una partida, cada fallo es una tarjeta («Para
@@ -288,8 +288,8 @@ de la hoja, el modelo fijo arriba y la pregunta y sus respuestas debajo. Al entr
 los lugares de todas sus hipótesis, cada una en su color (`COLORES_LUGARES`, `data/modelo3d.js`: ninguno es
 el de un tejido) con su punto junto a la hipótesis; tocar una respuesta deja solo los lugares de lo que abre
 y tocar una hipótesis solo el suyo (otro toque vuelve a todos); «sigue en el paso X» salta a donde lleva esa
-respuesta. Los pasos sin hipótesis con lugar (2b, 2c: cadera y columna) lo dicen. La plica sale «sin sitio
-en el modelo». El visor resalta varios lugares a la vez (`lugares()`; una pieza en dos lugares se queda con
+respuesta. Los pasos sin hipótesis con lugar (2b, 2c: cadera y columna) lo dicen; una hipótesis sin lugar
+saldría «sin sitio en el modelo» (hoy ninguna: la plica va por su recorrido). El visor resalta varios lugares a la vez (`lugares()`; una pieza en dos lugares se queda con
 el color del primero).
 
 **Las fascias ya no dejan ver manchas de músculo** (usuario, 2026-11). Z-Anatomy dibuja los músculos pegados
@@ -327,15 +327,16 @@ la lesión, no lo que el test explora (fuerza, complicaciones, descartar otra re
 | ro14 Bursitis pre e infrarrotuliana | las tres prerrotulianas, las dos infrarrotulianas y la subcutánea de la tuberosidad | — | |
 | ro15 Apofisitis (Osgood-Schlatter, Sinding-Larsen-Johansson) | — | tuberosidad tibial, polo inferior de la rótula | |
 | ro16 Lesión osteocondral | — | cóndilo femoral medial, cóndilo femoral lateral | |
-| ro17 Plica sinovial medial | — | — | **Sin lugar** (recomendado): ni plica ni sinovial en el modelo, y un punto puesto a mano sería inventado; queda fuera de los modos de localizar |
+| ro17 Plica sinovial medial | bursa suprarrotuliana, grasa de Hoffa | tróclea femoral | **Por su recorrido** (decisión del usuario, 2026-11): Z-Anatomy no trae plica ni sinovial, y dibujarla a mano iría contra la decisión 6; se marca por dónde pasa: nace en la pared medial de la bolsa suprarrotuliana, baja por el borde medial de la tróclea, donde roza, y termina en la grasa de Hoffa. Al principio quedó sin lugar |
 | ro18 Tibioperonea proximal | cápsula tibioperonea, ligamentos anterior y posterior de la cabeza del peroné | cabeza del peroné | |
 | ro19 Nervio peroneo común | nervio peroneo común | cuello del peroné | |
 | ro20 Quiste poplíteo (Baker) | bursa del semimembranoso, bursa subtendinosa medial del gastrocnemio | — | |
 
 Imágenes de la propuesta (cada `lugar` en magenta, zonas en verde, sobre los huesos): se enviaron al
 usuario para la revisión; no se guardan en el repositorio. El usuario aceptó la propuesta tal cual
-(2026-11): cada hipótesis de `data/rodilla.js` lleva `lugar: { piezas, zonas }`, y ro17 `lugar: null`.
-Test unitario: piezas y zonas existen en el modelo, solo ro17 va sin lugar, y ninguna hipótesis de otra
+(2026-11): cada hipótesis de `data/rodilla.js` lleva `lugar: { piezas, zonas }`; ro17 empezó con `lugar: null` y
+luego tomó su recorrido (decisión del usuario, 2026-11).
+Test unitario: piezas y zonas existen en el modelo, todas tienen lugar, y ninguna hipótesis de otra
 región lleva `lugar` mientras no tenga modelo. Es un dato del juego: no entra en el payload, los resúmenes
 ni el prompt de la IA. Lo usarán los modos con puntos (paso 5).
 
@@ -436,7 +437,7 @@ señalarán una **zona** sobre el hueso en su `lugar` (paso 4).
   arrastrar gira y no elige; los sistemas; la lista elige igual que tocar; cabe sin texto cortado; el
   gesto del borde no vuelve sobre el visor; Atrás vuelve al inicio.
 - **Modos con puntos:** unitarias de `aciertaToque()` (pieza, zona bajo el dedo a 2 y 3 cm, zona
-  detrás del hueso), `mismoLugar()`, `lugarTexto()` y el alcance de las 19 hipótesis (arriba). Smoke
+  detrás del hueso), `mismoLugar()`, `lugarTexto()` y el alcance de las 20 hipótesis (arriba). Smoke
   `entrena-3d-juego` (390 px): los tres modos solo en rodilla; ¿Dónde está? sin «Estructuras»,
   Comprobar tras la marca, acierto (marca verde, puntos, la siguiente empieza como al entrar), fallo
   (marca roja, el lugar en verde, «Tocaste: …», una vida menos) y fin sin vidas con el repaso y el
