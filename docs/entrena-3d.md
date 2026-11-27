@@ -502,6 +502,26 @@ programen a propósito), ni anatomía interna (médula frente a cortical, fascí
 el modelo traiga, ni patología. Los tonos de cada tejido en cada paleta son un **dato que se escribe con
 fuente leída y lo revisa el usuario** antes de publicarse, como el resto del contenido clínico.
 
+## Pendientes de diseño para la próxima sesión (usuario, 2026-11-27)
+
+1. **Que se vea qué hace cada modo puntuado.** En el móvil las fichas de «¿Dónde está?», «¿Qué sale
+   aquí?» y «Del árbol al cuerpo» solo muestran título y récord: su explicación está en el `title`
+   de `fichaHTML()` (`entrena.js`), que en táctil no se ve, y el usuario preguntó qué los diferencia.
+   Lo que hace cada uno:
+   - **¿Dónde está?**: sale una hipótesis y tocas su sitio en la rodilla (del nombre al cuerpo);
+     3 vidas, 45 s por pregunta.
+   - **¿Qué sale aquí?**: se resalta un sitio y eliges su hipótesis entre las vecinas del árbol
+     (del cuerpo al nombre, sin tocar el modelo); 3 vidas, 25 s.
+   - **Del árbol al cuerpo**: sale un paso del árbol y ubicas, una tras otra, todas sus hipótesis;
+     sin vidas, 45 s por hipótesis.
+
+   Propuesta a decidir: una línea corta bajo el título de cada ficha del grupo 3D («Nombre → sitio»,
+   «Sitio → nombre», «Paso → sus sitios») o en la pantalla de inicio del modo, sin alargar el inicio.
+2. **El número del paso no debe quedar solo en una línea** en «Recorre el árbol» (`.r3-tit`,
+   `pintarRecorrer()`): en un móvil estrecho el círculo «1b» queda arriba, solo, y el título debajo.
+   Ponerlos en una fila (número a la izquierda, título y «2 de 10» a su derecha, el título partiendo
+   en su propia columna), con la letra grande y a 320 px; comprobarlo en el smoke `entrena-3d-juego`.
+
 ## Pasos
 
 0. ~~El usuario acepta este documento~~ (hecho, 2026-11-26).
