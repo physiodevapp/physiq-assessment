@@ -2878,18 +2878,22 @@ async function checkGuiaPlegables(browser) {
     r[k('sistemaFijo')] = await fija(sis);
     // Fija arriba, barra compacta sin el recuento, y nada salta debajo (el alto perdido
     // vuelve como margen): la posición absoluta de una pregunta no cambia al fijarse
-    r[k('sistemaCompacto')] = await sis.evaluate(async el => {
+    // (espera a que la guía la haya fijado: lo hace en un rAF tras el evento scroll, y con la CI cargada
+    // 150 ms no siempre bastaban; fallo intermitente, 2026-11)
+    await sis.evaluate(el => new Promise(res => { let n = 0; const mira = () => (el.classList.contains('fija') || ++n > 120) ? res() : requestAnimationFrame(mira); mira(); }));
+    const compacto = await sis.evaluate(async el => {
       const it = el.querySelectorAll('.guia-item')[1], abs = () => it.getBoundingClientRect().top + scrollY;
-      const s = el.querySelector(':scope > summary'), fijaAlto = s.getBoundingClientRect().height, conFija = abs();
+      const s = el.querySelector(':scope > summary'), fijaAlto = s.getBoundingClientRect().height, conFija = abs(), eraFija = el.classList.contains('fija');
       const sinRecuento = getComputedStyle(s.querySelector('.guia-meta-linea')).display === 'none';
       window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 200);
-      // El evento scroll llega en el fotograma siguiente y la guía repinta en otro rAF: con la CI
-      // cargada dos fotogramas no bastaban (fallo intermitente, 2026-11); se espera a que suelte, hasta 1 s.
-      for (let i = 0; i < 60 && el.classList.contains('fija'); i++) await new Promise(res => requestAnimationFrame(res));
+      // El evento scroll llega en el fotograma siguiente y la guía repinta en otro rAF: se espera a que suelte, hasta 2 s.
+      for (let i = 0; i < 120 && el.classList.contains('fija'); i++) await new Promise(res => requestAnimationFrame(res));
       await new Promise(res => requestAnimationFrame(res));
-      const libre = !el.classList.contains('fija'), altoLibre = s.getBoundingClientRect().height;
-      return el.classList.contains('fija') === false && libre && sinRecuento && fijaAlto < altoLibre && Math.abs(abs() - conFija) <= 1;
+      const libre = !el.classList.contains('fija'), altoLibre = s.getBoundingClientRect().height, salto = abs() - conFija;
+      return { eraFija, sinRecuento, fijaAlto, altoLibre, libre, salto };
     });
+    r[k('sistemaCompacto')] = compacto.eraFija && compacto.libre && compacto.sinRecuento && compacto.fijaAlto < compacto.altoLibre && Math.abs(compacto.salto) <= 1;
+    if (!r[k('sistemaCompacto')]) r[k('sistemaCompactoDetalle')] = compacto;
     await sis.evaluate(d => window.scrollTo(0, d.getBoundingClientRect().top + scrollY + 300));
     await page.waitForTimeout(150);
     const rep = sis.locator(':scope > .guia-bloque-cuerpo > .guia-replegar');
