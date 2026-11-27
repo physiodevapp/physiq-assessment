@@ -7207,10 +7207,14 @@ async function checkEntrena3d(browser, errors) {
       return { nombre: getComputedStyle(p).animationName, origen: Math.abs(p.getBoundingClientRect().top + y - (b.top + b.height / 2)) < 12 };
     });
     r.ayudaMenu = (await estado()).ayuda === false && !(await estado()).info && /Dos dedos/.test(await page.textContent('#v3Pop .v3-gestos'));
-    await page.click('[data-v3-vista="medial"]');
+    // Al cerrar se desvanece sin recibir toques y luego se oculta (se mira en el mismo instante del clic: la
+    // salida dura 0,13 s y en la CI dos viajes de ida y vuelta ya la habían terminado)
+    const saliendo = await page.evaluate(() => {
+      document.querySelector('[data-v3-vista="medial"]').click();
+      const p = document.querySelector('#v3Pop');
+      return !p.hidden && getComputedStyle(p).pointerEvents === 'none' && getComputedStyle(p).animationName === 'v3-sale';
+    });
     const ev = await estado();
-    // Al cerrar se desvanece sin recibir toques y luego se oculta
-    const saliendo = await page.$eval('#v3Pop', p => !p.hidden && getComputedStyle(p).pointerEvents === 'none' && getComputedStyle(p).animationName === 'v3-sale');
     await page.waitForFunction(() => document.querySelector('#v3Pop').hidden, null, { timeout: 2000 });
     r.vista = ev.vista === 'medial' && ev.menu === null;
     r.animacion = anim.nombre === 'v3-entra' && anim.origen && saliendo;
