@@ -651,6 +651,31 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-nombre { font-weight: 700; font-size: 1.02rem; }
 .v3-pista { font-size: .88rem; color: var(--text3); text-align: center; }
 .v3-credito { font-size: .74rem; color: var(--text3); line-height: 1.4; }
+/* Inicio en 3D (bloque 0.2 de docs/entrena-3d.md): el visor a pantalla completa bajo la cabecera y los
+   modos en una hoja inferior de tres alturas (asomada, media, completa). Nada bajo la barra del sistema. */
+body.con-ini3d { overflow: hidden; }
+.ini3d { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; gap: 8px; max-width: 552px; margin: 0 auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) max(16px, env(safe-area-inset-right, 0px)) calc(var(--hoja3d-asomo, 72px) + 8px) max(16px, env(safe-area-inset-left, 0px)); }
+.ini3d #anat3d { flex: 1; min-height: 0; }
+.ini3d .visor-3d { height: 100%; }
+.ini3d .v3-credito { display: none; }
+.hoja3d { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 552px; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--border2); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 28px rgba(0, 0, 0, .28);
+  padding-bottom: env(safe-area-inset-bottom, 0px); transition: height .22s ease; overflow: hidden; }
+.hoja3d.arrastrando { transition: none; }
+@media (prefers-reduced-motion: reduce) { .hoja3d { transition: none; } }
+.hoja3d-asa { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; width: 100%; min-height: 60px;
+  border: 0; background: none; text-align: left; padding: 14px 16px 10px; position: relative; touch-action: none; }
+.hoja3d-tirador { position: absolute; top: 6px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--border2); }
+.hoja3d-tit { display: flex; flex-direction: column; min-width: 0; }
+.hoja3d-tit b { font-size: 1rem; overflow-wrap: anywhere; }
+.hoja3d-tit small { color: var(--text3); font-size: .8rem; }
+.hoja3d-que { font-size: .85rem; font-weight: 600; color: var(--q); white-space: nowrap; }
+.hoja3d-cuerpo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 16px; padding: 4px 16px 24px; }
+.hoja3d[data-altura="asomada"] .hoja3d-cuerpo { visibility: hidden; }
+.ini3d-nota { font-size: .85rem; color: var(--text2); margin-bottom: 8px; }
+.ini3d-cambiar { align-self: flex-start; }
+body.con-ini3d .version-aviso { bottom: calc(var(--hoja3d-asomo, 72px) + 8px); }
 @keyframes salto { 0% { transform: scale(.96); } 60% { transform: scale(1.02); } 100% { transform: scale(1); } }
 .salta { animation: salto .25s ease-out; }
 @media (prefers-reduced-motion: reduce) { .salta { animation: none; } .op, .carta-swipe { transition: none; } }

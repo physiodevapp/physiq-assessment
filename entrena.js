@@ -187,7 +187,11 @@ function avisar(txt, { trofeo = true } = {}) {
 
 /* ---------- Utilidades ---------- */
 const $app = document.getElementById('app');
-const vista = html => { $app.innerHTML = html; if (!_pintandoInicio) { entrarPantalla(); quitarAvisoVersion(); } };
+const vista = html => {
+  // Se sale del inicio en 3D sin pasar por cerrar3d (una pantalla que no es 3D): suelta el visor y la hoja.
+  if (_ini3dVivo && !_pintandoInicio) { cerrar3d(); dejarHoja3d(); document.body.classList.remove('con-ini3d'); }
+  $app.innerHTML = html; if (!_pintandoInicio) { entrarPantalla(); quitarAvisoVersion(); }
+};
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const azar = a => a[Math.floor(RNG() * a.length)];
 const barajar = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(RNG() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -320,22 +324,23 @@ function pintarInicio() {
   // 2026-11: es otra forma de estudiar, no un modo más del árbol); en las demás regiones, su ficha
   // bloqueada se queda abajo, para no ocupar arriba un botón que no se puede usar.
   const con3d = !!MODELOS_3D[REG.id] && webgl();
-  const bloque3d = `<section class="grupo"><h2>Anatomía 3D · piloto</h2><div class="mosaico">
-      ${con3d ? fichaHTML('anat3d', 'cubo', 'i-q', 'Explorar en 3D', 'sin puntos', 'Gira la rodilla, quita capas y toca cada estructura para ver qué es.')
-        + fichaHTML('recorrer3d', 'paso', 'i-q', 'Recorre el árbol', 'paso a paso', 'Cada paso del árbol con el sitio de sus hipótesis en la rodilla, adelante y atrás.')
+  const fichas3d = con3d ? fichaHTML('recorrer3d', 'paso', 'i-q', 'Recorre el árbol', 'paso a paso', 'Cada paso del árbol con el sitio de sus hipótesis en la rodilla, adelante y atrás.')
         + fichaHTML('donde3d', 'diana', 'i-hyp', '¿Dónde está?', rec(P.mejor.donde3d), 'Sale una hipótesis: toca en la rodilla dónde está.', { que: 'Nombre → sitio' })
         + fichaHTML('quesale3d', 'lupa', 'i-hyp', '¿Qué sale aquí?', rec(P.mejor.quesale3d), 'Se resalta un sitio de la rodilla: elige su hipótesis entre las vecinas del árbol.', { que: 'Sitio → nombre' })
-        + fichaHTML('arbol3d', 'paso', 'i-ok', 'Del árbol al cuerpo', rec(P.mejor.arbol3d), 'Un paso del árbol: ubica en la rodilla todas sus hipótesis.', { que: 'Paso → sus sitios' })
+        + fichaHTML('arbol3d', 'paso', 'i-ok', 'Del árbol al cuerpo', rec(P.mejor.arbol3d), 'Un paso del árbol: ubica en la rodilla todas sus hipótesis.', { que: 'Paso → sus sitios' }) : '';
+  const bloque3d = `<section class="grupo"><h2>Anatomía 3D · piloto</h2><div class="mosaico">
+      ${con3d ? fichaHTML('anat3d', 'cubo', 'i-q', 'Explorar en 3D', 'sin puntos', 'Gira la rodilla, quita capas y toca cada estructura para ver qué es.') + fichas3d
         : fichaHTML('', 'candado', 'i-gris', 'Explorar en 3D', MODELOS_3D[REG.id] ? 'sin 3D aquí' : 'solo rodilla', MODELOS_3D[REG.id] ? 'Este dispositivo o navegador no puede mostrar gráficos 3D (WebGL).' : 'De momento solo hay modelo de la rodilla (piloto). Elige Rodilla en el título.', { acc: 'anat3d-no', clase: 'bloqueada' })}
-    </div></section>`;
+    </div>${con3d ? '<button class="enlace ini3d-cambiar" data-acc="ini3d-si">Probar el inicio en 3D: la rodilla a pantalla completa y los modos debajo</button>' : ''}</section>`;
   const conPesa = Object.keys(DATOS).filter(k => Object.values(DATOS[k].hyp).flatMap(h => h.tests).filter(t => t.c !== 'hallazgo').length >= 8).map(k => DATOS[k].nombre.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' o $1');
-  vista(`
+  const cab = `
     <header class="cab">
       <button class="titulo-region" data-acc="region" aria-haspopup="dialog" aria-label="Región: ${esc(REG.nombre)}. Cambiar de región"><span class="etq">Árbol y confirmación</span><span class="h1">${esc(REG.nombre)} <span class="flecha-abajo" aria-hidden="true">▾</span></span></button>
       <div class="cab-der"><button class="sonido-btn" data-acc="preguntar-ia" aria-label="Preguntar a la IA" title="Preguntar a la IA">${icono.chispa}</button><button class="sonido-btn" data-acc="sonido" aria-pressed="${PREFS.sonido}" aria-label="${PREFS.sonido ? 'Silenciar sonidos y vibración' : 'Activar sonidos y vibración'}">${altavoz(PREFS.sonido)}</button>
       <div class="racha" title="Días seguidos con el reto del día hecho">${icono.llama}<span>${r}</span></div></div>
     </header>
-    ${avisoRacha()}
+`;
+  const mapa = `
     <section class="mapa" aria-label="Dominio">
       <p class="medalla-linea">${m ? `<span class="disco" style="background:${m.c}">${m.n[0]}</span><span><b>${m.n}</b> · ${esc(m.sig)}</span>` : `<span><b>Sin medalla</b> · bronce al acertar cada respuesta una vez</span>`}</p>
       <div class="pasos" style="grid-template-columns:repeat(${columnasPasos(PASOS.length)},minmax(0,1fr))">${PASOS.map(s => { const d = Math.round(dominioPaso(s) * 100); return `<button class="paso-tile" data-esencia="${s.id}" aria-label="Paso ${s.num}, ${esc(titPaso(s))}: dominio ${d} %. Ver su esencia"><span class="num-paso">${s.num}</span><div class="barra"><i style="width:${d}%"></i></div><small>${d}%</small></button>`; }).join('')}</div>
@@ -343,11 +348,14 @@ function pintarInicio() {
       <div class="barra-4b"><span class="etq">Tests 4b</span><div class="barra"><i style="width:${dom4b}%"></i></div><small>${dom4b}%</small></div>
       <div class="consulta"><span class="etq">${icono.libro}Hojas</span><button class="btn" data-hoja="arbol">Árbol</button><button class="btn" data-hoja="confirmacion">Confirmación</button></div>
     </section>
+`;
+  const hoy = `
     <section class="grupo"><h2>Hoy</h2><div class="mosaico">
       ${fichaHTML('diario', 'calendario', 'i-q', 'Reto del día', hecho !== undefined ? `hecho · ${hecho}` : 'pendiente', '5 preguntas iguales todo el día. Mantiene la racha de esta región.', { clase: hecho === undefined ? 'destacado' : 'hecho' })}
       ${fichaHTML('diariomix', 'calendario', 'i-ok', 'Reto: todas', hechoMix !== undefined ? `hecho · ${hechoMix}` : 'pendiente', '7 preguntas de regiones al azar, iguales todo el día. Su propia racha.', { clase: hechoMix === undefined ? 'destacado' : 'hecho' })}
     </div></section>
-    ${con3d ? bloque3d : ''}
+`;
+  const resto = `
     <section class="grupo"><h2>Árbol · rápidos</h2><div class="mosaico">
       ${fichaHTML('desliza', 'desliza', 'i-ok', 'Desliza', rec(P.mejor.desliza), 'Verdadero o falso en 60 segundos, con una mano.')}
       ${fichaHTML('flechas', 'rayo', 'i-q', 'Flechas', rec(P.mejor.flechas), '15 preguntas, 3 vidas. Saltarse una derivación cuesta dos.')}
@@ -371,7 +379,8 @@ function pintarInicio() {
       ${puntuan >= 8 ? fichaHTML('pesa', 'paso', 'i-hyp', '¿Cuánto pesa?', rec(P.mejor.pesa), 'Confirma, descarta, cluster o solo hallazgo.')
         : fichaHTML('', 'candado', 'i-gris', '¿Cuánto pesa?', 'aquí no', `En ${REG.min} solo ${puntuan} de ${TESTS.length} tests puntúan: juégalo en ${conPesa}.`, { acc: 'pesa-no', clase: 'bloqueada' })}
     </div></section>
-    ${con3d ? '' : bloque3d}
+`;
+  const final = `
     <section class="grupo"><h2>Con un compañero</h2><div class="mosaico">
       ${fichaHTML('turnos', 'desliza', 'i-gris', 'Pasar el móvil', 'por turnos', 'Los dos en el mismo teléfono, la misma pregunta por turnos.')}
       ${fichaHTML('duelo', 'duelo', 'i-gris', 'Duelo', Object.keys(P.duelos).length ? `${Object.keys(P.duelos).length} retos` : 'con código', 'Cada uno en su móvil: mismas 10 preguntas y un código para comparar.')}
@@ -385,7 +394,17 @@ function pintarInicio() {
       <p class="pie-version">Versión ${esc(textoVersion())} <button class="enlace" data-acc="${_versionNueva ? 'version-actualizar' : 'version-comprobar'}">${_versionNueva ? 'Actualizar' : 'Comprobar'}</button></p>
       ${confirmandoBorrar ? `<div class="confirmar"><p>¿Borrar todo el progreso, la racha, los récords y los logros?</p><button class="btn btn-der" data-acc="borrar-si">Borrar</button><button class="btn" data-acc="borrar-no">Cancelar</button></div>`
         : `<button class="enlace" data-acc="borrar">Borrar progreso</button>`}
-    </footer>`);
+    </footer>`;
+  // Inicio en 3D (bloque 0.2 de docs/entrena-3d.md): disposición alternativa con el visor a pantalla
+  // completa y los modos en una hoja inferior. Se elige y se deja con un interruptor (PREFS.inicio3d).
+  if (con3d && PREFS.inicio3d) return pintarInicio3d({ cab, mapa, hoy, resto, final, fichas3d });
+  dejarHoja3d();
+  document.body.classList.remove('con-ini3d');
+  vista(`${cab}
+    ${avisoRacha()}
+${mapa}${hoy}    ${con3d ? bloque3d : ''}
+${resto}    ${con3d ? '' : bloque3d}
+${final}`);
 }
 function menuRegion() {
   selector({ cab: '<div class="sel-cab"><p class="etq">Región</p><b>¿Qué árbol quieres entrenar?</b></div>',
@@ -1618,7 +1637,10 @@ function initDeslizarAtras() {
 /* ---------- Anatomía 3D (docs/entrena-3d.md) ---------- */
 // three.js y el modelo solo se descargan al entrar aquí (import() de entrena-3d.js).
 let _visor3d = null, _visor3dGen = 0;
-function cerrar3d() { _visor3dGen++; if (_visor3d) { try { _visor3d.destruir(); } catch (e) {} _visor3d = null; } }
+function cerrar3d() {
+  _visor3dGen++; if (_visor3d) { try { _visor3d.destruir(); } catch (e) {} _visor3d = null; }
+  if (_ini3dVivo && !_pintandoInicio) { dejarHoja3d(); document.body.classList.remove('con-ini3d'); }
+}
 function webgl() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
 }
@@ -1661,6 +1683,111 @@ function empezarAnat3d() {
     if (gen === _visor3dGen && raiz) raiz.innerHTML = `<section class="tarjeta"><p><b>No se ha podido cargar el modelo 3D.</b></p><p>${esc(err && err.message || err)}</p><div class="fila-btn"><button class="btn" data-acc="inicio">Inicio</button><button class="btn btn-pri" data-modo="anat3d">Reintentar</button></div></section>`;
   });
 }
+
+/* ---------- Inicio en 3D (bloque 0.2 de docs/entrena-3d.md) ---------- */
+// Disposición alternativa del inicio en las regiones con modelo: el visor a pantalla completa (el
+// mismo que Explorar en 3D, con «Relacionado») y los modos en una hoja inferior de tres alturas:
+// asomada (solo su asa, con la región), media (los modos 3D y los de hoy) y completa (todo el inicio).
+// La hoja subida ocupa una entrada del historial: Atrás la baja, no sale del inicio. Tocar el modelo
+// la baja también. «Inicio clásico» vuelve a la disposición de siempre (PREFS.inicio3d).
+const ALTURAS_HOJA = ['asomada', 'media', 'completa'];
+let HOJA3D = 'asomada', _ini3dVivo = false;
+function bajarHoja3d({ desdeAtras = false } = {}) {
+  if (!desdeAtras) soltarCapa(bajarHoja3d);
+  HOJA3D = 'asomada'; ponerHoja3d();
+}
+// La hoja ya no está (otro inicio u otra pantalla): suelta su entrada del historial.
+function dejarHoja3d() {
+  if (CAPAS.includes(bajarHoja3d)) soltarCapa(bajarHoja3d);
+  HOJA3D = 'asomada'; _ini3dVivo = false;
+}
+function alturaHoja3d(a) {
+  const h = document.getElementById('hoja3d'); if (!h) return 0;
+  const asa = h.querySelector('.hoja3d-asa').offsetHeight + parseFloat(getComputedStyle(h).paddingBottom || 0);
+  const cab = document.querySelector('.ini3d .cab'), arriba = cab ? cab.getBoundingClientRect().bottom + 8 : 0;
+  return a === 'asomada' ? asa : a === 'media' ? Math.max(asa, Math.round(innerHeight * 0.56)) : Math.max(asa, innerHeight - arriba);
+}
+function ponerHoja3d(alto) {
+  const h = document.getElementById('hoja3d'); if (!h) return;
+  const asomo = alturaHoja3d('asomada');
+  document.documentElement.style.setProperty('--hoja3d-asomo', asomo + 'px');
+  h.dataset.altura = HOJA3D;
+  h.style.height = (alto != null ? alto : alturaHoja3d(HOJA3D)) + 'px';
+  const asa = h.querySelector('.hoja3d-asa');
+  asa.setAttribute('aria-expanded', String(HOJA3D !== 'asomada'));
+  asa.querySelector('.hoja3d-que').textContent = HOJA3D === 'asomada' ? 'Ver modos' : HOJA3D === 'media' ? 'Ver todo' : 'Bajar';
+  h.querySelector('.hoja3d-cuerpo').inert = HOJA3D === 'asomada';
+}
+function subirHoja3d(a) {
+  if (a === HOJA3D) return ponerHoja3d();
+  if (a === 'asomada') return bajarHoja3d();
+  if (HOJA3D === 'asomada') abrirCapa(bajarHoja3d);
+  HOJA3D = a; ponerHoja3d();
+  if (a === 'media') document.querySelector('.hoja3d-cuerpo')?.scrollTo(0, 0);
+}
+// Tocar el asa: asomada → media → completa → media; arrastrarla: a la altura más cercana.
+function tocarAsa3d() { subirHoja3d(HOJA3D === 'asomada' ? 'media' : HOJA3D === 'media' ? 'completa' : 'media'); }
+function arrastrarHoja3d(asa) {
+  let ini = null;
+  asa.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    ini = { y: e.clientY, h: document.getElementById('hoja3d').offsetHeight, t: Date.now(), mov: false };
+  });
+  asa.addEventListener('pointermove', e => {
+    if (!ini) return;
+    const dy = ini.y - e.clientY;
+    if (!ini.mov && Math.abs(dy) < 8) return;
+    if (!ini.mov) { ini.mov = true; try { asa.setPointerCapture(e.pointerId); } catch (err) {} document.getElementById('hoja3d').classList.add('arrastrando'); }
+    const h = Math.max(alturaHoja3d('asomada'), Math.min(alturaHoja3d('completa'), ini.h + dy));
+    document.getElementById('hoja3d').style.height = h + 'px';
+  });
+  const fin = e => {
+    if (!ini) return;
+    const hoja = document.getElementById('hoja3d'); hoja.classList.remove('arrastrando');
+    if (!ini.mov) { ini = null; return; } // un toque: lo trata el clic
+    const h = hoja.offsetHeight, v = (ini.y - e.clientY) / Math.max(1, Date.now() - ini.t); // px/ms, + hacia arriba
+    let a = ALTURAS_HOJA.reduce((m, k) => Math.abs(alturaHoja3d(k) - h) < Math.abs(alturaHoja3d(m) - h) ? k : m, 'asomada');
+    if (Math.abs(v) > 0.6) { const i = ALTURAS_HOJA.indexOf(HOJA3D); a = ALTURAS_HOJA[Math.max(0, Math.min(2, i + (v > 0 ? 1 : -1)))]; }
+    ini = null; asa.dataset.arrastrado = '1'; setTimeout(() => delete asa.dataset.arrastrado, 0);
+    subirHoja3d(a);
+  };
+  asa.addEventListener('pointerup', fin); asa.addEventListener('pointercancel', fin);
+}
+function pintarInicio3d({ cab, mapa, hoy, resto, final, fichas3d }) {
+  const M3 = MODELOS_3D[REG.id];
+  document.body.classList.add('con-ini3d');
+  vista(`<div class="ini3d">
+    ${cab}
+    <div id="anat3d" class="ini3d-visor"><div class="visor-3d"><p class="visor-cargando" role="status">Cargando el modelo…</p></div></div>
+    </div>
+    <section class="hoja3d" id="hoja3d" aria-label="Modos de ${esc(REG.nombre)}" data-altura="${HOJA3D}">
+      <button class="hoja3d-asa" data-acc="hoja3d" aria-expanded="false" aria-controls="hoja3dCuerpo"><span class="hoja3d-tirador" aria-hidden="true"></span>
+        <span class="hoja3d-tit"><b>${esc(REG.nombre)} · modos</b><small>${P.diarios[hoyStr()] !== undefined ? 'Reto del día hecho' : 'Reto del día pendiente'}</small></span><span class="hoja3d-que"></span></button>
+      <div class="hoja3d-cuerpo" id="hoja3dCuerpo">
+        ${avisoRacha()}
+        <section class="grupo"><h2>Anatomía 3D · piloto</h2><p class="ini3d-nota">El modelo de arriba es Explorar en 3D: gíralo y toca una estructura para ver qué es y qué tiene que ver con el árbol.</p><div class="mosaico">${fichas3d}</div></section>
+${hoy}${mapa}${resto}${final}
+        <p class="v3-credito">${esc(M3.credito)} <a class="enlace-ext" href="modelos/LICENCIA.txt" target="_blank" rel="noopener noreferrer">Licencia</a></p>
+        <button class="btn ini3d-cambiar" data-acc="ini3d-no">Volver al inicio clásico</button>
+      </div>
+    </section>`);
+  _ini3dVivo = true;
+  const asa = document.querySelector('.hoja3d-asa');
+  arrastrarHoja3d(asa);
+  ponerHoja3d();
+  // Tocar el modelo baja la hoja, para verlo entero.
+  document.getElementById('anat3d').addEventListener('pointerdown', () => { if (HOJA3D !== 'asomada') bajarHoja3d(); });
+  const gen = _visor3dGen;
+  import('./entrena-3d.js').then(m => {
+    const raiz = document.getElementById('anat3d');
+    if (gen !== _visor3dGen || !raiz) return;
+    return m.montarVisor(raiz, REG.id, { ayuda: PREFS.ayuda3d !== false, alCambiarAyuda: v => { PREFS.ayuda3d = v; guardarPrefs(); }, ...OPCIONES_INDICE_3D }).then(v => { if (gen !== _visor3dGen || !document.body.contains(raiz)) v.destruir(); else _visor3d = v; });
+  }).catch(err => {
+    const raiz = document.getElementById('anat3d');
+    if (gen === _visor3dGen && raiz) raiz.innerHTML = `<section class="tarjeta"><p><b>No se ha podido cargar el modelo 3D.</b></p><p>${esc(err && err.message || err)}</p><div class="fila-btn"><button class="btn btn-pri" data-acc="ini3d-no">Inicio clásico</button><button class="btn" data-acc="inicio">Reintentar</button></div></section>`;
+  });
+}
+addEventListener('resize', () => { if (document.getElementById('hoja3d')) ponerHoja3d(); });
 
 /* ---------- Anatomía 3D: modos con puntos (docs/entrena-3d.md, paso 5) ---------- */
 // ¿Dónde está? (sale una hipótesis, se toca su lugar), ¿Qué sale aquí? (se resalta un lugar, se
@@ -1962,6 +2089,8 @@ $app.addEventListener('click', e => {
   if (acc === 'copiar') { const t = document.getElementById('txtDuelo');
     navigator.clipboard.writeText(t.value).then(() => avisar('Mensaje copiado'), () => { t.focus(); t.select(); avisar('Selecciona y copia el mensaje'); }).catch(() => {}); return; }
   if (acc === 'region') return menuRegion();
+  if (acc === 'hoja3d') { if (!el.dataset.arrastrado) tocarAsa3d(); return; }
+  if (acc === 'ini3d-si' || acc === 'ini3d-no') { PREFS.inicio3d = acc === 'ini3d-si'; guardarPrefs(); window.scrollTo(0, 0); return inicio(); }
   if (acc === 'version-comprobar') return comprobarVersion({ manual: true });
   if (acc === 'version-actualizar') return recargarVersionNueva();
   if (acc === 'ayuda') return abrirAyuda();

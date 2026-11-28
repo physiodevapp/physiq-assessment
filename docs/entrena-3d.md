@@ -708,6 +708,22 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   con los modos; completa con la lista), pregunta como tarjeta flotante en la zona del pulgar, nada
   bajo la barra del sistema. Un interruptor para volver a la disposición actual. Smoke a 320 px con
   letra grande, como hoy.
+  **Hecho (2026-11-28), como alternativa.** En rodilla, la sección «Anatomía 3D · piloto» del inicio de
+  siempre lleva «Probar el inicio en 3D…»; elegido (`PREFS.inicio3d`, se recuerda), el inicio
+  (`pintarInicio3d()`, `entrena.js`) es la cabecera de siempre, el visor de Explorar en 3D (con
+  «Relacionado») llenando el resto de la pantalla y una hoja inferior: **asomada** (solo el asa, con
+  «Rodilla · modos» y el estado del reto del día; el visor acaba donde empieza, así que no tapa nada),
+  **media** (56 % de la pantalla: los modos 3D sin «Explorar en 3D», que ya es el inicio, y luego Hoy) y
+  **completa** (hasta la cabecera, que se sigue viendo: todo el inicio, el crédito del modelo y «Volver al
+  inicio clásico»). El asa se toca (asomada → media → completa → media) o se arrastra (a la altura más
+  cercana, o a la siguiente con un gesto rápido); tocar el modelo baja la hoja. La hoja subida ocupa una
+  sola entrada del historial: Atrás la baja y no sale del inicio. Un modo cualquiera suelta el visor y la
+  hoja (también los que no son 3D, por `vista()`), y Atrás vuelve al inicio en 3D con la hoja asomada.
+  Nada bajo la barra del sistema (`env(safe-area-inset-bottom)`); el aviso de versión nueva va encima de
+  la hoja. En una región sin modelo, el inicio de siempre aunque esté elegido. La pregunta de los modos
+  con puntos sigue en su pantalla, como hoy: llevarla a una tarjeta flotante sobre el visor es para
+  cuando se decida con el uso si este inicio se queda. Smoke `entrena-3d-inicio` (320 px con letra
+  grande: alturas, historial, tocar y arrastrar, salir y volver, recordar, volver al clásico, lumbar).
 - **0.3 Motor de movimiento procedural.** Cada movimiento es un dato: `{ id, nombre, articulación,
   eje, rango: [min, max], referencia, fuente }`, más los acoplamientos (p. ej., rotación tibial en
   los últimos grados de extensión). Huesos que mueven, pivote y eje desde el modelo; ligamentos y

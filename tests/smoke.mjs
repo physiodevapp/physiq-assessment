@@ -7379,6 +7379,89 @@ async function checkEntrena3dJuego(browser, errors) {
   return r;
 }
 
+// Inicio en 3D (bloque 0.2 de docs/entrena-3d.md): disposición alternativa del inicio de rodilla, con
+// el visor a pantalla completa y los modos en una hoja inferior de tres alturas.
+async function checkEntrena3dInicio(browser, errors) {
+  const context = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+  await context.addInitScript(() => { try { localStorage.setItem('physiq-assessment-letra', 'grande'); } catch {} });
+  const page = await context.newPage();
+  page.on('pageerror', err => errors.push(`pageerror (entrena-3d-inicio): ${err.message}`));
+  page.on('console', msg => { if (msg.type() === 'error' && !KNOWN_NOISE.some(n => msg.text().includes(n))) errors.push(`console (entrena-3d-inicio): ${msg.text()}`); });
+  const r = {};
+  const URL3 = BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla';
+  const med = () => page.evaluate(() => {
+    const v = document.querySelector('.visor-3d')?.getBoundingClientRect(), hoja = document.getElementById('hoja3d'), h = hoja?.getBoundingClientRect();
+    return { visor: v && { top: v.top, bottom: v.bottom, alto: v.height }, hoja: h && { top: h.top, bottom: h.bottom }, altura: hoja?.dataset.altura, alto: innerHeight,
+      ancho: document.documentElement.scrollWidth, vw: innerWidth, canvas: !!document.querySelector('canvas'), ini3d: document.body.classList.contains('con-ini3d'),
+      expandida: hoja?.querySelector('.hoja3d-asa').getAttribute('aria-expanded'), inert: hoja?.querySelector('.hoja3d-cuerpo').inert, hist: history.length };
+  });
+  await page.goto(URL3, { waitUntil: 'networkidle' });
+  // Por defecto, el inicio de siempre, con el interruptor en la sección 3D; en otra región no hay interruptor.
+  r.clasico = !(await page.$('#hoja3d')) && !!(await page.$('[data-acc="ini3d-si"]'));
+  await page.click('[data-acc="ini3d-si"]');
+  await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+  const a = await med();
+  // Asomada: el visor llena la pantalla bajo la cabecera y acaba donde empieza la hoja, que va pegada abajo.
+  r.asomada = a.altura === 'asomada' && a.hoja.bottom === a.alto && a.visor.bottom <= a.hoja.top && a.visor.alto >= 0.6 * a.alto
+    && a.expandida === 'false' && a.inert === true && a.ancho <= a.vw && a.ini3d;
+  if (!r.asomada) r.asomadaDetalle = a;
+  // Sin «Explorar en 3D» en la hoja (el inicio ya lo es), con los demás modos 3D.
+  r.modos = await page.evaluate(() => !document.querySelector('#hoja3d [data-modo="anat3d"]') && ['recorrer3d', 'donde3d', 'quesale3d', 'arbol3d', 'diario', 'desliza'].every(m => document.querySelector(`#hoja3d [data-modo="${m}"]`)));
+  const h0 = a.hist;
+  await page.tap('.hoja3d-asa'); await page.waitForTimeout(350);
+  const b = await med();
+  r.media = b.altura === 'media' && b.hoja.top > b.visor.top && b.hoja.top < a.hoja.top && b.expandida === 'true' && b.inert === false && b.hist === h0 + 1;
+  await page.tap('.hoja3d-asa'); await page.waitForTimeout(350);
+  const c = await med();
+  // Completa: hasta la cabecera, que se sigue viendo; una sola entrada en el historial para la hoja subida.
+  r.completa = c.altura === 'completa' && Math.abs(c.hoja.top - c.visor.top) <= 12 && c.hist === h0 + 1 && c.ancho <= c.vw;
+  // Cabe a 320 px con letra grande: nada se sale a lo ancho dentro de la hoja.
+  r.cabe = await page.evaluate(() => [...document.querySelectorAll('#hoja3d *')].every(el => { const q = el.getBoundingClientRect(); return !q.width || q.right <= innerWidth + 0.5; }));
+  // Atrás baja la hoja y se queda en el inicio.
+  await page.goBack(); await page.waitForTimeout(350);
+  const d = await med();
+  r.atras = d.altura === 'asomada' && d.ini3d && d.canvas;
+  // Tocar el modelo con la hoja subida la baja.
+  await page.tap('.hoja3d-asa'); await page.waitForTimeout(350);
+  const box = await page.$eval('.visor-3d canvas', el => el.getBoundingClientRect().toJSON());
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + 20); await page.waitForTimeout(350);
+  r.tocarModelo = (await med()).altura === 'asomada';
+  // Arrastrar el asa hacia arriba la sube.
+  const asa = await page.$eval('.hoja3d-asa', el => el.getBoundingClientRect().toJSON());
+  await page.evaluate(({ x, y }) => {
+    const el = document.querySelector('.hoja3d-asa'), ev = (t, yy) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: yy, button: 0, isPrimary: true }));
+    ev('pointerdown', y); for (let k = 1; k <= 10; k++) ev('pointermove', y - k * 25); ev('pointerup', y - 250);
+  }, { x: asa.x + 30, y: asa.y + 20 });
+  await page.waitForTimeout(400);
+  const e = await med();
+  r.arrastrar = e.altura !== 'asomada';
+  // Un modo que no es 3D suelta el visor y la hoja; Atrás vuelve al inicio en 3D con la hoja asomada.
+  if (e.altura === 'asomada') await page.tap('.hoja3d-asa');
+  await page.waitForTimeout(300);
+  await page.tap('#hoja3d [data-modo="desliza"]'); await page.waitForTimeout(500);
+  const f = await med();
+  r.salir = !f.canvas && !f.ini3d && !(await page.$('#hoja3d'));
+  await page.goBack();
+  await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+  const g = await med();
+  r.volver = g.altura === 'asomada' && g.ini3d && g.hist === f.hist;
+  // Se recuerda al recargar; «Volver al inicio clásico» lo deja como siempre.
+  await page.reload({ waitUntil: 'networkidle' });
+  r.recuerda = !!(await page.waitForSelector('#hoja3d', { timeout: 10000 }).catch(() => null));
+  await page.tap('.hoja3d-asa'); await page.tap('.hoja3d-asa'); await page.waitForTimeout(350);
+  await page.$eval('[data-acc="ini3d-no"]', el => el.scrollIntoView());
+  await page.tap('[data-acc="ini3d-no"]'); await page.waitForTimeout(400);
+  const h = await med();
+  r.clasicoOtraVez = !h.ini3d && !(await page.$('#hoja3d')) && !h.canvas && !!(await page.$('[data-modo="anat3d"]'));
+  // En lumbar, aunque esté elegido, el inicio de siempre (sin modelo).
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('physiq-entrena-prefs') || '{}'); p.inicio3d = true; localStorage.setItem('physiq-entrena-prefs', JSON.stringify(p)); });
+  await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#lumbar', { waitUntil: 'networkidle' });
+  r.otraRegion = !(await page.$('#hoja3d')) && !(await page.$('[data-acc="ini3d-si"]'));
+  await context.close();
+  r.ok = Object.entries(r).every(([k, v]) => k.endsWith('Detalle') || v === true);
+  return r;
+}
+
 async function checkEntrena3d(browser, errors) {
   const context = await browser.newContext({ viewport: { width: 320, height: 720 }, hasTouch: true, isMobile: true });
   await context.addInitScript(() => { try { localStorage.setItem('physiq-assessment-letra', 'grande'); } catch {} });
@@ -8810,6 +8893,12 @@ const SECCIONES = [
   { id: 'entrena-3d', titulo: 'Entrena: anatomía 3D de la rodilla (piloto, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3d(browser, errors);
     console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla, donde se queda abajo; en rodilla, su sección justo después de «Hoy»; three.js y el modelo solo se piden al entrar; carga todas las piezas sin errores, las opacas con su cara interior pintada como superficie de corte; el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); los menús entran desde su botón con una animación corta y se desvanecen sin recibir toques, y sin animación con «reducir movimiento»; menú Capas (− y + sin cerrarse, saltar a una capa, insignia) y su carril (arrastrar por los números cambia de capa en vivo sin cerrar el menú); «Solo esta» enseña solo esa capa con los huesos de fondo, y «Hacia dentro» vuelve; Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; su botón «Relacionado (N)» abre dentro del visor lo que el contenido de rodilla dice de ella (hipótesis con su sitio ahí, tests, pasos del árbol, cribado) y Escape lo cierra sin soltarla; tocar una de sus tarjetas la enseña en el modelo (el test, por sus estructuras) con «Viendo · ‹ Tibia» abajo, que cabe también con letra grande, y «‹ Tibia», Atrás o Escape vuelven a la tibia con el panel abierto y las capas como estaban, mientras que tocar otra pieza la elige y quita la vuelta; aislar (capas y tejidos apagados, con el color de su tejido y no el magenta) y mostrar todo; tocar fuera deja la pieza elegida en su color real y otro toque la suelta; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que deja un ⓘ abajo a la izquierda para volver a abrirla; Entrena recuerda lo último al volver a entrar; Encuadrar vuelve solo la cámara a la de entrada sin tocar capas, tejidos ni la pieza elegida; Restablecer lo deja todo como al entrar (capas, tejidos, selección, vista) y quita las insignias; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    return r.ok;
+  } },
+
+  { id: 'entrena-3d-inicio', titulo: 'Entrena: inicio en 3D de rodilla (disposición alternativa, 320 px con letra grande):', run: async ({ browser, errors }) => {
+    const r = await checkEntrena3dInicio(browser, errors);
+    console.log(`  ${r.ok ? '✓' : '✗'} por defecto, el inicio de siempre con «Probar el inicio en 3D» en la sección 3D; elegido, el visor llena la pantalla bajo la cabecera y la hoja de modos asoma abajo con la región, sin «Explorar en 3D» (el inicio ya lo es); tocar el asa la sube a media y otra vez a completa (hasta la cabecera), con una sola entrada en el historial; nada se sale a 320 px con letra grande; Atrás la baja sin salir del inicio, tocar el modelo también, y arrastrar el asa la sube; un modo que no es 3D suelta el visor y Atrás vuelve al inicio en 3D; se recuerda al recargar y «Volver al inicio clásico» lo deja como siempre; en lumbar (sin modelo), el inicio de siempre y sin interruptor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 
