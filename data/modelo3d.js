@@ -47,7 +47,9 @@ export const OPACIDAD_3D = { capsula: 0.55, fascia: 0.5, bursa: 0.85 };
 export const COLORES_LUGARES = ['#ff2bd6', '#22c55e', '#f59e0b', '#06b6d4', '#8b5cf6', '#a3e635', '#c2410c'];
 export const TIPOS_PIEZA = ['hueso', 'ligamento', 'menisco', 'capsula', 'sinovial', 'grasa', 'bursa', 'fascia', 'musculo', 'tendon', 'nervio', 'arteria', 'vena'];
 
-const P = (id, nombre, tipo, capa, sistema, anatomia) => ({ id, nombre, tipo, capa, sistema, ...(anatomia ? { anatomia } : {}) });
+// corto: nombre breve de los ligamentos que el movimiento enseña como tubos (los chips de su leyenda).
+const CORTO = { lca: 'LCA', lcp: 'LCP', lcm_superficial: 'LCM', lle: 'LLE' };
+const P = (id, nombre, tipo, capa, sistema, anatomia) => ({ id, nombre, tipo, capa, sistema, ...(anatomia ? { anatomia } : {}), ...(CORTO[id] ? { corto: CORTO[id] } : {}) });
 
 const PIEZAS_RODILLA = [
   // Huesos

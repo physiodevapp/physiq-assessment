@@ -42,3 +42,7 @@ Lo hace `tools/modelo-3d/exportar.py`, a partir de `Startup.blend` de Z-Anatomy 
 8. `rodilla-inserciones.json` guarda las inserciones de los ligamentos cruzados, colaterales y
    rotuliano: el centro de la parte de cada ligamento que toca cada hueso en el modelo (Z-Anatomy no
    las marca), o, para el ligamento rotuliano, el centro de sus zonas de inserción de Z-Anatomy.
+9. Se añade un esqueleto con piel virtual (tres huesos: fémur, tibia con peroné y rótula) para que el
+   modelo se mueva: las piezas que están enteras a un lado de la rodilla cuelgan de su hueso sin
+   deformarse, y las que cruzan la articulación llevan pesos por vértice, repartidos según la distancia
+   a cada hueso. La geometría en reposo no cambia.

@@ -7514,15 +7514,54 @@ async function checkEntrena3dMovimiento(browser, errors) {
     r.colores = col.lca === '#3b82f6' && col.lcp === '#ef4444' && col.lcm_superficial === '#9ca3af' && col.lle === '#9ca3af'
       && (await page.textContent('#v3MovGrados')) === '90°';
     if (!r.colores) r.coloresDetalle = col;
-    // Leyenda: escala «esquema», cada ligamento y la fuente; cambia al Lachman
-    await page.click('.v3-mov-pie [data-v3-menu="movimiento"]');
+    // Leyenda (bloque 0.4b): una fila de chips sobre el deslizador, abierta al entrar; «Leyenda» la pliega y la abre
+    r.chips = e2.movimiento.leyenda === true && e2.movimiento.chips.join('|') === 'LCAMás corto|LCPMás largo|LCMIgual|LLEIgual';
+    await page.tap('.v3-mov-pie [data-v3="leyenda"]'); await page.waitForTimeout(150);
+    const plegada = await estado();
+    await page.tap('.v3-mov-pie [data-v3="leyenda"]'); await page.waitForTimeout(150);
+    r.chips = r.chips && plegada.movimiento.leyenda === false && !plegada.movimiento.chips.length && (await estado()).movimiento.chips.length === 4;
+    if (!r.chips) r.chipsDetalle = { chips: e2.movimiento.chips, plegada: plegada.movimiento.chips };
+    // El menú (botón de la barra): escala «esquema», cada ligamento, la piel virtual y las fuentes; el mismo botón lo cierra
+    await page.click('.v3-herr [data-v3-menu="movimiento"]');
     await page.waitForSelector('#v3Pop:not([hidden]) .v3-mov-escala');
     const ley = await page.textContent('#v3Pop');
-    r.leyenda = /Esquema/.test(ley) && /Kono 2020/.test(ley) && /Ligamento cruzado anterior/.test(ley) && /porción anterior/.test(ley);
-    // «Leyenda» con la leyenda abierta la cierra (antes la cerraba y la volvía a abrir)
-    await page.tap('.v3-mov-pie [data-v3-menu="movimiento"]'); await page.waitForTimeout(250);
+    r.leyenda = /Esquema/.test(ley) && /Kono 2020/.test(ley) && /Nha 2008/.test(ley) && /Ligamento cruzado anterior/.test(ley) && /porción anterior/.test(ley) && /piel virtual/.test(ley);
+    await page.tap('.v3-herr [data-v3-menu="movimiento"]'); await page.waitForTimeout(250);
     r.leyendaCierra = (await estado()).menu === null;
-    await page.tap('.v3-mov-pie [data-v3-menu="movimiento"]'); await page.waitForSelector('#v3Pop:not([hidden]) .v3-mov-escala');
+    // Todo se mueve (piel virtual): con Tejidos se añaden los músculos; el ligamento rotuliano (con piel) se
+    // mueve con la flexión y el aductor mayor (rígido del fémur) no; la rótula bascula (Nha 2008)
+    await page.click('.v3-herr [data-v3-menu="tejidos"]'); await page.click('[data-v3-sis="musculo"]'); await page.keyboard.press('Escape');
+    const conMusculos = await estado();
+    const vtx = id => page.evaluate(id => document.querySelector('.visor-3d').vertice(id, 0), id);
+    const [lr90, ad90, ro90] = [await vtx('ligamento_rotuliano'), await vtx('aductor_mayor'), await vtx('rotula')];
+    await poner(0); await page.waitForTimeout(100);
+    const [lr0, ad0, ro0] = [await vtx('ligamento_rotuliano'), await vtx('aductor_mayor'), await vtx('rotula')];
+    const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    r.piel = conMusculos.visibles > e2.visibles && d(lr0, lr90) > 0.01 && d(ad0, ad90) < 1e-6 && d(ro0, ro90) > 0.005
+      && (await page.evaluate(() => document.querySelector('.visor-3d').piel().length)) > 40;
+    if (!r.piel) r.pielDetalle = { v: [conMusculos.visibles, e2.visibles], lr: d(lr0, lr90), ad: d(ad0, ad90), ro: d(ro0, ro90) };
+    await page.click('.v3-herr [data-v3-menu="tejidos"]'); await page.click('[data-v3-sis="musculo"]'); await page.keyboard.press('Escape');
+    // Tocar un tubo elige su ligamento (ficha con su estado); «Aislar» lo deja solo con los huesos de fondo y el deslizador sigue
+    await poner(90); await page.waitForTimeout(150);
+    const tubo = (await estado()).movimiento.tubos.find(t => t.id === 'lcm_superficial');
+    const pt = await page.evaluate(c => document.querySelector('.visor-3d').proyectarPunto(c), tubo.centro);
+    await page.touchscreen.tap(pt.x, pt.y); await page.waitForTimeout(250);
+    const eT = await estado();
+    r.tocarTubo = eT.elegida === 'lcm_superficial' && /Ahora: Igual/.test(await page.textContent('#v3Elegida'))
+      && eT.movimiento.tubos.find(t => t.id === 'lcm_superficial').color === '#ff2bd6';
+    if (!r.tocarTubo) r.tocarTuboDetalle = { elegida: eT.elegida, pt };
+    if (eT.elegida) {
+      await page.click('#v3Elegida [data-v3="aislar"]'); await page.waitForTimeout(150);
+      const largo0 = (await estado()).movimiento.tubos.find(t => t.id === eT.elegida)?.largo;
+      await poner(30); await page.waitForTimeout(150);
+      const eA = await estado();
+      r.aislar = eA.aislada === eT.elegida && eA.movimiento.tubos.filter(t => t.visible).map(t => t.id).join() === eT.elegida && eA.fondo >= 3 && eA.visibles === 0
+        && eA.movimiento.angulo === 30 && eA.movimiento.tubos.find(t => t.id === eT.elegida).largo !== largo0;
+      if (!r.aislar) r.aislarDetalle = { aislada: eA.aislada, fondo: eA.fondo, visibles: eA.visibles };
+      await page.click('#v3Elegida [data-v3="soltar"]'); await page.waitForTimeout(150);
+    }
+    // Cambia al Lachman desde el menú
+    await page.tap('.v3-herr [data-v3-menu="movimiento"]'); await page.waitForSelector('#v3Pop:not([hidden]) .v3-mov-escala');
     await page.click('[data-v3-mov="1"]'); await page.waitForTimeout(400);
     const ley2 = await page.textContent('#v3Pop');
     await page.keyboard.press('Escape');
@@ -7536,7 +7575,7 @@ async function checkEntrena3dMovimiento(browser, errors) {
     // Salir lo deja todo como estaba; Restablecer también sale
     await page.click('.v3-mov-pie [data-v3="salir-movimiento"]'); await page.waitForTimeout(200);
     const e4 = await estado();
-    r.salir = e4.movimiento === null && e4.visibles === e0.visibles && !(await page.$('#v3MovRango'));
+    r.salir = e4.movimiento === null && e4.visibles === e0.visibles && e4.sistemas.length === e0.sistemas.length && !(await page.$('#v3MovRango'));
     await page.click('.v3-herr [data-v3-menu="movimiento"]'); await page.waitForSelector('#v3MovRango');
     await page.click('[data-v3="restablecer"]'); await page.waitForTimeout(200);
     r.restablecer = (await estado()).movimiento === null;
@@ -7546,7 +7585,7 @@ async function checkEntrena3dMovimiento(browser, errors) {
     r.soloExplorar = !(await page.$('[data-v3-menu="movimiento"]'));
   } catch (e) { r.error = e.message; }
   await context.close();
-  r.ok = !r.error && ['entrar', 'colores', 'leyenda', 'leyendaCierra', 'lachman', 'cabe', 'salir', 'restablecer', 'soloExplorar'].every(k => r[k] === true);
+  r.ok = !r.error && ['entrar', 'colores', 'chips', 'leyenda', 'leyendaCierra', 'piel', 'tocarTubo', 'aislar', 'lachman', 'cabe', 'salir', 'restablecer', 'soloExplorar'].every(k => r[k] === true);
   return r;
 }
 
@@ -8992,7 +9031,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d-movimiento', titulo: 'Entrena: movimiento en el visor 3D (flexión de rodilla y Lachman, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dMovimiento(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} el botón Movimiento entra en la flexión sin abrir el menú, con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda dice «esquema», cada ligamento, la porción anterior de los colaterales y la fuente, y «Leyenda» con ella abierta la cierra; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; cabe a 320 px con letra grande; salir y Restablecer lo dejan todo como estaba; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} el botón Movimiento entra en la flexión sin abrir el menú, con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda es una fila de chips plegable sobre el deslizador (color, nombre corto y estado de cada ligamento); el menú de la barra dice «esquema», cada ligamento, la porción anterior de los colaterales, la piel virtual y las fuentes, y el mismo botón lo cierra; con Tejidos se añaden los músculos y lo que cruza se mueve con la piel (el ligamento rotuliano sí, el aductor mayor no) y la rótula bascula (Nha 2008); tocar el tubo del LCM lo elige con su estado y «Aislar» lo deja solo con los huesos de fondo mientras el deslizador sigue; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; cabe a 320 px con letra grande; salir y Restablecer lo dejan todo como estaba; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

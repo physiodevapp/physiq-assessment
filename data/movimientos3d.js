@@ -29,10 +29,16 @@ export const MOVIMIENTOS_3D = {
       eje: ['epicondilo_femoral_lateral', 'epicondilo_femoral_medial'],
       rango: [0, 140], referencia: 0,
       fuente: 'Kono 2018',
-      fuenteTexto: 'Kono 2018 (rango, en carga) · Kono 2020 (cambio de longitud de los ligamentos) · eje: Hancock 2013',
-      nota: 'Bisagra alrededor del eje transepicondíleo, una aproximación (Hancock 2013); sin la rotación automática de la tibia, en la que las fuentes no coinciden.',
-      ocultar: ['rotula', 'ligamento_rotuliano'],
-      notaOcultar: 'Sin rótula ni ligamento rotuliano: su recorrido por la tróclea es otro movimiento.',
+      fuenteTexto: 'Kono 2018 (rango, en carga) · Kono 2020 (cambio de longitud de los ligamentos) · eje: Hancock 2013 · rótula: Nha 2008',
+      nota: 'Bisagra alrededor del eje transepicondíleo, una aproximación (Hancock 2013); sin la rotación automática de la tibia, en la que las fuentes no coinciden. La rótula bascula alrededor del mismo eje lo que mide Nha 2008, sin su desplazamiento lateral ni su inclinación, y se queda quieta pasados los 135°.',
+      // La rótula (bloque 0.4b): flexión respecto al fémur alrededor del eje transepicondíleo, Nha 2008
+      // (in vivo, en carga): 8,1° a 0°, 21,7° a 30°, 66,1° a 90° y 94,8° a 135°. Se cuenta desde la posición
+      // del modelo a 0° (los 8,1° de partida ya son su sitio), por tramos en línea recta.
+      acoplamientos: [
+        { eje: ['epicondilo_femoral_lateral', 'epicondilo_femoral_medial'], mueve: ['rotula'], tramo: [0, 30], factor: 0.4533, fuente: 'Nha 2008' },
+        { eje: ['epicondilo_femoral_lateral', 'epicondilo_femoral_medial'], mueve: ['rotula'], tramo: [30, 90], factor: 0.74, fuente: 'Nha 2008' },
+        { eje: ['epicondilo_femoral_lateral', 'epicondilo_femoral_medial'], mueve: ['rotula'], tramo: [90, 135], factor: 0.6378, fuente: 'Nha 2008' },
+      ],
       ligamentos: {
         // Kono 2020, en cuclillas: −30,15 % de 0° a 120° y −12,85 % a 150°.
         lca: { puntos: [[0, 0], [120, -0.3015], [150, -0.1285]], fuente: 'Kono 2020' },

@@ -826,6 +826,40 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   el deslizador; (3) los movimientos nuevos, uno a uno, solo con fuente leída (buscar en abierto o PDF
   del usuario: el rango normativo de adultos, la gradación del Lachman y los milímetros del cajón) y
   revisión del usuario. El (1) y el (2) no dependen de fuentes nuevas.
+  **(1) y (2) hechos (2026-11-28), pendientes de tu revisión en la vista previa.**
+  - **(1) Esqueleto con piel virtual** (`tools/modelo-3d/exportar.py`, paso 6c; el `.glb` sigue saliendo
+    idéntico al reexportar). Tres huesos: `seg_femur` (la raíz, quieto), `seg_tibia` (tibia y peroné) y
+    `seg_rotula`. Rígidas, colgadas de su hueso: los huesos, los meniscos y sus ligamentos, la tibioperonea
+    proximal, los músculos, arterias y nervios de la pierna que no cruzan, las bursas de la tibia y las
+    prerrotulianas (con la rótula); del fémur, el aductor mayor, la arteria y la vena femorales y el ciático
+    (lista `RIGIDAS`, que un unitario compara con el `.glb`). Las otras 51 piezas llevan piel: cada vértice
+    reparte su peso entre los tres segmentos según su distancia a cada hueso (1/d³, d en mm + 1): lo pegado a
+    un hueso va con él y lo que queda entre dos se reparte. **Pesos revisados** con el reparto medio que
+    imprime el exportador y con capturas a 0°, 90° y 140° desde medial y lateral: la safena, las fascias y
+    los isquiotibiales se doblan sin saltos; a 140° la pantorrilla se mete en el muslo (no hay choques entre
+    tejidos, y la piel lineal aplasta lo de detrás de la rodilla): un esquema, y la leyenda lo dice. Pesos en
+    8 bits (paso 7b): el `.glb` pasa de 2,78 a 3,27 MB (presupuesto del unitario: 3,5 MB; el del 0.6, 4 MB).
+  - **La rótula se mueve** (antes se ocultaba): bascula alrededor del eje transepicondíleo lo que mide
+    **Nha 2008** (in vivo, en carga, 8 rodillas; flexión de la rótula respecto al fémur alrededor del mismo
+    eje): 8,1° a 0°, 21,7° a 30°, 66,1° a 90° y 94,8° a 135°, contado desde su sitio a 0° y en línea recta
+    entre esos puntos (tres acoplamientos en `data/movimientos3d.js`); quieta pasados los 135°. Sin su
+    desplazamiento lateral ni su inclinación, y sin traslación (el texto no da milímetros): a 90° queda
+    separada del fémur por un hueco parecido al del cartílago, que el modelo no trae. Buscada y leída por un
+    agente en la sesión (texto completo en PMC). Para la longitud del ligamento rotuliano encontró DeFrate
+    2007 (más largo de 0° a 30°, estable de 30° a 110°): no se usa todavía.
+  - **(2) En el visor:** el visor solo gira los huesos del esqueleto (la tarjeta gráfica deforma la piel).
+    Por defecto, en el movimiento solo los huesos (translúcidos) y los cuatro ligamentos con curva como
+    tubos; **Capas y Tejidos** funcionan dentro y añaden lo demás en su color, sin la escala; al salir
+    vuelve lo que se veía antes. **Tocar un tubo** elige su ligamento (un cilindro invisible de 5 mm de radio
+    para el dedo; gana a los huesos translúcidos que lo envuelven): ficha con «Ahora: <estado>», Kenhub y
+    Relacionado. **Aislar** deja solo esa estructura con los huesos de fondo, y el deslizador sigue. La
+    **leyenda** es una fila de chips sobre el deslizador (color, nombre corto —LCA, LCP, LCM, LLE— y estado;
+    tocar uno elige el ligamento), abierta al entrar y plegable con «Leyenda»; el botón Movimiento de la
+    barra abre el menú con los otros movimientos, las notas, la piel virtual y las fuentes. Smoke
+    `entrena-3d-movimiento` (320 px, letra grande).
+  **Para tu revisión:** los pesos (cómo se doblan los tejidos), la rótula con Nha 2008 y lo que se ve por
+  defecto en el movimiento (solo huesos y los cuatro tubos; los demás ligamentos salen con «Ligamentos y
+  cápsula»).
   **PDF que se piden al usuario** (no se pudieron abrir desde la sesión, 2026-11-28; los trae cuando
   quiera, solo hacen falta para el (3)):
   - McKay 2017, 1000 Norms Project (rango normal de adultos de 20 a 59 años; la tabla 2 solo está como

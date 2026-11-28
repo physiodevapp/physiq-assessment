@@ -148,8 +148,8 @@ test('anatomía 3D: la pieza elegida se pinta de un color que no es el de ningú
   for (const t of tejidos) { const [r2, g2, b2] = rgb(t); assert.ok(Math.hypot(r - r2, g - g2, b - b2) > 120, `demasiado parecido a ${t}`); }
 });
 
-test('anatomía 3D: presupuesto de peso (3 MB) y licencias junto a los archivos', () => {
-  assert.ok(bin(R.archivo).length <= 3e6, 'el .glb pasa de 3 MB');
+test('anatomía 3D: presupuesto de peso (3,5 MB con la piel) y licencias junto a los archivos', () => {
+  assert.ok(bin(R.archivo).length <= 3.5e6, 'el .glb pasa de 3,5 MB');
   const lic = leer('modelos', 'LICENCIA.txt');
   for (const t of ['CC BY-SA 4.0', 'Z-Anatomy', 'BodyParts3D', 'CC BY-SA 2.1', 'Qué se ha cambiado']) assert.ok(lic.includes(t), t);
   assert.ok(R.credito.includes('Z-Anatomy') && R.credito.includes('BodyParts3D'), 'crédito visible en el modo');
@@ -421,4 +421,45 @@ test('motor de movimiento: flexión de rodilla y Lachman — colores de la fuent
   // La flexión dobla la tibia hacia atrás: la tuberosidad tibial baja y va hacia posterior
   const t = MV.aplicarGiros(PUNTOS.tuberosidad_tibial, MV.poseHuesos(flex, 90, PUNTOS, lista).tibia);
   assert(t[2] < PUNTOS.tuberosidad_tibial[2], 'flexionar lleva la tibia hacia atrás');
+});
+
+// ---------- Esqueleto con piel virtual (bloque 0.4b de docs/entrena-3d.md) ----------
+test('anatomía 3D: esqueleto con piel — rígidas colgadas de su hueso, el resto con pesos de 8 bits que suman 1', () => {
+  const b = bin(R.archivo), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const lj = dv.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + lj))), b0 = 20 + lj + 8;
+  const nodo = n => j.nodes.find(x => x.name === n);
+  assert.deepEqual(j.skins.length, 1);
+  assert.deepEqual(j.skins[0].joints.map(i => j.nodes[i].name).sort(), ['seg_femur', 'seg_rotula', 'seg_tibia']);
+  // Las listas de rígidas del exportador, tal cual
+  const py = leer('tools', 'modelo-3d', 'exportar.py');
+  const bloque = py.slice(py.indexOf('RIGIDAS = {'));
+  const lista = seg => [...bloque.match(new RegExp(`'${seg}': \\[([^\\]]*)\\]`, 's'))[1].matchAll(/'([a-z_]+)'/g)].map(m => m[1]);
+  const rig = { femur: lista('femur'), tibia: lista('tibia'), rotula: lista('rotula') };
+  const hijos = s => (nodo('seg_' + s).children || []).map(i => j.nodes[i].name).filter(n => !n.startsWith('seg_'));
+  assert.deepEqual(hijos('tibia').sort(), [...rig.tibia].sort(), 'rígidas de la tibia, hijas de su hueso');
+  assert.deepEqual(hijos('rotula').sort(), [...rig.rotula].sort(), 'rígidas de la rótula, hijas de su hueso');
+  for (const id of rig.femur) assert.ok(nodo(id).skin === undefined, `${id}: rígida del fémur, sin piel`);
+  const todas = new Set(Object.values(rig).flat());
+  for (const p of R.piezas) {
+    const n = nodo(p.id);
+    if (todas.has(p.id)) { assert.ok(n.skin === undefined, `${p.id}: rígida con piel`); continue; }
+    assert.ok(n.skin === 0, `${p.id}: cruza la rodilla y no lleva piel`);
+    for (const pr of j.meshes[n.mesh].primitives) {
+      const a = j.accessors[pr.attributes.WEIGHTS_0], v = j.bufferViews[a.bufferView];
+      assert.ok(a.componentType === 5121 && a.normalized, `${p.id}: pesos en 8 bits normalizados`);
+      for (let k = 0; k < a.count; k++) { let t = 0; for (let c = 0; c < 4; c++) t += dv.getUint8(b0 + v.byteOffset + k * 4 + c); assert.equal(t, 255, `${p.id}: pesos del vértice ${k}`); }
+    }
+  }
+  // Presupuesto: la piel cabe en el 0.6 del plan (≤ 4 MB por región); aquí, con margen, 3,5 MB.
+  assert.ok(b.length <= 3.5e6, `el .glb pasa de 3,5 MB (${b.length})`);
+});
+
+test('motor de movimiento: la rótula bascula en la flexión lo que mide Nha 2008 (desde su sitio a 0°)', () => {
+  const lista = MOVIMIENTOS_3D.rodilla, flex = lista.find(m => m.id === 'flexion');
+  const rot = a => (MV.poseHuesos(flex, a, PUNTOS, lista).rotula || []).reduce((t, g) => t + g.grados, 0);
+  // Nha 2008: 8,1° a 0°, 21,7° a 30°, 66,1° a 90° y 94,8° a 135° de rodilla
+  for (const [a, r] of [[0, 0], [30, 21.7 - 8.1], [90, 66.1 - 8.1], [135, 94.8 - 8.1], [140, 94.8 - 8.1]])
+    assert.ok(Math.abs(rot(a) - r) < 0.05, `rótula a ${a}°: ${rot(a).toFixed(2)} (esperado ${r.toFixed(1)})`);
+  assert.ok(flex.acoplamientos.every(c => c.fuente === 'Nha 2008' && c.mueve.join() === 'rotula'));
+  assert.ok(!flex.ocultar, 'la rótula y el ligamento rotuliano ya se ven en la flexión');
 });
