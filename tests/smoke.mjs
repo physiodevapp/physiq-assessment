@@ -7488,6 +7488,22 @@ async function checkEntrena3d(browser, errors) {
       const v = document.querySelector('.visor-3d').getBoundingClientRect(), f = document.querySelector('.v3-ficha').getBoundingClientRect();
       return f.top >= v.top && f.bottom <= v.bottom && f.left >= v.left && f.right <= v.right;
     });
+    // «Relacionado» (bloque 0.1): la ficha lleva el botón con su número; abre, dentro del visor, lo que el
+    // contenido de rodilla dice de la tibia (hipótesis con su sitio en ella, tests, pasos, cribado); Escape lo cierra
+    // y la tibia sigue elegida
+    const relTxt = await page.textContent('#v3Elegida .v3-rel').catch(() => '');
+    await page.click('#v3Elegida .v3-rel');
+    await page.waitForSelector('#v3Pop[data-menu="indice"]:not([hidden])');
+    const relInd = await page.evaluate(() => {
+      const p = document.querySelector('#v3Pop'), v = document.querySelector('.visor-3d').getBoundingClientRect(), b = p.getBoundingClientRect();
+      return { tits: [...p.querySelectorAll('.v3-ind-tit')].map(t => t.textContent.replace(/\s+\d+$/, '').trim()), items: p.querySelectorAll('.v3-ind li').length,
+        dentro: b.left >= v.left && b.right <= v.right && b.top >= v.top && b.bottom <= v.bottom + 1, desborda: p.scrollWidth > p.clientWidth + 1 };
+    });
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    const trasRel = await estado();
+    r.relacionado = /Relacionado \(\d+\)/.test(relTxt) && relInd.tits.includes('Hipótesis con su sitio aquí') && relInd.tits.includes('Pasos del árbol que llevan aquí')
+      && relInd.items >= 5 && relInd.dentro && !relInd.desborda && trasRel.menu === null && trasRel.elegida === 'tibia';
+    if (!r.relacionado) r.relacionadoDetalle = { relTxt, relInd, menu: trasRel.menu, elegida: trasRel.elegida };
     const magenta = (await estado()).colorElegida;
     await page.click('[data-v3="aislar"]');
     const ais = await estado();
@@ -7633,7 +7649,7 @@ async function checkEntrena3d(browser, errors) {
     r.sinMovimiento = nombre === 'none' && await page.$eval('#v3Pop', p => p.hidden);
   } catch (e) { r.error = r.error || e.message; }
   await context.close();
-  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'seccion', 'carga', 'visor', 'ayudaMenu', 'animacion', 'ocultarAyuda', 'vista', 'capas', 'carril', 'soloCapa', 'sinMovimiento', 'escape', 'tocar', 'kenhub', 'fichaDentro', 'aislar', 'colorNatural', 'arrastrar', 'mover', 'tejidos', 'lista', 'fuera', 'dobleToque', 'encuadrar', 'restablecer', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
+  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'seccion', 'carga', 'visor', 'ayudaMenu', 'animacion', 'ocultarAyuda', 'vista', 'capas', 'carril', 'soloCapa', 'sinMovimiento', 'escape', 'tocar', 'kenhub', 'fichaDentro', 'relacionado', 'aislar', 'colorNatural', 'arrastrar', 'mover', 'tejidos', 'lista', 'fuera', 'dobleToque', 'encuadrar', 'restablecer', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
   return r;
 }
 
@@ -8744,7 +8760,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d', titulo: 'Entrena: anatomía 3D de la rodilla (piloto, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3d(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla, donde se queda abajo; en rodilla, su sección justo después de «Hoy»; three.js y el modelo solo se piden al entrar; carga todas las piezas sin errores, las opacas con su cara interior pintada como superficie de corte; el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); los menús entran desde su botón con una animación corta y se desvanecen sin recibir toques, y sin animación con «reducir movimiento»; menú Capas (− y + sin cerrarse, saltar a una capa, insignia) y su carril (arrastrar por los números cambia de capa en vivo sin cerrar el menú); «Solo esta» enseña solo esa capa con los huesos de fondo, y «Hacia dentro» vuelve; Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; aislar (capas y tejidos apagados, con el color de su tejido y no el magenta) y mostrar todo; tocar fuera deja la pieza elegida en su color real y otro toque la suelta; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que deja un ⓘ abajo a la izquierda para volver a abrirla; Entrena recuerda lo último al volver a entrar; Encuadrar vuelve solo la cámara a la de entrada sin tocar capas, tejidos ni la pieza elegida; Restablecer lo deja todo como al entrar (capas, tejidos, selección, vista) y quita las insignias; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla, donde se queda abajo; en rodilla, su sección justo después de «Hoy»; three.js y el modelo solo se piden al entrar; carga todas las piezas sin errores, las opacas con su cara interior pintada como superficie de corte; el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); los menús entran desde su botón con una animación corta y se desvanecen sin recibir toques, y sin animación con «reducir movimiento»; menú Capas (− y + sin cerrarse, saltar a una capa, insignia) y su carril (arrastrar por los números cambia de capa en vivo sin cerrar el menú); «Solo esta» enseña solo esa capa con los huesos de fondo, y «Hacia dentro» vuelve; Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; su botón «Relacionado (N)» abre dentro del visor lo que el contenido de rodilla dice de ella (hipótesis con su sitio ahí, tests, pasos del árbol, cribado) y Escape lo cierra sin soltarla; aislar (capas y tejidos apagados, con el color de su tejido y no el magenta) y mostrar todo; tocar fuera deja la pieza elegida en su color real y otro toque la suelta; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que deja un ⓘ abajo a la izquierda para volver a abrirla; Entrena recuerda lo último al volver a entrar; Encuadrar vuelve solo la cámara a la de entrada sin tocar capas, tejidos ni la pieza elegida; Restablecer lo deja todo como al entrar (capas, tejidos, selección, vista) y quita las insignias; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

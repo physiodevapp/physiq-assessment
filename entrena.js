@@ -3,12 +3,13 @@
 // Lee data/ con módulos puros (lib/entrena.js): nunca pide ni guarda datos del paciente.
 // Guarda en localStorage solo el progreso de cada región y sus preferencias
 // (physiq-entrena-*), como la guía guarda el tema. Diseño y decisiones: docs/entrena.md.
-import { CIF_TREES, HYPOTHESES } from './data.js';
+import { CIF_TREES, HYPOTHESES, SYSTEMIC_SCREENING } from './data.js';
 import { ORDEN_REGIONES } from './lib/esquemas.js';
 import { VERSION_SHA, textoVersion, esVersionNueva } from './lib/version.js';
 import { datosRegion, columnasPasos, segundosLectura, mulberry32, semilla, codigoResultado as codigoRes, leerCodigo as leerCod } from './lib/entrena.js';
 import { MODELOS_3D, COLORES_LUGARES } from './data/modelo3d.js';
 import { aciertaToque, zonaDetras, mismoLugar, lugarTexto, pieza as pieza3d } from './lib/modelo3d.js';
+import { indiceEstructura } from './lib/indice3d.js';
 import { DESTINOS_IA, destinoIA, guardarDestinoIA, promptPregunta, TIPOS_PREGUNTA, TIPO_PREGUNTA_DEFECTO, MAX_TEXTO_IA, urlIA, NOTA_CUENTAS,
   iaParrafoHTML, attrIA, atributosIA, ctxArbol, ctxTest, initAmpliarIA } from './ampliar-ia.js';
 
@@ -1621,6 +1622,19 @@ function cerrar3d() { _visor3dGen++; if (_visor3d) { try { _visor3d.destruir(); 
 function webgl() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
 }
+// «Relacionado» (bloque 0.1 de docs/entrena-3d.md): al tocar una estructura, su ficha lleva un botón
+// que abre lo que el contenido de la región dice de ella (hipótesis con su sitio ahí, tests que la
+// exploran, pasos del árbol que llevan a esas hipótesis y preguntas de cribado). Nada nuevo: cruza los datos.
+function indice3d(id) {
+  const r = indiceEstructura({ M: MODELOS_3D[REG.id], id, datos: DATOS[REG.id], hipotesis: HYPOTHESES, sistemas: SYSTEMIC_SCREENING[REG.id]?.sistemas || [] });
+  if (!r.total) return { n: 0, html: '' };
+  const sec = (tit, items) => items.length ? `<p class="v3-ind-tit">${tit} <span class="v3-n">${items.length}</span></p><ul class="v3-ind">${items.join('')}</ul>` : '';
+  const html = sec('Hipótesis con su sitio aquí', r.hipotesis.map(h => `<li><span class="v3-ind-fila">${chip3d(h.id)}</span>${h.zonas.length ? `<small>En: ${esc(h.zonas.join(', '))}</small>` : ''}</li>`))
+    + sec('Tests que la exploran', r.tests.map(t => `<li><b>${esc(t.nombre)}</b><small>${chipNum(t.hid)} ${esc(t.pesoTexto)}</small></li>`))
+    + sec('Pasos del árbol que llevan aquí', r.pasos.map(p => `<li><span class="num-paso">${esc(p.num)}</span> ${esc(p.titulo)}</li>`))
+    + sec('Preguntas de cribado', r.preguntas.map(q => `<li>${q.urgencia ? '<span class="v3-ind-urg">Urgencia</span> ' : q.derivacion ? '<span class="v3-ind-der">Derivación</span> ' : ''}${esc(q.texto)}<small>${esc(q.sistema)}</small>${q.banderas.map(b => `<small class="v3-ind-band">⚑ ${esc(b)}</small>`).join('')}</li>`));
+  return { n: r.total, html };
+}
 function empezarAnat3d() {
   cerrar3d(); pararReloj(); J = null; window.scrollTo(0, 0);
   const gen = _visor3dGen;
@@ -1629,7 +1643,7 @@ function empezarAnat3d() {
   import('./entrena-3d.js').then(m => {
     const raiz = document.getElementById('anat3d');
     if (gen !== _visor3dGen || !raiz) return;
-    return m.montarVisor(raiz, REG.id, { ayuda: PREFS.ayuda3d !== false, alCambiarAyuda: v => { PREFS.ayuda3d = v; guardarPrefs(); } }).then(v => { if (gen !== _visor3dGen) v.destruir(); else _visor3d = v; });
+    return m.montarVisor(raiz, REG.id, { ayuda: PREFS.ayuda3d !== false, alCambiarAyuda: v => { PREFS.ayuda3d = v; guardarPrefs(); }, indice: indice3d }).then(v => { if (gen !== _visor3dGen) v.destruir(); else _visor3d = v; });
   }).catch(err => {
     const raiz = document.getElementById('anat3d');
     if (gen === _visor3dGen && raiz) raiz.innerHTML = `<section class="tarjeta"><p><b>No se ha podido cargar el modelo 3D.</b></p><p>${esc(err && err.message || err)}</p><div class="fila-btn"><button class="btn" data-acc="inicio">Inicio</button><button class="btn btn-pri" data-modo="anat3d">Reintentar</button></div></section>`;
@@ -1832,7 +1846,7 @@ function empezarRecorrer3d() {
     const raiz = document.getElementById('anat3d');
     if (gen !== _visor3dGen || !raiz) return;
     // Sin la línea de gestos (queda el ⓘ): con el visor más bajo, tapaba el último botón de la barra.
-    return m.montarVisor(raiz, REG.id, { ayuda: false }).then(v => {
+    return m.montarVisor(raiz, REG.id, { ayuda: false, indice: indice3d }).then(v => {
       if (gen !== _visor3dGen) return v.destruir();
       _visor3d = v;
       const cr = raiz.querySelector('.v3-credito'), cuerpo = document.getElementById('r3Cuerpo'); if (cr && cuerpo) cuerpo.after(cr);

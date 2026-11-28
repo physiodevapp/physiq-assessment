@@ -262,3 +262,54 @@ test('anatomía 3D: cada hipótesis con lugar se puede acertar tocando desde alg
   }
   assert.deepEqual(sinAlcance, [], 'hipótesis que no se pueden acertar tocando');
 });
+
+// ---- Bloque 0.1: «Relacionado» (lib/indice3d.js) ----
+const I = await import('../../lib/indice3d.js');
+const { CIF_TREES, SYSTEMIC_SCREENING } = await import('../../data.js');
+const { datosRegion } = await import('../../lib/entrena.js');
+const D = datosRegion('rodilla', CIF_TREES, HYPOTHESES), SIS = SYSTEMIC_SCREENING.rodilla.sistemas;
+const ind = id => I.indiceEstructura({ M: R, id, datos: D, hipotesis: HYPOTHESES, sistemas: SIS });
+
+test('anatomía 3D: toda clave de anatomía de los tests y el cribado de rodilla tiene pieza o motivo escrito', () => {
+  const conPieza = new Set(R.piezas.map(p => p.anatomia).filter(Boolean)), ids = new Set(R.piezas.map(p => p.id));
+  const claves = new Set();
+  for (const h of Object.values(HYPOTHESES).filter(h => h.region === 'rodilla')) h.tests.forEach(t => (t.anatomia || []).forEach(k => claves.add(k)));
+  for (const s of SIS) for (const q of s.preguntas || []) (q.anatomia || []).forEach(k => claves.add(k));
+  const sin = [...claves].filter(k => !conPieza.has(k) && !R.claves[k]);
+  assert.deepEqual(sin, [], 'claves sin pieza ni entrada en MODELOS_3D.rodilla.claves');
+  for (const [k, c] of Object.entries(R.claves)) {
+    assert.ok(ESTRUCTURAS[k], `${k}: no es una clave de data/anatomia.js`);
+    assert.ok(c.motivo && c.motivo.length > 20, `${k}: sin motivo`);
+    (c.piezas || []).forEach(id => assert.ok(ids.has(id), `${k}: pieza ${id} no existe`));
+    assert.ok(!conPieza.has(k), `${k}: ya tiene pieza propia, sobra en claves`);
+  }
+  // Cada zona está en la superficie de un hueso del modelo.
+  for (const z of R.zonas) assert.ok(R.piezas.some(p => p.id === z.hueso && p.tipo === 'hueso'), `zona ${z.id} sin hueso`);
+});
+
+test('anatomía 3D: «Relacionado» cruza lugar, tests, pasos y cribado sin inventar nada', () => {
+  const lca = ind('lca');
+  assert.deepEqual(lca.hipotesis.map(h => h.id), ['ro4']);
+  assert.ok(lca.tests.length >= 6 && lca.tests.every(t => HYPOTHESES[t.hid].tests[t.i].anatomia.includes('lca')));
+  assert.ok(lca.pasos.length >= 1 && lca.pasos.every(p => CIF_TREES.rodilla.steps.find(s => s.id === p.id).options.some(o => (o.hypothesis || []).includes('ro4'))));
+  // Una zona en la superficie del hueso cuenta: la tuberosidad tibial (Osgood-Schlatter) sale al tocar la tibia.
+  const tibia = ind('tibia');
+  assert.ok(tibia.hipotesis.some(h => h.zonas.includes('Tuberosidad tibial')));
+  // Alias: la articulación patelofemoral se enseña en la rótula; la fosa poplítea, en su fascia.
+  assert.ok(ind('rotula').tests.some(t => HYPOTHESES[t.hid].tests[t.i].anatomia.includes('art_patelofemoral')));
+  assert.ok(ind('fascia_poplitea').preguntas.length >= 1);
+  // Cribado: solo los sistemas propios de la región, con sus urgencias y banderas enlazadas.
+  const art = ind('arteria_poplitea');
+  assert.ok(art.preguntas.length >= 2 && art.preguntas.every(q => !q.sis.startsWith('transversal_')));
+  assert.ok(art.preguntas.some(q => q.urgencia) && art.preguntas.some(q => q.banderas.length));
+  // El total es la suma, y una pieza sin nada da 0.
+  for (const p of R.piezas) { const r = ind(p.id); assert.equal(r.total, r.hipotesis.length + r.tests.length + r.preguntas.length); }
+  assert.equal(ind('arteria_peronea').total, 0);
+});
+
+test('anatomía 3D: «Relacionado» se monta desde Entrena y no toca la sesión', () => {
+  const e = leer('entrena.js'), v = leer('entrena-3d.js');
+  assert.ok(/indice: indice3d/.test(e) && /indiceEstructura/.test(e));
+  assert.ok(!/data\.js|indice3d/.test(v.replace(/data\/modelo3d\.js/g, '')), 'el visor no importa los datos clínicos');
+  assert.ok(!/state\.js|app\.js|indexedDB|localStorage/.test(leer('lib/indice3d.js')));
+});

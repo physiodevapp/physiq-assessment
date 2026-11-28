@@ -586,15 +586,15 @@ Opinión de Claude: **sí como escenario, no como obligación**.
      tests (Fase K) ↔ `anatomia` de cada pieza en `data/modelo3d.js`.
   4. Probarlo primero en rodilla como disposición alternativa, y decidir con el uso (como el paso 8).
 
-## Plan de extensión a las 7 regiones (propuesta, 2026-11-27; pendiente de que el usuario la acepte)
+## Plan de extensión a las 7 regiones (propuesta del 2026-11-27; decisiones 1–7 aceptadas por el usuario, 2026-11-28)
 
 Objetivo: llevar la anatomía 3D, con movimiento y tejidos en tensión, a las 7 regiones de Entrena
 (cervical, hombro, codo, lumbar, cadera, rodilla, tobillo y pie), y usar el visor como escenario de lo
 que tiene sitio en el cuerpo. Desarrolla las ideas A y B de arriba. Seguimiento por región: **Fase R**
-de `MIGRATION_PLAN.md`. **Nada de esto está hecho ni aceptado**: ninguna línea de código hasta que el
-usuario acepte las decisiones de abajo.
+de `MIGRATION_PLAN.md`. Las 7 decisiones de abajo las aceptó el usuario el 2026-11-28; se empieza por
+el bloque 0 en rodilla.
 
-### Decisiones que tiene que tomar el usuario antes de empezar
+### Decisiones (aceptadas por el usuario, 2026-11-28)
 
 1. **Movimiento en vivo, no vídeo.** Deslizador por movimiento dentro del visor, calculado en el
    navegador (three.js), con Blender solo para preparar el modelo. Propuesta: sí.
@@ -624,6 +624,22 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   `data/modelo3d.js`), pasos del árbol que llevan a esas hipótesis, preguntas de cribado y banderas
   rojas con esa estructura, y Kenhub. Sin dato clínico nuevo: solo cruza lo que ya existe. Un test
   unitario comprueba que cada clave `anatomia` de rodilla tiene pieza o un motivo escrito.
+  **Hecho (2026-11-28).** `lib/indice3d.js` (`clavesPieza()`, `indiceEstructura()`, pura) cruza, para la
+  pieza tocada: las hipótesis cuyo `lugar` la incluye o tiene una zona en su superficie (cada zona de
+  `data/modelo3d.js` lleva ahora `hueso`: la tuberosidad tibial sale al tocar la tibia), los tests de
+  la región con una de sus claves `anatomia`, los pasos del árbol con una respuesta que activa esas
+  hipótesis y las preguntas de cribado de los sistemas propios de la región (nunca los transversales)
+  con sus banderas enlazadas. Las claves que no tienen pieza propia van en `MODELOS_3D.rodilla.claves`
+  con su motivo: `art_patelofemoral` se enseña en la rótula y `fosa_poplitea` en la fascia poplítea
+  (su techo); `tensor_fascia_lata`, `gluteo_medio`, `art_cadera` y `nervio_obturador` quedan fuera del
+  recorte del modelo. En el visor, la ficha de la pieza lleva «Relacionado (N) ›», que abre un menú
+  dentro del visor (por encima de la ficha, sin taparla) con cuatro apartados: hipótesis con su sitio
+  aquí, tests que la exploran (con su «cuánto pesa»), pasos del árbol que llevan aquí y preguntas de
+  cribado (urgencia o derivación marcadas, banderas debajo). Sigue a la selección y Escape lo cierra.
+  En Explorar y en Recorre el árbol; no en los modos con puntos (daría la respuesta). Entrena le pasa
+  `indice` al visor, que no importa datos clínicos. Unitarios: toda clave de rodilla tiene pieza o
+  motivo, el cruce no inventa nada (LCA → ro4, sus tests y sus pasos; tibia → Osgood por la
+  tuberosidad; arteria poplítea → urgencias del cribado). Smoke `entrena-3d`.
 - **0.2 El visor como inicio (disposición alternativa).** En el móvil: visor a pantalla completa,
   barra de iconos arriba, hoja inferior de tres alturas (asomada con el nombre de la región; media
   con los modos; completa con la lista), pregunta como tarjeta flotante en la zona del pulgar, nada

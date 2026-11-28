@@ -591,21 +591,21 @@ Diseño: `docs/farmacos-paciente.md` (pasos 1 y 2 y su estado: `docs/farmacologi
 
 ---
 
-## Fase R — Anatomía 3D con movimiento en las 7 regiones de Entrena (propuesta, sin aceptar)
+## Fase R — Anatomía 3D con movimiento en las 7 regiones de Entrena
 
 Plan, decisiones pendientes, bloque común y paso a paso por región: `docs/entrena-3d.md`, «Plan de
 extensión a las 7 regiones» (léelo entero antes de empezar). Propuesta del 2026-11-27, a petición del
-usuario. **Sin código hasta que el usuario acepte las decisiones 1–7 de ese apartado.** Una región por
+usuario; decisiones 1–7 aceptadas por el usuario el 2026-11-28. Una región por
 sesión o por varias; revisión del usuario antes de `main` en cada paso marcado así en el documento.
 
-- [ ] Decisiones 1–7 aceptadas por el usuario
-- [ ] Bloque 0 en rodilla: 0.1 índice por estructura · 0.2 visor como inicio · 0.3 motor de movimiento · 0.4 flexión-extensión + Lachman/cajón · 0.5 prueba Blender + OpenSim · 0.6 medida en móvil real · 0.7 revisión del usuario
+- [x] Decisiones 1–7 aceptadas por el usuario (2026-11-28)
+- [ ] Bloque 0 en rodilla: [x] 0.1 índice por estructura («Relacionado», 2026-11-28) · 0.2 visor como inicio · 0.3 motor de movimiento · 0.4 flexión-extensión + Lachman/cajón · 0.5 prueba Blender + OpenSim · 0.6 medida en móvil real · 0.7 revisión del usuario
 
 Pasos por región (números del documento): 1 inventario · 2 exportación · 3 revisión anatómica · 4 `lugar` · 5 modos puntuados · 6 índice por estructura · 7 inserciones · 8 movimientos · 9 tests 4b con movimiento · 10 banderas rojas quietas · 11 pruebas · 12 documentación.
 
 | Orden | Región | 1–3 modelo | 4 `lugar` | 5–6 modos e índice | 7–8 movimiento | 9 tests 4b | 10 banderas | Revisión usuario | Notas |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | Rodilla | [x] | [x] | [x] modos · [ ] índice | [ ] | [ ] | [ ] | [ ] | Piloto (pasos 1–5 de `docs/entrena-3d.md` hechos) |
+| 1 | Rodilla | [x] | [x] | [x] modos · [x] índice | [ ] | [ ] | [ ] | [ ] | Piloto (pasos 1–5 de `docs/entrena-3d.md` hechos) |
 | 2 | Tobillo y pie | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | |
 | 3 | Cadera | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | |
 | 4 | Hombro | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | |

@@ -65,7 +65,9 @@ export function soporta3d() {
 // ni elegir; un toque pone una marca y llama a juego.alTocar(toque) con lo que hay bajo el dedo
 // (ver aciertaToque, lib/modelo3d.js). El visor devuelve además lugar(), sinLugar(), marca(),
 // bloquear(), reiniciar() y puntos (las zonas del modelo).
-export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda = () => {}, juego = null } = {}) {
+// opciones.indice(id) → { n, html }: «Relacionado» de la pieza elegida (bloque 0.1); lo da Entrena, que
+// tiene los datos de la región: el visor solo pinta el botón y abre el menú con ese HTML.
+export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda = () => {}, juego = null, indice = null } = {}) {
   let conAyuda = ayuda && !juego;
   const M = MODELOS_3D[region];
   if (!M) throw new Error('sin modelo 3D para ' + region);
@@ -160,11 +162,20 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   };
   // «Estructuras»: buscador y lista por sistemas. Se pinta una vez al abrirlo y luego solo la lista,
   // para no perder lo que se está escribiendo. Elegir una cierra el menú (se ve la pieza y su ficha).
+  // «Relacionado»: lo que el contenido de la región dice de la pieza elegida; sigue a la selección y se
+  // cierra si no queda ninguna (pintar → pintarMenu).
+  let indiceAct = null;
+  menuHTML.indice = () => {
+    const pz = E.elegida && pieza(M, E.elegida);
+    indiceAct = pz && indice ? indice(pz.id) : null;
+    return `<p class="v3-pop-tit">Relacionado · ${esc(pz ? pz.nombre : '')}</p>${indiceAct?.n ? indiceAct.html : '<p class="v3-pop-nota">Nada del árbol, los tests ni el cribado de la región nombra esta estructura.</p>'}`;
+  };
   menuHTML.lista = () => `<p class="v3-pop-tit" id="v3ListaTit"></p>
     <input type="search" class="v3-buscar" id="v3Buscar" placeholder="Buscar estructura" aria-label="Buscar estructura" autocomplete="off">
     <div id="v3Lista"></div>`;
   const pintarMenu = () => {
     if (!menu) return;
+    if (menu === 'indice' && !E.elegida) return cerrarMenu();
     if (menu === 'lista' && pop.querySelector('#v3Lista')) return pintarLista();
     pop.innerHTML = menuHTML[menu]();
     if (menu === 'lista') pintarLista();
@@ -179,7 +190,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (menu === k) return cerrarMenu();
     if (saliendo) ocultarPop();
     menu = k; pop.hidden = false; pop.dataset.menu = k; pintarMenu(); pintarPie();
-    const b = raiz.querySelector(`[data-v3-menu="${k}"]`).getBoundingClientRect(), pr = pop.getBoundingClientRect();
+    const b = (raiz.querySelector(`.v3-herr [data-v3-menu="${k}"]`) || raiz.querySelector(`[data-v3-menu="${k}"]`)).getBoundingClientRect(), pr = pop.getBoundingClientRect();
     pop.style.transformOrigin = `right ${Math.round(b.top + b.height / 2 - pr.top)}px`;
     pop.style.animation = 'none'; void pop.offsetWidth; pop.style.animation = '';
     raiz.querySelectorAll('[data-v3-menu]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.v3Menu === k)));
@@ -189,7 +200,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   function cerrarMenu({ foco = false } = {}) {
     if (!menu) return;
     const btn = raiz.querySelector(`[data-v3-menu="${menu}"]`);
-    menu = null; arrastre = null;
+    menu = null; arrastre = null; indiceAct = null;
     if (sinMovimiento()) ocultarPop();
     else { pop.classList.add('v3-pop-sale'); saliendo = setTimeout(ocultarPop, 130); }
     raiz.querySelectorAll('[data-v3-menu]').forEach(b => b.setAttribute('aria-expanded', 'false'));
@@ -262,7 +273,12 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // La línea se oculta con su ✕ (Entrena lo recuerda) y deja en su sitio un ⓘ que la vuelve a
   // abrir; no sale mientras hay un menú abierto (lo tapaba); los gestos siguen también al pie del
   // menú Vista (decisiones del usuario, 2026-11).
+  // El menú «Relacionado» se abre con la ficha a la vista: acaba encima de ella, sin taparla.
+  const medirPie = () => caja.style.setProperty('--v3-pie-alto', (raiz.querySelector('#v3Elegida')?.offsetHeight || 0) + 'px');
   function pintarPie() {
+    pintarPie0(); medirPie();
+  }
+  function pintarPie0() {
     const el = raiz.querySelector('#v3Elegida'), pz = E.elegida && pieza(M, E.elegida);
     if (juego) { el.innerHTML = ''; return; } // en los modos con puntos, abajo va la pregunta de Entrena
     el.classList.toggle('v3-pie-info', !pz && !conAyuda && !menu);
@@ -271,10 +287,12 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       : `<button class="v3-info" data-v3="mostrar-ayuda" aria-label="Ver los gestos del visor" title="Ver los gestos">${ICONO.info}</button>`;
     else {
       const an = pz.anatomia ? enlacesAnatomia({ anatomia: [pz.anatomia] }) : [];
+      const rel = indice ? indice(pz.id).n : 0;
       el.innerHTML = `<div class="v3-ficha">
         <div class="v3-ficha-txt"><p class="v3-nombre">${esc(pz.nombre)}</p>
         ${LUGAR?.etiquetas.get(pz.id) ? `<p class="v3-de">De: ${LUGAR.etiquetas.get(pz.id).map(esc).join(' · ')}</p>` : ''}
         ${E.aislada ? '' : `<p class="v3-pista-ficha">${E.natural ? 'Toca fuera otra vez para soltarla' : 'Toca fuera para verla en su color'}</p>`}
+        ${rel ? `<button class="v3-rel" data-v3-menu="indice" aria-haspopup="true" aria-expanded="${menu === 'indice'}">Relacionado (${rel}) ›</button>` : ''}
         ${an.map(e => `<p class="anat"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" title="Abrir en Kenhub${e.ingles ? ' (sin versión en español)' : ''}${e.nota ? ' · ' + esc(e.nota) : ''}">Anatomía en Kenhub${e.ingles ? ' <span class="anat-en">EN</span>' : ''} ↗</a></p>`).join('')}</div>
         ${E.aislada ? '<button class="v3-ficha-btn" data-v3="todo">Mostrar todo</button>' : '<button class="v3-ficha-btn" data-v3="aislar">Aislar</button>'}
         <button class="v3-ficha-x" data-v3="soltar" aria-label="Quitar selección" title="Quitar selección">${ICONO.cerrar}</button></div>`;
