@@ -781,6 +781,14 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   mover en un móvil de gama media, ≤ 4 MB por región. Si no pasa, se simplifica antes de seguir.
 - **0.7 Revisión del usuario** de todo el bloque en la vista previa del móvil. Solo entonces se
   abre la primera región nueva.
+- **0.8 Pendiente (usuario, 2026-11-28): qué juegos de siempre se pueden jugar desde el modelo.** Al
+  acabar lo pendiente del bloque 0, revisar uno por uno los modos del árbol (Desliza, Flechas, ¿En qué
+  paso?, Muerte súbita, Mezcla, Encuentra el error, Completa el paso, Caso, Detective inverso, Ordena,
+  Hoja fantasma, Parejas) y de la 4b (¿De quién es?, Batería, Positivo si…, ¿Cuánto pesa?) y decir cuáles
+  ganarían jugándose sobre el visor (la pregunta como tarjeta flotante y la respuesta tocando el modelo o
+  viendo en él lo que se pregunta) y cuáles no (los de estructura y numeración de las hojas, decisión 5).
+  Solo una propuesta razonada para el usuario, sin código; lo que se acepte entra como paso del bloque 0
+  o de cada región.
 
 ### Paso a paso por región (una región por sesión o por varias; revisión del usuario antes de `main`)
 
