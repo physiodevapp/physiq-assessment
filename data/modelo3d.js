@@ -81,7 +81,7 @@ const PIEZAS_RODILLA = [
   P('bursa_suprarrotuliana', 'Bursa suprarrotuliana', 'bursa', 5, 'articular'),
   // La única pieza que no viene de Z-Anatomy: dibujada por PhysiQ, esquemática (tools/modelo-3d/exportar.py, 5d;
   // decisión del usuario, 2026-11). Su nombre lo dice, para no confundirla con anatomía de la fuente.
-  P('plica_medial', 'Plica medial (esquemática, dibujada por PhysiQ)', 'sinovial', 5, 'articular'),
+  P('plica_medial', 'Plica medial (esquemática, tipo B de Sakakibara, dibujada por PhysiQ)', 'sinovial', 5, 'articular'),
   P('bursa_infrarrotuliana_profunda', 'Bursa infrarrotuliana profunda', 'bursa', 5, 'articular'),
   P('bursa_semimembranoso', 'Bursa del semimembranoso', 'bursa', 5, 'articular'),
   P('bursa_gemelo_medial', 'Bursa subtendinosa medial del gastrocnemio', 'bursa', 5, 'articular'),
@@ -201,6 +201,6 @@ export const MODELOS_3D = {
     zonas: ZONAS_RODILLA,
     vistas: VISTAS_RODILLA,
     claves: CLAVES_RODILLA,
-    credito: 'Modelo: Z-Anatomy (CC BY-SA 4.0), derivado de BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 Japón); recortado y simplificado por PhysiQ, que dibujó la plica medial (esquemática). Visor: three.js (MIT).',
+    credito: 'Modelo: Z-Anatomy (CC BY-SA 4.0), derivado de BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 Japón); recortado y simplificado por PhysiQ, que dibujó la plica medial (esquemática, tipo B de Sakakibara). Visor: three.js (MIT).',
   },
 };

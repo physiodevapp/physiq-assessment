@@ -153,9 +153,9 @@ pared medial de la bolsa suprarrotuliana (su punto más medial en la mitad infer
 anteromedial de la tróclea, 4 mm por fuera del hueso (el modelo no trae cartílago), y termina en el borde
 medial de la grasa de Hoffa (su punto más medial en la mitad superior): una curva de Bézier por esos tres
 puntos. Es la forma típica, una cinta de hasta 10 mm de ancho (más estrecha en los extremos) y 1,5 mm de
-grosor, que se extiende desde ese borde hacia el centro de la tróclea, con 2,5 mm de margen al fémur, y es
-un volumen cerrado como las demás. La plica es muy variable (no está en todas las rodillas y su forma
-cambia), así que su nombre lo dice: «Plica medial (esquemática, dibujada por PhysiQ)», y el crédito del modo
+grosor (así hasta el 2026-11-28 se extendía desde ese borde hacia el centro de la tróclea; ahora, tipo B, hacia
+medial: ver abajo), con 2,5 mm de margen al fémur, y es un volumen cerrado como las demás. La plica es muy variable (no está en todas las rodillas y su forma
+cambia), así que su nombre lo dice: «Plica medial (esquemática, tipo B de Sakakibara, dibujada por PhysiQ)», y el crédito del modo
 y `modelos/LICENCIA.txt` también. **Sin fuente leída** (lo preguntó el usuario, 2026-11): ni imágenes ni
 textos de artículos o libros se consultaron para dibujarla; su recorrido sigue la descripción anatómica
 habitual de la plica mediopatelar (pared medial de la bolsa suprarrotuliana → borde medial de la tróclea →
@@ -199,12 +199,19 @@ sobre la grasa de Hoffa) y el grosor (1,5 mm, dentro del grado 2, el más frecue
 sintomáticas). **Qué no dice la pieza:** de qué tipo es. Nuestra cinta llega «hacia el centro de la
 tróclea», así que puede quedar entre B y C.
 
-**Propuesta para el usuario (sin cambios hechos):** dibujarla como **tipo B de Sakakibara** (repisa que no
-cubre la superficie anterior de la tróclea medial: el primer tipo que se ve como repisa y el que suele
-tener sentido clínico) y decirlo en su nombre o en una línea de la ficha («esquemática, tipo B de
-Sakakibara»); comprobar en el exportador que su borde libre no pase de la cara anteromedial de la tróclea.
-Citar en este documento las tres fuentes. Si se acepta, el cambio va en `tools/modelo-3d/exportar.py`
-(paso 5d) y se reexporta; después, `node tests/unit.js` (el lugar de ro17 se sigue pudiendo tocar).
+**Hecho (aceptado por el usuario, 2026-11-28): tipo B de Sakakibara** (repisa que no cubre la superficie
+anterior de la tróclea medial: el primer tipo que se ve como repisa y el que suele tener sentido clínico;
+Hayashi 2013, Ravikanth 2020). En `tools/modelo-3d/exportar.py`, paso 5d, la curva por los tres puntos es
+ahora el **borde libre**, y la cinta se extiende desde él hacia medial, hacia la pared de la que nace, en
+vez de hacia el centro de la tróclea. El exportador comprueba al final que, a la altura de la rótula, el
+hueso más cercano a cada punto de la cinta mira hacia anteromedial o medial (normal a más de 30° de la
+dirección anterior; sin contar la cara inferior del cóndilo ni la punta que pasa junto a la escotadura),
+y falla si no: la cinta anterior llegaba a 14° (cubría la cara anterior, entre B y C) y la nueva queda a
+34°. El nombre lo dice: «Plica medial (esquemática, tipo B de Sakakibara, dibujada por PhysiQ)», y el
+crédito del modo y `modelos/LICENCIA.txt`. Reexportado con bpy 5.2.5 y el Startup.blend de Z-Anatomy
+(2023-05-02): el exportador sin el cambio reproducía `rodilla.glb` byte a byte, así que solo cambia la
+plica (mismas 86 piezas, 149 039 triángulos; `rodilla-puntos.json` igual). El `lugar` de ro17 se sigue
+pudiendo tocar (`node tests/unit.js`).
 
 ## Interacción (hecha)
 
@@ -394,7 +401,7 @@ la lesión, no lo que el test explora (fuerza, complicaciones, descartar otra re
 | ro14 Bursitis pre e infrarrotuliana | las tres prerrotulianas, las dos infrarrotulianas y la subcutánea de la tuberosidad | — | |
 | ro15 Apofisitis (Osgood-Schlatter, Sinding-Larsen-Johansson) | — | tuberosidad tibial, polo inferior de la rótula | |
 | ro16 Lesión osteocondral | — | cóndilo femoral medial, cóndilo femoral lateral | |
-| ro17 Plica sinovial medial | plica medial (esquemática, dibujada por PhysiQ) | — | Z-Anatomy no trae plica ni sinovial. Primero sin lugar, luego por su recorrido (bolsa suprarrotuliana, grasa de Hoffa y tróclea) y al final **dibujada** (decisión del usuario, 2026-11, que levanta la decisión 6 solo para esta pieza; ver «La plica dibujada») |
+| ro17 Plica sinovial medial | plica medial (esquemática, tipo B de Sakakibara, dibujada por PhysiQ) | — | Z-Anatomy no trae plica ni sinovial. Primero sin lugar, luego por su recorrido (bolsa suprarrotuliana, grasa de Hoffa y tróclea) y al final **dibujada** (decisión del usuario, 2026-11, que levanta la decisión 6 solo para esta pieza; ver «La plica dibujada») |
 | ro18 Tibioperonea proximal | cápsula tibioperonea, ligamentos anterior y posterior de la cabeza del peroné | cabeza del peroné | |
 | ro19 Nervio peroneo común | nervio peroneo común | cuello del peroné | |
 | ro20 Quiste poplíteo (Baker) | bursa del semimembranoso, bursa subtendinosa medial del gastrocnemio | — | |

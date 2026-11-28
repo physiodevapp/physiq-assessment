@@ -36,7 +36,7 @@
 #      se mueve a BAJO_FASCIA por dentro, a lo largo de la normal de la
 #      fascia. No se toca la fascia (hincharla tapaba la safena, que va por
 #      fuera) ni las venas y nervios.
-#   5d. Dibuja la plica medial, esquemática (no está en Z-Anatomy), con su
+#   5d. Dibuja la plica medial, esquemática y de tipo B de Sakakibara (no está en Z-Anatomy), con su
 #      recorrido calculado a partir de la bolsa suprarrotuliana, la tróclea
 #      y la grasa de Hoffa. Es la única pieza dibujada por PhysiQ.
 #   6. Centra la rodilla en el origen (centro de la rótula en X e Y; Z de
@@ -294,8 +294,11 @@ print(f'Bajo la fascia: {movidos} vértices movidos')
 # recorrido sale de piezas del modelo. Nace en la pared medial de la bolsa suprarrotuliana (su punto más
 # medial en la mitad inferior), baja por el borde anteromedial de la tróclea, 4 mm por fuera del hueso
 # (el modelo no trae cartílago), y termina en el borde medial de la grasa de Hoffa (su punto más medial en
-# la mitad superior). Es la forma típica, una cinta de hasta 10 mm de ancho y 1,5 mm de grosor que se
-# extiende desde ese borde hacia el centro de la tróclea, y nunca se mete en el fémur (2,5 mm de margen).
+# la mitad superior). Esa curva es su borde libre. Tipo B de Sakakibara (usuario, 2026-11-28; Hayashi 2013,
+# Ravikanth 2020): una repisa que no cubre la superficie anterior de la tróclea medial, así que la cinta (hasta
+# 10 mm de ancho, 1,5 mm de grosor) se extiende desde ese borde hacia medial, hacia la pared de la que nace,
+# nunca hacia el centro de la tróclea, y nunca se mete en el fémur (2,5 mm de margen). Al final se comprueba
+# que ningún vértice queda delante de la cara anterior de la tróclea (ver ANTERIOR_MAX).
 import math
 ANTEROMEDIAL = Vector((0.6, -0.8, 0)).normalized()   # Blender: medial +X, delante −Y
 def vertices(id_): return [v.co.copy() for v in creados[id_].data.vertices]
@@ -319,7 +322,7 @@ for i in range(N + 1):
     loc, nf, _, _ = hueso.find_nearest(p, 0.05)
     fuera = (p - loc).normalized() if loc is not None and (p - loc).length > 1e-6 else ANTEROMEDIAL
     w = tg.cross(fuera).normalized()
-    if w.x > 0: w = -w                                # hacia lateral, hacia el centro de la tróclea
+    if w.x < 0: w = -w                                # hacia medial: tipo B, no cubre la cara anterior
     ancho = 0.010 * math.sin(math.pi * t) ** 0.6 + 0.0015
     fila = []
     for k in range(K + 1):
@@ -329,6 +332,22 @@ for i in range(N + 1):
             if nf.dot((q - loc)) < 0 or (q - loc).length < 0.0025: q = loc + nf.normalized() * 0.0025
         fila.append((q, fuera))
     filas.append(fila)
+# Comprobación del tipo B: a la altura de la rótula (la tróclea; por encima, la cinta nace bajo la bolsa,
+# sobre la diáfisis) el hueso más cercano a cada punto de la cinta mira hacia anteromedial o medial, nunca
+# hacia delante. Ángulo de su normal, en planta, desde la dirección anterior (ANTEROMEDIAL está a 37°).
+# No cuentan los puntos sobre la cara inferior del cóndilo (normal casi vertical) ni los que miran hacia
+# atrás (la punta distal pasa junto a la escotadura, camino de la grasa de Hoffa): no son la tróclea.
+ANTERIOR_MAX = 30
+zr = [v.z for v in vertices('rotula')]
+angulos = []
+for fila in filas:
+    for q, _ in fila:
+        loc, nf, _, _ = hueso.find_nearest(q, 0.05)
+        if min(zr) <= q.z <= max(zr) and abs(nf.z) < 0.7 and nf.y < 0:
+            angulos.append(math.degrees(math.atan2(nf.x, -nf.y)))
+peor = min(angulos)
+assert peor > ANTERIOR_MAX, f'La plica cubre la cara anterior de la tróclea ({peor:.0f}°)'
+print(f'Plica tipo B: {len(angulos)} puntos sobre la tróclea, normal del hueso a {peor:.0f}° de la anterior como mínimo')
 bmh.free()
 # Volumen cerrado: cara de fuera y de dentro (± 0,75 mm a lo largo de «fuera») y los cuatro bordes.
 G = 0.00075
