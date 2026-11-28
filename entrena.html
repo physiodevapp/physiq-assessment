@@ -239,6 +239,11 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .sel-op[aria-pressed="true"] { border-color: var(--hyp); background: var(--hyp-bg); }
 .sel-op .n { width: 24px; height: 24px; border-radius: 50%; background: var(--hyp); color: var(--sobre); display: grid; place-items: center; font-size: .78rem; font-weight: 700; flex: none; }
 .sel-op small { color: var(--text3); }
+.ajuste { display: flex; flex-direction: column; gap: 6px; }
+.ajuste-ops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ajuste-ops .sel-op { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.ajuste-ops .sel-op small { font-size: .78rem; }
+.aviso .j3-pista { color: inherit; opacity: .85; }
 
 /* Desliza */
 .mesa { min-height: 260px; display: flex; overflow-x: clip; overflow-y: visible; } /* la carta sale volando sin ensanchar la página */

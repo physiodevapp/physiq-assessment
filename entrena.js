@@ -236,6 +236,7 @@ const repasoHTML = items => items.length ? `<section class="tarjeta repaso"><p c
 const lineaOp = o => { const s = pasoDe(o); return `<span ${ctxPasoAttr(s)}><span class="ia-excluir">Paso ${s.num}, </span>«${esc(o.t)}» → ${esRama(s) ? destinoTxt(o.next) : resultadoHTML(o)}</span>`; };
 const segTxt = s => s >= 60 ? Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') + ' s' : s + ' s';
 const icono = {
+  ajustes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
   llama: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c1 3.5 5 6 5 11a5 5 0 0 1-10 0c0-2.5 1.2-4 2.5-5.3.2 1.6 1 2.8 2.2 3.3C11 8 11.4 5 12 2z"/></svg>',
   rayo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
   caso: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>',
@@ -336,7 +337,7 @@ function pintarInicio() {
   const cab = `
     <header class="cab">
       <button class="titulo-region" data-acc="region" aria-haspopup="dialog" aria-label="Región: ${esc(REG.nombre)}. Cambiar de región"><span class="etq">Árbol y confirmación</span><span class="h1">${esc(REG.nombre)} <span class="flecha-abajo" aria-hidden="true">▾</span></span></button>
-      <div class="cab-der"><button class="sonido-btn" data-acc="preguntar-ia" aria-label="Preguntar a la IA" title="Preguntar a la IA">${icono.chispa}</button><button class="sonido-btn" data-acc="sonido" aria-pressed="${PREFS.sonido}" aria-label="${PREFS.sonido ? 'Silenciar sonidos y vibración' : 'Activar sonidos y vibración'}">${altavoz(PREFS.sonido)}</button>
+      <div class="cab-der"><button class="sonido-btn" data-acc="ajustes" aria-haspopup="dialog" aria-label="Ajustes" title="Ajustes">${icono.ajustes}</button><button class="sonido-btn" data-acc="preguntar-ia" aria-label="Preguntar a la IA" title="Preguntar a la IA">${icono.chispa}</button><button class="sonido-btn" data-acc="sonido" aria-pressed="${PREFS.sonido}" aria-label="${PREFS.sonido ? 'Silenciar sonidos y vibración' : 'Activar sonidos y vibración'}">${altavoz(PREFS.sonido)}</button>
       <div class="racha" title="Días seguidos con el reto del día hecho">${icono.llama}<span>${r}</span></div></div>
     </header>
 `;
@@ -1451,6 +1452,27 @@ function abrirAyuda() {
   velo.addEventListener('click', e => { if (e.target === velo || e.target.closest('[data-x]')) cerrar(); });
   document.addEventListener('keydown', tecla); document.body.appendChild(velo); abrirCapa(cerrar); deslizarParaCerrar(velo, cerrar); velo.querySelector('[data-x]').focus();
 }
+// Ajustes (usuario, 2026-11): sonidos y vibración, y qué hacer tras acertar en los modos 3D con puntos.
+function abrirAjustes() {
+  const grupo = (clave, tit, ops) => `<div class="ajuste"><p class="etq">${tit}</p><div class="ajuste-ops">${ops.map(([v, t, d]) => `<button class="sel-op" data-aj="${clave}" data-v="${v}" aria-pressed="${String(!!PREFS[clave] === v)}"><span>${t}</span>${d ? `<small>${d}</small>` : ''}</button>`).join('')}</div></div>`;
+  const velo = document.createElement('div'); velo.className = 'velo';
+  velo.innerHTML = `<div class="hoja-sel" role="dialog" aria-modal="true" aria-label="Ajustes">${ASA}
+    <div class="sel-cab"><p class="etq">Entrena</p><b>Ajustes</b><span>Se guardan en este dispositivo.</span></div>
+    ${grupo('sonido', 'Sonidos y vibración', [[true, 'Activados'], [false, 'Silenciados']])}
+    ${grupo('pausa3d', 'Al acertar en los modos 3D', [[false, 'Pasar sola a la siguiente', 'Como hasta ahora: en un segundo y medio'], [true, 'Esperar para mirar el modelo', 'Pasas tú con «Siguiente»']])}
+    <button class="btn btn-pri" data-x="cerrar">Listo</button></div>`;
+  const tecla = e => { if (e.key === 'Escape') cerrar(); };
+  const cerrar = (o = {}) => { if (!velo.isConnected) return; velo.remove(); soltarCapa(cerrar, o); document.removeEventListener('keydown', tecla); if (!J) inicio(); const b = document.querySelector('[data-acc="ajustes"]'); if (b) b.focus(); };
+  velo.addEventListener('click', e => {
+    if (e.target === velo || e.target.closest('[data-x]')) return cerrar();
+    const b = e.target.closest('[data-aj]'); if (!b) return;
+    PREFS[b.dataset.aj] = b.dataset.v === 'true'; guardarPrefs();
+    if (b.dataset.aj === 'sonido' && PREFS.sonido) SON.acierto(1);
+    velo.querySelectorAll(`[data-aj="${b.dataset.aj}"]`).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  });
+  document.addEventListener('keydown', tecla); document.body.appendChild(velo); abrirCapa(cerrar); deslizarParaCerrar(velo, cerrar);
+  velo.querySelector('[data-aj][aria-pressed="true"]').focus();
+}
 function verEsencia(id) {
   const s = PASOS.find(x => x.id === id); if (!s) return;
   const velo = document.createElement('div'); velo.className = 'velo';
@@ -1872,6 +1894,7 @@ function pregunta3d() {
   J.restante = J.segTotal = J.c.seg;
   cuentaAtras(J.c.seg, () => responder3d(-1), quedan => { J.restante = quedan; });
 }
+const PISTA_COLOR_3D = 'Gira la rodilla para mirarlo; toca fuera del modelo para verlo en su color real.';
 function responder3d(i) {
   if (!J || !CONFIG3D[J.modo] || J.resp || !_visor3d) return;
   J.resp = true; pararReloj();
@@ -1889,6 +1912,12 @@ function responder3d(i) {
     const mc = document.querySelector('.marcador'); if (mc) { mc.innerHTML = marcador3d(); animar(mc, 'sube'); }
     if (J.modo === 'quesale3d') { panel.insertAdjacentHTML('beforeend', `<p class="j3-bien">${sitio}</p>`); }
     else panel.innerHTML = `<p class="j3-bien">Eso es. ${sitio}</p>`;
+    // Con «Esperar tras acertar» (Ajustes), el modelo se queda para mirarlo y se pasa con Siguiente.
+    if (PREFS.pausa3d) {
+      panel.insertAdjacentHTML('beforeend', `<p class="j3-pista">${PISTA_COLOR_3D}</p><button class="btn btn-pri" data-acc="siguiente-3d">${J.n < J.lista.length ? 'Siguiente' : 'Ver resultado'}</button>`);
+      panel.querySelector('[data-acc="siguiente-3d"]').focus({ preventScroll: true });
+      return;
+    }
     const partida = J; setTimeout(() => { if (J === partida && J.resp) pregunta3d(); }, 1400);
     return;
   }
@@ -1901,6 +1930,7 @@ function responder3d(i) {
   const sigue = J.vidas > 0 && J.n < J.lista.length;
   panel.innerHTML = `<div class="aviso aviso-mal"><p class="tit">${tiempo && !J.toque ? 'Se acabó el tiempo' : 'No es ahí'}</p>
     <p>${tocado}En verde, ${sitio}.</p>
+    <p class="j3-pista">${PISTA_COLOR_3D}</p>
     <button class="btn btn-pri" data-acc="siguiente-3d">${sigue ? 'Siguiente' : 'Ver resultado'}</button></div>`;
   panel.querySelector('[data-acc="siguiente-3d"]').focus({ preventScroll: true });
   panel.scrollIntoView({ block: 'nearest', behavior: movimiento() });
@@ -2094,6 +2124,7 @@ $app.addEventListener('click', e => {
   if (acc === 'version-comprobar') return comprobarVersion({ manual: true });
   if (acc === 'version-actualizar') return recargarVersionNueva();
   if (acc === 'ayuda') return abrirAyuda();
+  if (acc === 'ajustes') return abrirAjustes();
   if (acc === 'preguntar-ia') return preguntarIA();
   if (acc === 'pesa-no' || acc === 'anat3d-no') return avisar(el.title, { trofeo: false });
   if (acc === 'sonido') { PREFS.sonido = !PREFS.sonido; guardarPrefs(); if (PREFS.sonido) SON.acierto(1); return inicio(); }

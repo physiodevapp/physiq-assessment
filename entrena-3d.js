@@ -448,7 +448,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // Modos con puntos: el toque pone la marca y avisa a Entrena con lo que hay bajo el dedo: las
   // piezas hasta la primera opaca (incluida) y el primer punto de hueso, aunque lo tapen partes
   // blandas. El doble toque, además, centra el giro ahí. Bloqueado (corrigiendo o en ¿Qué sale
-  // aquí?) solo gira.
+  // aquí?) solo gira, y tocar fuera alterna el color real del lugar.
   let bloqueado = false, ultimoToque = null;
   const marcaMalla = esfera(0.0045, COLOR_MARCA.puesta, 1); marcaMalla.visible = false; escena.add(marcaMalla);
   const huesos = Object.values(mallas).filter(m => pieza(M, m.name)?.tipo === 'hueso');
@@ -456,7 +456,14 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const ahora = performance.now();
     const doble = ultimo && ahora - ultimo.t < DOBLE_TOQUE_MS && Math.hypot(e.clientX - ultimo.x, e.clientY - ultimo.y) < 30;
     ultimo = doble ? null : { t: ahora, x: e.clientX, y: e.clientY };
-    if (bloqueado || !juego.alTocar) return;
+    // Bloqueado con el lugar resaltado (corrigiendo, o el sitio de ¿Qué sale aquí?): tocar fuera del modelo
+    // lo enseña en su color real con lo demás en transparente, y otro toque vuelve al resaltado (usuario,
+    // 2026-11), como en Explorar y Recorre el árbol.
+    if (bloqueado) {
+      if (LUGAR && !ray.intersectObjects(Object.values(mallas).filter(m => m.visible && !m.userData.fondo && m.material.opacity > 0.2), false).length) { E.natural = !E.natural; pintar(); }
+      return;
+    }
+    if (!juego.alTocar) return;
     const hasta = [];
     for (const h of ray.intersectObjects(Object.values(mallas).filter(m => m.visible && !m.userData.fondo), false)) { hasta.push(h); if (h.object.material.opacity >= 1) break; }
     const hueso = ray.intersectObjects(huesos, false)[0];

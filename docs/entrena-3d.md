@@ -315,6 +315,15 @@ correcto se ve en verde (lo demás en transparente, las zonas con su círculo) y
 o roja; con un fallo se dice qué se tocó. Lo que se deduce leyendo no se pregunta: el lugar nunca está
 resaltado en ¿Dónde está?.
 
+**Mirar la corrección (usuario, 2026-11-28).** Con el lugar resaltado y el visor bloqueado (corrigiendo, y
+el sitio de ¿Qué sale aquí?), se puede girar, y tocar fuera del modelo enseña el lugar en su color real
+con lo demás en transparente; otro toque lo vuelve a resaltar (lo mismo que en Explorar y Recorre el
+árbol; la marca se queda). El panel de corrección lo dice. Tras un acierto, por defecto se pasa sola a la
+siguiente pregunta en 1,4 s; en **Ajustes** (botón nuevo de la cabecera del inicio de Entrena, junto a «✨»,
+con «Sonidos y vibración» y «Al acertar en los modos 3D»: «Pasar sola a la siguiente» / «Esperar para
+mirar el modelo», `PREFS.pausa3d`) se puede elegir que espere con «Siguiente», sin reloj corriendo.
+Smoke `entrena-3d-juego` (color real al corregir, Esperar).
+
 **Cuándo acierta un toque** (`aciertaToque()`, `lib/modelo3d.js`, puro y con tests). El visor da las
 piezas bajo el dedo hasta la primera opaca incluida (cápsula, fascias y bursas son translúcidas y se
 ven y se tocan a través), el primer punto de hueso en esa línea aunque lo tapen partes blandas, y la
