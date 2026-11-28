@@ -741,6 +741,35 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   algo cambia, como el visor actual. Tests: cada movimiento con fuente del registro; los rangos dentro
   de la fuente; las inserciones existen en el `.glb`; en la posición de referencia todo alargamiento
   es 0.
+  **Hecha la parte pura (2026-11-28); el dibujo en el visor va con el 0.4**, porque sin un movimiento con
+  fuente no hay nada que enseñar (el visor no pinta movimientos de prueba). Lo hecho:
+  - `lib/movimiento3d.js` (pura): `rotarPunto()` (Rodrigues), `ejeDesdePuntos()` (eje por dos puntos con
+    nombre del modelo, por su punto medio), `poseHuesos()` (los giros de cada hueso que se mueve, con los
+    acoplamientos solo dentro de su tramo), `alargamientos()` ((L − L₀)/L₀ de cada ligamento entre sus
+    inserciones, L₀ en la referencia), `ESCALA_ALARGAMIENTO`/`colorAlargamiento()` (una escala de cuatro
+    colores: más corto, igual, algo más largo, más largo; cortes de dibujo, no umbrales clínicos) y
+    `problemasMovimiento()`.
+  - `data/movimientos3d.js`: el esquema `{ id, nombre, articulacion, mueve, eje: [punto, punto], rango,
+    referencia, fuente, acoplamientos? }`, vacío hasta el 0.4.
+  - **Inserciones** (`modelos/rodilla-inserciones.json`, paso 6b del exportador): Z-Anatomy solo marca
+    las de los músculos (colección «Muscular insertions»), no las de cruzados ni colaterales. Salen de su
+    propia malla: la huella de cada ligamento sobre cada hueso (sus vértices a menos de 2 mm del hueso) y
+    su centro; cada uno debe tocar exactamente dos huesos o el exportador falla. LCA, LCP, LCM
+    superficial (fémur–tibia) y LLE (fémur–peroné); el rotuliano usa sus zonas marcadas de Z-Anatomy
+    (rótula «.or», tibia «.er»). Contraste con las etiquetas del modelo: inserción femoral del LCM a 3,7 mm
+    del epicóndilo medial; la tibial del rotuliano, a 6 mm de la tuberosidad; el LLE a 13 mm del
+    epicóndilo lateral y a 12 mm de la etiqueta de la cabeza del peroné (solo 12 y 6 vértices de huella:
+    la menos precisa). LCA de posterolateral en el fémur a anteromedial en la tibia, LCP de medial en el
+    fémur a posterior en la tibia; longitudes entre centros 26 y 28 mm (el centro de la huella acorta
+    respecto a la longitud anatómica: es un esquema, y el alargamiento relativo no depende de eso).
+    Reexportar no cambió `rodilla.glb`.
+  - Unitarios (`tests/unit/entrena-3d.mjs`): el giro, las inserciones (dos huesos del modelo, su origen,
+    al día con el exportador, dirección del LCA y del LCP), alargamiento 0 en la referencia y en un
+    movimiento de cuerpo rígido, acoplamiento solo en su tramo, y cada movimiento de los datos sin
+    problemas y con su fuente en el registro.
+  Pendiente, con el 0.4: en el visor, mover los huesos (y lo que va con ellos), cambiar los ligamentos
+  movidos por tubos entre sus inserciones coloreados por la escala, con su leyenda «esquema», y pintar
+  solo cuando cambia el deslizador.
 - **0.4 Primer movimiento y primer test** en rodilla: flexión-extensión 0–140° con LCA, LCP y
   colaterales en color, más Lachman o cajón anterior (la tibia hacia delante con la rodilla a 20–30°
   o a 90°). Cada «se tensa en…» con fuente leída y **revisión del usuario**.

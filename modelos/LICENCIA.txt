@@ -1,6 +1,6 @@
 # Licencia de los modelos 3D
 
-`rodilla.glb` y `rodilla-puntos.json` son una **obra derivada** y se distribuyen bajo la licencia
+`rodilla.glb`, `rodilla-puntos.json` y `rodilla-inserciones.json` son una **obra derivada** y se distribuyen bajo la licencia
 **Creative Commons Atribución-CompartirIgual 4.0 Internacional (CC BY-SA 4.0)**:
 https://creativecommons.org/licenses/by-sa/4.0/deed.es
 
@@ -39,3 +39,6 @@ Lo hace `tools/modelo-3d/exportar.py`, a partir de `Startup.blend` de Z-Anatomy 
    `data/modelo3d.js`.
 7. `rodilla-puntos.json` guarda la posición de 15 etiquetas de Z-Anatomy (tuberosidad tibial,
    epicóndilos…) y del centro de la inserción del ligamento rotuliano en la rótula.
+8. `rodilla-inserciones.json` guarda las inserciones de los ligamentos cruzados, colaterales y
+   rotuliano: el centro de la parte de cada ligamento que toca cada hueso en el modelo (Z-Anatomy no
+   las marca), o, para el ligamento rotuliano, el centro de sus zonas de inserción de Z-Anatomy.

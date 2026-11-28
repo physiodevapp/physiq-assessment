@@ -41,6 +41,8 @@
 #      y la grasa de Hoffa. Es la única pieza dibujada por PhysiQ.
 #   6. Centra la rodilla en el origen (centro de la rótula en X e Y; Z de
 #      la superficie articular de la tibia).
+#   6b. Calcula las inserciones de los ligamentos de LIG_INSERCIONES (centro de su huella de contacto
+#      con cada hueso) para el motor de movimiento: modelos/rodilla-inserciones.json.
 #   7. Escribe además modelos/rodilla-puntos.json: la posición de los
 #      puntos de referencia de PUNTOS (el extremo que toca la estructura de
 #      la línea de cada etiqueta «.j» de Z-Anatomy),
@@ -397,6 +399,38 @@ for id_, nombre in PUNTOS_INSERCION:
     c = sum((v.co for v in m.vertices), Vector()) / len(m.vertices)
     puntos[id_] = a_gltf(c)
 
+# 6b. Inserciones de los ligamentos (bloque 0.3 de docs/entrena-3d.md: el motor de movimiento los dibuja
+# como tubos entre sus inserciones). Z-Anatomy no las marca para estos ligamentos (solo para músculos:
+# colección «Muscular insertions»), así que salen de su propia malla: la huella de cada ligamento sobre
+# cada hueso es el conjunto de sus vértices a menos de CONTACTO del hueso, y la inserción, el centro de esa
+# huella. Un ligamento debe tocar exactamente dos huesos; si no, falla. Cada inserción dice de dónde
+# sale: «vertices» (huella, con su número de vértices) o «zanatomy» (la zona marcada en la fuente).
+CONTACTO = 0.002
+LIG_INSERCIONES = ['lca', 'lcp', 'lcm_superficial', 'lle']
+# Donde Z-Anatomy sí marca la zona de inserción («.or» origen, «.er» inserción), se usa su centro.
+INSERCIONES_ZA = {'ligamento_rotuliano': {'rotula': 'Patellar ligament.or', 'tibia': 'Patellar ligament.er'}}
+HUESOS = ['femur', 'tibia', 'perone', 'rotula']
+arboles = {}
+for h in HUESOS:
+    bh = bmesh.new(); bh.from_mesh(creados[h].data); arboles[h] = BVHTree.FromBMesh(bh); bh.free()
+def gltf_local(v): return [round(v.x, 5), round(v.z, 5), round(-v.y, 5)]   # ya centrado
+inserciones = {}
+for lig in LIG_INSERCIONES:
+    huellas = {h: [] for h in HUESOS}
+    for v in creados[lig].data.vertices:
+        for h in HUESOS:
+            loc, _, _, d = arboles[h].find_nearest(v.co, CONTACTO)
+            if loc is not None: huellas[h].append(v.co.copy())
+    tocados = {h: vs for h, vs in huellas.items() if len(vs) >= 3}
+    if len(tocados) != 2: print('INSERCIONES', lig, {h: len(vs) for h, vs in huellas.items()}); sys.exit(1)
+    inserciones[lig] = {h: {'centro': gltf_local(sum(vs, Vector()) / len(vs)), 'vertices': len(vs)} for h, vs in tocados.items()}
+    print('Inserciones', lig, {h: x['vertices'] for h, x in inserciones[lig].items()})
+for lig, zonas in INSERCIONES_ZA.items():
+    inserciones[lig] = {}
+    for h, nombre in zonas.items():
+        m = malla_mundo(bpy.data.objects[nombre])
+        inserciones[lig][h] = {'centro': a_gltf(sum((v.co for v in m.vertices), Vector()) / len(m.vertices)), 'zanatomy': nombre}
+
 # 7. Exportar
 for o in bpy.context.scene.objects: o.select_set(False)
 for o in creados.values(): o.select_set(True)
@@ -406,5 +440,6 @@ bpy.ops.export_scene.gltf(filepath=salida, export_format='GLB', use_selection=Tr
                           export_apply=True, export_materials='NONE', export_texcoords=False,
                           export_normals=True, export_yup=True, export_draco_mesh_compression_enable=False)
 json.dump(puntos, open(os.path.join(REPO, 'modelos', 'rodilla-puntos.json'), 'w'), indent=1)
+json.dump(inserciones, open(os.path.join(REPO, 'modelos', 'rodilla-inserciones.json'), 'w'), indent=1)
 tot = sum(len(o.data.polygons) for o in creados.values())
 print(f'OK {len(creados)} piezas, {tot} triángulos, {os.path.getsize(salida)/1e6:.2f} MB')
