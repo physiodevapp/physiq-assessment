@@ -197,6 +197,7 @@ export const MODELOS_3D = {
     lado: 'derecha',
     archivo: 'modelos/rodilla.glb',
     puntos: 'modelos/rodilla-puntos.json',
+    inserciones: 'modelos/rodilla-inserciones.json', // motor de movimiento (lib/movimiento3d.js)
     piezas: PIEZAS_RODILLA,
     zonas: ZONAS_RODILLA,
     vistas: VISTAS_RODILLA,

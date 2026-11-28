@@ -656,6 +656,19 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-nombre { font-weight: 700; font-size: 1.02rem; }
 .v3-pista { font-size: .88rem; color: var(--text3); text-align: center; }
 .v3-credito { font-size: .74rem; color: var(--text3); line-height: 1.4; }
+/* Movimiento (bloques 0.3 y 0.4 de docs/entrena-3d.md): deslizador, escala «esquema» y ligamentos. */
+.v3-mov-etq { display: block; font-size: .92rem; margin: 2px 0 4px; }
+.v3-mov-pie { row-gap: 0; }
+.v3-mov-pie .v3-mov-etq { margin: 0; min-width: 0; }
+.v3-mov-pie .v3-mov-rango { grid-column: 1 / -1; }
+.v3-mov-esq { font-family: var(--f-mono); font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text3); border: 1px solid var(--border2); border-radius: 6px; padding: 0 4px; white-space: nowrap; }
+.v3-mov-rango { width: 100%; min-height: 44px; accent-color: var(--q); touch-action: pan-x; }
+.v3-mov-escala { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 6px 0; font-size: .78rem; color: var(--text2); }
+.v3-mov-ley, .v3-mov-ligs li { display: inline-flex; align-items: center; gap: 6px; }
+.v3-mov-ley i, .v3-mov-ligs i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.v3-mov-ligs { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: .85rem; }
+.v3-mov-ligs li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.v3-mov-ligs li small { color: var(--text3); font-size: .76rem; white-space: nowrap; }
 /* Inicio en 3D (bloque 0.2 de docs/entrena-3d.md): el visor a pantalla completa bajo la cabecera y los
    modos en una hoja inferior de tres alturas (asomada, media, completa). Nada bajo la barra del sistema. */
 body.con-ini3d { overflow: hidden; }

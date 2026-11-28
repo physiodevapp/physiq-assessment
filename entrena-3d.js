@@ -14,6 +14,7 @@ import { GLTFLoader } from './lib/vendor/three/addons/loaders/GLTFLoader.js';
 import { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, OPACIDAD_3D as OPACIDAD } from './data/modelo3d.js';
 import { estadoInicial3d, piezaVisible, piezaFondo, piezasVisibles, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
 import { enlacesAnatomia } from './lib/tests-4b.js';
+import { poseHuesos, ejeDesdePuntos, insercionesEnPose, alargamientos, colorAlargamiento, ESCALA_ALARGAMIENTO } from './lib/movimiento3d.js';
 
 // Colores fijos por tipo de tejido (iguales en los dos temas: el fondo es el de la página).
 const COLOR = {
@@ -32,12 +33,14 @@ const COLOR_ELEGIDA = 0xff2bd6;
 // corregir; luego verde o roja.
 const COLOR_LUGAR = { pregunta: COLOR_ELEGIDA, correcto: 0x22c55e };
 const COLOR_MARCA = { puesta: COLOR_ELEGIDA, bien: 0x22c55e, mal: 0xff3b30 };
+const OPACIDAD_HUESO_MOV = 0.4;     // huesos en el movimiento: se ven los ligamentos por dentro
 const DOBLE_TOQUE_MS = 350;          // dos toques en este tiempo = centrar ahí
 const TOQUE_PX = 8;                  // un toque que se mueve más es un giro, no una elección
 
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICONO = {
+  movimiento: svg('<path d="M7 3v8l5 3"/><path d="M12 14l4 7"/><circle cx="7" cy="3" r="1"/><path d="M15 6a6 6 0 0 1 4 6"/><path d="m19 12-1.6-1.4M19 12l1.3-1.7"/>'),
   vista: svg('<path d="M21 16V8l-9-5-9 5v8l9 5z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>'),
   capas: svg('<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/>'),
   tejidos: svg('<path d="M3 5h18l-7 8v6l-4 2v-8z"/>'),
@@ -71,7 +74,7 @@ export function soporta3d() {
 // «Relacionado» (data-v3-ver); opciones.verEnlace(clave): «Abrir en Recorre el árbol» de un paso;
 // opciones.historial = { abrir(fn), soltar(fn) }: la vista ocupa una entrada del historial de Entrena, así
 // que Atrás (o el gesto del borde) vuelve como «‹ <pieza>»; fn({ desdeAtras }) la cierra.
-export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda = () => {}, juego = null, indice = null, ver = null, verEnlace = null, historial = null } = {}) {
+export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda = () => {}, juego = null, indice = null, ver = null, verEnlace = null, historial = null, movimientos = [] } = {}) {
   let conAyuda = ayuda && !juego;
   const M = MODELOS_3D[region];
   if (!M) throw new Error('sin modelo 3D para ' + region);
@@ -83,7 +86,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       <canvas aria-label="Modelo 3D de la ${esc(region)} ${esc(M.lado)}. Arrastra para girar, pellizca para acercar y toca una estructura para elegirla. El botón Estructuras tiene la misma lista como botones, con buscador."></canvas>
       <p class="visor-cargando" role="status">Cargando el modelo…</p>
       <div class="v3-herr" role="toolbar" aria-label="Herramientas del visor" aria-orientation="vertical">
-        ${juego ? '' : herr('lista', 'Estructuras')}${herr('vista', 'Vista')}${herr('capas', 'Capas')}${herr('tejidos', 'Tejidos')}
+        ${juego ? '' : herr('lista', 'Estructuras')}${herr('vista', 'Vista')}${herr('capas', 'Capas')}${herr('tejidos', 'Tejidos')}${!juego && movimientos.length ? herr('movimiento', 'Movimiento') : ''}
         <button class="v3-herr-btn" data-v3="encuadrar" aria-label="Encuadrar: vuelve a la vista de entrada sin tocar capas, tejidos ni selección" title="Encuadrar">${ICONO.encuadrar}</button>
         <button class="v3-herr-btn" data-v3="restablecer" aria-label="Restablecer todo: vista, capas, tejidos y selección" title="Restablecer todo">${ICONO.restablecer}</button>
       </div>
@@ -164,6 +167,91 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     tejidos: () => `<p class="v3-pop-tit">Tejidos</p>${SISTEMAS_3D.map(s => `<button class="v3-op" data-v3-sis="${s.id}" aria-pressed="${E.sistemas.has(s.id)}">${ICONO.marca}<span>${esc(s.nombre)}</span></button>`).join('')}
       <button class="v3-op v3-op-todos" data-v3="tejidos-todos" ${E.sistemas.size === SISTEMAS_3D.length ? 'disabled' : ''}><span>Mostrar todos</span></button>`,
   };
+  // ---- Movimiento (bloques 0.3 y 0.4 de docs/entrena-3d.md) ----
+  // Un movimiento de data/movimientos3d.js (lo pasa Entrena): los huesos que mueve giran alrededor de su
+  // eje y los ligamentos con inserciones (modelos/<región>-inserciones.json) se dibujan como tubos entre
+  // ellas, del color de cuánto se alargan respecto a la posición de referencia (una escala, «esquema»).
+  // Solo se ven los huesos y esos tubos; Capas y Tejidos no aplican. Se pinta solo al mover el deslizador.
+  let MOV = null, INSERCIONES = null;
+  const grupoMov = new THREE.Group(); escena.add(grupoMov);
+  const huesosMovidos = () => Object.values(mallas).filter(m => m.userData.m0);
+  const matrizGiros = giros => {
+    const m = new THREE.Matrix4();
+    for (const g of giros || []) {
+      const t = new THREE.Matrix4().makeTranslation(g.pivote[0], g.pivote[1], g.pivote[2]);
+      const r = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(...g.eje).normalize(), THREE.MathUtils.degToRad(g.grados));
+      const ti = new THREE.Matrix4().makeTranslation(-g.pivote[0], -g.pivote[1], -g.pivote[2]);
+      m.premultiply(t.multiply(r).multiply(ti));
+    }
+    return m;
+  };
+  const ligamentosMov = () => Object.entries(INSERCIONES || {}).filter(([lig, ins]) => !(MOV.mov.ocultar || []).includes(lig) && Object.keys(ins).every(h => !(MOV.mov.ocultar || []).includes(h)));
+  function posarMovimiento() {
+    const giros = poseHuesos(MOV.mov, MOV.angulo, puntos);
+    for (const [id, m] of Object.entries(mallas)) {
+      if (pieza(M, id)?.tipo !== 'hueso') continue;
+      if (!m.userData.m0) { m.userData.m0 = m.matrix.clone(); m.matrixAutoUpdate = false; }
+      m.matrix.copy(matrizGiros(giros[id])).multiply(m.userData.m0); m.matrixWorldNeedsUpdate = true;
+    }
+    vaciar(grupoMov);
+    const ligs = ligamentosMov(), e = alargamientos(MOV.mov, MOV.angulo, puntos, Object.fromEntries(ligs));
+    MOV.alargamiento = e;
+    for (const [lig, ins] of ligs) {
+      const [a, b] = Object.values(insercionesEnPose(ins, giros)).map(v => new THREE.Vector3(...v));
+      const largo = a.distanceTo(b);
+      const tubo = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 1, 12), new THREE.MeshStandardMaterial({ color: colorAlargamiento(e[lig]), roughness: 0.6 }));
+      tubo.position.copy(a).add(b).multiplyScalar(0.5); tubo.scale.set(1, largo, 1);
+      tubo.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+      tubo.name = 'tubo:' + lig; tubo.raycast = () => {}; tubo.renderOrder = 5;
+      grupoMov.add(tubo);
+    }
+    gltf.scene.updateMatrixWorld(true);
+  }
+  async function entrarMovimiento(i = 0) {
+    if (!INSERCIONES) {
+      INSERCIONES = await fetch(M.inserciones).then(r => { if (!r.ok) throw new Error('inserciones ' + r.status); return r.json(); });
+    }
+    if (VISTA) salirVista();
+    if (LUGAR) quitarLugares();
+    const mov = movimientos[i];
+    MOV = { i, mov, angulo: mov.referencia };
+    E.aislada = null; if (E.elegida && pieza(M, E.elegida)?.tipo !== 'hueso') E.elegida = null;
+    posarMovimiento(); enfocar(new THREE.Vector3(...ejeDesdePuntos(puntos, mov.eje).pivote)); pintar();
+  }
+  function salirMovimiento() {
+    if (!MOV) return;
+    MOV = null; vaciar(grupoMov);
+    for (const m of huesosMovidos()) { m.matrix.copy(m.userData.m0); m.matrixAutoUpdate = true; m.matrix.decompose(m.position, m.quaternion, m.scale); delete m.userData.m0; m.matrixWorldNeedsUpdate = true; }
+    gltf.scene.updateMatrixWorld(true);
+    pintar();
+  }
+  const nombreLig = id => pieza(M, id)?.nombre || id;
+  menuHTML.movimiento = () => {
+    if (!MOV) return '<p class="v3-pop-tit">Movimiento</p><p class="v3-pop-nota">Cargando…</p>';
+    const m = MOV.mov, e = MOV.alargamiento || {};
+    const escala = ESCALA_ALARGAMIENTO.map(x => `<span class="v3-mov-ley"><i style="background:#${new THREE.Color(x.color).getHexString()}"></i>${esc(x.texto)}</span>`).join('');
+    return `<p class="v3-pop-tit">Movimiento</p>
+      ${movimientos.length > 1 ? `<div class="v3-mov-lista">${movimientos.map((x, k) => `<button class="v3-op" data-v3-mov="${k}" aria-pressed="${k === MOV.i}">${ICONO.marca}<span>${esc(x.nombre)}</span></button>`).join('')}</div>` : ''}
+      <p class="v3-mov-etq">${esc(m.nombre)} · <b>${Math.round(MOV.angulo)}°</b></p>
+      <p class="v3-pop-nota">Esquema: el color de cada ligamento dice cuánto se alarga respecto a ${m.referencia}° (no es fuerza ni carga).</p>
+      <div class="v3-mov-escala">${escala}</div>
+      <ul class="v3-mov-ligs" id="v3MovLigs">${ligamentosMovHTML(e)}</ul>
+      ${m.ocultar?.length ? `<p class="v3-pop-nota">${esc(m.notaOcultar || 'No se dibuja: ' + m.ocultar.map(nombreLig).join(', '))}</p>` : ''}
+      <p class="v3-pop-nota">Fuente: ${esc(m.fuenteTexto || m.fuente)}</p>
+      <button class="v3-op v3-op-todos" data-v3="salir-movimiento"><span>Salir del movimiento</span></button>`;
+  };
+  const ligamentosMovHTML = e => ligamentosMov().map(([lig]) => { const x = ESCALA_ALARGAMIENTO.find(k => e[lig] <= k.hasta); return `<li><i style="background:#${new THREE.Color(x.color).getHexString()}"></i><span>${esc(nombreLig(lig))}</span><small>${esc(x.texto)}</small></li>`; }).join('');
+  // El deslizador va abajo, dentro del visor (pintarPie0), para mover sin tapar el modelo; Leyenda abre el
+  // menú con la escala, cada ligamento y la fuente. Moverlo no repinta el pie (se perdería el arrastre).
+  raiz.addEventListener('input', e => {
+    if (e.target.id !== 'v3MovRango' || !MOV) return;
+    MOV.angulo = +e.target.value; posarMovimiento();
+    raiz.querySelector('#v3MovGrados').textContent = MOV.angulo + '°';
+    e.target.setAttribute('aria-valuetext', MOV.angulo + ' grados');
+    if (menu === 'movimiento') pintarMenu();
+    const bm = raiz.querySelector('[data-v3-insignia="movimiento"]'); if (bm) bm.textContent = MOV.angulo + '°';
+    render();
+  });
   // «Estructuras»: buscador y lista por sistemas. Se pinta una vez al abrirlo y luego solo la lista,
   // para no perder lo que se está escribiendo. Elegir una cierra el menú (se ve la pieza y su ficha).
   // «Relacionado»: lo que el contenido de la región dice de la pieza elegida; sigue a la selección y se
@@ -192,6 +280,13 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const ocultarPop = () => { clearTimeout(saliendo); saliendo = null; pop.classList.remove('v3-pop-sale'); pop.hidden = true; pop.innerHTML = ''; };
   function abrirMenu(k) {
     if (menu === k) return cerrarMenu();
+    // La primera vez, el botón entra en el movimiento sin abrir el menú (el deslizador va abajo); con el
+    // movimiento puesto, abre la leyenda.
+    if (k === 'movimiento' && !MOV) {
+      if (menu) cerrarMenu();
+      entrarMovimiento(0).then(() => raiz.querySelector('#v3MovRango')?.focus({ preventScroll: true })).catch(err => { MOV = null; pintarPie(); console.warn('movimiento', err); });
+      return;
+    }
     if (saliendo) ocultarPop();
     menu = k; pop.hidden = false; pop.dataset.menu = k; pintarMenu(); pintarPie();
     const b = (raiz.querySelector(`.v3-herr [data-v3-menu="${k}"]`) || raiz.querySelector(`[data-v3-menu="${k}"]`)).getBoundingClientRect(), pr = pop.getBoundingClientRect();
@@ -245,6 +340,15 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   function pintar() {
     for (const p of M.piezas) {
       const m = mallas[p.id], b = m.userData.base, enLugar = !!LUGAR && LUGAR.color.has(p.id);
+      // Movimiento: solo los huesos (menos los que el movimiento oculta) y los ligamentos como tubos.
+      if (MOV) {
+        const v = p.tipo === 'hueso' && !(MOV.mov.ocultar || []).includes(p.id), el = E.elegida === p.id;
+        m.visible = v; m.userData.fondo = false;
+        m.material.color.set(el ? COLOR_ELEGIDA : b.color); m.material.emissive.set(el ? COLOR_ELEGIDA : 0x000000); m.material.emissiveIntensity = el ? 0.35 : 0;
+        // Huesos translúcidos: los cruzados van por dentro de la escotadura y se verían tapados.
+        opacidad(m, OPACIDAD_HUESO_MOV); if (m.userData.dentro) m.userData.dentro.visible = false;
+        continue;
+      }
       const fondo = !LUGAR && piezaFondo(p, E), colorLugar = enLugar ? LUGAR.color.get(p.id) : null;
       m.visible = enLugar || piezaVisible(p, E) || fondo; m.userData.fondo = fondo || (!!LUGAR && !enLugar);
       if (LUGAR) {
@@ -271,9 +375,10 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     raiz.querySelector('[data-v3-insignia="tejidos"]').textContent = E.sistemas.size < SISTEMAS_3D.length ? E.sistemas.size : '';
     for (const k of ['capas', 'tejidos']) {
       const b = raiz.querySelector(`[data-v3-menu="${k}"]`);
-      b.disabled = !!E.aislada || !!LUGAR; b.title = LUGAR ? 'No se aplica mientras se ve el lugar' : E.aislada ? 'Con una pieza aislada no se aplica: «Mostrar todo» para volver' : (k === 'capas' ? 'Capas' : 'Tejidos');
+      b.disabled = !!E.aislada || !!LUGAR || !!MOV; b.title = MOV ? 'No se aplica en el movimiento' : LUGAR ? 'No se aplica mientras se ve el lugar' : E.aislada ? 'Con una pieza aislada no se aplica: «Mostrar todo» para volver' : (k === 'capas' ? 'Capas' : 'Tejidos');
     }
-    if ((E.aislada || LUGAR) && (menu === 'capas' || menu === 'tejidos')) cerrarMenu(); else pintarMenu();
+    const bm = raiz.querySelector('[data-v3-insignia="movimiento"]'); if (bm) bm.textContent = MOV ? Math.round(MOV.angulo) + '°' : '';
+    if ((E.aislada || LUGAR || MOV) && (menu === 'capas' || menu === 'tejidos')) cerrarMenu(); else pintarMenu();
     pintarPie();
     render();
   }
@@ -289,6 +394,15 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   function pintarPie0() {
     const el = raiz.querySelector('#v3Elegida'), pz = E.elegida && pieza(M, E.elegida);
     if (juego) { el.innerHTML = ''; return; } // en los modos con puntos, abajo va la pregunta de Entrena
+    if (MOV) {
+      const m = MOV.mov;
+      el.classList.remove('v3-pie-info');
+      el.innerHTML = `<div class="v3-ficha v3-mov-pie"><label class="v3-mov-etq" for="v3MovRango">${esc(m.nombre)} · <b id="v3MovGrados">${Math.round(MOV.angulo)}°</b> <span class="v3-mov-esq">esquema</span></label>
+        <button class="v3-ficha-btn" data-v3-menu="movimiento" aria-haspopup="true">Leyenda</button>
+        <button class="v3-ficha-x" data-v3="salir-movimiento" aria-label="Salir del movimiento" title="Salir del movimiento">${ICONO.cerrar}</button>
+        <input type="range" class="v3-mov-rango" id="v3MovRango" min="${m.rango[0]}" max="${m.rango[1]}" step="1" value="${MOV.angulo}" aria-valuetext="${Math.round(MOV.angulo)} grados"></div>`;
+      return;
+    }
     // Viendo una tarjeta de «Relacionado»: qué se ve y la vuelta a la pieza de la que se vino.
     if (VISTA) {
       el.classList.remove('v3-pie-info');
@@ -399,6 +513,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (d.v3Capa) { E.capa = +d.v3Capa; sinElegidaOculta(); return pintar(); }
     if (d.v3Pieza) { cerrarMenu(); return elegir(E.elegida === d.v3Pieza ? null : d.v3Pieza); }
     if (d.v3Ver) return verIndice(d.v3Ver);
+    if (d.v3Mov) { salirMovimiento(); return entrarMovimiento(+d.v3Mov).then(pintarMenu); }
     const a = d.v3; if (!a) return;
     // Encuadrar = solo la cámara como al entrar (vista anterior, modelo entero, sin zoom): capas,
     // tejidos, pieza elegida y aislada se quedan como están (decisión del usuario, 2026-11).
@@ -406,7 +521,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // Restablecer = todo como al entrar: vista anterior, todas las capas («Hacia dentro»), todos los
     // tejidos, sin pieza elegida ni aislada (decisión del usuario, 2026-11). Solo la vista se cambia
     // desde el menú Vista, que ya la recoloca sin tocar lo demás.
-    if (a === 'restablecer') { cerrarMenu(); salirVista(); return restablecer(); }
+    if (a === 'restablecer') { cerrarMenu(); salirVista(); salirMovimiento(); return restablecer(); }
+    if (a === 'salir-movimiento') { cerrarMenu({ foco: true }); return salirMovimiento(); }
     if (a === 'volver-indice') return volverIndice();
     if (a === 'ver-enlace') { const c = VISTA?.clave; salirVista(); return c && verEnlace?.(c); }
     if (a === 'ocultar-ayuda' || a === 'mostrar-ayuda') {
@@ -512,6 +628,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const cerrarVista = ({ desdeAtras = false } = {}) => volverIndice({ desdeAtras });
   function verIndice(clave) {
     const info = ver?.(clave); if (!info || !E.elegida) return;
+    if (MOV) salirMovimiento();
     const previa = VISTA; // desde otra vista no se apila: un solo nivel
     VISTA = { clave, info, origen: previa ? previa.origen : E.elegida, scroll: previa ? previa.scroll : pop.scrollTop,
       cam: previa ? previa.cam : { pos: camara.position.clone(), obj: controles.target.clone() }, previo: previa ? previa.previo : ultimos };
@@ -550,7 +667,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Vector3(...v).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], movimiento: MOV ? { id: MOV.mov.id, angulo: MOV.angulo, tubos: grupoMov.children.map(t => ({ id: t.name.slice(5), color: '#' + t.material.color.getHexString(), largo: +t.scale.y.toFixed(5) })), alargamiento: MOV.alargamiento } : null, visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
 
   ajustar(); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();
@@ -566,6 +683,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // lugares se queda con el color del primero. Sin pieza elegida ni aislada, para no mezclar colores.
     lugares(lista, { vista = false } = {}) {
       if (VISTA) salirVista();
+      if (MOV) salirMovimiento();
       ultimos = { lista }; ponerLugares(lista, { vista });
     },
     sinLugar() { if (VISTA) salirVista(); ultimos = null; quitarLugares(); pintar(); },
@@ -580,7 +698,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       document.removeEventListener('pointerdown', fuera, true); document.removeEventListener('keydown', tecla, true);
       canvas.removeEventListener('pointerdown', abajo); canvas.removeEventListener('pointerup', arriba);
       gltf.scene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
-      vaciar(grupoLugar); marcaMalla.geometry.dispose(); marcaMalla.material.dispose();
+      vaciar(grupoLugar); vaciar(grupoMov); marcaMalla.geometry.dispose(); marcaMalla.material.dispose();
       renderer.dispose();
     },
   };
