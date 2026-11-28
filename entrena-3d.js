@@ -14,7 +14,7 @@ import { GLTFLoader } from './lib/vendor/three/addons/loaders/GLTFLoader.js';
 import { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, OPACIDAD_3D as OPACIDAD } from './data/modelo3d.js';
 import { estadoInicial3d, piezaVisible, piezaFondo, piezasVisibles, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
 import { enlacesAnatomia } from './lib/tests-4b.js';
-import { poseHuesos, ejeDesdePuntos, insercionesEnPose, alargamientos, colorAlargamiento, ESCALA_ALARGAMIENTO } from './lib/movimiento3d.js';
+import { poseHuesos, ejeDesdePuntos, insercionesEnPose, alargamientos, colorAlargamiento, ESCALA_ALARGAMIENTO, DIRECCIONES, aplicarGiros } from './lib/movimiento3d.js';
 
 // Colores fijos por tipo de tejido (iguales en los dos temas: el fondo es el de la página).
 const COLOR = {
@@ -178,6 +178,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const matrizGiros = giros => {
     const m = new THREE.Matrix4();
     for (const g of giros || []) {
+      if (g.desplazar) { m.premultiply(new THREE.Matrix4().makeTranslation(g.desplazar[0], g.desplazar[1], g.desplazar[2])); continue; }
       const t = new THREE.Matrix4().makeTranslation(g.pivote[0], g.pivote[1], g.pivote[2]);
       const r = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(...g.eje).normalize(), THREE.MathUtils.degToRad(g.grados));
       const ti = new THREE.Matrix4().makeTranslation(-g.pivote[0], -g.pivote[1], -g.pivote[2]);
@@ -185,25 +186,47 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     }
     return m;
   };
-  const ligamentosMov = () => Object.entries(INSERCIONES || {}).filter(([lig, ins]) => !(MOV.mov.ocultar || []).includes(lig) && Object.keys(ins).every(h => !(MOV.mov.ocultar || []).includes(h)));
+  // Lo que oculta un test es lo de su movimiento base (el Lachman se ve como la flexión a 20°).
+  const baseDe = mov => mov.tipo === 'traslacion' ? movimientos.find(m => m.id === mov.base.movimiento) : mov;
+  const ocultos = mov => [...(mov.ocultar || []), ...(baseDe(mov)?.ocultar || [])];
+  const conCurva = mov => baseDe(mov)?.ligamentos || null;
+  const ligamentosMov = () => Object.entries(INSERCIONES || {}).filter(([lig, ins]) => (!conCurva(MOV.mov) || conCurva(MOV.mov)[lig]) && !ocultos(MOV.mov).includes(lig) && Object.keys(ins).every(h => !ocultos(MOV.mov).includes(h)));
+  const COLOR_CARGA = COLOR_ELEGIDA, COLOR_SIN_CARGA = 0x9ca3af;
+  const numero = v => String(Math.round(v * 10) / 10).replace('.', ',');
+  const textoValor = (largo = false) => esTest() ? `${numero(MOV.angulo)}${largo ? ' milímetros' : ' mm'}` : `${Math.round(MOV.angulo)}${largo ? ' grados' : '°'}`;
+  const insignia = () => esTest() ? numero(MOV.angulo) : Math.round(MOV.angulo) + '°';
+  const esTest = () => MOV?.mov.tipo === 'traslacion';
+  const unidad = () => esTest() ? ' mm' : '°';
   function posarMovimiento() {
-    const giros = poseHuesos(MOV.mov, MOV.angulo, puntos);
+    const giros = poseHuesos(MOV.mov, MOV.angulo, puntos, movimientos);
     for (const [id, m] of Object.entries(mallas)) {
       if (pieza(M, id)?.tipo !== 'hueso') continue;
       if (!m.userData.m0) { m.userData.m0 = m.matrix.clone(); m.matrixAutoUpdate = false; }
       m.matrix.copy(matrizGiros(giros[id])).multiply(m.userData.m0); m.matrixWorldNeedsUpdate = true;
     }
     vaciar(grupoMov);
-    const ligs = ligamentosMov(), e = alargamientos(MOV.mov, MOV.angulo, puntos, Object.fromEntries(ligs));
+    // El color: en un giro, cuánto se alarga cada ligamento según la fuente; en un test, la estructura que
+    // carga (en magenta) y las demás en gris.
+    const ligs = ligamentosMov(), e = esTest() ? {} : alargamientos(MOV.mov, MOV.angulo, puntos, Object.fromEntries(ligs), movimientos);
     MOV.alargamiento = e;
+    const colorLig = lig => esTest() ? (MOV.mov.carga.includes(lig) ? COLOR_CARGA : COLOR_SIN_CARGA) : colorAlargamiento(e[lig]);
     for (const [lig, ins] of ligs) {
       const [a, b] = Object.values(insercionesEnPose(ins, giros)).map(v => new THREE.Vector3(...v));
       const largo = a.distanceTo(b);
-      const tubo = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 1, 12), new THREE.MeshStandardMaterial({ color: colorAlargamiento(e[lig]), roughness: 0.6 }));
+      const tubo = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 1, 12), new THREE.MeshStandardMaterial({ color: colorLig(lig), roughness: 0.6 }));
       tubo.position.copy(a).add(b).multiplyScalar(0.5); tubo.scale.set(1, largo, 1);
       tubo.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
       tubo.name = 'tubo:' + lig; tubo.raycast = () => {}; tubo.renderOrder = 5;
       grupoMov.add(tubo);
+    }
+    // Un test: una flecha en la tuberosidad tibial hacia donde la mano lleva la tibia (decisión 7: las
+    // manos del examinador como flechas, nunca un avatar).
+    if (esTest() && puntos.tuberosidad_tibial) {
+      const g = giros[MOV.mov.mueve[0]] || [], o = new THREE.Vector3(...aplicarGiros(puntos.tuberosidad_tibial, g));
+      const fin = new THREE.Vector3(...aplicarGiros(puntos.tuberosidad_tibial.map((c, k) => c + DIRECCIONES[MOV.mov.direccion][k] * 0.03), g));
+      const flecha = new THREE.ArrowHelper(fin.clone().sub(o).normalize(), o, 0.03, COLOR_CARGA, 0.009, 0.006);
+      flecha.name = 'flecha'; flecha.traverse(x => { x.raycast = () => {}; if (x.material) { x.material.depthTest = false; x.renderOrder = 11; } });
+      grupoMov.add(flecha);
     }
     gltf.scene.updateMatrixWorld(true);
   }
@@ -216,7 +239,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const mov = movimientos[i];
     MOV = { i, mov, angulo: mov.referencia };
     E.aislada = null; if (E.elegida && pieza(M, E.elegida)?.tipo !== 'hueso') E.elegida = null;
-    posarMovimiento(); enfocar(new THREE.Vector3(...ejeDesdePuntos(puntos, mov.eje).pivote)); pintar();
+    posarMovimiento(); enfocar(new THREE.Vector3(...ejeDesdePuntos(puntos, baseDe(mov).eje).pivote)); pintar();
   }
   function salirMovimiento() {
     if (!MOV) return;
@@ -229,14 +252,22 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   menuHTML.movimiento = () => {
     if (!MOV) return '<p class="v3-pop-tit">Movimiento</p><p class="v3-pop-nota">Cargando…</p>';
     const m = MOV.mov, e = MOV.alargamiento || {};
-    const escala = ESCALA_ALARGAMIENTO.map(x => `<span class="v3-mov-ley"><i style="background:#${new THREE.Color(x.color).getHexString()}"></i>${esc(x.texto)}</span>`).join('');
+    const chip = c => `<i style="background:#${new THREE.Color(c).getHexString()}"></i>`;
+    const escala = esTest()
+      ? `<span class="v3-mov-ley">${chip(COLOR_CARGA)}Carga: ${esc(m.carga.map(nombreLig).join(', '))}</span><span class="v3-mov-ley">${chip(COLOR_SIN_CARGA)}Los demás</span>`
+      : ESCALA_ALARGAMIENTO.map(x => `<span class="v3-mov-ley">${chip(x.color)}${esc(x.texto)}</span>`).join('');
+    const notas = esTest() ? '' : Object.entries(conCurva(m) || {}).filter(([, c]) => c.nota).map(([lig, c]) => `<p class="v3-pop-nota"><b>${esc(nombreLig(lig))}:</b> ${esc(c.nota)}</p>`).join('');
     return `<p class="v3-pop-tit">Movimiento</p>
       ${movimientos.length > 1 ? `<div class="v3-mov-lista">${movimientos.map((x, k) => `<button class="v3-op" data-v3-mov="${k}" aria-pressed="${k === MOV.i}">${ICONO.marca}<span>${esc(x.nombre)}</span></button>`).join('')}</div>` : ''}
-      <p class="v3-mov-etq">${esc(m.nombre)} · <b>${Math.round(MOV.angulo)}°</b></p>
-      <p class="v3-pop-nota">Esquema: el color de cada ligamento dice cuánto se alarga respecto a ${m.referencia}° (no es fuerza ni carga).</p>
+      <p class="v3-mov-etq">${esc(m.nombre)} · <b>${Math.round(MOV.angulo * 10) / 10}${unidad()}</b></p>
+      ${m.nota ? `<p class="v3-pop-nota">${esc(m.nota)}</p>` : ''}
+      ${esTest()
+        ? `<p class="v3-pop-nota">La tibia se lleva hacia delante con la rodilla a ${m.base.angulo}°. Esquema: en magenta, la estructura que el test pone a prueba.</p>${(m.marcas || []).length ? `<ul class="v3-mov-marcas">${m.marcas.map(x => `<li><b>${String(x.valor).replace('.', ',')} mm</b> ${esc(x.texto)}</li>`).join('')}</ul>` : ''}`
+        : `<p class="v3-pop-nota">Esquema: el color de cada ligamento dice cuánto se alarga respecto a ${m.referencia}°, según la fuente (no es fuerza ni carga).</p>`}
       <div class="v3-mov-escala">${escala}</div>
-      <ul class="v3-mov-ligs" id="v3MovLigs">${ligamentosMovHTML(e)}</ul>
-      ${m.ocultar?.length ? `<p class="v3-pop-nota">${esc(m.notaOcultar || 'No se dibuja: ' + m.ocultar.map(nombreLig).join(', '))}</p>` : ''}
+      ${esTest() ? '' : `<ul class="v3-mov-ligs" id="v3MovLigs">${ligamentosMovHTML(e)}</ul>`}
+      ${notas}
+      ${ocultos(m).length ? `<p class="v3-pop-nota">${esc(baseDe(m).notaOcultar || m.notaOcultar || 'No se dibuja: ' + ocultos(m).map(nombreLig).join(', '))}</p>` : ''}
       <p class="v3-pop-nota">Fuente: ${esc(m.fuenteTexto || m.fuente)}</p>
       <button class="v3-op v3-op-todos" data-v3="salir-movimiento"><span>Salir del movimiento</span></button>`;
   };
@@ -246,10 +277,10 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   raiz.addEventListener('input', e => {
     if (e.target.id !== 'v3MovRango' || !MOV) return;
     MOV.angulo = +e.target.value; posarMovimiento();
-    raiz.querySelector('#v3MovGrados').textContent = MOV.angulo + '°';
-    e.target.setAttribute('aria-valuetext', MOV.angulo + ' grados');
+    raiz.querySelector('#v3MovGrados').textContent = textoValor();
+    e.target.setAttribute('aria-valuetext', textoValor(true));
     if (menu === 'movimiento') pintarMenu();
-    const bm = raiz.querySelector('[data-v3-insignia="movimiento"]'); if (bm) bm.textContent = MOV.angulo + '°';
+    const bm = raiz.querySelector('[data-v3-insignia="movimiento"]'); if (bm) bm.textContent = insignia();
     render();
   });
   // «Estructuras»: buscador y lista por sistemas. Se pinta una vez al abrirlo y luego solo la lista,
@@ -330,7 +361,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: opacidad, depthTest: false, depthWrite: false }));
     m.renderOrder = 10; m.raycast = () => {}; return m;
   };
-  const vaciar = g => { while (g.children.length) { const c = g.children.pop(); c.geometry.dispose(); c.material.dispose(); } };
+  const vaciar = g => { while (g.children.length) { const c = g.children.pop(); c.traverse(x => { x.geometry?.dispose(); x.material?.dispose(); }); } };
   // three.js compila cada material como opaco o transparente: al cambiar de uno a otro hay que
   // recompilarlo (needsUpdate), o la opacidad se ignora y la pieza se sigue viendo entera.
   const opacidad = (m, op) => {
@@ -377,7 +408,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       const b = raiz.querySelector(`[data-v3-menu="${k}"]`);
       b.disabled = !!E.aislada || !!LUGAR || !!MOV; b.title = MOV ? 'No se aplica en el movimiento' : LUGAR ? 'No se aplica mientras se ve el lugar' : E.aislada ? 'Con una pieza aislada no se aplica: «Mostrar todo» para volver' : (k === 'capas' ? 'Capas' : 'Tejidos');
     }
-    const bm = raiz.querySelector('[data-v3-insignia="movimiento"]'); if (bm) bm.textContent = MOV ? Math.round(MOV.angulo) + '°' : '';
+    const bm = raiz.querySelector('[data-v3-insignia="movimiento"]'); if (bm) bm.textContent = MOV ? insignia() : '';
     if ((E.aislada || LUGAR || MOV) && (menu === 'capas' || menu === 'tejidos')) cerrarMenu(); else pintarMenu();
     pintarPie();
     render();
@@ -397,10 +428,11 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (MOV) {
       const m = MOV.mov;
       el.classList.remove('v3-pie-info');
-      el.innerHTML = `<div class="v3-ficha v3-mov-pie"><label class="v3-mov-etq" for="v3MovRango">${esc(m.nombre)} · <b id="v3MovGrados">${Math.round(MOV.angulo)}°</b> <span class="v3-mov-esq">esquema</span></label>
+      el.innerHTML = `<div class="v3-ficha v3-mov-pie"><label class="v3-mov-etq" for="v3MovRango">${esc(m.nombre)} · <b id="v3MovGrados">${textoValor()}</b> <span class="v3-mov-esq">esquema</span></label>
         <button class="v3-ficha-btn" data-v3-menu="movimiento" aria-haspopup="true">Leyenda</button>
         <button class="v3-ficha-x" data-v3="salir-movimiento" aria-label="Salir del movimiento" title="Salir del movimiento">${ICONO.cerrar}</button>
-        <input type="range" class="v3-mov-rango" id="v3MovRango" min="${m.rango[0]}" max="${m.rango[1]}" step="1" value="${MOV.angulo}" aria-valuetext="${Math.round(MOV.angulo)} grados"></div>`;
+        <input type="range" class="v3-mov-rango" id="v3MovRango" min="${m.rango[0]}" max="${m.rango[1]}" step="${esTest() ? 0.5 : 1}" value="${MOV.angulo}" aria-valuetext="${textoValor(true)}"${m.marcas ? ' list="v3MovMarcas"' : ''}>
+        ${m.marcas ? `<datalist id="v3MovMarcas">${m.marcas.map(x => `<option value="${x.valor}"></option>`).join('')}</datalist>` : ''}</div>`;
       return;
     }
     // Viendo una tarjeta de «Relacionado»: qué se ve y la vuelta a la pieza de la que se vino.
@@ -667,7 +699,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Vector3(...v).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], movimiento: MOV ? { id: MOV.mov.id, angulo: MOV.angulo, tubos: grupoMov.children.map(t => ({ id: t.name.slice(5), color: '#' + t.material.color.getHexString(), largo: +t.scale.y.toFixed(5) })), alargamiento: MOV.alargamiento } : null, visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], movimiento: MOV ? { id: MOV.mov.id, angulo: MOV.angulo, flecha: !!grupoMov.getObjectByName('flecha'), tubos: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => ({ id: t.name.slice(5), color: '#' + t.material.color.getHexString(), largo: +t.scale.y.toFixed(5) })), alargamiento: MOV.alargamiento } : null, visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
 
   ajustar(); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();

@@ -391,7 +391,7 @@ test('motor de movimiento: en la posición de referencia todo alargamiento es 0,
   // Acoplamiento: solo dentro de su tramo
   const ac = { ...PRUEBA, acoplamientos: [{ eje: ['meseta_tibial', 'tuberosidad_tibial'], tramo: [0, 20], factor: 0.5, fuente: PRUEBA.fuente }] };
   const g30 = MV.poseHuesos(ac, 30, PUNTOS).tibia, g60 = MV.poseHuesos(ac, 60, PUNTOS).tibia;
-  assert(g30.length === 2 && g30[1].grados === 10 && g60[1].grados === 10, 'el acoplamiento suma 0.5 × 20° y no más');
+  assert(g30.length === 2 && g30[0].grados === 10 && g60[0].grados === 10 && g30[1].grados === 30, 'el acoplamiento va primero (gira el hueso sobre su eje en la referencia) y suma 0.5 × 20° y no más');
   assert(MV.colorAlargamiento(0) === MV.ESCALA_ALARGAMIENTO[1].color && MV.colorAlargamiento(0.2) === MV.ESCALA_ALARGAMIENTO[3].color, 'escala de color');
 });
 
@@ -402,6 +402,23 @@ test('motor de movimiento: cada movimiento de data/movimientos3d.js está bien f
     assert(MODELOS_3D[region], `${region}: región sin modelo`);
     const pts = JSON.parse(readFileSync(raiz + `modelos/${region}-puntos.json`, 'utf8'));
     const hs = MODELOS_3D[region].piezas.filter(p => p.tipo === 'hueso').map(p => p.id);
-    for (const m of lista) { const p = MV.problemasMovimiento(m, { puntos: pts, huesos: hs, registro: REFERENCIAS }); assert(!p.length, `${region}/${m.id}: ${p.join('; ')}`); }
+    const ins = JSON.parse(readFileSync(raiz + `modelos/${region}-inserciones.json`, 'utf8'));
+    for (const m of lista) { const p = MV.problemasMovimiento(m, { puntos: pts, huesos: hs, registro: REFERENCIAS, todos: lista, ligamentos: Object.keys(ins) }); assert(!p.length, `${region}/${m.id}: ${p.join('; ')}`); }
   }
+});
+
+test('motor de movimiento: flexión de rodilla y Lachman — colores de la fuente, y el Lachman alarga el LCA en el modelo', () => {
+  const lista = MOVIMIENTOS_3D.rodilla, flex = lista.find(m => m.id === 'flexion'), lach = lista.find(m => m.id === 'lachman');
+  // Los colores salen de Kono 2020: el LCA se acorta, el LCP se alarga, los colaterales (enteros) igual
+  const e90 = MV.alargamientos(flex, 90, PUNTOS, INS, lista), e120 = MV.alargamientos(flex, 120, PUNTOS, INS, lista);
+  assert(Math.abs(e120.lca + 0.3015) < 1e-9 && e90.lcp > 0.2 && e90.lcm_superficial === 0 && e90.lle === 0, 'curvas de la fuente interpoladas');
+  assert(MV.colorAlargamiento(e90.lca) === MV.ESCALA_ALARGAMIENTO[0].color && MV.colorAlargamiento(e90.lcp) === MV.ESCALA_ALARGAMIENTO[3].color, 'LCA azul, LCP rojo a 90°');
+  // La traslación anterior de la tibia a 20° alarga el LCA en la geometría del modelo, más que cualquier otro:
+  // la estructura que el test carga (Tanaka 2022) es la que se estira.
+  const ligs = Object.fromEntries(Object.entries(INS).filter(([k]) => flex.ligamentos[k]));
+  const g = MV.alargamientos({ ...lach, ligamentos: undefined }, 13, PUNTOS, ligs, lista);
+  assert(g.lca > 0.05 && Object.entries(g).every(([k, v]) => k === 'lca' || v < g.lca), `el LCA es el que más se alarga (${JSON.stringify(g)})`);
+  // La flexión dobla la tibia hacia atrás: la tuberosidad tibial baja y va hacia posterior
+  const t = MV.aplicarGiros(PUNTOS.tuberosidad_tibial, MV.poseHuesos(flex, 90, PUNTOS, lista).tibia);
+  assert(t[2] < PUNTOS.tuberosidad_tibial[2], 'flexionar lleva la tibia hacia atrás');
 });

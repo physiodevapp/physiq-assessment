@@ -767,12 +767,56 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
     al día con el exportador, dirección del LCA y del LCP), alargamiento 0 en la referencia y en un
     movimiento de cuerpo rígido, acoplamiento solo en su tramo, y cada movimiento de los datos sin
     problemas y con su fuente en el registro.
-  Pendiente, con el 0.4: en el visor, mover los huesos (y lo que va con ellos), cambiar los ligamentos
-  movidos por tubos entre sus inserciones coloreados por la escala, con su leyenda «esquema», y pintar
-  solo cuando cambia el deslizador.
+  **Visor hecho (2026-11-28):** botón «Movimiento» en la barra (solo en Explorar y en el inicio en 3D, no
+  en Recorre el árbol ni en los modos con puntos, y solo si la región tiene movimientos). La primera vez
+  entra en el primero sin abrir el menú; abajo, dentro del visor, «<movimiento> · 90° ESQUEMA», el
+  deslizador, «Leyenda» y ✕ (el deslizador no va en el menú: lo tapaba). Solo se ven los huesos, en
+  translúcido (los cruzados van por la escotadura), y los ligamentos como tubos; Capas y Tejidos no
+  aplican; el giro se centra en el eje. «Leyenda» abre el menú: otros movimientos, la nota, la escala,
+  cada ligamento con su color y palabra (la vía accesible), las notas de cada ligamento, lo que no se
+  dibuja y la fuente. Salir o Restablecer lo dejan todo como estaba. Se pinta solo al mover el deslizador.
+  Smoke `entrena-3d-movimiento`.
 - **0.4 Primer movimiento y primer test** en rodilla: flexión-extensión 0–140° con LCA, LCP y
   colaterales en color, más Lachman o cajón anterior (la tibia hacia delante con la rodilla a 20–30°
   o a 90°). Cada «se tensa en…» con fuente leída y **revisión del usuario**.
+  **Hecho (2026-11-28), pendiente de tu revisión.** Fuentes buscadas en abierto y leídas en texto completo
+  en PMC por un agente (informe en esta sesión; lo que no se pudo abrir, abajo). En `data/movimientos3d.js`:
+  - **Flexión de rodilla**, 0–140° desde 0° (Kono 2018: en cuclillas, de −2,8° a 145,5°, en carga; no
+    es un rango de goniómetro). Bisagra alrededor del **eje transepicondíleo** (los dos epicóndilos del
+    modelo): una aproximación, dicha en la leyenda; Kono 2018 lo da por cercano al de flexión y Hancock
+    2013 (cadáver) prefiere el cilíndrico, del que se separa una media de 5° (2–11°). **Sin rotación
+    automática**: las fuentes van de unos 4° a 17° y en tramos distintos (0–20° clásico; 0–40° en Kono
+    2018), y el modelo recortado no tiene un punto para el eje largo de la tibia. Sin rótula ni ligamento
+    rotuliano (su recorrido por la tróclea es otro movimiento, sin fuente).
+  - **Colores de los ligamentos, de la fuente y no de la geometría.** Con la bisagra, el modelo daba el
+    LCP (+26 % a 90°) y el LCM (+10 % a 100°) como Kono 2020 (+38 %, +10 %), pero el LCA se acortaba y
+    volvía (−28 % a 60°, −5 % a 120°, frente a −30 % a 120° medido) y el LLE al revés (−14 % a 90°
+    frente a +14 % de sus fibras anteriores): sin el rodamiento y deslizamiento ni la rotación, la
+    geometría no basta. Por eso cada ligamento lleva su curva de Kono 2020 (en cuclillas, distancia
+    entre inserciones, 0° de referencia), interpolada en línea recta: LCA [0°: 0; 120°: −30,15 %;
+    150°: −12,85 %], LCP [0°: 0; 145°: +37,6 %, el final de las cuclillas de Kono 2018]. Los
+    **colaterales en gris** («igual»), con la nota de que solo su porción anterior se alarga (LCM
+    superficial +10 % hasta 100°; LLE hasta +14 %) y la media y la posterior no cambian de forma
+    significativa: un tubo para todo el ligamento no puede enseñar eso. Kono 2020 avisa de que sus
+    cambios (>30 %) son mayores que los de estudios previos (<10 %), y probablemente son las mismas 8
+    rodillas que Kono 2018.
+  - **Test de Lachman** (tipo «traslacion»): la tibia y el peroné avanzan 0–13 mm en la pose de la
+    flexión a 20° (Rohman 2016: unos 20° para aislar el LCA; 15° en Tanaka 2022, que da la técnica: una
+    mano fija el fémur y la otra lleva la tibia hacia delante; positivo, más desplazamiento que el lado
+    sano). El color ya no es el alargamiento sino lo que el test pone a prueba (decisión 7): el LCA en
+    magenta, los demás en gris, y una flecha en la tuberosidad tibial hacia donde va la mano. Marcas:
+    5,8 mm de media en rodillas sanas y 13 mm sin LCA (KT-1000, Daniel y cols., citado en Rohman 2016),
+    y en la nota la diferencia entre lados de 2–3 mm según el aparato. Un unitario comprueba que en la
+    geometría del modelo esa traslación alarga el LCA más que ningún otro ligamento.
+  - **No hecho: el cajón anterior**, porque no hay milímetros con fuente leída para él (la posición, 90°,
+    sí: Tanaka 2022). Tampoco la hiperextensión (la fuente leída es de pacientes operados del LCA).
+  - Registro: Kono 2018, Kono 2020, Hancock 2013, Rohman 2016 (nuevas) y Tanaka 2022; `docs/referencias.md`
+    cuenta las citas de `data/movimientos3d.js` («Entrena · anatomía 3D (movimiento)»).
+  - Lo que no se pudo abrir (la red de la sesión lo bloquea): el rango normativo de adultos (McKay 2017,
+    1000 Norms Project, tabla solo en imagen; Soucie 2011, CDC), la gradación del Lachman en mm y
+    StatPearls. Con esos PDF se podría afinar el rango y añadir el cajón.
+  **Para tu revisión:** el rango 0–140°, el eje, dejar fuera la rotación automática, los colaterales en
+  gris, los 20° y las dos marcas del Lachman.
 - **0.5 Prueba de la cadena Blender + OpenSim**, sin publicar nada: elegir el modelo de OpenSim de
   miembro inferior, leer su licencia, llevar su cinemática de rodilla a los huesos de Z-Anatomy y
   comparar con 0.3. Si la licencia no permite publicar un derivado, se usa solo para comprobar los

@@ -1,18 +1,57 @@
 // ============================================================
 // PhysiQ-Assessment · DATA/MOVIMIENTOS3D.JS
-// Movimientos del modo 3D de Entrena (bloque 0.3 de docs/entrena-3d.md, Fase R). El motor es
-// lib/movimiento3d.js; aquí solo van los datos, por región:
-//   { id, nombre, articulacion,
+// Movimientos del modo 3D de Entrena (bloques 0.3 y 0.4 de docs/entrena-3d.md, Fase R). El motor es
+// lib/movimiento3d.js; aquí solo van los datos, por región. Dos tipos:
+//   Giro: { id, nombre, articulacion,
 //     mueve: ['tibia', 'perone'],           // huesos del modelo que giran (el resto queda quieto)
 //     eje: ['<punto>', '<punto>'],           // dos puntos de modelos/<región>-puntos.json: el eje pasa
 //                                            // por su punto medio y va del primero al segundo
-//     rango: [min, max], referencia,         // grados; en la referencia todo alargamiento es 0
-//     fuente: '<clave de data/referencias.js>',
-//     acoplamientos?: [{ eje, mueve?, tramo: [desde, hasta], factor, fuente }] }
+//     rango: [min, max], referencia,         // grados
+//     ligamentos?: { <pieza>: { puntos: [[ángulo, (L − L₀)/L₀], …], fuente, nota? } },
+//                                            // cuánto se alarga cada uno, medido en la fuente (el color)
+//     ocultar?: [<pieza>], notaOcultar?,     // lo que el movimiento no dibuja
+//     acoplamientos?: [{ eje, mueve?, tramo: [desde, hasta], factor, fuente }],
+//     fuente: '<clave de data/referencias.js>', fuenteTexto, nota? }
+//   Test (traslación): { id, nombre, tipo: 'traslacion', articulacion, mueve, direccion: 'anterior',
+//     unidad: 'mm', rango, referencia, base: { movimiento, angulo }, carga: [<ligamento que carga>],
+//     marcas?: [{ valor, texto }], fuente, fuenteTexto, nota }
 // Cada movimiento, su rango, su eje y cada «se tensa en…» salen de una fuente leída y pasan por la
-// revisión del usuario (decisiones 2 y 3 del plan). Vacío hasta el 0.4 (flexión-extensión de rodilla).
+// revisión del usuario (decisiones 2, 3 y 7 del plan).
 // ============================================================
 
 export const MOVIMIENTOS_3D = {
-  rodilla: [],
+  rodilla: [
+    {
+      id: 'flexion', nombre: 'Flexión de rodilla', articulacion: 'rodilla',
+      mueve: ['tibia', 'perone'],
+      // Eje transepicondíleo: una aproximación. Kono 2018 lo da por más cercano al de flexión; Hancock
+      // 2013 (cadáver) prefiere el cilíndrico, del que el transepicondíleo se separa una media de 5°.
+      eje: ['epicondilo_femoral_lateral', 'epicondilo_femoral_medial'],
+      rango: [0, 140], referencia: 0,
+      fuente: 'Kono 2018',
+      fuenteTexto: 'Kono 2018 (rango, en carga) · Kono 2020 (cambio de longitud de los ligamentos) · eje: Hancock 2013',
+      nota: 'Bisagra alrededor del eje transepicondíleo, una aproximación (Hancock 2013); sin la rotación automática de la tibia, en la que las fuentes no coinciden.',
+      ocultar: ['rotula', 'ligamento_rotuliano'],
+      notaOcultar: 'Sin rótula ni ligamento rotuliano: su recorrido por la tróclea es otro movimiento.',
+      ligamentos: {
+        // Kono 2020, en cuclillas: −30,15 % de 0° a 120° y −12,85 % a 150°.
+        lca: { puntos: [[0, 0], [120, -0.3015], [150, -0.1285]], fuente: 'Kono 2020' },
+        // Kono 2020: se alarga hasta un 37,6 % en cuclillas (que llegan a 145,5°, Kono 2018).
+        lcp: { puntos: [[0, 0], [145, 0.376]], fuente: 'Kono 2020' },
+        lcm_superficial: { puntos: [[0, 0], [140, 0]], fuente: 'Kono 2020', nota: 'Solo su porción anterior se alarga (un 10 % hasta 100°); la media y la posterior, sin cambios significativos.' },
+        lle: { puntos: [[0, 0], [140, 0]], fuente: 'Kono 2020', nota: 'Solo su porción anterior se alarga; la media y la posterior, sin cambios significativos.' },
+      },
+    },
+    {
+      id: 'lachman', nombre: 'Test de Lachman', tipo: 'traslacion', articulacion: 'rodilla',
+      mueve: ['tibia', 'perone'], direccion: 'anterior', unidad: 'mm',
+      rango: [0, 13], referencia: 0,
+      base: { movimiento: 'flexion', angulo: 20 },
+      carga: ['lca'],
+      marcas: [{ valor: 5.8, texto: 'media en rodillas sanas' }, { valor: 13, texto: 'media sin LCA' }],
+      fuente: 'Tanaka 2022',
+      fuenteTexto: 'Tanaka 2022 (técnica) · Rohman 2016 (unos 20° y mm, KT-1000)',
+      nota: 'Rodilla a unos 20° (15° en Tanaka 2022): una mano fija el fémur y la otra lleva la tibia hacia delante. Positivo: se desplaza más que en el lado sano; una diferencia de 2–3 mm según el aparato (Rohman 2016).',
+    },
+  ],
 };

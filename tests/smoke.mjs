@@ -7486,6 +7486,66 @@ async function checkEntrena3dInicio(browser, errors) {
   return r;
 }
 
+// Movimiento (bloques 0.3 y 0.4 de docs/entrena-3d.md): la flexión de rodilla con los ligamentos del color de
+// la fuente y el test de Lachman, a 320 px con letra grande.
+async function checkEntrena3dMovimiento(browser, errors) {
+  const context = await browser.newContext({ viewport: { width: 320, height: 720 }, hasTouch: true, isMobile: true });
+  await context.addInitScript(() => { try { localStorage.setItem('physiq-assessment-letra', 'grande'); } catch {} });
+  const page = await context.newPage();
+  page.on('pageerror', err => errors.push(`pageerror (entrena-3d-movimiento): ${err.message}`));
+  page.on('console', msg => { if (msg.type() === 'error' && !KNOWN_NOISE.some(n => msg.text().includes(n))) errors.push(`console (entrena-3d-movimiento): ${msg.text()}`); });
+  const r = {};
+  try {
+    const estado = () => page.evaluate(() => document.querySelector('.visor-3d').estado());
+    const poner = v => page.$eval('#v3MovRango', (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+    await page.click('[data-modo="anat3d"]');
+    await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+    const e0 = await estado();
+    // El botón entra en la flexión sin abrir el menú: deslizador abajo, solo huesos y tubos
+    await page.click('.v3-herr [data-v3-menu="movimiento"]');
+    await page.waitForSelector('.v3-mov-pie #v3MovRango');
+    const e1 = await estado();
+    r.entrar = e0.herramientas.includes('movimiento') && e1.menu === null && e1.movimiento?.id === 'flexion' && e1.movimiento.angulo === 0
+      && e1.visibles < e0.visibles && e1.movimiento.tubos.length === 4;
+    // A 90°: LCA más corto (azul), LCP más largo (rojo), colaterales igual (gris), según Kono 2020
+    await poner(90); await page.waitForTimeout(150);
+    const e2 = await estado(), col = Object.fromEntries(e2.movimiento.tubos.map(t => [t.id, t.color]));
+    r.colores = col.lca === '#3b82f6' && col.lcp === '#ef4444' && col.lcm_superficial === '#9ca3af' && col.lle === '#9ca3af'
+      && (await page.textContent('#v3MovGrados')) === '90°';
+    if (!r.colores) r.coloresDetalle = col;
+    // Leyenda: escala «esquema», cada ligamento y la fuente; cambia al Lachman
+    await page.click('.v3-mov-pie [data-v3-menu="movimiento"]');
+    await page.waitForSelector('#v3Pop:not([hidden]) .v3-mov-escala');
+    const ley = await page.textContent('#v3Pop');
+    r.leyenda = /Esquema/.test(ley) && /Kono 2020/.test(ley) && /Ligamento cruzado anterior/.test(ley) && /porción anterior/.test(ley);
+    await page.click('[data-v3-mov="1"]'); await page.waitForTimeout(400);
+    const ley2 = await page.textContent('#v3Pop');
+    await page.keyboard.press('Escape');
+    await poner(13); await page.waitForTimeout(150);
+    const e3 = await estado(), c3 = Object.fromEntries(e3.movimiento.tubos.map(t => [t.id, t.color]));
+    r.lachman = e3.movimiento.id === 'lachman' && e3.movimiento.flecha && c3.lca === '#ff2bd6' && c3.lcp === '#9ca3af'
+      && (await page.textContent('#v3MovGrados')) === '13 mm' && /5,8 mm/.test(ley2) && /Tanaka 2022/.test(ley2);
+    if (!r.lachman) r.lachmanDetalle = { c3, ley2: ley2.slice(0, 300) };
+    // Cabe a 320 px con letra grande
+    r.cabe = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.v3-mov-pie *')].every(el => { const q = el.getBoundingClientRect(); return !q.width || q.right <= innerWidth + 0.5; }));
+    // Salir lo deja todo como estaba; Restablecer también sale
+    await page.click('.v3-mov-pie [data-v3="salir-movimiento"]'); await page.waitForTimeout(200);
+    const e4 = await estado();
+    r.salir = e4.movimiento === null && e4.visibles === e0.visibles && !(await page.$('#v3MovRango'));
+    await page.click('.v3-herr [data-v3-menu="movimiento"]'); await page.waitForSelector('#v3MovRango');
+    await page.click('[data-v3="restablecer"]'); await page.waitForTimeout(200);
+    r.restablecer = (await estado()).movimiento === null;
+    // No en Recorre el árbol ni en los modos con puntos
+    await page.goBack(); await page.waitForSelector('[data-modo="recorrer3d"]');
+    await page.click('[data-modo="recorrer3d"]'); await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+    r.soloExplorar = !(await page.$('[data-v3-menu="movimiento"]'));
+  } catch (e) { r.error = e.message; }
+  await context.close();
+  r.ok = !r.error && ['entrar', 'colores', 'leyenda', 'lachman', 'cabe', 'salir', 'restablecer', 'soloExplorar'].every(k => r[k] === true);
+  return r;
+}
+
 async function checkEntrena3d(browser, errors) {
   const context = await browser.newContext({ viewport: { width: 320, height: 720 }, hasTouch: true, isMobile: true });
   await context.addInitScript(() => { try { localStorage.setItem('physiq-assessment-letra', 'grande'); } catch {} });
@@ -8923,6 +8983,12 @@ const SECCIONES = [
   { id: 'entrena-3d-inicio', titulo: 'Entrena: inicio en 3D de rodilla (disposición alternativa, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dInicio(browser, errors);
     console.log(`  ${r.ok ? '✓' : '✗'} por defecto, el inicio de siempre con «Probar el inicio en 3D» en la sección 3D; elegido, el visor llena la pantalla bajo la cabecera y la hoja de modos asoma abajo con la región, sin «Explorar en 3D» (el inicio ya lo es); tocar el asa la sube a media y otra vez a completa (hasta la cabecera), con una sola entrada en el historial; nada se sale a 320 px con letra grande; Atrás la baja sin salir del inicio, tocar el modelo también, y arrastrar el asa la sube; un modo que no es 3D suelta el visor y Atrás vuelve al inicio en 3D; se recuerda al recargar y «Volver al inicio clásico» lo deja como siempre; en lumbar (sin modelo), el inicio de siempre y sin interruptor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    return r.ok;
+  } },
+
+  { id: 'entrena-3d-movimiento', titulo: 'Entrena: movimiento en el visor 3D (flexión de rodilla y Lachman, 320 px con letra grande):', run: async ({ browser, errors }) => {
+    const r = await checkEntrena3dMovimiento(browser, errors);
+    console.log(`  ${r.ok ? '✓' : '✗'} el botón Movimiento entra en la flexión sin abrir el menú, con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda dice «esquema», cada ligamento, la porción anterior de los colaterales y la fuente; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; cabe a 320 px con letra grande; salir y Restablecer lo dejan todo como estaba; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 
