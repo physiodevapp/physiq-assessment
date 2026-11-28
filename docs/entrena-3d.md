@@ -818,7 +818,14 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   **Para tu revisión:** el rango 0–140°, el eje, dejar fuera la rotación automática, los colaterales en
   gris, los 20° y las dos marcas del Lachman.
 - **0.4b Propuesta (usuario, 2026-11-28): todos los movimientos de la rodilla y todos los tejidos
-  moviéndose, cada uno aislable, sin que sea un caos.** Pendiente de que el usuario la acepte.
+  moviéndose, cada uno aislable, sin que sea un caos.** **Aceptada por el usuario (2026-11-28), con
+  todas las recomendaciones.** Orden de trabajo: (1) esqueleto con piel virtual en el exportador
+  (`tools/modelo-3d/exportar.py`; bpy 5.2.5 y el Startup.blend de Z-Anatomy, que reproduce el `.glb`
+  byte a byte), revisando los pesos, y todos los tejidos moviéndose en la flexión; (2) Capas, Tejidos y
+  Aislar dentro del movimiento, tocar un tubo para elegir el ligamento, leyenda como fila plegable sobre
+  el deslizador; (3) los movimientos nuevos, uno a uno, solo con fuente leída (buscar en abierto o PDF
+  del usuario: el rango normativo de adultos, la gradación del Lachman y los milímetros del cajón) y
+  revisión del usuario. El (1) y el (2) no dependen de fuentes nuevas.
   - **Tejidos que se mueven: piel virtual (skinning) preparada en Blender**, no a mano en el navegador.
     Un esqueleto con un hueso por segmento (fémur fijo; tibia con peroné; rótula aparte) y pesos por
     vértice: los huesos, los meniscos y lo que se inserta solo en la tibia van rígidos con su hueso; lo
