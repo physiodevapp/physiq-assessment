@@ -817,6 +817,32 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
     StatPearls. Con esos PDF se podría afinar el rango y añadir el cajón.
   **Para tu revisión:** el rango 0–140°, el eje, dejar fuera la rotación automática, los colaterales en
   gris, los 20° y las dos marcas del Lachman.
+- **0.4b Propuesta (usuario, 2026-11-28): todos los movimientos de la rodilla y todos los tejidos
+  moviéndose, cada uno aislable, sin que sea un caos.** Pendiente de que el usuario la acepte.
+  - **Tejidos que se mueven: piel virtual (skinning) preparada en Blender**, no a mano en el navegador.
+    Un esqueleto con un hueso por segmento (fémur fijo; tibia con peroné; rótula aparte) y pesos por
+    vértice: los huesos, los meniscos y lo que se inserta solo en la tibia van rígidos con su hueso; lo
+    que cruza la articulación (cápsula, músculos, tendones, fascias, vasos, nervios) se deforma
+    repartido entre los dos. Se exporta en el mismo `.glb` (three.js lo anima en la tarjeta gráfica, sin
+    coste en el procesador) y los pesos se revisan en Blender antes de exportar. Es lo que el plan ya
+    llevaba para el 0.5. Los ligamentos con curva de fuente siguen como tubos de color; los demás, con su
+    malla deformada en su color.
+  - **Limpio de ver, con tres reglas:**
+    1. **Un movimiento a la vez**, con su deslizador abajo (como ahora) y una lista corta de
+       movimientos en el menú.
+    2. **Por defecto, solo huesos y ligamentos** (lo que el movimiento explica). Capas y Tejidos vuelven
+       a funcionar dentro del movimiento para añadir músculos, cápsula, vasos… en su color, sin la
+       escala de tensión (la escala es solo para lo que tiene curva con fuente).
+    3. **Aislar dentro del movimiento:** tocar un ligamento (su tubo) o cualquier pieza la elige; «Aislar»
+       deja solo esa estructura con los huesos en transparente de fondo, y el deslizador sigue
+       funcionando. La leyenda se vuelve una fila de chips plegable sobre el deslizador en vez de un
+       menú que tapa el modelo.
+  - **Movimientos de la rodilla** (cada uno solo con fuente leída y revisión del usuario; si no hay
+    fuente con cifras, no entra): flexión-extensión (hecho), rotación interna y externa de la tibia
+    (rodilla flexionada), estrés en valgo y en varo a 0° y 30° (LCM y LLE), cajón anterior y posterior
+    a 90° (LCA y LCP), Lachman (hecho), deslizamiento y basculación de la rótula, deslizamiento
+    anteroposterior de la articulación tibioperonea proximal. La rotación automática y el rodamiento
+    del fémur entran como acoplamientos cuando una fuente dé cifras en las que coincidan.
 - **0.5 Prueba de la cadena Blender + OpenSim**, sin publicar nada: elegir el modelo de OpenSim de
   miembro inferior, leer su licencia, llevar su cinemática de rodilla a los huesos de Z-Anatomy y
   comparar con 0.3. Si la licencia no permite publicar un derivado, se usa solo para comprobar los

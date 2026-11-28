@@ -7519,6 +7519,10 @@ async function checkEntrena3dMovimiento(browser, errors) {
     await page.waitForSelector('#v3Pop:not([hidden]) .v3-mov-escala');
     const ley = await page.textContent('#v3Pop');
     r.leyenda = /Esquema/.test(ley) && /Kono 2020/.test(ley) && /Ligamento cruzado anterior/.test(ley) && /porción anterior/.test(ley);
+    // «Leyenda» con la leyenda abierta la cierra (antes la cerraba y la volvía a abrir)
+    await page.tap('.v3-mov-pie [data-v3-menu="movimiento"]'); await page.waitForTimeout(250);
+    r.leyendaCierra = (await estado()).menu === null;
+    await page.tap('.v3-mov-pie [data-v3-menu="movimiento"]'); await page.waitForSelector('#v3Pop:not([hidden]) .v3-mov-escala');
     await page.click('[data-v3-mov="1"]'); await page.waitForTimeout(400);
     const ley2 = await page.textContent('#v3Pop');
     await page.keyboard.press('Escape');
@@ -7542,7 +7546,7 @@ async function checkEntrena3dMovimiento(browser, errors) {
     r.soloExplorar = !(await page.$('[data-v3-menu="movimiento"]'));
   } catch (e) { r.error = e.message; }
   await context.close();
-  r.ok = !r.error && ['entrar', 'colores', 'leyenda', 'lachman', 'cabe', 'salir', 'restablecer', 'soloExplorar'].every(k => r[k] === true);
+  r.ok = !r.error && ['entrar', 'colores', 'leyenda', 'leyendaCierra', 'lachman', 'cabe', 'salir', 'restablecer', 'soloExplorar'].every(k => r[k] === true);
   return r;
 }
 
@@ -8988,7 +8992,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d-movimiento', titulo: 'Entrena: movimiento en el visor 3D (flexión de rodilla y Lachman, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dMovimiento(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} el botón Movimiento entra en la flexión sin abrir el menú, con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda dice «esquema», cada ligamento, la porción anterior de los colaterales y la fuente; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; cabe a 320 px con letra grande; salir y Restablecer lo dejan todo como estaba; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} el botón Movimiento entra en la flexión sin abrir el menú, con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda dice «esquema», cada ligamento, la porción anterior de los colaterales y la fuente, y «Leyenda» con ella abierta la cierra; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; cabe a 320 px con letra grande; salir y Restablecer lo dejan todo como estaba; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

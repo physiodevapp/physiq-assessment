@@ -340,7 +340,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // Un toque sobre el modelo con un menú abierto solo cierra el menú: no elige ni suelta nada.
   let toqueCierra = false;
   const fuera = e => {
-    if (!menu || pop.contains(e.target) || e.target.closest?.('.v3-herr')) return;
+    // Un botón que abre menús (la barra o «Leyenda» del pie) lo trata su clic: abre, cambia o cierra.
+    if (!menu || pop.contains(e.target) || e.target.closest?.('.v3-herr, [data-v3-menu]')) return;
     cerrarMenu(); toqueCierra = e.target === canvas;
   };
   const tecla = e => {
