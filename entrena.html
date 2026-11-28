@@ -580,6 +580,12 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-ind .num-paso { width: 24px; height: 24px; font-size: .78rem; display: inline-grid; vertical-align: middle; }
 .v3-ind-urg, .v3-ind-der { font-family: var(--f-mono); font-size: .66rem; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 6px; color: var(--sobre); }
 .v3-ind-urg { background: var(--mal); }
+.v3-ind li.v3-ind-li-ver { padding: 0; }
+.v3-ind-ver { display: flex; flex-direction: column; gap: 3px; width: 100%; min-height: 44px; padding: 6px 44px 6px 8px; position: relative; background: none; border: 0; border-radius: 10px; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.v3-ind-ver:focus-visible { outline: 2px solid var(--q); outline-offset: 1px; }
+.v3-ind-ojo { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: .74rem; font-weight: 600; color: var(--q); }
+.v3-ficha.v3-viendo { grid-template-columns: minmax(0, 1fr) auto; }
+.v3-volver { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v3-ind-der { background: var(--q); }
 .v3-pop .v3-buscar { margin-bottom: 4px; }
 .v3-pop-tit { font-family: var(--f-mono); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text3); padding: 4px 8px 6px; }

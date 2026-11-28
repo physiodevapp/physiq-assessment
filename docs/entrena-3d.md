@@ -161,8 +161,50 @@ textos de artículos o libros se consultaron para dibujarla; su recorrido sigue 
 habitual de la plica mediopatelar (pared medial de la bolsa suprarrotuliana → borde medial de la tróclea →
 sinovial sobre la grasa de Hoffa) y su forma (cinta, repisa) y medidas son las de un esquema. **Pendiente:
 contrastarla con una fuente** (una revisión con figuras o la clasificación de Sakakibara de los tipos de
-plica) cuando el usuario la aporte, y ajustar el exportador si no cuadra. Tejido propio, `sinovial` (salmón claro, `0xe9b3a0`), capa 5, sistema
+plica) cuando el usuario la aporte, y ajustar el exportador si no cuadra. Contraste hecho el 2026-11-28 (abajo). Tejido propio, `sinovial` (salmón claro, `0xe9b3a0`), capa 5, sistema
 articular. El `lugar` de ro17 es solo esta pieza.
+
+### Contraste con imágenes y fuentes (2026-11-28)
+
+**Imágenes que aportó el usuario.** Una, con etiquetas en español, lleva la marca de Gemini (generada con
+IA) y es anatómicamente errónea: la «plica medial» es una banda gruesa de la rótula a la tibia que cruza
+el cóndilo como un ligamento, el menisco medial es una arandela con agujero y la plica suprarrotuliana
+parece un tendón. Descartada (y mejor que no llegue a alumnos ni pacientes). La otra, una ilustración en
+inglés con las cuatro plicas (suprarrotuliana, medial, infrarrotuliana y lateral), coincide con nuestro
+recorrido; la suya es algo más ancha. Sin autor ni licencia: no se cita ni se guarda en el repositorio.
+
+**Fuentes leídas en texto completo** (búsqueda de un agente en PubMed Central; no hay una de acceso
+abierto que dé medidas de anchura):
+- Ravikanth R, Pilar A, Majumdar P. Tzu Chi Med J 2020;32(4):351-6 (doi:10.4103/tcmj.tcmj_150_19,
+  PMC7605292; gratuita, sin licencia CC): «arises from the medial wall of the knee joint, runs obliquely
+  downward, and inserts into the synovium covering the infrapatellar fat pad and frequently has a separate
+  attachment or may be connected with the suprapatellar plica»; «The free border of a large mediopatellar
+  plica can run under the medial facet of the patella or may extend over the medial facet of the
+  trochlea». Grosor por resonancia: grado 1 < 1 mm, 2 < 2 mm, 3 < 3 mm (el 63,6 % de sus 22 rodillas
+  sintomáticas, grado 2). Tipos de Sakakibara: A, abultamiento membranoso o en cordón en la pared medial;
+  B, repisa cuya anchura supera 1/2–1/3 del cóndilo femoral medial; C, repisa grande que cubre la
+  superficie anteromedial del cóndilo; D, como C con una rotura en asa de cubo y doble inserción.
+- Griffith CJ, LaPrade RF. Curr Rev Musculoskelet Med 2008;1:53-60 (doi:10.1007/s12178-007-9006-z,
+  PMC2684145; gratuita, sin licencia CC): proximalmente unida al músculo articular de la rodilla; distalmente
+  pasa por la cara más medial del cóndilo femoral medial y se une a la sinovial distomedial, donde se funde
+  con el ligamento patelotibial medial en la cara medial de la grasa de Hoffa; «a thin, well-vascularized
+  intraarticular fold».
+- Hayashi D y cols. BMC Musculoskelet Disord 2013;14:292 (doi:10.1186/1471-2474-14-292, PMC3853110,
+  CC BY 2.0): tipo B, repisa que no cubre la superficie anterior de la tróclea medial; tipo C, la cubre;
+  frecuencias (de Nakayama 2011) A 35,2 %, B 22,4 %, C 12,3 %, D 10,0 %; prevalencia artroscópica del 18,5
+  al 80 %, el 47,7 % en su resonancia de rodillas con dolor.
+
+**Qué cuadra:** el recorrido (pared medial alta → oblicua hacia abajo junto a la faceta medial → sinovial
+sobre la grasa de Hoffa) y el grosor (1,5 mm, dentro del grado 2, el más frecuente en rodillas
+sintomáticas). **Qué no dice la pieza:** de qué tipo es. Nuestra cinta llega «hacia el centro de la
+tróclea», así que puede quedar entre B y C.
+
+**Propuesta para el usuario (sin cambios hechos):** dibujarla como **tipo B de Sakakibara** (repisa que no
+cubre la superficie anterior de la tróclea medial: el primer tipo que se ve como repisa y el que suele
+tener sentido clínico) y decirlo en su nombre o en una línea de la ficha («esquemática, tipo B de
+Sakakibara»); comprobar en el exportador que su borde libre no pase de la cara anteromedial de la tróclea.
+Citar en este documento las tres fuentes. Si se acepta, el cambio va en `tools/modelo-3d/exportar.py`
+(paso 5d) y se reexporta; después, `node tests/unit.js` (el lugar de ro17 se sigue pudiendo tocar).
 
 ## Interacción (hecha)
 
@@ -640,6 +682,20 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   `indice` al visor, que no importa datos clínicos. Unitarios: toda clave de rodilla tiene pieza o
   motivo, el cruce no inventa nada (LCA → ro4, sus tests y sus pasos; tibia → Osgood por la
   tuberosidad; arteria poplítea → urgencias del cribado). Smoke `entrena-3d`.
+  **Tarjetas que se ven en el 3D (usuario, 2026-11-28).** Cada tarjeta con algo que enseñar es un botón
+  («Ver ›»); `vistaIndice()` (`lib/indice3d.js`) dice qué: una hipótesis, su `lugar`; un test, las piezas de
+  sus claves `anatomia` (lo que explora, no el lugar de la hipótesis; `piezasDeClaves()`); un paso, cada
+  hipótesis con lugar en su color, como Recorre el árbol, con «Abrir en Recorre el árbol →» (entra en ese
+  paso); una pregunta de cribado, las piezas de sus claves, con «Urgencia» o «Derivación» en la barra. Una
+  tarjeta cuyas claves están fuera del modelo dice «Fuera del modelo» y no es botón. Se ve como en los
+  juegos (el sitio aunque esté por dentro; capas y tejidos no se tocan) y abajo, en lugar de la ficha,
+  «Viendo · <qué> · ‹ <pieza>». La vuelta («‹ <pieza>», Atrás del sistema o el gesto del borde, Escape)
+  deja la pieza de origen elegida, el panel abierto en el mismo punto, la cámara, las capas y, en Recorre
+  el árbol, los lugares del paso como estaban; la vista ocupa una entrada del historial de Entrena
+  (`historial` de `montarVisor`). Un solo nivel: tocar otra pieza en el modelo la elige (y la deja a la
+  vista aunque su capa estuviera quitada) y la vuelta desaparece; Restablecer también la quita.
+  Unitario «cada tarjeta enseña lo que le toca» y smoke `entrena-3d` (también letra grande a 21 px) y
+  `entrena-3d-juego` (desde Recorre el árbol).
 - **0.2 El visor como inicio (disposición alternativa).** En el móvil: visor a pantalla completa,
   barra de iconos arriba, hoja inferior de tres alturas (asomada con el nombre de la región; media
   con los modos; completa con la lista), pregunta como tarjeta flotante en la zona del pulgar, nada

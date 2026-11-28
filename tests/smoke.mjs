@@ -7301,6 +7301,18 @@ async function checkEntrena3dJuego(browser, errors) {
         deFicha = (await estado()).deFicha; if (deFicha) break;
       } }
     const fichaBien = !pz || (deFicha || '').includes(HYP[h0].name.split(' (')[0]);
+    // «Relacionado» desde Recorre el árbol: ver una tarjeta y volver deja los lugares del paso como estaban
+    let recorrerVer = !pz; // con pieza tocada, la comprobación tiene que hacerse
+    if (deFicha && await page.$('#v3Elegida .v3-rel')) {
+      const antes = (await estado()).lugar;
+      await page.click('#v3Elegida .v3-rel'); await page.waitForSelector('#v3Pop[data-menu="indice"]:not([hidden])');
+      await page.click('#v3Pop [data-v3-ver]'); await page.waitForSelector('#v3Elegida .v3-viendo');
+      const enVista = (await estado()).viendo;
+      await page.click('[data-v3="volver-indice"]'); await page.waitForTimeout(300);
+      const tras = await estado();
+      recorrerVer = !!enVista && !tras.viendo && JSON.stringify(tras.lugar) === JSON.stringify(antes) && tras.menu === 'indice';
+      await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    }
     await page.click(`[data-r3h="${h0}"]`); const rVuelta = await col();
     // Tocar fuera: los lugares en su color real y otro toque, en sus colores
     const vac = await page.$eval('.visor-3d canvas', c => { const b = c.getBoundingClientRect(); return { x: b.left + 12, y: b.top + 70 }; });
@@ -7337,8 +7349,8 @@ async function checkEntrena3dJuego(browser, errors) {
     const enlaceCadera = await page.$('[data-reg="cadera"]');
     let vaCadera = false;
     if (enlaceCadera) { await enlaceCadera.click(); await page.waitForSelector('.titulo-region'); vaCadera = /Cadera/.test(await page.$eval('.titulo-region', e => e.textContent)) && !(await page.$('.visor-3d')); }
-    r.recorrer = r0 === hs1.length && rOp === conLugar(paso1.options[kop].hypothesis).length && rHip === 1 && rVuelta === r0 && natR && colR && fichaBien && tit2 !== tit1 && tit1 === '1' && saltaBien && vaCadera;
-    if (!r.recorrer) r.recorrerDetalle = { r0, hs1: hs1.length, rOp, rHip, rVuelta, natR, colR, deFicha, tit1, tit2, saltaBien, vaCadera };
+    r.recorrer = r0 === hs1.length && rOp === conLugar(paso1.options[kop].hypothesis).length && rHip === 1 && rVuelta === r0 && natR && colR && fichaBien && tit2 !== tit1 && tit1 === '1' && saltaBien && vaCadera && recorrerVer;
+    if (!r.recorrer) r.recorrerDetalle = { r0, hs1: hs1.length, rOp, rHip, rVuelta, natR, colR, deFicha, tit1, tit2, saltaBien, vaCadera, recorrerVer };
 
     // ¿Qué sale aquí?: el lugar resaltado sin poder tocar; cuatro hipótesis distintas, ninguna con el mismo lugar
     await entrar('quesale3d');
@@ -7504,6 +7516,43 @@ async function checkEntrena3d(browser, errors) {
     r.relacionado = /Relacionado \(\d+\)/.test(relTxt) && relInd.tits.includes('Hipótesis con su sitio aquí') && relInd.tits.includes('Pasos del árbol que llevan aquí')
       && relInd.items >= 5 && relInd.dentro && !relInd.desborda && trasRel.menu === null && trasRel.elegida === 'tibia';
     if (!r.relacionado) r.relacionadoDetalle = { relTxt, relInd, menu: trasRel.menu, elegida: trasRel.elegida };
+    // Tocar una tarjeta la enseña en el modelo (el test de Ottawa: sus piezas, no el lugar de la hipótesis), con
+    // «Viendo» y «‹ Tibia» abajo, dentro del visor y sin desbordar también con letra grande; «‹ Tibia», Atrás y Escape
+    // vuelven a la tibia con el panel abierto y las capas como estaban; tocar otra pieza la elige y la vuelta desaparece
+    const capaAntes = (await estado()).capa;
+    await page.click('#v3Elegida .v3-rel'); await page.waitForSelector('#v3Pop[data-menu="indice"]:not([hidden])');
+    await page.click('[data-v3-ver="t:ro11:0"]'); await page.waitForSelector('#v3Elegida .v3-viendo');
+    const ve = await estado();
+    const barra = await page.evaluate(() => {
+      const res = [];
+      for (const f of ['', '21px']) {
+        document.documentElement.style.fontSize = f;
+        const v = document.querySelector('.visor-3d').getBoundingClientRect(), b = document.querySelector('.v3-viendo').getBoundingClientRect(), btn = document.querySelector('[data-v3="volver-indice"]').getBoundingClientRect();
+        res.push(b.left >= v.left && b.right <= v.right + 1 && b.bottom <= v.bottom + 1 && btn.right <= b.right + 1 && btn.height >= 44 && document.documentElement.scrollWidth <= innerWidth);
+      }
+      document.documentElement.style.fontSize = '';
+      return { ok: res.every(Boolean), txt: document.querySelector('.v3-viendo').textContent.replace(/\s+/g, ' ') };
+    });
+    await page.click('[data-v3="volver-indice"]'); await page.waitForTimeout(250);
+    const v1 = await estado();
+    await page.click('[data-v3-ver="t:ro11:0"]'); await page.waitForSelector('#v3Elegida .v3-viendo');
+    await page.goBack(); await page.waitForTimeout(300);
+    const v2 = await estado(), sigueVisor = !!(await page.$('.visor-3d'));
+    await page.click('[data-v3-ver="t:ro11:0"]'); await page.waitForSelector('#v3Elegida .v3-viendo');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+    const v3 = await estado();
+    await page.click('[data-v3-ver="t:ro11:0"]'); await page.waitForSelector('#v3Elegida .v3-viendo');
+    { const p = await page.evaluate(() => document.querySelector('.visor-3d').proyectar('rotula')); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(400); }
+    const v4 = await estado();
+    await page.click('[data-v3-menu="lista"]'); await page.waitForSelector('[data-v3-pieza="tibia"]');
+    await page.click('[data-v3-pieza="tibia"]'); await page.waitForTimeout(300);
+    const v5 = await estado();
+    r.verEn3d = ve.viendo === 't:ro11:0' && ['rotula', 'perone', 'tibia'].every(id => ve.lugar?.includes(id)) && barra.ok && /Viendo.*Regla de Ottawa.*‹ Tibia/.test(barra.txt)
+      && !v1.viendo && v1.elegida === 'tibia' && v1.menu === 'indice' && v1.capa === capaAntes && !v1.lugar
+      && !v2.viendo && v2.elegida === 'tibia' && v2.menu === 'indice' && sigueVisor
+      && !v3.viendo && v3.elegida === 'tibia' && v3.menu === 'indice'
+      && !v4.viendo && v4.elegida === 'rotula' && !v4.lugar && v5.elegida === 'tibia';
+    if (!r.verEn3d) r.verEn3dDetalle = { ve: [ve.viendo, ve.lugar], barra, v1: [v1.viendo, v1.elegida, v1.menu, v1.capa, capaAntes, v1.lugar], v2: [v2.viendo, v2.elegida, v2.menu, sigueVisor], v3: [v3.viendo, v3.elegida, v3.menu], v4: [v4.viendo, v4.elegida, v4.lugar], v5: v5.elegida };
     const magenta = (await estado()).colorElegida;
     await page.click('[data-v3="aislar"]');
     const ais = await estado();
@@ -7649,7 +7698,7 @@ async function checkEntrena3d(browser, errors) {
     r.sinMovimiento = nombre === 'none' && await page.$eval('#v3Pop', p => p.hidden);
   } catch (e) { r.error = r.error || e.message; }
   await context.close();
-  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'seccion', 'carga', 'visor', 'ayudaMenu', 'animacion', 'ocultarAyuda', 'vista', 'capas', 'carril', 'soloCapa', 'sinMovimiento', 'escape', 'tocar', 'kenhub', 'fichaDentro', 'relacionado', 'aislar', 'colorNatural', 'arrastrar', 'mover', 'tejidos', 'lista', 'fuera', 'dobleToque', 'encuadrar', 'restablecer', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
+  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'seccion', 'carga', 'visor', 'ayudaMenu', 'animacion', 'ocultarAyuda', 'vista', 'capas', 'carril', 'soloCapa', 'sinMovimiento', 'escape', 'tocar', 'kenhub', 'fichaDentro', 'relacionado', 'verEn3d', 'aislar', 'colorNatural', 'arrastrar', 'mover', 'tejidos', 'lista', 'fuera', 'dobleToque', 'encuadrar', 'restablecer', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
   return r;
 }
 
@@ -8760,7 +8809,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d', titulo: 'Entrena: anatomía 3D de la rodilla (piloto, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3d(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla, donde se queda abajo; en rodilla, su sección justo después de «Hoy»; three.js y el modelo solo se piden al entrar; carga todas las piezas sin errores, las opacas con su cara interior pintada como superficie de corte; el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); los menús entran desde su botón con una animación corta y se desvanecen sin recibir toques, y sin animación con «reducir movimiento»; menú Capas (− y + sin cerrarse, saltar a una capa, insignia) y su carril (arrastrar por los números cambia de capa en vivo sin cerrar el menú); «Solo esta» enseña solo esa capa con los huesos de fondo, y «Hacia dentro» vuelve; Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; su botón «Relacionado (N)» abre dentro del visor lo que el contenido de rodilla dice de ella (hipótesis con su sitio ahí, tests, pasos del árbol, cribado) y Escape lo cierra sin soltarla; aislar (capas y tejidos apagados, con el color de su tejido y no el magenta) y mostrar todo; tocar fuera deja la pieza elegida en su color real y otro toque la suelta; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que deja un ⓘ abajo a la izquierda para volver a abrirla; Entrena recuerda lo último al volver a entrar; Encuadrar vuelve solo la cámara a la de entrada sin tocar capas, tejidos ni la pieza elegida; Restablecer lo deja todo como al entrar (capas, tejidos, selección, vista) y quita las insignias; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla, donde se queda abajo; en rodilla, su sección justo después de «Hoy»; three.js y el modelo solo se piden al entrar; carga todas las piezas sin errores, las opacas con su cara interior pintada como superficie de corte; el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); los menús entran desde su botón con una animación corta y se desvanecen sin recibir toques, y sin animación con «reducir movimiento»; menú Capas (− y + sin cerrarse, saltar a una capa, insignia) y su carril (arrastrar por los números cambia de capa en vivo sin cerrar el menú); «Solo esta» enseña solo esa capa con los huesos de fondo, y «Hacia dentro» vuelve; Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; su botón «Relacionado (N)» abre dentro del visor lo que el contenido de rodilla dice de ella (hipótesis con su sitio ahí, tests, pasos del árbol, cribado) y Escape lo cierra sin soltarla; tocar una de sus tarjetas la enseña en el modelo (el test, por sus estructuras) con «Viendo · ‹ Tibia» abajo, que cabe también con letra grande, y «‹ Tibia», Atrás o Escape vuelven a la tibia con el panel abierto y las capas como estaban, mientras que tocar otra pieza la elige y quita la vuelta; aislar (capas y tejidos apagados, con el color de su tejido y no el magenta) y mostrar todo; tocar fuera deja la pieza elegida en su color real y otro toque la suelta; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que deja un ⓘ abajo a la izquierda para volver a abrirla; Entrena recuerda lo último al volver a entrar; Encuadrar vuelve solo la cámara a la de entrada sin tocar capas, tejidos ni la pieza elegida; Restablecer lo deja todo como al entrar (capas, tejidos, selección, vista) y quita las insignias; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

@@ -67,7 +67,11 @@ export function soporta3d() {
 // bloquear(), reiniciar() y puntos (las zonas del modelo).
 // opciones.indice(id) → { n, html }: «Relacionado» de la pieza elegida (bloque 0.1); lo da Entrena, que
 // tiene los datos de la región: el visor solo pinta el botón y abre el menú con ese HTML.
-export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda = () => {}, juego = null, indice = null } = {}) {
+// opciones.ver(clave) → { titulo, aviso, lugares, paso? } | null: lo que enseña en el modelo una tarjeta de
+// «Relacionado» (data-v3-ver); opciones.verEnlace(clave): «Abrir en Recorre el árbol» de un paso;
+// opciones.historial = { abrir(fn), soltar(fn) }: la vista ocupa una entrada del historial de Entrena, así
+// que Atrás (o el gesto del borde) vuelve como «‹ <pieza>»; fn({ desdeAtras }) la cierra.
+export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda = () => {}, juego = null, indice = null, ver = null, verEnlace = null, historial = null } = {}) {
   let conAyuda = ayuda && !juego;
   const M = MODELOS_3D[region];
   if (!M) throw new Error('sin modelo 3D para ' + region);
@@ -213,7 +217,11 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (!menu || pop.contains(e.target) || e.target.closest?.('.v3-herr')) return;
     cerrarMenu(); toqueCierra = e.target === canvas;
   };
-  const tecla = e => { if (e.key === 'Escape' && menu) { e.stopPropagation(); cerrarMenu({ foco: true }); } };
+  const tecla = e => {
+    if (e.key !== 'Escape') return;
+    if (menu) { e.stopPropagation(); cerrarMenu({ foco: true }); }
+    else if (VISTA) { e.stopPropagation(); volverIndice(); }
+  };
   document.addEventListener('pointerdown', fuera, true);
   document.addEventListener('keydown', tecla, true);
 
@@ -281,6 +289,17 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   function pintarPie0() {
     const el = raiz.querySelector('#v3Elegida'), pz = E.elegida && pieza(M, E.elegida);
     if (juego) { el.innerHTML = ''; return; } // en los modos con puntos, abajo va la pregunta de Entrena
+    // Viendo una tarjeta de «Relacionado»: qué se ve y la vuelta a la pieza de la que se vino.
+    if (VISTA) {
+      el.classList.remove('v3-pie-info');
+      const o = pieza(M, VISTA.origen), av = VISTA.info.aviso;
+      el.innerHTML = `<div class="v3-ficha v3-viendo"><div class="v3-ficha-txt">
+        <p class="v3-de">Viendo${av ? ` · <span class="${av === 'Urgencia' ? 'v3-ind-urg' : 'v3-ind-der'}">${esc(av)}</span>` : ''}</p>
+        <p class="v3-nombre">${esc(VISTA.info.titulo)}</p>
+        ${VISTA.info.paso && verEnlace ? '<button class="v3-rel" data-v3="ver-enlace">Abrir en Recorre el árbol →</button>' : ''}</div>
+        <button class="v3-ficha-btn v3-volver" data-v3="volver-indice" aria-label="Volver a ${esc(o ? o.nombre : '')}" title="Volver a ${esc(o ? o.nombre : '')}">‹ ${esc(o ? o.nombre : '')}</button></div>`;
+      return;
+    }
     el.classList.toggle('v3-pie-info', !pz && !conAyuda && !menu);
     if (!pz) el.innerHTML = menu ? ''
       : conAyuda ? `<p class="v3-ayuda"><span>${tactil ? AYUDA_TACTIL : AYUDA_RATON}</span><button class="v3-ayuda-x" data-v3="ocultar-ayuda" aria-label="Ocultar la ayuda de gestos" title="Ocultar (queda el botón ⓘ)">${ICONO.cerrar}</button></p>`
@@ -352,7 +371,17 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     ponerVista('anterior'); pintar();
   };
   const sinElegidaOculta = () => { if (E.elegida && !piezaVisible(pieza(M, E.elegida), E)) E.elegida = null; };
-  const elegir = id => { E.elegida = id; E.natural = false; if (E.aislada && id !== E.aislada) E.aislada = null; pintar(); };
+  const elegir = id => {
+    // Tocar otra pieza mientras se ve una tarjeta: un solo nivel, la vuelta desaparece y la pieza se ve
+    // aunque las capas o los tejidos la ocultaran.
+    if (VISTA && id) { salirVista(); asegurarVisible(id); }
+    E.elegida = id; E.natural = false; if (E.aislada && id !== E.aislada) E.aislada = null; pintar();
+  };
+  function asegurarVisible(id) {
+    const p = pieza(M, id); if (!p || piezaVisible(p, E)) return;
+    E.aislada = null; E.sistemas.add(p.sistema);
+    if (!piezaVisible(p, E)) { E.soloCapa = false; E.capa = Math.min(E.capa, p.capa); }
+  }
   // Tocar fuera del modelo (usuario, 2026-11): lo resaltado (la pieza elegida en magenta, o los lugares en
   // sus colores) se ve primero en su color real, con lo demás aún en transparente; otro toque fuera suelta
   // la pieza (o, con lugares y sin pieza, vuelve a sus colores).
@@ -369,6 +398,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (d.v3Sis) { E.sistemas.has(d.v3Sis) ? E.sistemas.delete(d.v3Sis) : E.sistemas.add(d.v3Sis); sinElegidaOculta(); return pintar(); }
     if (d.v3Capa) { E.capa = +d.v3Capa; sinElegidaOculta(); return pintar(); }
     if (d.v3Pieza) { cerrarMenu(); return elegir(E.elegida === d.v3Pieza ? null : d.v3Pieza); }
+    if (d.v3Ver) return verIndice(d.v3Ver);
     const a = d.v3; if (!a) return;
     // Encuadrar = solo la cámara como al entrar (vista anterior, modelo entero, sin zoom): capas,
     // tejidos, pieza elegida y aislada se quedan como están (decisión del usuario, 2026-11).
@@ -376,7 +406,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // Restablecer = todo como al entrar: vista anterior, todas las capas («Hacia dentro»), todos los
     // tejidos, sin pieza elegida ni aislada (decisión del usuario, 2026-11). Solo la vista se cambia
     // desde el menú Vista, que ya la recoloca sin tocar lo demás.
-    if (a === 'restablecer') { cerrarMenu(); return restablecer(); }
+    if (a === 'restablecer') { cerrarMenu(); salirVista(); return restablecer(); }
+    if (a === 'volver-indice') return volverIndice();
+    if (a === 'ver-enlace') { const c = VISTA?.clave; salirVista(); return c && verEnlace?.(c); }
     if (a === 'ocultar-ayuda' || a === 'mostrar-ayuda') {
       conAyuda = a === 'mostrar-ayuda'; alCambiarAyuda(conAyuda); pintarPie();
       return raiz.querySelector(conAyuda ? '[data-v3="ocultar-ayuda"]' : '[data-v3="mostrar-ayuda"]')?.focus();
@@ -437,6 +469,68 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   canvas.addEventListener('pointerdown', abajo);
   canvas.addEventListener('pointerup', arriba);
 
+  // Lugares resaltados (modos con puntos, Recorre el árbol y la vista de «Relacionado»). `ultimos` guarda los
+  // que puso Entrena, para devolverlos al salir de una vista.
+  let ultimos = null;
+  function ponerLugares(lista, { vista = false } = {}) {
+    LUGAR = { color: new Map(), etiquetas: new Map() };
+    vaciar(grupoLugar);
+    Object.assign(E, { elegida: null, aislada: null, natural: false });
+    const caja3 = new THREE.Box3();
+    for (const l of lista) {
+      for (const id of l.piezas) {
+        if (!LUGAR.color.has(id)) LUGAR.color.set(id, l.color);
+        if (l.etiqueta) LUGAR.etiquetas.set(id, [...(LUGAR.etiquetas.get(id) || []), l.etiqueta]);
+        caja3.expandByObject(mallas[id]);
+      }
+      for (const z of l.zonas) {
+        const p = new THREE.Vector3(...puntos[z]); caja3.expandByPoint(p);
+        const halo = esfera(RADIO_ZONA, l.color, 0.28), punto = esfera(0.004, l.color, 1);
+        halo.position.copy(p); punto.position.copy(p); grupoLugar.add(halo, punto);
+      }
+    }
+    const c = caja3.isEmpty() ? centro.clone() : caja3.getCenter(new THREE.Vector3());
+    if (vista) {
+      const d = c.clone().sub(centro), v = d.length() > 0.01 ? M.vistas.reduce((a, x) => new THREE.Vector3(...x.dir).dot(d) > new THREE.Vector3(...a.dir).dot(d) ? x : a) : M.vistas[0];
+      ponerVista(v.id);
+    }
+    cerrarMenu(); enfocar(c); pintar();
+  }
+  function quitarLugares() { LUGAR = null; E.natural = false; vaciar(grupoLugar); }
+
+  // «Relacionado» → 3D (bloque 0.1 de docs/entrena-3d.md): tocar una tarjeta la enseña en el modelo como en
+  // los juegos (el sitio aunque esté por dentro, sin tocar las capas ni los tejidos guardados). La vuelta deja la
+  // pieza de origen elegida, el panel abierto en el mismo punto, la cámara y los lugares que hubiera.
+  let VISTA = null;
+  const cerrarVista = ({ desdeAtras = false } = {}) => volverIndice({ desdeAtras });
+  function verIndice(clave) {
+    const info = ver?.(clave); if (!info || !E.elegida) return;
+    const previa = VISTA; // desde otra vista no se apila: un solo nivel
+    VISTA = { clave, info, origen: previa ? previa.origen : E.elegida, scroll: previa ? previa.scroll : pop.scrollTop,
+      cam: previa ? previa.cam : { pos: camara.position.clone(), obj: controles.target.clone() }, previo: previa ? previa.previo : ultimos };
+    ponerLugares(info.lugares, { vista: true });
+    if (!previa) historial?.abrir(cerrarVista);
+  }
+  function restaurarPrevio(v) {
+    if (v.previo) ponerLugares(v.previo.lista); else { quitarLugares(); pintar(); }
+  }
+  function volverIndice({ desdeAtras = false } = {}) {
+    if (!VISTA) return;
+    const v = VISTA; VISTA = null;
+    if (!desdeAtras) historial?.soltar(cerrarVista);
+    restaurarPrevio(v);
+    camara.position.copy(v.cam.pos); controles.target.copy(v.cam.obj); controles.update(); vistaActual = null;
+    E.elegida = v.origen; E.natural = false; pintar();
+    abrirMenu('indice');
+    pop.scrollTop = v.scroll;
+  }
+  function salirVista() {
+    if (!VISTA) return;
+    const v = VISTA; VISTA = null;
+    historial?.soltar(cerrarVista);
+    restaurarPrevio(v);
+  }
+
   // Para las pruebas: dónde cae en pantalla el centro de una pieza visible.
   caja.proyectar = id => {
     const m = mallas[id]; if (!m || !m.visible) return null;
@@ -449,7 +543,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Vector3(...v).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
 
   ajustar(); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();
@@ -464,36 +558,17 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // Varios lugares, cada uno en su color ({ piezas, zonas, color }; Recorre el árbol): una pieza en dos
     // lugares se queda con el color del primero. Sin pieza elegida ni aislada, para no mezclar colores.
     lugares(lista, { vista = false } = {}) {
-      LUGAR = { color: new Map(), etiquetas: new Map() };
-      vaciar(grupoLugar);
-      Object.assign(E, { elegida: null, aislada: null, natural: false });
-      const caja3 = new THREE.Box3();
-      for (const l of lista) {
-        for (const id of l.piezas) {
-          if (!LUGAR.color.has(id)) LUGAR.color.set(id, l.color);
-          if (l.etiqueta) LUGAR.etiquetas.set(id, [...(LUGAR.etiquetas.get(id) || []), l.etiqueta]);
-          caja3.expandByObject(mallas[id]);
-        }
-        for (const z of l.zonas) {
-          const p = new THREE.Vector3(...puntos[z]); caja3.expandByPoint(p);
-          const halo = esfera(RADIO_ZONA, l.color, 0.28), punto = esfera(0.004, l.color, 1);
-          halo.position.copy(p); punto.position.copy(p); grupoLugar.add(halo, punto);
-        }
-      }
-      const c = caja3.isEmpty() ? centro.clone() : caja3.getCenter(new THREE.Vector3());
-      if (vista) {
-        const d = c.clone().sub(centro), v = d.length() > 0.01 ? M.vistas.reduce((a, x) => new THREE.Vector3(...x.dir).dot(d) > new THREE.Vector3(...a.dir).dot(d) ? x : a) : M.vistas[0];
-        ponerVista(v.id);
-      }
-      cerrarMenu(); enfocar(c); pintar();
+      if (VISTA) salirVista();
+      ultimos = { lista }; ponerLugares(lista, { vista });
     },
-    sinLugar() { LUGAR = null; E.natural = false; vaciar(grupoLugar); pintar(); },
+    sinLugar() { if (VISTA) salirVista(); ultimos = null; quitarLugares(); pintar(); },
     // La marca del dedo: 'bien' o 'mal' al corregir; null la quita.
     marca(tono) { if (!tono) marcaMalla.visible = false; else marcaMalla.material.color.set(COLOR_MARCA[tono]); render(); },
     bloquear(v) { bloqueado = !!v; },
     // Cada pregunta empieza igual: todo como al entrar (capas, tejidos, vista), sin marca ni lugar.
-    reiniciar() { cerrarMenu(); LUGAR = null; vaciar(grupoLugar); marcaMalla.visible = false; bloqueado = false; restablecer(); },
+    reiniciar() { cerrarMenu(); ultimos = null; LUGAR = null; vaciar(grupoLugar); marcaMalla.visible = false; bloqueado = false; restablecer(); },
     destruir() {
+      if (VISTA) { VISTA = null; historial?.soltar(cerrarVista); }
       clearTimeout(saliendo); ro.disconnect(); controles.dispose(); raiz.removeEventListener('click', alClic);
       document.removeEventListener('pointerdown', fuera, true); document.removeEventListener('keydown', tecla, true);
       canvas.removeEventListener('pointerdown', abajo); canvas.removeEventListener('pointerup', arriba);

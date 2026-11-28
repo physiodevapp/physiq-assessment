@@ -265,6 +265,7 @@ test('anatomía 3D: cada hipótesis con lugar se puede acertar tocando desde alg
 
 // ---- Bloque 0.1: «Relacionado» (lib/indice3d.js) ----
 const I = await import('../../lib/indice3d.js');
+const MODELOS_3D_MOD = await import('../../data/modelo3d.js');
 const { CIF_TREES, SYSTEMIC_SCREENING } = await import('../../data.js');
 const { datosRegion } = await import('../../lib/entrena.js');
 const D = datosRegion('rodilla', CIF_TREES, HYPOTHESES), SIS = SYSTEMIC_SCREENING.rodilla.sistemas;
@@ -312,4 +313,31 @@ test('anatomía 3D: «Relacionado» se monta desde Entrena y no toca la sesión'
   assert.ok(/indice: indice3d/.test(e) && /indiceEstructura/.test(e));
   assert.ok(!/data\.js|indice3d/.test(v.replace(/data\/modelo3d\.js/g, '')), 'el visor no importa los datos clínicos');
   assert.ok(!/state\.js|app\.js|indexedDB|localStorage/.test(leer('lib/indice3d.js')));
+});
+
+test('anatomía 3D: cada tarjeta de «Relacionado» enseña en el modelo lo que le toca', () => {
+  const { COLORES_LUGARES } = MODELOS_3D_MOD;
+  const o = { M: R, datos: D, hipotesis: HYPOTHESES, sistemas: SIS, colores: COLORES_LUGARES };
+  const ids = new Set(R.piezas.map(p => p.id));
+  for (const p of R.piezas) {
+    const r = ind(p.id);
+    for (const x of [...r.hipotesis, ...r.tests, ...r.pasos, ...r.preguntas]) {
+      const v = I.vistaIndice(x.clave, o);
+      assert.equal(!!v, x.ver, `${p.id} ${x.clave}: ver y vista no coinciden`);
+      if (!v) continue;
+      assert.ok(v.titulo && v.lugares.length, x.clave);
+      for (const l of v.lugares) { l.piezas.forEach(id => assert.ok(ids.has(id), `${x.clave}: ${id}`)); l.zonas.forEach(z => assert.ok(R.zonas.some(zz => zz.id === z), z)); assert.ok(COLORES_LUGARES.includes(l.color)); }
+    }
+  }
+  // Hipótesis → su lugar; test → las piezas de sus claves, no el lugar; paso → una por hipótesis con lugar, en colores distintos.
+  assert.deepEqual(I.vistaIndice('h:ro4', o).lugares[0].piezas, D.hyp.ro4.lugar.piezas);
+  const ottawa = I.vistaIndice('t:ro11:0', o);
+  assert.deepEqual([...ottawa.lugares[0].piezas].sort(), I.piezasDeClaves(R, HYPOTHESES.ro11.tests[0].anatomia).sort());
+  const paso = I.vistaIndice('p:ro_step1', o);
+  assert.equal(new Set(paso.lugares.map(l => l.color)).size, paso.lugares.length);
+  assert.equal(paso.paso, 'ro_step1');
+  // Cribado: la urgencia viaja con la vista; una clave fuera del modelo no se puede ver.
+  assert.equal(I.vistaIndice('q:ro_vascular:r_v4', o).aviso, 'Urgencia');
+  assert.deepEqual(I.piezasDeClaves(R, ['gluteo_medio']), []);
+  assert.equal(I.vistaIndice('x:nada', o), null);
 });

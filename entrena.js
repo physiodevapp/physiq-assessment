@@ -9,7 +9,7 @@ import { VERSION_SHA, textoVersion, esVersionNueva } from './lib/version.js';
 import { datosRegion, columnasPasos, segundosLectura, mulberry32, semilla, codigoResultado as codigoRes, leerCodigo as leerCod } from './lib/entrena.js';
 import { MODELOS_3D, COLORES_LUGARES } from './data/modelo3d.js';
 import { aciertaToque, zonaDetras, mismoLugar, lugarTexto, pieza as pieza3d } from './lib/modelo3d.js';
-import { indiceEstructura } from './lib/indice3d.js';
+import { indiceEstructura, vistaIndice } from './lib/indice3d.js';
 import { DESTINOS_IA, destinoIA, guardarDestinoIA, promptPregunta, TIPOS_PREGUNTA, TIPO_PREGUNTA_DEFECTO, MAX_TEXTO_IA, urlIA, NOTA_CUENTAS,
   iaParrafoHTML, attrIA, atributosIA, ctxArbol, ctxTest, initAmpliarIA } from './ampliar-ia.js';
 
@@ -1629,12 +1629,24 @@ function indice3d(id) {
   const r = indiceEstructura({ M: MODELOS_3D[REG.id], id, datos: DATOS[REG.id], hipotesis: HYPOTHESES, sistemas: SYSTEMIC_SCREENING[REG.id]?.sistemas || [] });
   if (!r.total) return { n: 0, html: '' };
   const sec = (tit, items) => items.length ? `<p class="v3-ind-tit">${tit} <span class="v3-n">${items.length}</span></p><ul class="v3-ind">${items.join('')}</ul>` : '';
-  const html = sec('Hipótesis con su sitio aquí', r.hipotesis.map(h => `<li><span class="v3-ind-fila">${chip3d(h.id)}</span>${h.zonas.length ? `<small>En: ${esc(h.zonas.join(', '))}</small>` : ''}</li>`))
-    + sec('Tests que la exploran', r.tests.map(t => `<li><b>${esc(t.nombre)}</b><small>${chipNum(t.hid)} ${esc(t.pesoTexto)}</small></li>`))
-    + sec('Pasos del árbol que llevan aquí', r.pasos.map(p => `<li><span class="num-paso">${esc(p.num)}</span> ${esc(p.titulo)}</li>`))
-    + sec('Preguntas de cribado', r.preguntas.map(q => `<li>${q.urgencia ? '<span class="v3-ind-urg">Urgencia</span> ' : q.derivacion ? '<span class="v3-ind-der">Derivación</span> ' : ''}${esc(q.texto)}<small>${esc(q.sistema)}</small>${q.banderas.map(b => `<small class="v3-ind-band">⚑ ${esc(b)}</small>`).join('')}</li>`));
+  // Cada tarjeta con algo que enseñar es un botón: la enseña en el modelo (vistaIndice, lib/indice3d.js).
+  const li = (x, html) => x.ver ? `<li class="v3-ind-li-ver"><button class="v3-ind-ver" data-v3-ver="${esc(x.clave)}" aria-label="Ver en 3D: ${esc(etiquetaVer(x))}">${html}<span class="v3-ind-ojo" aria-hidden="true">Ver ›</span></button></li>` : `<li>${html}<small>Fuera del modelo</small></li>`;
+  const html = sec('Hipótesis con su sitio aquí', r.hipotesis.map(h => li(h, `<span class="v3-ind-fila">${chip3d(h.id)}</span>${h.zonas.length ? `<small>En: ${esc(h.zonas.join(', '))}</small>` : ''}`)))
+    + sec('Tests que la exploran', r.tests.map(t => li(t, `<b>${esc(t.nombre)}</b><small>${chipNum(t.hid)} ${esc(t.pesoTexto)}</small>`)))
+    + sec('Pasos del árbol que llevan aquí', r.pasos.map(p => li(p, `<span><span class="num-paso">${esc(p.num)}</span> ${esc(p.titulo)}</span>`)))
+    + sec('Preguntas de cribado', r.preguntas.map(q => li(q, `<span>${q.urgencia ? '<span class="v3-ind-urg">Urgencia</span> ' : q.derivacion ? '<span class="v3-ind-der">Derivación</span> ' : ''}${esc(q.texto)}</span><small>${esc(q.sistema)}</small>${q.banderas.map(b => `<small class="v3-ind-band">⚑ ${esc(b)}</small>`).join('')}`)));
   return { n: r.total, html };
 }
+const etiquetaVer = x => x.nombre ? x.nombre : x.titulo ? `paso ${x.num}, ${x.titulo}` : x.texto || '';
+// Lo que enseña en el modelo una tarjeta de «Relacionado» y, para un paso, «Abrir en Recorre el árbol».
+const ver3d = clave => vistaIndice(clave, { M: MODELOS_3D[REG.id], datos: DATOS[REG.id], hipotesis: HYPOTHESES, sistemas: SYSTEMIC_SCREENING[REG.id]?.sistemas || [], colores: COLORES_LUGARES });
+function enlace3d(clave) {
+  const i = PASOS.findIndex(s => s.id === clave.slice(2)); if (i < 0) return;
+  if (R3 && document.getElementById('r3Nav')) irRecorrer(i); else empezarRecorrer3d(i);
+}
+// La vista de una tarjeta ocupa una entrada del historial: Atrás vuelve a la pieza, como «‹ <pieza>».
+const HISTORIAL_3D = { abrir: f => abrirCapa(f), soltar: f => soltarCapa(f) };
+const OPCIONES_INDICE_3D = { indice: indice3d, ver: ver3d, verEnlace: enlace3d, historial: HISTORIAL_3D };
 function empezarAnat3d() {
   cerrar3d(); pararReloj(); J = null; window.scrollTo(0, 0);
   const gen = _visor3dGen;
@@ -1643,7 +1655,7 @@ function empezarAnat3d() {
   import('./entrena-3d.js').then(m => {
     const raiz = document.getElementById('anat3d');
     if (gen !== _visor3dGen || !raiz) return;
-    return m.montarVisor(raiz, REG.id, { ayuda: PREFS.ayuda3d !== false, alCambiarAyuda: v => { PREFS.ayuda3d = v; guardarPrefs(); }, indice: indice3d }).then(v => { if (gen !== _visor3dGen) v.destruir(); else _visor3d = v; });
+    return m.montarVisor(raiz, REG.id, { ayuda: PREFS.ayuda3d !== false, alCambiarAyuda: v => { PREFS.ayuda3d = v; guardarPrefs(); }, ...OPCIONES_INDICE_3D }).then(v => { if (gen !== _visor3dGen) v.destruir(); else _visor3d = v; });
   }).catch(err => {
     const raiz = document.getElementById('anat3d');
     if (gen === _visor3dGen && raiz) raiz.innerHTML = `<section class="tarjeta"><p><b>No se ha podido cargar el modelo 3D.</b></p><p>${esc(err && err.message || err)}</p><div class="fila-btn"><button class="btn" data-acc="inicio">Inicio</button><button class="btn btn-pri" data-modo="anat3d">Reintentar</button></div></section>`;
@@ -1832,10 +1844,10 @@ function abrirRepaso3d(i0) {
 // respuesta deja solo los de lo que abre, y tocar una hipótesis, solo el suyo (otro toque vuelve a todo).
 // «Sigue en el paso X» salta al paso al que lleva esa respuesta. Una hipótesis sin lugar saldría «sin sitio».
 let R3 = null;
-function empezarRecorrer3d() {
+function empezarRecorrer3d(i0 = 0) {
   cerrar3d(); pararReloj(); J = null; window.scrollTo(0, 0);
   const gen = _visor3dGen;
-  R3 = { i: 0, sel: null };
+  R3 = { i: Number.isInteger(i0) ? i0 : 0, sel: null };
   vista(`${barra({ salir: 'Inicio', centro: `<span class="progreso">Recorre el árbol · ${esc(REG.min)}</span>` })}
     <div class="r3-fijo"><div class="r3-nav" id="r3Nav"></div>
       <div id="anat3d" class="j3 r3"><div class="visor-3d"><p class="visor-cargando" role="status">Cargando el modelo…</p></div></div></div>
@@ -1846,7 +1858,7 @@ function empezarRecorrer3d() {
     const raiz = document.getElementById('anat3d');
     if (gen !== _visor3dGen || !raiz) return;
     // Sin la línea de gestos (queda el ⓘ): con el visor más bajo, tapaba el último botón de la barra.
-    return m.montarVisor(raiz, REG.id, { ayuda: false, indice: indice3d }).then(v => {
+    return m.montarVisor(raiz, REG.id, { ayuda: false, ...OPCIONES_INDICE_3D }).then(v => {
       if (gen !== _visor3dGen) return v.destruir();
       _visor3d = v;
       const cr = raiz.querySelector('.v3-credito'), cuerpo = document.getElementById('r3Cuerpo'); if (cr && cuerpo) cuerpo.after(cr);
@@ -1890,7 +1902,7 @@ const MODOS = {
   desliza: empezarDesliza, enpaso: empezarEnPaso, completa: empezarCompleta,
   dequien: () => empezarRapido('dequien'), mezcla: () => empezarRapido('mezcla'), diariomix: () => empezarRapido('diariomix', { semilla: 'diariomix-' + hoyStr() }), positivo: () => empezarRapido('positivo'), pesa: () => empezarRapido('pesa'), bateria: empezarBateria, caso: empezarCaso, detective: empezarDetective,
   error: empezarError, ordena: empezarOrdena, parejas: empezarParejas, hoja: pintarNiveles, duelo: () => pintarDuelo(), turnos: pintarTurnosInicio, anat3d: empezarAnat3d,
-  recorrer3d: empezarRecorrer3d, donde3d: () => empezar3d('donde3d'), quesale3d: () => empezar3d('quesale3d'), arbol3d: () => empezar3d('arbol3d')
+  recorrer3d: () => empezarRecorrer3d(), donde3d: () => empezar3d('donde3d'), quesale3d: () => empezar3d('quesale3d'), arbol3d: () => empezar3d('arbol3d')
 };
 $app.addEventListener('click', e => {
   audio();
