@@ -826,6 +826,19 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   el deslizador; (3) los movimientos nuevos, uno a uno, solo con fuente leída (buscar en abierto o PDF
   del usuario: el rango normativo de adultos, la gradación del Lachman y los milímetros del cajón) y
   revisión del usuario. El (1) y el (2) no dependen de fuentes nuevas.
+  **PDF que se piden al usuario** (no se pudieron abrir desde la sesión, 2026-11-28; los trae cuando
+  quiera, solo hacen falta para el (3)):
+  - McKay 2017, 1000 Norms Project (rango normal de adultos de 20 a 59 años; la tabla 2 solo está como
+    imagen): https://pmc.ncbi.nlm.nih.gov/articles/PMC5200854/
+  - Soucie 2011, valores de referencia de los CDC: https://doi.org/10.1111/j.1365-2516.2010.02399.x (DOI
+    de memoria, sin comprobar) y su página de los CDC, https://www.cdc.gov/ncbddd/jointrom/ (sin
+    comprobar; puede haberse movido).
+  - StatPearls del test de Lachman y del cajón anterior (búsqueda, sin capítulo concreto elegido):
+    https://www.ncbi.nlm.nih.gov/books/?term=lachman+test
+  - Gradación del Lachman en mm y milímetros normales del cajón anterior (búsqueda, sin artículo
+    elegido): https://pubmed.ncbi.nlm.nih.gov/?term=lachman+anterior+drawer+grading+millimeters
+  - Para valgo y varo, rotaciones tibiales, rótula y tibioperonea proximal: fuentes por buscar en
+    abierto en la sesión que los añada.
   - **Tejidos que se mueven: piel virtual (skinning) preparada en Blender**, no a mano en el navegador.
     Un esqueleto con un hueso por segmento (fémur fijo; tibia con peroné; rótula aparte) y pesos por
     vértice: los huesos, los meniscos y lo que se inserta solo en la tibia van rígidos con su hueso; lo
