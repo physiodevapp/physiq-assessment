@@ -43,7 +43,8 @@
 #      la superficie articular de la tibia).
 #   6b. Calcula las inserciones de los ligamentos de LIG_INSERCIONES (centro de su huella de contacto
 #      con cada hueso) para el motor de movimiento: modelos/rodilla-inserciones.json.
-#   6c. Esqueleto con piel virtual (bloque 0.4b): huesos seg_femur, seg_tibia y seg_rotula; las
+#   6c. Esqueleto con piel virtual (bloque 0.4b): huesos seg_femur, seg_tibia y seg_rotula (y tres
+#      intermedios, seg_medio_25/50/75, que el visor gira una fracción de la tibia); las
 #      piezas de RIGIDAS cuelgan de su hueso y las demás llevan pesos por vértice según su distancia a
 #      cada hueso del modelo. Imprime el reparto medio de cada pieza para revisarlo antes de dar por
 #      buena la exportación. La geometría en reposo no cambia.
@@ -467,6 +468,23 @@ POTENCIA = 3
 # (usuario, 2026-11-29). Por lo mismo, los músculos bajo la fascia (sóleo, tibial anterior, peroneo largo,
 # extensor largo de los dedos, aductor mayor) no van rígidos: llevan el mismo campo de pesos que su fascia.
 BANDA = 40
+# Huesos intermedios (usuario, 2026-11-29: ruido en la cara anterior al final de la flexión). La piel lineal
+# mezcla matrices: un vértice a medias entre el fémur (0°) y la tibia (140°) se hunde hacia el eje (a 140°, a
+# un tercio de su distancia), y la fascia de delante de la rodilla quedaba por dentro de las bursas de la
+# rótula. Con tres huesos entre los dos, que el visor gira 1/4, 1/2 y 3/4 de lo que gira la tibia, lo que
+# repartía fémur–tibia reparte entre dos vecinos de la cadena, a menos de 35° uno de otro: el hundimiento
+# baja a menos del 5 %. Mismo reparto de fondo (s = peso de la tibia entre fémur y tibia), solo repartido
+# en la cadena; la rótula no cambia.
+CADENA = ['femur', 'medio_25', 'medio_50', 'medio_75', 'tibia']
+def en_cadena(w):
+    ft = w['femur'] + w['tibia']
+    r = {'rotula': w['rotula']}
+    if ft <= 0: return r
+    x = w['tibia'] / ft * (len(CADENA) - 1)
+    k = min(int(x), len(CADENA) - 2); f = x - k
+    r[CADENA[k]] = r.get(CADENA[k], 0) + ft * (1 - f)
+    r[CADENA[k + 1]] = r.get(CADENA[k + 1], 0) + ft * f
+    return r
 rigida = {id_: s for s, ids in RIGIDAS.items() for id_ in ids}
 assert all(id_ in creados for id_ in rigida), [id_ for id_ in rigida if id_ not in creados]
 desde_gltf = lambda p: Vector((p[0], -p[2], p[1]))     # glTF (Y arriba) → Blender (Z arriba), ya centrado
@@ -480,9 +498,10 @@ arm.select_set(True)
 bpy.ops.object.mode_set(mode='EDIT')
 huesos_esq = {}
 for s, cabeza, cola in (('femur', pivote, pivote + Vector((0, 0, 0.05))), ('tibia', pivote, pivote - Vector((0, 0, 0.05))),
-                        ('rotula', c_rot, c_rot + Vector((0, 0, 0.02)))):
+                        ('rotula', c_rot, c_rot + Vector((0, 0, 0.02))),
+                        *((m, pivote, pivote - Vector((0, 0, 0.05))) for m in CADENA[1:-1])):
     b = arm_data.edit_bones.new('seg_' + s); b.head = cabeza; b.tail = cola; huesos_esq[s] = b
-huesos_esq['tibia'].parent = huesos_esq['femur']; huesos_esq['rotula'].parent = huesos_esq['femur']
+for s in ['tibia', 'rotula', *CADENA[1:-1]]: huesos_esq[s].parent = huesos_esq['femur']
 bpy.ops.object.mode_set(mode='OBJECT')
 # Árboles de distancia de cada segmento (la tibia con el peroné)
 arb_seg = {}
@@ -507,12 +526,13 @@ for id_, o in sorted(creados.items()):
         o.parent = arm; o.parent_type = 'BONE'; o.parent_bone = 'seg_' + s
         o.matrix_parent_inverse = (arm.matrix_world @ pb.matrix @ __import__('mathutils').Matrix.Translation((0, pb.length, 0))).inverted()
         continue
-    grupos = {s: o.vertex_groups.new(name='seg_' + s) for s in SEGMENTOS}
+    grupos = {s: o.vertex_groups.new(name='seg_' + s) for s in ['rotula', *CADENA]}
     suma_seg = {s: 0.0 for s in SEGMENTOS}
     for v in o.data.vertices:
-        for s, x in pesos_vertice(v.co).items():
+        w = pesos_vertice(v.co)
+        for s, x in en_cadena(w).items():
             if x >= 0.004: grupos[s].add([v.index], x, 'REPLACE')
-            suma_seg[s] += x
+        for s, x in w.items(): suma_seg[s] += x
     o.parent = arm
     mod = o.modifiers.new('esqueleto', 'ARMATURE'); mod.object = arm
     n = len(o.data.vertices)

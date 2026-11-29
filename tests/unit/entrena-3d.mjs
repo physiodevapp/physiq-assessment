@@ -423,13 +423,30 @@ test('motor de movimiento: flexión de rodilla y Lachman — colores de la fuent
   assert(t[2] < PUNTOS.tuberosidad_tibial[2], 'flexionar lleva la tibia hacia atrás');
 });
 
+// En los tests el visor no colorea por la geometría (solo resalta lo que la fuente dice que carga): aquí solo se
+// comprueba que la traslación va hacia el lado que estira el cruzado que carga. La bisagra del modelo, sin el
+// rodamiento posterior de la flexión real, deja el LCA a 90° cerca de su longitud mínima, y por eso también se
+// alarga en el cajón posterior: no se usa para colorear.
+test('motor de movimiento: cajones a 90° — el anterior alarga el LCA (y acorta el LCP) y el posterior alarga el LCP', () => {
+  const lista = MOVIMIENTOS_3D.rodilla, flex = lista.find(m => m.id === 'flexion');
+  const ligs = Object.fromEntries(Object.entries(INS).filter(([k]) => flex.ligamentos[k]));
+  for (const [id, lig] of [['cajon_anterior', 'lca'], ['cajon_posterior', 'lcp']]) {
+    const m = lista.find(x => x.id === id);
+    assert(m && m.base.angulo === 90 && m.carga.includes(lig), `${id}: a 90°, carga el ${lig}`);
+    const geo = { ...m, ligamentos: undefined }, base = MV.alargamientos(geo, 0, PUNTOS, ligs, lista), g = MV.alargamientos(geo, m.rango[1], PUNTOS, ligs, lista);
+    const d = Object.fromEntries(Object.keys(g).map(k => [k, g[k] - (base[k] ?? 0)]));
+    assert(d[lig] > 0.1, `${id}: el ${lig} se alarga (${JSON.stringify(d)})`);
+    if (id === 'cajon_anterior') assert(d.lcp < -0.1, `el cajón anterior acorta el LCP (${JSON.stringify(d)})`);
+  }
+});
+
 // ---------- Esqueleto con piel virtual (bloque 0.4b de docs/entrena-3d.md) ----------
 test('anatomía 3D: esqueleto con piel — rígidas colgadas de su hueso, el resto con pesos de 8 bits que suman 1', () => {
   const b = bin(R.archivo), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const lj = dv.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + lj))), b0 = 20 + lj + 8;
   const nodo = n => j.nodes.find(x => x.name === n);
   assert.deepEqual(j.skins.length, 1);
-  assert.deepEqual(j.skins[0].joints.map(i => j.nodes[i].name).sort(), ['seg_femur', 'seg_rotula', 'seg_tibia']);
+  assert.deepEqual(j.skins[0].joints.map(i => j.nodes[i].name).sort(), ['seg_femur', 'seg_medio_25', 'seg_medio_50', 'seg_medio_75', 'seg_rotula', 'seg_tibia']);
   // Las listas de rígidas del exportador, tal cual
   const py = leer('tools', 'modelo-3d', 'exportar.py');
   const bloque = py.slice(py.indexOf('RIGIDAS = {'));

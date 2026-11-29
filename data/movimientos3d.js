@@ -59,10 +59,36 @@ export const MOVIMIENTOS_3D = {
       fuenteTexto: 'Tanaka 2022 (técnica) · Rohman 2016 (unos 20° y mm, KT-1000)',
       nota: 'Rodilla a unos 20° (15° en Tanaka 2022): una mano fija el fémur y la otra lleva la tibia hacia delante. Positivo: se desplaza más que en el lado sano; una diferencia de 2–3 mm según el aparato (Rohman 2016).',
     },
+    // Cajones a 90° (bloque 0.4b, paso 3; pendientes de revisión del usuario). Tipo 'traslacion' sobre la flexión
+    // de 90°. El anterior en mm absolutos desde la posición neutra (cadáver, 134 N, Nhan 2021, tabla 1; in vivo
+    // con Rolimeter, Lorenz 2015). El posterior, como el valgo, en mm DE MÁS que la rodilla intacta (cadáver con
+    // Telos a 147 N, Briese 2025, LCP, tabla 1), con los umbrales de la radiografía de estrés de Wilebski 2026.
+    {
+      id: 'cajon_anterior', nombre: 'Cajón anterior a 90°', tipo: 'traslacion', articulacion: 'rodilla',
+      mueve: ['tibia', 'perone'], direccion: 'anterior', unidad: 'mm',
+      rango: [0, 16], referencia: 0,
+      base: { movimiento: 'flexion', angulo: 90 },
+      carga: ['lca'],
+      marcas: [{ valor: 4.2, texto: 'rodillas sanas in vivo (Rolimeter)' }, { valor: 8.4, texto: 'rodilla intacta en cadáver (134 N)' }, { valor: 16, texto: 'sin LCA en cadáver' }],
+      fuente: 'Nhan 2021',
+      fuenteTexto: 'Nhan 2021 (cadáver, 134 N, tabla 1) · Lorenz 2015 (rodillas sanas in vivo, Rolimeter) · Seon 2009 (menisco medial)',
+      nota: 'A 90° el LCA es el freno principal de la traslación anterior; sin él la tibia avanza unos 16 mm en cadáver, el doble que intacta (Nhan 2021). El menisco medial frena de forma secundaria, más en flexión alta: quitarle el cuerpo y el cuerno posterior a una rodilla sin LCA la deja avanzar unos 6 mm más a 90° (Seon 2009); no va como tubo. Las cifras de cadáver son mayores que las de una rodilla viva medida con Rolimeter (unos 4 mm, Lorenz 2015). Compara siempre con el lado sano.',
+    },
+    {
+      id: 'cajon_posterior', nombre: 'Cajón posterior a 90°', tipo: 'traslacion', articulacion: 'rodilla',
+      mueve: ['tibia', 'perone'], direccion: 'posterior', unidad: 'mm',
+      rango: [0, 16], referencia: 0,
+      base: { movimiento: 'flexion', angulo: 90 },
+      carga: ['lcp'],
+      marcas: [{ valor: 8, texto: 'radiografía de estrés: rotura completa del LCP' }, { valor: 9.8, texto: 'LCP cortado en cadáver' }, { valor: 12, texto: 'radiografía: más, lesión combinada' }, { valor: 15.4, texto: 'LCP y complejo posteromedial cortados' }],
+      fuente: 'Briese 2025 (LCP)',
+      fuenteTexto: 'Briese 2025, LCP (cadáver, Telos a 147 N; de más que la rodilla intacta, tabla 1) · Wilebski 2026 (técnica, grados y umbrales)',
+      nota: 'Paciente boca arriba, cadera a 45° y rodilla a 80–90°; antes de empujar se mira el escalón normal del platillo tibial medial por delante del cóndilo femoral, comparado con el otro lado, y luego se empuja la tibia proximal hacia atrás (Wilebski 2026). El LCP es el freno principal. En la radiografía de estrés en rodillas, 8–12 mm de más que el lado sano es una rotura completa del LCP y más de 12 mm, una lesión combinada (Wilebski 2026). En cadáver, cortar el LCP dejó 9,8 mm de más y añadir la esquina posterolateral, 12,2 mm (Briese 2025, LCP).',
+    },
     // Estrés en valgo y en varo (bloque 0.4b, paso 3; pendientes de revisión del usuario). Tipo 'apertura': la
     // tibia bascula sobre el cóndilo del otro lado hasta que el lado que se abre se separa los mm del
     // deslizador. Las marcas son lo que se abre DE MÁS que la rodilla intacta, medido en cadáver con un par de
-    // 10 Nm (Briese 2025, tabla 1) o con una carga que rompe la esquina posterolateral (Henningsen 2023): no son
+    // 10 Nm (Briese 2025, valgo, tabla 1) o con una carga que rompe la esquina posterolateral (Henningsen 2023): no son
     // las cifras de un test hecho a mano.
     {
       id: 'valgo_0', nombre: 'Estrés en valgo a 0°', tipo: 'apertura', articulacion: 'rodilla',
@@ -71,9 +97,9 @@ export const MOVIMIENTOS_3D = {
       base: { movimiento: 'flexion', angulo: 0 },
       carga: ['lcm_superficial'],
       marcas: [{ valor: 3.2, texto: 'LCM superficial cortado' }, { valor: 6.4, texto: 'y el ligamento oblicuo posterior' }, { valor: 12, texto: 'y el LCA' }],
-      fuente: 'Briese 2025',
-      fuenteTexto: 'Briese 2025 (cadáver, 10 Nm; apertura medial de más que la rodilla intacta, tabla 1)',
-      nota: 'En extensión el LCM superficial no frena solo el valgo: también el ligamento oblicuo posterior y los cruzados, que no van como tubo. Una apertura grande a 0° hace pensar en una lesión de varios ligamentos; la del LCM profundo aislado no abre la rodilla (Briese 2025). Compara siempre con el lado sano.',
+      fuente: 'Briese 2025 (valgo)',
+      fuenteTexto: 'Briese 2025, valgo (cadáver, 10 Nm; apertura medial de más que la rodilla intacta, tabla 1)',
+      nota: 'En extensión el LCM superficial no frena solo el valgo: también el ligamento oblicuo posterior y los cruzados, que no van como tubo. Una apertura grande a 0° hace pensar en una lesión de varios ligamentos; la del LCM profundo aislado no abre la rodilla (Briese 2025, valgo). Compara siempre con el lado sano.',
     },
     {
       id: 'valgo_30', nombre: 'Estrés en valgo a 30°', tipo: 'apertura', articulacion: 'rodilla',
@@ -82,9 +108,9 @@ export const MOVIMIENTOS_3D = {
       base: { movimiento: 'flexion', angulo: 30 },
       carga: ['lcm_superficial'],
       marcas: [{ valor: 6, texto: 'LCM superficial cortado' }, { valor: 10.7, texto: 'y el ligamento oblicuo posterior' }, { valor: 19.6, texto: 'y el LCA' }],
-      fuente: 'Briese 2025',
-      fuenteTexto: 'Briese 2025 (cadáver, 10 Nm; apertura medial de más que la rodilla intacta, tabla 1)',
-      nota: 'Hacia 20–30° el LCM superficial es el que frena el valgo: si abre aquí y poco a 0°, se piensa en un LCM superficial aislado (Briese 2025). Hughston gradúa por milímetros de apertura: menos de 5, 5–10 y más de 10 (citado en Briese 2025, que avisa de que la rodilla intacta ya llega a sus grados I–II). Compara siempre con el lado sano.',
+      fuente: 'Briese 2025 (valgo)',
+      fuenteTexto: 'Briese 2025, valgo (cadáver, 10 Nm; apertura medial de más que la rodilla intacta, tabla 1)',
+      nota: 'Hacia 20–30° el LCM superficial es el que frena el valgo: si abre aquí y poco a 0°, se piensa en un LCM superficial aislado (Briese 2025, valgo). Hughston gradúa por milímetros de apertura: menos de 5, 5–10 y más de 10 (citado en Briese 2025, valgo, que avisa de que la rodilla intacta ya llega a sus grados I–II). Compara siempre con el lado sano.',
     },
     {
       id: 'varo_30', nombre: 'Estrés en varo a 30°', tipo: 'apertura', articulacion: 'rodilla',

@@ -905,6 +905,33 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   anterolateral (sin fuente abierta). Los ~25° de Lasmar 2010 (cadáver, 6 Nm) no se usan: incluyen la holgura
   del montaje. **Para tu revisión:** el eje aproximado, el par bajo de Moewis (2,5 Nm, menos que un test a mano)
   y que en magenta vayan el LCM y el LCA en los dos sentidos.
+  **(3) Tercer bloque: cajones anterior y posterior a 90° (2026-11-29), pendiente de tu revisión.** Tipo
+  `traslacion` sobre la flexión de 90°, como el Lachman. Fuentes buscadas en abierto y leídas en PMC por un
+  agente en la sesión (autores comprobados en PubMed):
+  - **Cajón anterior** (LCA en magenta; mm desde la posición neutra): 8,4 mm rodilla intacta y 16 mm sin LCA,
+    cadáver con 134 N (**Nhan 2021**, tabla 1; el texto da ± 3,3 para la intacta y la tabla ± 3,6), y 4,2 mm
+    en rodillas sanas in vivo con Rolimeter (**Lorenz 2015**). La nota añade el menisco medial como freno
+    secundario en flexión alta (**Seon 2009**: +6,4 mm a 90° al quitar cuerpo y cuerno posterior a una rodilla
+    sin LCA). **No hecho:** técnica a mano y gradación en mm (solo en StatPearls, que no se pudo abrir).
+  - **Cajón posterior** (LCP en magenta; como el valgo, en mm **de más** que la rodilla intacta): 8 y 12 mm,
+    umbrales de la radiografía de estrés en rodillas (rotura completa del LCP / lesión combinada), y la técnica
+    (cadera a 45°, rodilla a 80–90°, mirar el escalón del platillo medial antes de empujar), de **Wilebski
+    2026** (revisión narrativa, tabla 3); 9,8 mm con el LCP cortado y 15,4 mm con el complejo posteromedial,
+    cadáver con Telos a 147 N (**Briese 2025, LCP**, tabla 1; distinto artículo que el de valgo, que pasa a
+    `'Briese 2025 (valgo)'`). El hundimiento posterior (sag) no va: sus fuentes no dan mm.
+  - En el modelo, la bisagra sin rodamiento deja el LCA a 90° cerca de su longitud mínima y la geometría lo
+    alarga también en el cajón posterior; en los tests el visor no colorea por la geometría (solo la
+    estructura que carga, según la fuente), así que no se ve.
+  **Leyenda con los demás tejidos (usuario, 2026-11-29):** tras los chips de los cuatro ligamentos con curva
+  (los únicos con escala, de Kono 2020), «Sin tensión medida:» y un chip discontinuo por cada tipo de tejido
+  a la vista, en su color, sin estado: se mueven con la piel, pero ninguna fuente leída mide cuánto se estiran.
+  **Ruido en la cara anterior al final de la flexión (usuario, 2026-11-29):** la piel lineal mezcla matrices:
+  un vértice a medias entre fémur (0°) y tibia (140°) se hunde hacia el eje, y las capas de delante de la
+  rodilla (fascia, retináculos, tendón) se cruzaban a manchas. Tres huesos intermedios (`seg_medio_25/50/75`,
+  exportador, paso 6c) que el visor gira 1/4, 1/2 y 3/4 de lo que hace la tibia alrededor del centro de los
+  epicóndilos (`fraccionTibia()`, `entrena-3d.js`): el mismo reparto fémur–tibia, repartido en la cadena, con
+  vecinos a menos de 35°. Comprobado con capturas desde delante y abajo a 120° y 140°: casi sin manchas por
+  delante. Queda el solapamiento por detrás (pantorrilla contra isquiotibiales), que pide choques.
   **Para tu revisión:** las marcas (son cadáver con carga fija, no un test a mano), los 30° de la base del
   varo con la marca de LaPrade medida a 20°, y que el valgo a 0° solo pinte el LCM (el oblicuo posterior y
   los cruzados, que también lo frenan, no son tubos).
