@@ -450,17 +450,23 @@ for lig, zonas in INSERCIONES_ZA.items():
 # procesador). Los pesos se revisan antes de exportar con REVISAR_PESOS (ver abajo).
 SEGMENTOS = {'femur': ['femur'], 'tibia': ['tibia', 'perone'], 'rotula': ['rotula']}
 RIGIDAS = {
-  'femur': ['femur', 'aductor_mayor', 'arteria_femoral', 'vena_femoral', 'nervio_ciatico'],
+  'femur': ['femur', 'arteria_femoral', 'vena_femoral', 'nervio_ciatico'],
   'tibia': ['tibia', 'perone', 'menisco_medial', 'menisco_lateral', 'lig_transverso',
             'meniscotibial_ant_med', 'meniscotibial_ant_lat', 'meniscotibial_post_med', 'meniscotibial_post_lat',
             'capsula_tibioperonea', 'lig_cabeza_perone_ant', 'lig_cabeza_perone_post',
-            'soleo', 'tibial_anterior', 'peroneo_largo', 'extensor_largo_dedos',
             'arteria_tibial_anterior', 'arteria_tibial_posterior', 'arteria_peronea',
             'nervio_peroneo_superficial', 'nervio_peroneo_profundo',
             'bursa_tuberosidad', 'bursa_anserina', 'bursa_biceps', 'bursa_sartorio', 'bursa_infrarrotuliana_profunda'],
   'rotula': ['rotula', 'bursa_prerrotuliana_subcutanea', 'bursa_prerrotuliana_subfascial', 'bursa_prerrotuliana_subtendinosa'],
 }
 POTENCIA = 3
+# Banda (mm): un segmento solo pesa en un vértice si su hueso está a menos de BANDA de más que el hueso más
+# cercano, con caída suave (1 − x)². Así, lejos de la rodilla todo va al 100 % con su hueso. Sin banda, un
+# resto del 1 % del muslo en la mitad de la pierna la movía ~2 mm en la flexión, más que los 1,5 mm que hay
+# entre la fascia y los músculos (paso 5c), y los músculos asomaban a manchas a través de la fascia
+# (usuario, 2026-11-29). Por lo mismo, los músculos bajo la fascia (sóleo, tibial anterior, peroneo largo,
+# extensor largo de los dedos, aductor mayor) no van rígidos: llevan el mismo campo de pesos que su fascia.
+BANDA = 40
 rigida = {id_: s for s, ids in RIGIDAS.items() for id_ in ids}
 assert all(id_ in creados for id_ in rigida), [id_ for id_ in rigida if id_ not in creados]
 desde_gltf = lambda p: Vector((p[0], -p[2], p[1]))     # glTF (Y arriba) → Blender (Z arriba), ya centrado
@@ -485,10 +491,9 @@ for s, ids in SEGMENTOS.items():
     for id_ in ids: bs.from_mesh(creados[id_].data)
     arb_seg[s] = BVHTree.FromBMesh(bs); bs.free()
 def pesos_vertice(co):
-    w = {}
-    for s, a in arb_seg.items():
-        loc, _, _, d = a.find_nearest(co, 1.0)
-        w[s] = 1.0 / (d * 1000 + 1.0) ** POTENCIA
+    d = {s: a.find_nearest(co, 1.0)[3] * 1000 for s, a in arb_seg.items()}
+    dmin = min(d.values())
+    w = {s: max(0.0, 1 - (x - dmin) / BANDA) ** 2 / (x + 1.0) ** POTENCIA for s, x in d.items()}
     t = sum(w.values())
     return {s: x / t for s, x in w.items()}
 REVISAR_PESOS = []                               # (id, reparto medio por segmento) para el informe de abajo

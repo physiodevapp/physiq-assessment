@@ -864,6 +864,16 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   tercios del visor. Dentro del movimiento la ficha es una línea (nombre corto y estado, Aislar, ✕; Relacionado
   y Kenhub siguen fuera del movimiento), los chips van en una fila que se desliza y, en un test, primero lo
   que carga. El smoke comprueba que el pie no pasa del 45 % del visor.
+  **Ruido entre tejidos al flexionar (usuario, 2026-11-29):** en el móvil, a 90° y 140°, los músculos asomaban
+  a manchas rojas a través de la fascia. Causa: un resto de peso del otro segmento (≈1 % del muslo en mitad de
+  la pierna) movía esos vértices unos 2 mm, más que los 1,5 mm entre fascia y músculo, y los músculos rígidos de
+  la pierna no seguían a la fascia con piel. Arreglo en el exportador: cada segmento pesa solo dentro de una
+  banda de 40 mm de más que el hueso más cercano (caída suave), así que lejos de la rodilla todo va al 100 % con
+  su hueso, y sóleo, tibial anterior, peroneo largo, extensor largo de los dedos y aductor mayor llevan piel con
+  el mismo campo que su fascia (30 rígidas, 56 con piel; `.glb` 3,32 MB). Comprobado con capturas antes y
+  después a 91° y 140° desde lateral, medial y posterior: sin manchas en muslo y pierna; queda algo de
+  solapamiento justo en la articulación a 140° (pantorrilla contra isquiotibiales), propio de la piel lineal sin
+  choques.
   **(3) Primer bloque: estrés en valgo y en varo (2026-11-29), pendiente de tu revisión.** Fuentes buscadas en
   abierto y leídas por un agente en la sesión. Un tipo nuevo de test, `apertura`: la tibia bascula sobre el
   cóndilo tibial del otro lado (eje anteroposterior) hasta que el lado que se abre se separa los mm del
