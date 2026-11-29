@@ -515,7 +515,46 @@ def pesos_vertice(co):
     w = {s: max(0.0, 1 - (x - dmin) / BANDA) ** 2 / (x + 1.0) ** POTENCIA for s, x in d.items()}
     t = sum(w.values())
     return {s: x / t for s, x in w.items()}
+# Pesos suavizados en el espacio (usuario, 2026-11-29: ruido en la cara medial y el hueco poplíteo). El peso
+# por distancia al hueso cambia con la profundidad, así que dos capas vecinas (fascia, isquiotibiales, gemelo)
+# a pocos mm se movían distinto en la flexión y se atravesaban (manchas de la cara de corte). Cada vértice con
+# piel toma (lejos del hueso, ver ANCLA_MM) la media gaussiana (sigma SUAVE_MM) de los pesos crudos de todo lo que hay a menos de 2·sigma, de
+# todas las piezas; los vértices de las rígidas entran como anclas con su segmento al 100 %, para que lo pegado
+# a un hueso siga con él. Se promedia en una rejilla de VOXEL_MM para que sea rápido.
+SUAVE_MM, VOXEL_MM = 22.0, 3.0
+# Lo pegado al hueso no se suaviza (sus inserciones siguen con él): hasta ANCLA_MM[0] del hueso más cercano, el
+# peso por distancia; desde ANCLA_MM[1], el suavizado entero; en medio, la mezcla lineal. Medido (2026-11-29) con
+# la cara de corte pintada de verde en 18 vistas a 58°, 100° y 140°: los píxeles de pliegue bajaron a una cuarta
+# parte con sigma 22 mm, y el informe «Pegado al hueso» de abajo vigila que las inserciones no se despeguen.
+ANCLA_MM = (2.0, 10.0)
+from mathutils.kdtree import KDTree
+celdas = {}
+def sumar_celda(co, w):
+    k = tuple(int(c * 1000 // VOXEL_MM) for c in co)
+    c = celdas.setdefault(k, [Vector(), 0, {s: 0.0 for s in SEGMENTOS}])
+    c[0] += co; c[1] += 1
+    for s_, x in w.items(): c[2][s_] += x
+crudos = {}
+for id_, o in creados.items():
+    s = rigida.get(id_)
+    for v in o.data.vertices:
+        w = {x: float(x == s) for x in SEGMENTOS} if s else pesos_vertice(v.co)
+        if not s: crudos[(id_, v.index)] = w
+        sumar_celda(v.co, w)
+lista_celdas = [(c[0] / c[1], c[1], c[2]) for c in celdas.values()]
+arbol_celdas = KDTree(len(lista_celdas))
+for i, (co, _, _) in enumerate(lista_celdas): arbol_celdas.insert(co, i)
+arbol_celdas.balance()
+def pesos_suaves(co):
+    tot, acc = 0.0, {s: 0.0 for s in SEGMENTOS}
+    for _, i, d in arbol_celdas.find_range(co, 2 * SUAVE_MM / 1000):
+        _, n, w = lista_celdas[i]
+        g = __import__('math').exp(-0.5 * (d * 1000 / SUAVE_MM) ** 2)
+        tot += g * n
+        for s_ in SEGMENTOS: acc[s_] += g * w[s_]
+    return {s_: x / tot for s_, x in acc.items()} if tot else None
 REVISAR_PESOS = []                               # (id, reparto medio por segmento) para el informe de abajo
+PEGADOS = []                                     # peso de su hueso en lo que está a <2 mm de él (revisión)
 for id_, o in sorted(creados.items()):
     s = rigida.get(id_)
     if s == 'femur': continue
@@ -529,7 +568,12 @@ for id_, o in sorted(creados.items()):
     grupos = {s: o.vertex_groups.new(name='seg_' + s) for s in ['rotula', *CADENA]}
     suma_seg = {s: 0.0 for s in SEGMENTOS}
     for v in o.data.vertices:
-        w = pesos_vertice(v.co)
+        crudo, suave = crudos[(id_, v.index)], pesos_suaves(v.co)
+        d_ = {s_: a_.find_nearest(v.co, 1.0)[3] * 1000 for s_, a_ in arb_seg.items()}
+        s0 = min(d_, key=d_.get)
+        t = 0.0 if suave is None else min(1.0, max(0.0, (d_[s0] - ANCLA_MM[0]) / (ANCLA_MM[1] - ANCLA_MM[0])))
+        w = {s_: (1 - t) * crudo[s_] + t * suave[s_] for s_ in SEGMENTOS}
+        if d_[s0] < 2: PEGADOS.append(w[s0])
         for s, x in en_cadena(w).items():
             if x >= 0.004: grupos[s].add([v.index], x, 'REPLACE')
         for s, x in w.items(): suma_seg[s] += x
@@ -540,6 +584,9 @@ for id_, o in sorted(creados.items()):
 # Revisión de los pesos (para leerla antes de dar por buena una exportación): reparto medio de cada pieza que
 # cruza. Una pieza que va casi entera con un segmento quizá deba ir en RIGIDAS; una que reparte con la rótula
 # sin tocarla, revisarla.
+PEGADOS.sort()
+print(f'Pegado al hueso (<2 mm, {len(PEGADOS)} vértices): peso de su hueso, mediana {PEGADOS[len(PEGADOS)//2]:.2f}, '
+      f'p10 {PEGADOS[len(PEGADOS)//10]:.2f}, por debajo de 0,8: {sum(x < 0.8 for x in PEGADOS) / max(1, len(PEGADOS)):.1%}')
 print('Pesos (reparto medio fémur / tibia / rótula):')
 for id_, r in REVISAR_PESOS: print(f"  {id_:34s} {r['femur']:.2f} {r['tibia']:.2f} {r['rotula']:.2f}")
 tot_rig = sum(1 for id_ in creados if id_ in rigida)

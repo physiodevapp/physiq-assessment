@@ -940,6 +940,18 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   - **No hecho: tibioperonea proximal.** Solo un cadáver de 4 especímenes (Scott 2007, 1–3 mm
     anteroposterior, leído en resumen) y una revisión narrativa sin cifras (Sarma 2015): ni cinemática in vivo
     ni milímetros del test clínico.
+  **Ruido en la cara medial y el hueco poplíteo (usuario, 2026-11-29):** el peso por distancia al hueso cambia
+  con la profundidad, así que capas vecinas (fascia, isquiotibiales, gemelos, grácil) se movían distinto y se
+  plegaban; donde se plegaban se veía la cara de corte (manchas rojas). Medida: copia de prueba con la cara de
+  corte en verde (los extremos recortados del modelo no la usan) y 18 vistas a 0°, 58°, 100° y 140°; luego, con
+  un color por pieza, qué piezas se pliegan (gemelo lateral y bíceps largo a 58°; grácil y gemelos a 140°).
+  Arreglo en el exportador (paso 6c): los pesos se suavizan en el espacio, entre todas las piezas (gaussiana de
+  sigma 22 mm sobre una rejilla de 3 mm; las rígidas entran como anclas con su hueso al 100 %), y lo que está a
+  menos de 2 mm de un hueso conserva su peso por distancia (mezcla lineal hasta 10 mm). Píxeles de pliegue
+  respecto al modelo anterior: 5 254 → 1 982 a 58°, 7 340 → 4 653 a 100° y 16 826 → 3 793 a 140°; el informe
+  «Pegado al hueso» del exportador da mediana 1,00 y solo un 0,3 % por debajo de 0,8 (sin anclas, con sigma
+  22 mm, era un 31 %: las inserciones se habrían despegado). Queda algo de pliegue a 100°–140° en el hueco
+  poplíteo, donde la pantorrilla y el muslo chocan: eso ya pide choques entre tejidos.
   **Leyenda con los demás tejidos (usuario, 2026-11-29):** tras los chips de los cuatro ligamentos con curva
   (los únicos con escala, de Kono 2020), «Sin tensión medida:» y un chip discontinuo por cada tipo de tejido
   a la vista, en su color, sin estado: se mueven con la piel, pero ninguna fuente leída mide cuánto se estiran.
