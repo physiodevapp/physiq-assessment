@@ -59,5 +59,43 @@ export const MOVIMIENTOS_3D = {
       fuenteTexto: 'Tanaka 2022 (técnica) · Rohman 2016 (unos 20° y mm, KT-1000)',
       nota: 'Rodilla a unos 20° (15° en Tanaka 2022): una mano fija el fémur y la otra lleva la tibia hacia delante. Positivo: se desplaza más que en el lado sano; una diferencia de 2–3 mm según el aparato (Rohman 2016).',
     },
+    // Estrés en valgo y en varo (bloque 0.4b, paso 3; pendientes de revisión del usuario). Tipo 'apertura': la
+    // tibia bascula sobre el cóndilo del otro lado hasta que el lado que se abre se separa los mm del
+    // deslizador. Las marcas son lo que se abre DE MÁS que la rodilla intacta, medido en cadáver con un par de
+    // 10 Nm (Briese 2025, tabla 1) o con una carga que rompe la esquina posterolateral (Henningsen 2023): no son
+    // las cifras de un test hecho a mano.
+    {
+      id: 'valgo_0', nombre: 'Estrés en valgo a 0°', tipo: 'apertura', articulacion: 'rodilla',
+      mueve: ['tibia', 'perone'], lado: 'medial', direccion: 'lateral', unidad: 'mm',
+      rango: [0, 13], referencia: 0,
+      base: { movimiento: 'flexion', angulo: 0 },
+      carga: ['lcm_superficial'],
+      marcas: [{ valor: 3.2, texto: 'LCM superficial cortado' }, { valor: 6.4, texto: 'y el ligamento oblicuo posterior' }, { valor: 12, texto: 'y el LCA' }],
+      fuente: 'Briese 2025',
+      fuenteTexto: 'Briese 2025 (cadáver, 10 Nm; apertura medial de más que la rodilla intacta, tabla 1)',
+      nota: 'En extensión el LCM superficial no frena solo el valgo: también el ligamento oblicuo posterior y los cruzados, que no van como tubo. Una apertura grande a 0° hace pensar en una lesión de varios ligamentos; la del LCM profundo aislado no abre la rodilla (Briese 2025). Compara siempre con el lado sano.',
+    },
+    {
+      id: 'valgo_30', nombre: 'Estrés en valgo a 30°', tipo: 'apertura', articulacion: 'rodilla',
+      mueve: ['tibia', 'perone'], lado: 'medial', direccion: 'lateral', unidad: 'mm',
+      rango: [0, 20], referencia: 0,
+      base: { movimiento: 'flexion', angulo: 30 },
+      carga: ['lcm_superficial'],
+      marcas: [{ valor: 6, texto: 'LCM superficial cortado' }, { valor: 10.7, texto: 'y el ligamento oblicuo posterior' }, { valor: 19.6, texto: 'y el LCA' }],
+      fuente: 'Briese 2025',
+      fuenteTexto: 'Briese 2025 (cadáver, 10 Nm; apertura medial de más que la rodilla intacta, tabla 1)',
+      nota: 'Hacia 20–30° el LCM superficial es el que frena el valgo: si abre aquí y poco a 0°, se piensa en un LCM superficial aislado (Briese 2025). Hughston gradúa por milímetros de apertura: menos de 5, 5–10 y más de 10 (citado en Briese 2025, que avisa de que la rodilla intacta ya llega a sus grados I–II). Compara siempre con el lado sano.',
+    },
+    {
+      id: 'varo_30', nombre: 'Estrés en varo a 30°', tipo: 'apertura', articulacion: 'rodilla',
+      mueve: ['tibia', 'perone'], lado: 'lateral', direccion: 'medial', unidad: 'mm',
+      rango: [0, 12], referencia: 0,
+      base: { movimiento: 'flexion', angulo: 30 },
+      carga: ['lle'],
+      marcas: [{ valor: 4, texto: 'esquina posterolateral de grado III (radiografía a 20°)' }, { valor: 5.4, texto: 'mediana tras romper la esquina posterolateral' }],
+      fuente: 'Figueroa 2021',
+      fuenteTexto: 'Figueroa 2021 (técnica y lectura; los 4 mm, de LaPrade a 20°) · Henningsen 2023 (cadáver, mediana de lo que se abre de más)',
+      nota: 'A 30° el ligamento colateral lateral es el freno principal del varo; si abre también en extensión, se piensa en la esquina posterolateral y uno o más cruzados (Figueroa 2021). El tendón poplíteo y el ligamento popliteoperoneo, que también frenan el varo, no van como tubo. En cadáver, romper solo la cápsula lateral ya abrió 5,9 mm (Henningsen 2023). Compara siempre con el lado sano.',
+    },
   ],
 };

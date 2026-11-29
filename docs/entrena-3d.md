@@ -860,6 +860,28 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   **Para tu revisión:** los pesos (cómo se doblan los tejidos), la rótula con Nha 2008 y lo que se ve por
   defecto en el movimiento (solo huesos y los cuatro tubos; los demás ligamentos salen con «Ligamentos y
   cápsula»).
+  **Ficha de una línea (2026-11-29):** en el móvil, la ficha del ligamento elegido y la leyenda tapaban dos
+  tercios del visor. Dentro del movimiento la ficha es una línea (nombre corto y estado, Aislar, ✕; Relacionado
+  y Kenhub siguen fuera del movimiento), los chips van en una fila que se desliza y, en un test, primero lo
+  que carga. El smoke comprueba que el pie no pasa del 45 % del visor.
+  **(3) Primer bloque: estrés en valgo y en varo (2026-11-29), pendiente de tu revisión.** Fuentes buscadas en
+  abierto y leídas por un agente en la sesión. Un tipo nuevo de test, `apertura`: la tibia bascula sobre el
+  cóndilo tibial del otro lado (eje anteroposterior) hasta que el lado que se abre se separa los mm del
+  deslizador (`giroApertura()`, `lib/movimiento3d.js`); en magenta el colateral que carga y una flecha hacia
+  donde va la pierna. Tres movimientos en `data/movimientos3d.js`:
+  - **Valgo a 0°** (LCM superficial; marcas 3,2 · 6,4 · 12,0 mm) y **valgo a 30°** (6,0 · 10,7 · 19,6 mm): lo
+    que se abre de más que la rodilla intacta al cortar el LCM superficial, luego el oblicuo posterior y luego
+    el LCA, en cadáver con 10 Nm (**Briese 2025**, tabla 1, texto completo en PMC). La nota del de 30° da la
+    gradación de Hughston (<5, 5–10, >10 mm) con el aviso de los autores: la rodilla intacta ya cae en sus
+    grados I–II.
+  - **Varo a 30°** (LLE; marcas 4 mm, esquina posterolateral de grado III según LaPrade a 20°, citado en
+    **Figueroa 2021**, y 5,4 mm, mediana tras romperla en cadáver, **Henningsen 2023**).
+  - **No hecho:** varo a 0° (ninguna fuente leída da mm en extensión; la nota del de 30° dice qué significa
+    que abra también a 0°), y dónde van las manos (ninguna fuente abierta leída lo describe; StatPearls no se
+    pudo abrir). Los artículos de LaPrade (2008, 2010) no están en PMC: sus cifras solo de segunda mano.
+  **Para tu revisión:** las marcas (son cadáver con carga fija, no un test a mano), los 30° de la base del
+  varo con la marca de LaPrade medida a 20°, y que el valgo a 0° solo pinte el LCM (el oblicuo posterior y
+  los cruzados, que también lo frenan, no son tubos).
   **PDF que se piden al usuario** (no se pudieron abrir desde la sesión, 2026-11-28; los trae cuando
   quiera, solo hacen falta para el (3)):
   - McKay 2017, 1000 Norms Project (rango normal de adultos de 20 a 59 años; la tabla 2 solo está como

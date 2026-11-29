@@ -202,7 +202,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     return m;
   };
   // Lo que oculta un test es lo de su movimiento base (el Lachman se ve como la flexión a 20°).
-  const baseDe = mov => mov.tipo === 'traslacion' ? movimientos.find(m => m.id === mov.base.movimiento) : mov;
+  const baseDe = mov => mov.base ? movimientos.find(m => m.id === mov.base.movimiento) : mov;
   const ocultos = mov => [...(mov.ocultar || []), ...(baseDe(mov)?.ocultar || [])];
   const conCurva = mov => baseDe(mov)?.ligamentos || null;
   const ligamentosMov = () => Object.entries(INSERCIONES || {}).filter(([lig, ins]) => (!conCurva(MOV.mov) || conCurva(MOV.mov)[lig]) && !ocultos(MOV.mov).includes(lig) && Object.keys(ins).every(h => !ocultos(MOV.mov).includes(h)));
@@ -210,7 +210,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const numero = v => String(Math.round(v * 10) / 10).replace('.', ',');
   const textoValor = (largo = false) => esTest() ? `${numero(MOV.angulo)}${largo ? ' milímetros' : ' mm'}` : `${Math.round(MOV.angulo)}${largo ? ' grados' : '°'}`;
   const insignia = () => esTest() ? numero(MOV.angulo) : Math.round(MOV.angulo) + '°';
-  const esTest = () => MOV?.mov.tipo === 'traslacion';
+  const esTest = () => ['traslacion', 'apertura'].includes(MOV?.mov.tipo);
   const unidad = () => esTest() ? ' mm' : '°';
   function posarMovimiento() {
     const giros = poseHuesos(MOV.mov, MOV.angulo, puntos, movimientos);
@@ -265,7 +265,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // El estado de un ligamento en este momento (chips de la leyenda y su ficha).
   const estadoLig = lig => esTest() ? (MOV.mov.carga.includes(lig) ? 'Lo pone a prueba' : 'No lo carga') : (ESCALA_ALARGAMIENTO.find(k => (MOV.alargamiento || {})[lig] <= k.hasta)?.texto || '');
   const colorChip = lig => '#' + new THREE.Color(grupoMov.getObjectByName('tubo:' + lig)?.userData.color ?? COLOR_SIN_CARGA).getHexString();
-  const chipsHTML = () => ligamentosMov().map(([lig]) => { const pz = pieza(M, lig); return `<button class="v3-chip" data-v3-pieza="${lig}" aria-pressed="${E.elegida === lig}"><i data-chip-color="${lig}" style="background:${colorChip(lig)}"></i><b>${esc(pz?.corto || pz?.nombre || lig)}</b><span data-chip-txt="${lig}">${esc(estadoLig(lig))}</span></button>`; }).join('');
+  // En un test, primero lo que carga (en magenta): es lo que importa y no debe quedar fuera de la fila.
+  const chipsHTML = () => ligamentosMov().sort(([a], [b]) => esTest() ? MOV.mov.carga.includes(b) - MOV.mov.carga.includes(a) : 0).map(([lig]) => { const pz = pieza(M, lig); return `<button class="v3-chip" data-v3-pieza="${lig}" aria-pressed="${E.elegida === lig}"><i data-chip-color="${lig}" style="background:${colorChip(lig)}"></i><b>${esc(pz?.corto || pz?.nombre || lig)}</b><span data-chip-txt="${lig}">${esc(estadoLig(lig))}</span></button>`; }).join('');
   function actualizarChips() {
     for (const el of raiz.querySelectorAll('[data-chip-color]')) el.style.background = colorChip(el.dataset.chipColor);
     for (const el of raiz.querySelectorAll('[data-chip-txt]')) el.textContent = estadoLig(el.dataset.chipTxt);
@@ -310,7 +311,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       <p class="v3-mov-etq">${esc(m.nombre)} · <b>${Math.round(MOV.angulo * 10) / 10}${unidad()}</b></p>
       ${m.nota ? `<p class="v3-pop-nota">${esc(m.nota)}</p>` : ''}
       ${esTest()
-        ? `<p class="v3-pop-nota">La tibia se lleva hacia delante con la rodilla a ${m.base.angulo}°. Esquema: en magenta, la estructura que el test pone a prueba.</p>${(m.marcas || []).length ? `<ul class="v3-mov-marcas">${m.marcas.map(x => `<li><b>${String(x.valor).replace('.', ',')} mm</b> ${esc(x.texto)}</li>`).join('')}</ul>` : ''}`
+        ? `<p class="v3-pop-nota">Con la rodilla a ${m.base.angulo}°. Esquema: en magenta, la estructura que el test pone a prueba; la flecha, hacia dónde va la mano que mueve la pierna.</p>${(m.marcas || []).length ? `<ul class="v3-mov-marcas">${m.marcas.map(x => `<li><b>${String(x.valor).replace('.', ',')} mm</b> ${esc(x.texto)}</li>`).join('')}</ul>` : ''}`
         : `<p class="v3-pop-nota">Esquema: el color de cada ligamento dice cuánto se alarga respecto a ${m.referencia}°, según la fuente (no es fuerza ni carga).</p>`}
       <div class="v3-mov-escala">${escala}</div>
       <p class="v3-pop-nota">Los demás tejidos se mueven con piel virtual: cada parte reparte su movimiento entre los huesos que tiene cerca. Es un esquema, no su recorrido real. Capas y Tejidos los añaden; tocar un ligamento lo elige.</p>

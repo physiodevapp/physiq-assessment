@@ -463,3 +463,20 @@ test('motor de movimiento: la rótula bascula en la flexión lo que mide Nha 200
   assert.ok(flex.acoplamientos.every(c => c.fuente === 'Nha 2008' && c.mueve.join() === 'rotula'));
   assert.ok(!flex.ocultar, 'la rótula y el ligamento rotuliano ya se ven en la flexión');
 });
+
+test('motor de movimiento: estrés en valgo y en varo — abre el lado que toca los mm del deslizador y estira su colateral', () => {
+  const lista = MOVIMIENTOS_3D.rodilla;
+  const ligs = Object.fromEntries(Object.entries(INS).filter(([k]) => ['lca', 'lcp', 'lcm_superficial', 'lle'].includes(k)));
+  for (const [id, lado, col, otro] of [['valgo_0', 'medial', 'lcm_superficial', 'lle'], ['valgo_30', 'medial', 'lcm_superficial', 'lle'], ['varo_30', 'lateral', 'lle', 'lcm_superficial']]) {
+    const m = lista.find(x => x.id === id);
+    assert.ok(m && m.tipo === 'apertura' && m.lado === lado && m.carga.join() === col, id);
+    // Sin la base: el cóndilo del lado que se abre baja justo los mm del deslizador; el de la bisagra no se mueve
+    const g = MV.giroApertura(m, 8, PUNTOS), abre = PUNTOS[MV.CONDILOS[lado]], bis = PUNTOS[MV.CONDILOS[lado === 'medial' ? 'lateral' : 'medial']];
+    const a2 = MV.rotarPunto(abre, g.pivote, g.eje, g.grados);
+    assert.ok(Math.abs((abre[1] - a2[1]) * 1000 - 8) < 0.5, `${id}: el lado ${lado} baja 8 mm (${((abre[1] - a2[1]) * 1000).toFixed(2)})`);
+    assert.ok(MV.distancia(MV.rotarPunto(bis, g.pivote, g.eje, g.grados), bis) < 1e-9, `${id}: la bisagra no se mueve`);
+    // En la geometría del modelo, el colateral que carga se alarga y el del otro lado no
+    const e = MV.alargamientos({ ...m, ligamentos: undefined }, m.rango[1], PUNTOS, ligs, lista);
+    assert.ok(e[col] > 0.05 && e[otro] < e[col], `${id}: ${JSON.stringify(e)}`);
+  }
+});
