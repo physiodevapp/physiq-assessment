@@ -269,7 +269,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   function actualizarChips() {
     for (const el of raiz.querySelectorAll('[data-chip-color]')) el.style.background = colorChip(el.dataset.chipColor);
     for (const el of raiz.querySelectorAll('[data-chip-txt]')) el.textContent = estadoLig(el.dataset.chipTxt);
-    const est = raiz.querySelector('#v3EstadoLig'); if (est && E.elegida) est.textContent = 'Ahora: ' + estadoLig(E.elegida);
+    const est = raiz.querySelector('#v3EstadoLig'); if (est && E.elegida) est.textContent = '· ' + estadoLig(E.elegida);
   }
   async function entrarMovimiento(i = 0) {
     if (!INSERCIONES) {
@@ -488,7 +488,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       el.classList.remove('v3-pie-info');
       // La pieza elegida (con su estado si es un ligamento con tubo) encima del deslizador; la leyenda, una
       // fila de chips plegable sobre él (un chip por ligamento: color, nombre corto y estado; tocarlo lo elige).
-      el.innerHTML = `<div class="v3-mov-col">${pz ? fichaPiezaHTML(pz) : ''}<div class="v3-ficha v3-mov-pie"><label class="v3-mov-etq" for="v3MovRango">${esc(m.nombre)} · <b id="v3MovGrados">${textoValor()}</b> <span class="v3-mov-esq">esquema</span></label>
+      el.innerHTML = `<div class="v3-mov-col">${pz ? fichaMovHTML(pz) : ''}<div class="v3-ficha v3-mov-pie"><label class="v3-mov-etq" for="v3MovRango">${esc(m.nombre)} · <b id="v3MovGrados">${textoValor()}</b> <span class="v3-mov-esq">esquema</span></label>
         <button class="v3-ficha-btn" data-v3="leyenda" aria-expanded="${MOV.leyenda}" aria-controls="v3MovChips">Leyenda</button>
         <button class="v3-ficha-x" data-v3="salir-movimiento" aria-label="Salir del movimiento" title="Salir del movimiento">${ICONO.cerrar}</button>
         ${MOV.leyenda ? `<div class="v3-mov-chips" id="v3MovChips" role="group" aria-label="Leyenda: ligamentos">${chipsHTML()}</div>` : ''}
@@ -512,6 +512,14 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       : conAyuda ? `<p class="v3-ayuda"><span>${tactil ? AYUDA_TACTIL : AYUDA_RATON}</span><button class="v3-ayuda-x" data-v3="ocultar-ayuda" aria-label="Ocultar la ayuda de gestos" title="Ocultar (queda el botón ⓘ)">${ICONO.cerrar}</button></p>`
       : `<button class="v3-info" data-v3="mostrar-ayuda" aria-label="Ver los gestos del visor" title="Ver los gestos">${ICONO.info}</button>`;
     else el.innerHTML = fichaPiezaHTML(pz);
+  }
+  // En el movimiento, la ficha ocupa una línea (nombre corto y estado, Aislar, ✕) para no tapar el modelo en
+  // el móvil; Relacionado y Kenhub siguen en la ficha de fuera del movimiento.
+  function fichaMovHTML(pz) {
+    const tubo = tubosIds().has(pz.id);
+    return `<div class="v3-ficha v3-ficha-mov"><p class="v3-ficha-linea"><b title="${esc(pz.nombre)}">${esc(pz.corto || pz.nombre)}</b>${tubo ? ` <span id="v3EstadoLig">· ${esc(estadoLig(pz.id))}</span>` : ''}</p>
+      ${E.aislada ? '<button class="v3-ficha-btn" data-v3="todo">Mostrar todo</button>' : '<button class="v3-ficha-btn" data-v3="aislar">Aislar</button>'}
+      <button class="v3-ficha-x" data-v3="soltar" aria-label="Quitar selección" title="Quitar selección">${ICONO.cerrar}</button></div>`;
   }
   function fichaPiezaHTML(pz) {
       const an = pz.anatomia ? enlacesAnatomia({ anatomia: [pz.anatomia] }) : [];

@@ -7547,9 +7547,13 @@ async function checkEntrena3dMovimiento(browser, errors) {
     const pt = await page.evaluate(c => document.querySelector('.visor-3d').proyectarPunto(c), tubo.centro);
     await page.touchscreen.tap(pt.x, pt.y); await page.waitForTimeout(250);
     const eT = await estado();
-    r.tocarTubo = eT.elegida === 'lcm_superficial' && /Ahora: Igual/.test(await page.textContent('#v3Elegida'))
+    r.tocarTubo = eT.elegida === 'lcm_superficial' && /LCM · Igual/.test(await page.textContent('#v3Elegida'))
       && eT.movimiento.tubos.find(t => t.id === 'lcm_superficial').color === '#ff2bd6';
     if (!r.tocarTubo) r.tocarTuboDetalle = { elegida: eT.elegida, pt };
+    // Con un ligamento elegido, la ficha (una línea) y el pie no tapan más del 45 % del visor (móvil, letra grande)
+    const ocupa = await page.evaluate(() => document.querySelector('#v3Elegida').offsetHeight / document.querySelector('.visor-3d').offsetHeight);
+    r.tocarTubo = r.tocarTubo && ocupa <= 0.45;
+    if (ocupa > 0.45) r.ocupa = ocupa;
     if (eT.elegida) {
       await page.click('#v3Elegida [data-v3="aislar"]'); await page.waitForTimeout(150);
       const largo0 = (await estado()).movimiento.tubos.find(t => t.id === eT.elegida)?.largo;
@@ -7571,7 +7575,8 @@ async function checkEntrena3dMovimiento(browser, errors) {
       && (await page.textContent('#v3MovGrados')) === '13 mm' && /5,8 mm/.test(ley2) && /Tanaka 2022/.test(ley2);
     if (!r.lachman) r.lachmanDetalle = { c3, ley2: ley2.slice(0, 300) };
     // Cabe a 320 px con letra grande
-    r.cabe = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.v3-mov-pie *')].every(el => { const q = el.getBoundingClientRect(); return !q.width || q.right <= innerWidth + 0.5; }));
+    // (la fila de chips se desliza en horizontal: cuenta la fila, no lo que queda a su derecha)
+    r.cabe = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.v3-mov-pie *')].filter(el => !el.closest('.v3-chip')).every(el => { const q = el.getBoundingClientRect(); return !q.width || q.right <= innerWidth + 0.5; }));
     // Salir lo deja todo como estaba; Restablecer también sale
     await page.click('.v3-mov-pie [data-v3="salir-movimiento"]'); await page.waitForTimeout(200);
     const e4 = await estado();
@@ -9031,7 +9036,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d-movimiento', titulo: 'Entrena: movimiento en el visor 3D (flexión de rodilla y Lachman, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dMovimiento(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} el botón Movimiento entra en la flexión sin abrir el menú, con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda es una fila de chips plegable sobre el deslizador (color, nombre corto y estado de cada ligamento); el menú de la barra dice «esquema», cada ligamento, la porción anterior de los colaterales, la piel virtual y las fuentes, y el mismo botón lo cierra; con Tejidos se añaden los músculos y lo que cruza se mueve con la piel (el ligamento rotuliano sí, el aductor mayor no) y la rótula bascula (Nha 2008); tocar el tubo del LCM lo elige con su estado y «Aislar» lo deja solo con los huesos de fondo mientras el deslizador sigue; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; cabe a 320 px con letra grande; salir y Restablecer lo dejan todo como estaba; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} el botón Movimiento entra en la flexión sin abrir el menú, con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda es una fila de chips plegable sobre el deslizador (color, nombre corto y estado de cada ligamento); el menú de la barra dice «esquema», cada ligamento, la porción anterior de los colaterales, la piel virtual y las fuentes, y el mismo botón lo cierra; con Tejidos se añaden los músculos y lo que cruza se mueve con la piel (el ligamento rotuliano sí, el aductor mayor no) y la rótula bascula (Nha 2008); tocar el tubo del LCM lo elige con su estado en una ficha de una línea (el pie no tapa más del 45 % del visor) y «Aislar» lo deja solo con los huesos de fondo mientras el deslizador sigue; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; cabe a 320 px con letra grande; salir y Restablecer lo dejan todo como estaba; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 
