@@ -480,3 +480,18 @@ test('motor de movimiento: estrés en valgo y en varo — abre el lado que toca 
     assert.ok(e[col] > 0.05 && e[otro] < e[col], `${id}: ${JSON.stringify(e)}`);
   }
 });
+
+test('motor de movimiento: rotación de la tibia — la externa lleva la tuberosidad hacia lateral, alrededor del eje vertical', () => {
+  const lista = MOVIMIENTOS_3D.rodilla;
+  for (const id of ['rotacion_90', 'rotacion_30']) {
+    const m = lista.find(x => x.id === id);
+    assert.ok(m && m.tipo === 'rotacion' && m.unidad === '°' && m.rango[0] < 0 && m.rango[1] > 0, id);
+    // Sin la base: con la externa (+) la tuberosidad tibial va hacia lateral (−X); con la interna, hacia medial
+    const t = PUNTOS.tuberosidad_tibial, ext = MV.giroRotacion(m, 10, PUNTOS), int = MV.giroRotacion(m, -4, PUNTOS);
+    assert.ok(MV.rotarPunto(t, ext.pivote, ext.eje, ext.grados)[0] < t[0] && MV.rotarPunto(t, int.pivote, int.eje, int.grados)[0] > t[0], `${id}: sentido`);
+    assert.ok(Math.abs(MV.rotarPunto(t, ext.pivote, ext.eje, ext.grados)[1] - t[1]) < 1e-9, `${id}: gira en horizontal`);
+    // Con la base, la tibia queda en la flexión de la base
+    const g = MV.poseHuesos(m, 0, PUNTOS, lista).tibia, f = MV.poseHuesos(lista[0], m.base.angulo, PUNTOS, lista).tibia;
+    assert.ok(MV.distancia(MV.aplicarGiros(t, g), MV.aplicarGiros(t, f)) < 1e-9, `${id}: en la flexión base`);
+  }
+});

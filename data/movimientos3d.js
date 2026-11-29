@@ -97,5 +97,31 @@ export const MOVIMIENTOS_3D = {
       fuenteTexto: 'Figueroa 2021 (técnica y lectura; los 4 mm, de LaPrade a 20°) · Henningsen 2023 (cadáver, mediana de lo que se abre de más)',
       nota: 'A 30° el ligamento colateral lateral es el freno principal del varo; si abre también en extensión, se piensa en la esquina posterolateral y uno o más cruzados (Figueroa 2021). El tendón poplíteo y el ligamento popliteoperoneo, que también frenan el varo, no van como tubo. En cadáver, romper solo la cápsula lateral ya abrió 5,9 mm (Henningsen 2023). Compara siempre con el lado sano.',
     },
+    // Rotación de la tibia (bloque 0.4b, paso 3; pendiente de revisión del usuario). Tipo 'rotacion': alrededor
+    // del eje largo de la tibia (aproximado como la vertical del modelo por el centro de sus cóndilos), en la
+    // pose de la flexión base. Positivo = externa. Rango y marcas de Moewis 2016: in vivo, con fluoroscopia, par
+    // de 2,5 Nm; las rodillas sanas son las contralaterales de 9 pacientes sin LCA.
+    {
+      id: 'rotacion_90', nombre: 'Rotación de la tibia a 90°', tipo: 'rotacion', articulacion: 'rodilla',
+      mueve: ['tibia', 'perone'], unidad: '°',
+      rango: [-10, 17], referencia: 0,
+      base: { movimiento: 'flexion', angulo: 90 },
+      carga: ['lcm_superficial', 'lca'],
+      marcas: [{ valor: -9.3, texto: 'interna sin LCA' }, { valor: -4, texto: 'interna, rodilla sana' }, { valor: 10, texto: 'externa, rodilla sana' }, { valor: 16.8, texto: 'externa sin LCA' }],
+      fuente: 'Moewis 2016',
+      fuenteTexto: 'Moewis 2016 (in vivo, 2,5 Nm; media de cada rotación) · Willinger 2020 (qué fibras del LCM se alargan)',
+      nota: 'A 90° la tibia gira más que a 30°, hacia fuera más que hacia dentro (Moewis 2016). Sin LCA gira más en los dos sentidos. La rotación externa alarga las fibras anteriores del LCM superficial y del profundo; la interna, sus fibras posteriores (Willinger 2020, cadáver con 5 Nm). Eje: la vertical del modelo por el centro de los cóndilos tibiales, una aproximación (el recorte no trae la tibia distal).',
+    },
+    {
+      id: 'rotacion_30', nombre: 'Rotación de la tibia a 30°', tipo: 'rotacion', articulacion: 'rodilla',
+      mueve: ['tibia', 'perone'], unidad: '°',
+      rango: [-10, 13], referencia: 0,
+      base: { movimiento: 'flexion', angulo: 30 },
+      carga: ['lcm_superficial', 'lca'],
+      marcas: [{ valor: -8.7, texto: 'interna sin LCA' }, { valor: -3.7, texto: 'interna, rodilla sana' }, { valor: 7.6, texto: 'externa, rodilla sana' }, { valor: 11.6, texto: 'externa sin LCA' }],
+      fuente: 'Moewis 2016',
+      fuenteTexto: 'Moewis 2016 (in vivo, 2,5 Nm; media de cada rotación) · Willinger 2020 (qué fibras del LCM se alargan)',
+      nota: 'A 30° la tibia gira menos que a 90° (Moewis 2016); en extensión casi no gira, por el bloqueo de la rodilla, y por eso no se mide a 0°. La rotación externa alarga las fibras anteriores del LCM superficial y del profundo; la interna, sus fibras posteriores (Willinger 2020, cadáver con 5 Nm). Mismo eje aproximado que a 90°.',
+    },
   ],
 };

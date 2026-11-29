@@ -208,10 +208,13 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const ligamentosMov = () => Object.entries(INSERCIONES || {}).filter(([lig, ins]) => (!conCurva(MOV.mov) || conCurva(MOV.mov)[lig]) && !ocultos(MOV.mov).includes(lig) && Object.keys(ins).every(h => !ocultos(MOV.mov).includes(h)));
   const COLOR_CARGA = COLOR_ELEGIDA, COLOR_SIN_CARGA = 0x9ca3af;
   const numero = v => String(Math.round(v * 10) / 10).replace('.', ',');
-  const textoValor = (largo = false) => esTest() ? `${numero(MOV.angulo)}${largo ? ' milímetros' : ' mm'}` : `${Math.round(MOV.angulo)}${largo ? ' grados' : '°'}`;
-  const insignia = () => esTest() ? numero(MOV.angulo) : Math.round(MOV.angulo) + '°';
-  const esTest = () => ['traslacion', 'apertura'].includes(MOV?.mov.tipo);
-  const unidad = () => esTest() ? ' mm' : '°';
+  // Rotación: el sentido va con el valor («10° ext.», «4° int.»); los tests en mm, con decimales.
+  const textoValor = (largo = false) => MOV.mov.tipo === 'rotacion' ? `${numero(Math.abs(MOV.angulo))}${largo ? ' grados' : '°'}${MOV.angulo > 0 ? (largo ? ' de rotación externa' : ' ext.') : MOV.angulo < 0 ? (largo ? ' de rotación interna' : ' int.') : ''}`
+    : esTest() && !enGrados() ? `${numero(MOV.angulo)}${largo ? ' milímetros' : ' mm'}` : `${Math.round(MOV.angulo)}${largo ? ' grados' : '°'}`;
+  const insignia = () => MOV.mov.tipo === 'rotacion' ? numero(MOV.angulo) + '°' : esTest() ? numero(MOV.angulo) : Math.round(MOV.angulo) + '°';
+  const esTest = () => ['traslacion', 'apertura', 'rotacion'].includes(MOV?.mov.tipo);
+  const enGrados = () => !esTest() || MOV.mov.unidad === '°';
+  const unidad = () => enGrados() ? '°' : ' mm';
   function posarMovimiento() {
     const giros = poseHuesos(MOV.mov, MOV.angulo, puntos, movimientos);
     for (const [s, b] of Object.entries(ESQ)) {
@@ -243,7 +246,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // manos del examinador como flechas, nunca un avatar).
     if (esTest() && puntos.tuberosidad_tibial) {
       const g = giros[MOV.mov.mueve[0]] || [], o = new THREE.Vector3(...aplicarGiros(puntos.tuberosidad_tibial, g));
-      const fin = new THREE.Vector3(...aplicarGiros(puntos.tuberosidad_tibial.map((c, k) => c + DIRECCIONES[MOV.mov.direccion][k] * 0.03), g));
+      // En la rotación, la flecha sigue al sentido: la tuberosidad va hacia lateral con la externa.
+      const dir = MOV.mov.tipo === 'rotacion' ? DIRECCIONES[MOV.angulo >= 0 ? 'lateral' : 'medial'] : DIRECCIONES[MOV.mov.direccion];
+      const fin = new THREE.Vector3(...aplicarGiros(puntos.tuberosidad_tibial.map((c, k) => c + dir[k] * 0.03), g));
       const flecha = new THREE.ArrowHelper(fin.clone().sub(o).normalize(), o, 0.03, COLOR_CARGA, 0.009, 0.006);
       flecha.name = 'flecha'; flecha.traverse(x => { x.raycast = () => {}; if (x.material) { x.material.depthTest = false; x.renderOrder = 11; } });
       grupoMov.add(flecha);
@@ -311,7 +316,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       <p class="v3-mov-etq">${esc(m.nombre)} · <b>${Math.round(MOV.angulo * 10) / 10}${unidad()}</b></p>
       ${m.nota ? `<p class="v3-pop-nota">${esc(m.nota)}</p>` : ''}
       ${esTest()
-        ? `<p class="v3-pop-nota">Con la rodilla a ${m.base.angulo}°. Esquema: en magenta, la estructura que el test pone a prueba; la flecha, hacia dónde va la mano que mueve la pierna.</p>${(m.marcas || []).length ? `<ul class="v3-mov-marcas">${m.marcas.map(x => `<li><b>${String(x.valor).replace('.', ',')} mm</b> ${esc(x.texto)}</li>`).join('')}</ul>` : ''}`
+        ? `<p class="v3-pop-nota">Con la rodilla a ${m.base.angulo}°. Esquema: en magenta, la estructura que el test pone a prueba; la flecha, hacia dónde va la mano que mueve la pierna.</p>${(m.marcas || []).length ? `<ul class="v3-mov-marcas">${m.marcas.map(x => `<li><b>${m.tipo === 'rotacion' ? `${String(Math.abs(x.valor)).replace('.', ',')}° ${x.valor > 0 ? 'ext.' : 'int.'}` : `${String(x.valor).replace('.', ',')}${unidad()}`}</b> ${esc(x.texto)}</li>`).join('')}</ul>` : ''}`
         : `<p class="v3-pop-nota">Esquema: el color de cada ligamento dice cuánto se alarga respecto a ${m.referencia}°, según la fuente (no es fuerza ni carga).</p>`}
       <div class="v3-mov-escala">${escala}</div>
       <p class="v3-pop-nota">Los demás tejidos se mueven con piel virtual: cada parte reparte su movimiento entre los huesos que tiene cerca. Es un esquema, no su recorrido real. Capas y Tejidos los añaden; tocar un ligamento lo elige.</p>

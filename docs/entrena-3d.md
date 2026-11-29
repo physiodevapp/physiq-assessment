@@ -894,6 +894,17 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   - **No hecho:** varo a 0° (ninguna fuente leída da mm en extensión; la nota del de 30° dice qué significa
     que abra también a 0°), y dónde van las manos (ninguna fuente abierta leída lo describe; StatPearls no se
     pudo abrir). Los artículos de LaPrade (2008, 2010) no están en PMC: sus cifras solo de segunda mano.
+  **(3) Segundo bloque: rotación de la tibia a 90° y a 30° (2026-11-29), pendiente de tu revisión.** Tipo de
+  test nuevo, `rotacion` (`giroRotacion()`): la tibia gira alrededor de su eje largo, aproximado como la vertical
+  del modelo por el centro de los cóndilos tibiales (el recorte no trae la tibia distal), en la pose de la
+  flexión base; positivo = externa, y la flecha cambia de sentido con el signo. Rango y marcas de **Moewis
+  2016** (in vivo, fluoroscopia, 2,5 Nm): rodilla sana 4,0° interna y 10,0° externa a 90°, 3,7° y 7,6° a 30°;
+  sin LCA 9,3° y 16,8°, 8,7° y 11,6°. En magenta el LCM superficial y el LCA; la nota dice qué fibras del LCM
+  alarga cada rotación (**Willinger 2020**, cadáver). **No hecho:** a 0° (no se mide, por el bloqueo); el test
+  del dial (la fuente que lo describe con el umbral de 10° no se pudo verificar en sus autores); el ligamento
+  anterolateral (sin fuente abierta). Los ~25° de Lasmar 2010 (cadáver, 6 Nm) no se usan: incluyen la holgura
+  del montaje. **Para tu revisión:** el eje aproximado, el par bajo de Moewis (2,5 Nm, menos que un test a mano)
+  y que en magenta vayan el LCM y el LCA en los dos sentidos.
   **Para tu revisión:** las marcas (son cadáver con carga fija, no un test a mano), los 30° de la base del
   varo con la marca de LaPrade medida a 20°, y que el valgo a 0° solo pinte el LCM (el oblicuo posterior y
   los cruzados, que también lo frenan, no son tubos).
