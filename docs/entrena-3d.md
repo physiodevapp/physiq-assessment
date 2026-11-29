@@ -874,6 +874,11 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   después a 91° y 140° desde lateral, medial y posterior: sin manchas en muslo y pierna; queda algo de
   solapamiento justo en la articulación a 140° (pantorrilla contra isquiotibiales), propio de la piel lineal sin
   choques.
+  **Probar en el móvil sin vista previa (2026-11-29):** con la cuenta de GitHub bloqueada no hay push ni
+  vista previa de Cloudflare. `python3 tools/artefacto-entrena.py <carpeta>` hace una copia de prueba de
+  Entrena (el modelo en base64, porque claude.ai no sirve `.glb` ni deja leer `data:`) que se publica como
+  artefacto privado en https://claude.ai/artifact/PSruoMSkdfoSbARMJGqH8C; en otra sesión, leerlo y publicar
+  con ese `url`. El trabajo pasa de sesión en sesión como `git bundle` de la rama.
   **(3) Primer bloque: estrés en valgo y en varo (2026-11-29), pendiente de tu revisión.** Fuentes buscadas en
   abierto y leídas por un agente en la sesión. Un tipo nuevo de test, `apertura`: la tibia bascula sobre el
   cóndilo tibial del otro lado (eje anteroposterior) hasta que el lado que se abre se separa los mm del
