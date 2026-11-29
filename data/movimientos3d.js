@@ -14,7 +14,8 @@
 //     fuente: '<clave de data/referencias.js>', fuenteTexto, nota? }
 //   Test (traslación): { id, nombre, tipo: 'traslacion', articulacion, mueve, direccion: 'anterior',
 //     unidad: 'mm', rango, referencia, base: { movimiento, angulo }, carga: [<ligamento que carga>],
-//     marcas?: [{ valor, texto }], fuente, fuenteTexto, nota }
+//     marcas?: [{ valor, texto }], freno?: '<freno sin pieza en el modelo, con carga: []>',
+//     flechaEn?: '<punto de la flecha; por defecto, la tuberosidad tibial>', fuente, fuenteTexto, nota }
 // Cada movimiento, su rango, su eje y cada «se tensa en…» salen de una fuente leída y pasan por la
 // revisión del usuario (decisiones 2, 3 y 7 del plan).
 // ============================================================
@@ -84,6 +85,20 @@ export const MOVIMIENTOS_3D = {
       fuente: 'Briese 2025 (LCP)',
       fuenteTexto: 'Briese 2025, LCP (cadáver, Telos a 147 N; de más que la rodilla intacta, tabla 1) · Wilebski 2026 (técnica, grados y umbrales)',
       nota: 'Paciente boca arriba, cadera a 45° y rodilla a 80–90°; antes de empujar se mira el escalón normal del platillo tibial medial por delante del cóndilo femoral, comparado con el otro lado, y luego se empuja la tibia proximal hacia atrás (Wilebski 2026). El LCP es el freno principal. En la radiografía de estrés en rodillas, 8–12 mm de más que el lado sano es una rotura completa del LCP y más de 12 mm, una lesión combinada (Wilebski 2026). En cadáver, cortar el LCP dejó 9,8 mm de más y añadir la esquina posterolateral, 12,2 mm (Briese 2025, LCP).',
+    },
+    // Deslizamiento lateral de la rótula (bloque 0.4b, paso 3; pendiente de revisión del usuario). Tipo
+    // 'traslacion' de la rótula sobre la flexión de 30°. El freno principal, el ligamento patelofemoral medial, no
+    // es una pieza del modelo: va en `freno` (sin tubo) y se ve el retináculo medial, que se estira con la piel.
+    {
+      id: 'glide_rotula', nombre: 'Deslizamiento lateral de la rótula a 30°', tipo: 'traslacion', articulacion: 'rodilla',
+      mueve: ['rotula'], direccion: 'lateral', unidad: 'mm', flechaEn: 'polo_inferior_rotula',
+      rango: [0, 15], referencia: 0,
+      base: { movimiento: 'flexion', angulo: 30 },
+      carga: [], freno: 'Ligamento patelofemoral medial (no está en el modelo)',
+      marcas: [{ valor: 9.3, texto: 'rodilla intacta en cadáver (22 N)' }, { valor: 13.8, texto: 'ligamento patelofemoral medial cortado' }],
+      fuente: 'Bhimani 2022',
+      fuenteTexto: 'Hautamaa, citado en Bhimani 2022 (cadáver, 22 N a 30°) · Bhimani 2022 (cuadrantes) · Zheng 2008 (in vivo en extensión)',
+      nota: 'Se empuja la rótula hacia fuera. El ligamento patelofemoral medial es el freno principal del deslizamiento lateral; más de 2 cuadrantes de la anchura de la rótula sugiere que el complejo patelofemoral medial no frena (Bhimani 2022). En cadáver a 30° con 22 N la rótula se desplazó 9,3 mm intacta y 13,8 mm con el ligamento cortado (Hautamaa, citado en Bhimani 2022). En rodillas sanas vivas, en extensión y con unos 18 N, unos 11 mm (Zheng 2008). Compara siempre con el lado sano.',
     },
     // Estrés en valgo y en varo (bloque 0.4b, paso 3; pendientes de revisión del usuario). Tipo 'apertura': la
     // tibia bascula sobre el cóndilo del otro lado hasta que el lado que se abre se separa los mm del

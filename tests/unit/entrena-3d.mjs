@@ -440,6 +440,16 @@ test('motor de movimiento: cajones a 90° — el anterior alarga el LCA (y acort
   }
 });
 
+test('motor de movimiento: deslizamiento lateral de la rótula — solo la rótula va hacia lateral los mm del deslizador', () => {
+  const lista = MOVIMIENTOS_3D.rodilla, m = lista.find(x => x.id === 'glide_rotula');
+  assert(m && m.mueve.join() === 'rotula' && !m.carga.length && m.freno && PUNTOS[m.flechaEn], 'test de la rótula, con su freno en texto y su flecha');
+  const p = PUNTOS.polo_inferior_rotula, g0 = MV.poseHuesos(m, 0, PUNTOS, lista), g = MV.poseHuesos(m, 10, PUNTOS, lista);
+  const a = MV.aplicarGiros(p, g0.rotula), b = MV.aplicarGiros(p, g.rotula);
+  assert(Math.abs(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) - 0.010) < 1e-6 && b[0] < a[0], 'la rótula se mueve 10 mm hacia lateral (−X en la rodilla derecha)');
+  const t = PUNTOS.tuberosidad_tibial;
+  assert.deepEqual(MV.aplicarGiros(t, g.tibia), MV.aplicarGiros(t, g0.tibia), 'la tibia no se mueve');
+});
+
 // ---------- Esqueleto con piel virtual (bloque 0.4b de docs/entrena-3d.md) ----------
 test('anatomía 3D: esqueleto con piel — rígidas colgadas de su hueso, el resto con pesos de 8 bits que suman 1', () => {
   const b = bin(R.archivo), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);

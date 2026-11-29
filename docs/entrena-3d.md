@@ -922,6 +922,23 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   - En el modelo, la bisagra sin rodamiento deja el LCA a 90° cerca de su longitud mínima y la geometría lo
     alarga también en el cajón posterior; en los tests el visor no colorea por la geometría (solo la
     estructura que carga, según la fuente), así que no se ve.
+  **(3) Cuarto bloque: rótula y tibioperonea (2026-11-29), pendiente de tu revisión.** Fuentes buscadas en
+  abierto por un agente en la sesión.
+  - **Hecho: deslizamiento lateral de la rótula a 30°** (`glide_rotula`: traslación de la rótula, flecha en
+    su polo inferior, `flechaEn`). Marcas 9,3 mm intacta y 13,8 mm con el ligamento patelofemoral medial
+    cortado, cadáver con 22 N (Hautamaa, citado en **Bhimani 2022**, cuyo texto se leyó en PMC; Hautamaa no
+    está en abierto); nota con «más de 2 cuadrantes» (Bhimani 2022) y unos 11 mm en rodillas sanas vivas en
+    extensión con 18 N (**Zheng 2008**). El freno principal, el ligamento patelofemoral medial, no es una pieza
+    del modelo: el test no lleva `carga` y lo dice en `freno` («Freno: …» en el menú); se ve el retináculo
+    medial, que se estira con la piel.
+  - **No hecho: traslación de la rótula en la flexión.** Ninguna fuente abierta da el desplazamiento
+    proximal-distal ni anteroposterior respecto al fémur más allá de unos 50° (Suzuki 2012 y Westphal 2013
+    llegan a 50°, cada uno con su origen, que no se pueden combinar). Por eso la rótula solo bascula (Nha 2008)
+    y a 90° sigue quedando algo separada de los cóndilos. El desplazamiento medial-lateral de Nha 2008 (de
+    4,3 a 5,0 mm, menos de 2 mm de cambio) no se ve en el modelo y no se ha añadido.
+  - **No hecho: tibioperonea proximal.** Solo un cadáver de 4 especímenes (Scott 2007, 1–3 mm
+    anteroposterior, leído en resumen) y una revisión narrativa sin cifras (Sarma 2015): ni cinemática in vivo
+    ni milímetros del test clínico.
   **Leyenda con los demás tejidos (usuario, 2026-11-29):** tras los chips de los cuatro ligamentos con curva
   (los únicos con escala, de Kono 2020), «Sin tensión medida:» y un chip discontinuo por cada tipo de tejido
   a la vista, en su color, sin estado: se mueven con la piel, pero ninguna fuente leída mide cuánto se estiran.
