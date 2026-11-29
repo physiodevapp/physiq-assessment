@@ -929,8 +929,9 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
     cortado, cadáver con 22 N (Hautamaa, citado en **Bhimani 2022**, cuyo texto se leyó en PMC; Hautamaa no
     está en abierto); nota con «más de 2 cuadrantes» (Bhimani 2022) y unos 11 mm en rodillas sanas vivas en
     extensión con 18 N (**Zheng 2008**). El freno principal, el ligamento patelofemoral medial, no es una pieza
-    del modelo: el test no lleva `carga` y lo dice en `freno` («Freno: …» en el menú); se ve el retináculo
-    medial, que se estira con la piel.
+    del modelo: el test no lleva `carga` y lo dice en `freno` («Freno: …» en el menú). El retináculo medial,
+    que se estira con la piel, va en magenta con un chip «Se estira» el primero (`resaltar`; a petición del
+    usuario, 2026-11-29).
   - **No hecho: traslación de la rótula en la flexión.** Ninguna fuente abierta da el desplazamiento
     proximal-distal ni anteroposterior respecto al fémur más allá de unos 50° (Suzuki 2012 y Westphal 2013
     llegan a 50°, cada uno con su origen, que no se pueden combinar). Por eso la rótula solo bascula (Nha 2008)

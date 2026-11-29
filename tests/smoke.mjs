@@ -7589,6 +7589,15 @@ async function checkEntrena3dMovimiento(browser, errors) {
     r.cajon = eCaj.movimiento.id === 'cajon_posterior' && cCaj.lcp === '#ff2bd6' && cCaj.lca === '#9ca3af' && (await page.textContent('#v3MovGrados')) === '12 mm'
       && Math.abs(Math.hypot(tB[0] - tA[0], tB[1] - tA[1], tB[2] - tA[2]) - 0.012) < 1e-4 && /Wilebski 2026/.test(ley3) && /9,8 mm/.test(ley3) && !!tub0;
     if (!r.cajon) r.cajonDetalle = { cCaj, ley3: ley3.slice(0, 300), tA, tB };
+    // Deslizamiento lateral de la rótula: el retináculo medial en magenta y su chip «Se estira» el primero
+    await page.tap('.v3-herr [data-v3-menu="movimiento"]'); await page.waitForSelector('#v3Pop:not([hidden]) .v3-mov-escala');
+    await page.click('[data-v3-mov="4"]'); await page.waitForTimeout(400);
+    const leyG = await page.textContent('#v3Pop');
+    await page.keyboard.press('Escape'); await poner(13); await page.waitForTimeout(150);
+    const eG = await estado();
+    r.cajon = r.cajon && eG.movimiento.id === 'glide_rotula' && eG.movimiento.resaltados.join() === '#ff2bd6' && /^Retináculo.*Se estira$/.test(eG.movimiento.chips[0] || '')
+      && /Se estira: Retináculo rotuliano medial/.test(leyG) && /Freno: Ligamento patelofemoral medial/.test(leyG);
+    if (!r.cajon) r.glideDetalle = { resaltados: eG.movimiento.resaltados, chips: eG.movimiento.chips, ley: leyG.slice(0, 200) };
     // Cabe a 320 px con letra grande
     // (la fila de chips se desliza en horizontal: cuenta la fila, no lo que queda a su derecha)
     r.cabe = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.v3-mov-pie *')].filter(el => !el.closest('.v3-mov-chips')).every(el => { const q = el.getBoundingClientRect(); return !q.width || q.right <= innerWidth + 0.5; }));
@@ -9051,7 +9060,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d-movimiento', titulo: 'Entrena: movimiento en el visor 3D (flexión de rodilla y Lachman, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dMovimiento(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} el botón Movimiento entra en la flexión sin abrir el menú, con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda es una fila de chips plegable sobre el deslizador (color, nombre corto y estado de cada ligamento); el menú de la barra dice «esquema», cada ligamento, la porción anterior de los colaterales, la piel virtual y las fuentes, y el mismo botón lo cierra; con Tejidos se añaden los músculos y lo que cruza se mueve con la piel (el ligamento rotuliano sí, el aductor mayor no) y la rótula bascula (Nha 2008); tocar el tubo del LCM lo elige con su estado en una ficha de una línea (el pie no tapa más del 45 % del visor) y «Aislar» lo deja solo con los huesos de fondo mientras el deslizador sigue; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; el cajón posterior a 90° lleva la tibia 12 mm atrás con el LCP en magenta (marcas de Briese 2025 y Wilebski 2026); tras los ligamentos, la leyenda nombra los tejidos a la vista «sin tensión medida»; cabe a 320 px con letra grande; salir y Restablecer lo dejan todo como estaba; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} el botón Movimiento entra en la flexión sin abrir el menú, con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda es una fila de chips plegable sobre el deslizador (color, nombre corto y estado de cada ligamento); el menú de la barra dice «esquema», cada ligamento, la porción anterior de los colaterales, la piel virtual y las fuentes, y el mismo botón lo cierra; con Tejidos se añaden los músculos y lo que cruza se mueve con la piel (el ligamento rotuliano sí, el aductor mayor no) y la rótula bascula (Nha 2008); tocar el tubo del LCM lo elige con su estado en una ficha de una línea (el pie no tapa más del 45 % del visor) y «Aislar» lo deja solo con los huesos de fondo mientras el deslizador sigue; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; el cajón posterior a 90° lleva la tibia 12 mm atrás con el LCP en magenta (marcas de Briese 2025 y Wilebski 2026) y el deslizamiento lateral de la rótula pinta el retináculo medial en magenta, con «Se estira» y el freno en el menú; tras los ligamentos, la leyenda nombra los tejidos a la vista «sin tensión medida»; cabe a 320 px con letra grande; salir y Restablecer lo dejan todo como estaba; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

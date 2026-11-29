@@ -443,6 +443,7 @@ test('motor de movimiento: cajones a 90° — el anterior alarga el LCA (y acort
 test('motor de movimiento: deslizamiento lateral de la rótula — solo la rótula va hacia lateral los mm del deslizador', () => {
   const lista = MOVIMIENTOS_3D.rodilla, m = lista.find(x => x.id === 'glide_rotula');
   assert(m && m.mueve.join() === 'rotula' && !m.carga.length && m.freno && PUNTOS[m.flechaEn], 'test de la rótula, con su freno en texto y su flecha');
+  assert(m.resaltar?.length && m.resaltar.every(id => R.piezas.some(p => p.id === id)), 'lo que resalta son piezas del modelo (el retináculo medial)');
   const p = PUNTOS.polo_inferior_rotula, g0 = MV.poseHuesos(m, 0, PUNTOS, lista), g = MV.poseHuesos(m, 10, PUNTOS, lista);
   const a = MV.aplicarGiros(p, g0.rotula), b = MV.aplicarGiros(p, g.rotula);
   assert(Math.abs(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) - 0.010) < 1e-6 && b[0] < a[0], 'la rótula se mueve 10 mm hacia lateral (−X en la rodilla derecha)');

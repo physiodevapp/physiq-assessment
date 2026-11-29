@@ -15,6 +15,7 @@
 //   Test (traslación): { id, nombre, tipo: 'traslacion', articulacion, mueve, direccion: 'anterior',
 //     unidad: 'mm', rango, referencia, base: { movimiento, angulo }, carga: [<ligamento que carga>],
 //     marcas?: [{ valor, texto }], freno?: '<freno sin pieza en el modelo, con carga: []>',
+//     resaltar?: [<pieza sin tubo que se pinta en magenta>],
 //     flechaEn?: '<punto de la flecha; por defecto, la tuberosidad tibial>', fuente, fuenteTexto, nota }
 // Cada movimiento, su rango, su eje y cada «se tensa en…» salen de una fuente leída y pasan por la
 // revisión del usuario (decisiones 2, 3 y 7 del plan).
@@ -88,13 +89,14 @@ export const MOVIMIENTOS_3D = {
     },
     // Deslizamiento lateral de la rótula (bloque 0.4b, paso 3; pendiente de revisión del usuario). Tipo
     // 'traslacion' de la rótula sobre la flexión de 30°. El freno principal, el ligamento patelofemoral medial, no
-    // es una pieza del modelo: va en `freno` (sin tubo) y se ve el retináculo medial, que se estira con la piel.
+    // es una pieza del modelo: va en `freno` (sin tubo); el retináculo medial, que se estira con la piel, va en
+    // magenta (`resaltar`, a petición del usuario, 2026-11-29).
     {
       id: 'glide_rotula', nombre: 'Deslizamiento lateral de la rótula a 30°', tipo: 'traslacion', articulacion: 'rodilla',
       mueve: ['rotula'], direccion: 'lateral', unidad: 'mm', flechaEn: 'polo_inferior_rotula',
       rango: [0, 15], referencia: 0,
       base: { movimiento: 'flexion', angulo: 30 },
-      carga: [], freno: 'Ligamento patelofemoral medial (no está en el modelo)',
+      carga: [], freno: 'Ligamento patelofemoral medial (no está en el modelo)', resaltar: ['retinaculo_medial'],
       marcas: [{ valor: 9.3, texto: 'rodilla intacta en cadáver (22 N)' }, { valor: 13.8, texto: 'ligamento patelofemoral medial cortado' }],
       fuente: 'Bhimani 2022',
       fuenteTexto: 'Hautamaa, citado en Bhimani 2022 (cadáver, 22 N a 30°) · Bhimani 2022 (cuadrantes) · Zheng 2008 (in vivo en extensión)',
