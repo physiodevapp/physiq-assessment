@@ -15,7 +15,7 @@ Lo que es de la referencia y no de cada uso (revista, DOI, última revisión) vi
 
 - **1232** referencias de literatura, con **5857** usos.
 - **4** tarjetas de consulta (repo guia-de-consulta), con **88** usos, basadas en Lluch 2020.
-- **593** de 1232 referencias del registro revisadas. Ver «Estado de revisión».
+- **610** de 1232 referencias del registro revisadas. Ver «Estado de revisión».
 - **1** de 484 tests sin `fuente` (0 de ellos puntúan en la fase 4b). Ver «Tests sin fuente».
 
 ## Cómo revisar una referencia
@@ -61,20 +61,10 @@ respalda una fila o un párrafo de esas guías de lectura (solo consulta; los f�
 | Referencia | Afecta a | Usos | Última revisión |
 |---|---|---|---|
 | [Weir 2015](#weir-2015) | test 4b sin puntuar · razonamiento fase 4 · texto | 9 | **sin revisar** |
-| [Buchanan y Varacallo 2023](#buchanan-y-varacallo-2023) | test 4b sin puntuar · razonamiento 4b · texto | 3 | **sin revisar** |
-| [Davis y Kane 2023](#davis-y-kane-2023) | test 4b sin puntuar · texto | 2 | **sin revisar** |
-| [Dididze 2023](#dididze-2023) | test 4b sin puntuar · razonamiento fase 4 · texto | 7 | **sin revisar** |
-| [Hodge y Schroeder 2023](#hodge-y-schroeder-2023) | test 4b sin puntuar · razonamiento fase 4 · texto | 4 | **sin revisar** |
 | [Nardi y Schaefer 2023](#nardi-y-schaefer-2023) | test 4b sin puntuar · razonamiento fase 4 · texto | 4 | **sin revisar** |
-| [Shamrock y Das 2023](#shamrock-y-das-2023) | test 4b sin puntuar · razonamiento fase 4 · texto | 6 | **sin revisar** |
-| [Akhondi 2025](#akhondi-2025) | test 4b sin puntuar · razonamiento 4b · texto | 3 | **sin revisar** |
-| [Li 2026](#li-2026) | test 4b sin puntuar · razonamiento fase 4 · texto | 6 | **sin revisar** |
-| [NICE NG234](#nice-ng234) | razonamiento fase 2 · plan de tratamiento · texto | 12 | **sin revisar** |
-| [NICE NG71](#nice-ng71) | razonamiento fase 2 · condiciones especiales (cabecera) · texto | 27 | **sin revisar** |
 | [Keus 2014](#keus-2014) | razonamiento fase 2 · guía de efectos del ejercicio (cabecera) · texto | 88 | **sin revisar** |
 | [Sheldon 2015](#sheldon-2015) | razonamiento fase 2 · condiciones especiales (cabecera) · texto | 16 | **sin revisar** |
 | [Brignole 2018](#brignole-2018) | razonamiento fase 2 · plan de tratamiento · texto | 42 | **sin revisar** |
-| [Chenoweth 2018](#chenoweth-2018) | razonamiento fase 2 · guía de fármacos (cabecera) · texto | 9 | **sin revisar** |
 | [Gordon 2018](#gordon-2018) | razonamiento fase 2 · texto | 12 | **sin revisar** |
 | [Hulens 2018](#hulens-2018) | razonamiento fase 2 · condiciones especiales (cabecera) | 2 | **sin revisar** |
 | [Mottola 2018](#mottola-2018) | razonamiento fase 2 · condiciones especiales (cabecera) · guía de efectos del ejercicio (cabecera) · texto | 66 | **sin revisar** |
@@ -83,23 +73,16 @@ respalda una fila o un párrafo de esas guías de lectura (solo consulta; los f�
 | [Cooper 2019](#cooper-2019) | razonamiento fase 2 | 1 | **sin revisar** |
 | [Gilchrist 2019](#gilchrist-2019) | razonamiento fase 2 · plan de tratamiento · condiciones especiales (cabecera) · texto | 31 | **sin revisar** |
 | [Kanis 2019](#kanis-2019) | razonamiento fase 2 · condiciones especiales (cabecera) · guía de fármacos (cabecera) · texto | 11 | **sin revisar** |
-| [Simonet 2019](#simonet-2019) | razonamiento fase 2 · texto | 13 | **sin revisar** |
 | [Tektonidou 2019](#tektonidou-2019) | razonamiento fase 2 · texto | 8 | **sin revisar** |
 | [Wiegele 2019](#wiegele-2019) | razonamiento fase 2 | 2 | **sin revisar** |
-| [Amaniyan 2020](#amaniyan-2020) | razonamiento fase 2 · guía de fármacos (cabecera) · texto | 9 | **sin revisar** |
-| [Brooker 2020](#brooker-2020) | razonamiento fase 2 · guía de fármacos (cabecera) | 2 | **sin revisar** |
 | [Buhmann 2020](#buhmann-2020) | razonamiento fase 2 · condiciones especiales (cabecera) · texto | 17 | **sin revisar** |
 | [Cardona 2020](#cardona-2020) | razonamiento fase 2 · condiciones especiales (cabecera) · texto | 9 | **sin revisar** |
 | [LeWitt 2020](#lewitt-2020) | razonamiento fase 2 · texto | 15 | **sin revisar** |
-| [Peker 2020](#peker-2020) | razonamiento fase 2 | 1 | **sin revisar** |
 | [Sahu 2020](#sahu-2020) | razonamiento fase 2 · guía de fármacos (cabecera) | 2 | **sin revisar** |
-| [Wang 2020](#wang-2020) | razonamiento fase 2 | 1 | **sin revisar** |
 | [WFH 2020](#wfh-2020) | razonamiento fase 2 | 1 | **sin revisar** |
-| [Yale 2020](#yale-2020) | razonamiento fase 2 | 1 | **sin revisar** |
 | [Colombo 2021](#colombo-2021) | razonamiento fase 2 | 1 | **sin revisar** |
 | [Kaneko 2021](#kaneko-2021) | razonamiento fase 2 · guía de fármacos (cabecera) · texto | 9 | **sin revisar** |
 | [Liao 2021](#liao-2021) | razonamiento fase 2 · guía de fármacos (cabecera) · texto | 9 | **sin revisar** |
-| [Ogrodnik 2021](#ogrodnik-2021) | razonamiento fase 2 | 1 | **sin revisar** |
 | [Pisetsky 2021](#pisetsky-2021) | razonamiento fase 2 | 1 | **sin revisar** |
 | [RCUK 2021](#rcuk-2021) | razonamiento fase 2 · plan de tratamiento · texto | 31 | **sin revisar** |
 | [Thanou 2021](#thanou-2021) | razonamiento fase 2 | 1 | **sin revisar** |
@@ -1292,6 +1275,23 @@ respalda una fila o un párrafo de esas guías de lectura (solo consulta; los f�
 | [İlal Mert y Altun 2026](#ilal-mert-y-altun-2026) | razonamiento fase 2 | 1 | 2026-11 · Añadida en la revisión de fuentes 2026-11 (PDF del usuario, leído entero). |
 | [Wang 2013](#wang-2013) | razonamiento 4b · texto | 2 | 2026-11 · Añadida: texto completo leído en PMC (2026-11). Discusión: palpar los 6 cm distales enteros del peroné. |
 | [Gausel 2017](#gausel-2017) | texto | 7 | 2026-11 · Añadida en la revisión de fuentes 2026-11 (PDF del usuario, leído entero). |
+| [Buchanan y Varacallo 2023](#buchanan-y-varacallo-2023) | test 4b sin puntuar · razonamiento 4b · texto | 3 | 2026-12 · Sin cambios: PubMed («lateral epicondylitis/lateral elbow tendinopathy/tennis elbow» + «diagnos*/physical examination/Cozen», revisiones sistemáticas, metaanálisis, guías y consensos desde 2023-08; 8 resultados) y Consensus («lateral epicondylitis clinical diagnosis resisted wrist extension Cozen test accuracy»); el capítulo sigue con fecha 2023-08-04 (PubMed, PMID 28613744); lo más cercano, la guía JOA 2024 (Amako 2026, J Orthop Sci), solo leída en resumen, y Blonna 2025 (Am J Sports Med) sobre errores diagnósticos no contradicen la localización del dolor ni el aumento con la extensión resistida que se citan; sin fe de erratas ni retractación. |
+| [Davis y Kane 2023](#davis-y-kane-2023) | test 4b sin puntuar · texto | 2 | 2026-12 · Sin cambios: PubMed («ulnar nerve» + «subluxation/instability/hypermobility/dislocation/snapping» en título o resumen desde 2023-08; 146 resultados) y Consensus («ulnar nerve subluxation at the elbow clinical examination snapping cubital tunnel neuropathy»); el capítulo sigue con fecha 2023-08-07 (PubMed, PMID 32310389); lo más cercano, Garozzo 2026 (Brain Spine), retrospectivo sin controles que asocia hipermovilidad y neuropatía, y Vega 2026 (Sports Health), con luxación asintomática en el 16 % de jugadores de béisbol, refuerzan que la subluxación no es diagnóstica y no cambian la pregunta por el chasquido que se cita; sin fe de erratas ni retractación. |
+| [Dididze 2023](#dididze-2023) | test 4b sin puntuar · razonamiento fase 4 · texto | 7 | 2026-12 · Sin cambios: PubMed («pronator syndrome/pronator teres syndrome/proximal median nerve/lacertus» desde 2023-07; 96 resultados) y Consensus («pronator syndrome clinical examination diagnosis provocative tests median nerve forearm»); el capítulo sigue con fecha 2023-07-03 (PubMed, PMID 30252346); solo hay revisiones narrativas (Al Saleem 2024, JSES Rev Rep Tech) y Fang 2026 (J Hand Surg Eur), dolor a la palpación del lacertus en 14 de 72 brazos sanos, ningún estudio de precisión que dé cifras a los tests de co13, que siguen sin puntuar; sin fe de erratas ni retractación. |
+| [Hodge y Schroeder 2023](#hodge-y-schroeder-2023) | test 4b sin puntuar · razonamiento fase 4 · texto | 4 | 2026-12 · Sin cambios: PubMed («little league elbow/medial epicondyle apophysitis» o «medial epicondyle» + jóvenes lanzadores, desde 2023-03; 27 resultados) y Consensus («little league elbow medial epicondyle apophysitis youth throwers physical examination valgus stress»); el capítulo sigue con fecha 2023-03-27 (PubMed, PMID 34033354); lo más cercano, Koseki 2024 (Sports), con el valgo móvil positivo más a menudo con dolor, y Saito 2026 (Orthop J Sports Med, solo resumen), con más apertura ecográfica del lado que lanza también sin lesión, no dan precisión diagnóstica ni un ángulo propio del niño; sin fe de erratas ni retractación. |
+| [Shamrock y Das 2023](#shamrock-y-das-2023) | test 4b sin puntuar · razonamiento fase 4 · texto | 6 | 2026-12 · Sin cambios: PubMed («radial tunnel/posterior interosseous nerve syndrome/neuropathy/supinator syndrome» desde 2023-08; 56 resultados) y WebSearch (Consensus sin cuota; «radial tunnel syndrome diagnosis physical examination tenderness resisted supination systematic review»); el capítulo sigue con fecha 2023-08-14 (PubMed, PMID 32310397); lo más relevante, Hones 2024 (Eur J Orthop Surg Traumatol, solo resumen), revisión sistemática de 13 series con dolor sobre el túnel radial en el 97 %, confirma la palpación como hallazgo principal pero no da precisión diagnóstica, y el resto son revisiones narrativas o estudios de imagen; sin fe de erratas ni retractación. |
+| [Akhondi 2025](#akhondi-2025) | test 4b sin puntuar · razonamiento 4b · texto | 3 | 2026-12 · Sin cambios: PubMed («anterior interosseous» + «syndrome/neuropathy/palsy/neuritis» desde 2025-07; 41 resultados, casi todos sobre transferencias nerviosas) y WebSearch (Consensus sin cuota; «anterior interosseous nerve syndrome OK sign clinical diagnosis review»); el capítulo sigue con fecha 2025-07-07 (PubMed, PMID 30247831); solo hay casos y estudios piloto de imagen (p. ej., ecografía fascicular, Plast Reconstr Surg Glob Open 2026) que no cambian el signo del «OK» ni el carácter motor puro que se citan; sin fe de erratas ni retractación. |
+| [Li 2026](#li-2026) | test 4b sin puntuar · razonamiento fase 4 · texto | 6 | 2026-12 · Sin cambios: el capítulo sigue con fecha de actualización 2026-01-02 (efetch PMID 30085542); PubMed («medial epicondylitis/epicondylalgia/golfer's elbow/common flexor tendinopathy» en título o resumen, desde 2024, 50 resultados) y Consensus («medial epicondylitis clinical diagnosis physical examination resisted wrist flexion pronation tenderness») no encuentran estudios de precisión diagnóstica ni revisiones sistemáticas de la exploración; lo más cercano, Tahir 2026 y Adani 2025 (Cureus), son revisiones narrativas ya citadas; sin fe de erratas ni retractación. |
+| [NICE NG234](#nice-ng234) | razonamiento fase 2 · plan de tratamiento · texto | 12 | 2026-12 · Sin cambios: web de NICE (última revisión 19-03-2026; el cambio de marzo de 2026 solo retira recomendaciones generales de cuidados, y 1.3.2, 1.3.3, 1.3.6 y el recuadro 1 siguen con el mismo número y texto); PubMed («metastatic spinal cord compression/spinal metastases» + red flags, early recognition o guideline, revisiones y guías desde 2023, 20 resultados) y Consensus; lo más cercano, una revisión sistemática de errores diagnósticos (Eur Spine J 2026) y una revisión de alcance sobre safety netting (Hacking 2025, Musculoskelet Sci Pract), se apoyan en la propia NG234 y no la sustituyen. |
+| [NICE NG71](#nice-ng71) | razonamiento fase 2 · condiciones especiales (cabecera) · texto | 27 | 2026-12 · Sin cambios: web de NICE (última revisión 19-12-2024; cambios menores hasta mayo de 2026 sobre el gel intestinal, sin tocar 1.2.1–1.2.2, 1.3.2–1.3.4, 1.5.1, 1.5.8, 1.7.2–1.7.3 ni 1.7.8, que mantienen número y texto); PubMed (guías y consensos de Parkinson desde 2022, 56 resultados) y WebSearch (Consensus sin cuota); lo más cercano, la guía de la DGN 2024–2025 (J Neurol), coincide con lo citado y no la sustituye; hay una vigilancia anunciada por levodopa inhalada, sin decisión publicada. |
+| [Chenoweth 2018](#chenoweth-2018) | razonamiento fase 2 · guía de fármacos (cabecera) · texto | 9 | 2026-12 · Sin cambios: PubMed (hemorragia intracraneal tardía tras traumatismo craneal con anticoagulantes o antiagregantes, desde 2018) y Consensus («delayed intracranial hemorrhage after head trauma anticoagulated…»); las revisiones posteriores, Pessôa 2024 (World Neurosurg, 2,0 % en el TAC de control de 24 h) y Karamian 2024 (J Neurol, 1,7 %), y la cohorte de André 2024 (Scand J Trauma Resusc Emerg Med, solo resumen: 0,08 % clínicamente relevante, a los 4 y 7 días) confirman que es rara pero puede aparecer días después; solo un editorial, sin fe de erratas ni retractación. |
+| [Simonet 2019](#simonet-2019) | razonamiento fase 2 · texto | 13 | 2026-12 · Sin cambios: PubMed (urgencias del Parkinson: parkinsonismo-hiperpirexia, crisis acinética, fallo de la estimulación cerebral profunda, revisiones desde 2020, 18 resultados) y Consensus («emergencies Parkinson's disease akinetic crisis parkinsonism hyperpyrexia»); lo más relevante, la guía alemana Pötter-Nerger 2024 (J Neurol), ya está en el registro y coincide, y Sterk 2026 (Mov Disord Clin Pract) solo renombra el cuadro; sin fe de erratas ni retractación. |
+| [Amaniyan 2020](#amaniyan-2020) | razonamiento fase 2 · guía de fármacos (cabecera) · texto | 9 | 2026-12 · Sin cambios: PubMed («heparin subcutaneous injection bruising systematic review» y, ampliada, «heparin/enoxaparin injection site bruising OR hematoma incidence», desde 2020) y Consensus («incidence of bruising at subcutaneous LMWH injection site»); lo posterior (Cochrane Mohammady 2021; Li 2021, J Clin Pharm Ther; Cao 2026, Front Pain Res) compara técnicas o el frío y confirma que el moratón local es frecuente, sin contradecir el uso de la app, que no da cifra; sin fe de erratas ni retractación. |
+| [Brooker 2020](#brooker-2020) | razonamiento fase 2 · guía de fármacos (cabecera) | 2 | 2026-12 · Sin cambios: PubMed («compartment syndrome anticoagulation» con revisión, serie de casos o revisión sistemática, desde 2020, 60 resultados) y Consensus («acute compartment syndrome in anticoagulated patients after minor trauma or spontaneous»); solo hay casos y series pequeñas (Kim 2026, J Clin Med; Jade 2026, J Orthop Case Rep; Mazur 2019), ya representadas en la app con Nemunaitis 2022, Ogrodnik y Kim 2026, sin revisión sistemática ni guía que la supere o contradiga; sin fe de erratas ni retractación. |
+| [Peker 2020](#peker-2020) | razonamiento fase 2 | 1 | 2026-12 · Sin cambios: PubMed («pelvic venous congestion sacroiliac MRI», 2 resultados, y, ampliada, «pelvic congestion syndrome OR pelvic venous disorder AND low back pain OR sacroiliac OR sciatica», desde 2020, 23) y Consensus («pelvic venous congestion imaging findings in women with low back or sacroiliac pain»); solo hay casos y revisiones narrativas de imagen (Moosa 2025, Can Assoc Radiol J; Yang 2025, Eur J Radiol), sin estudios nuevos con grupo control sobre el signo en la RM sacroilíaca; sigue siendo, con Çimşit 2017, la única evidencia directa; sin fe de erratas ni retractación. |
+| [Wang 2020](#wang-2020) | razonamiento fase 2 | 1 | 2026-12 · Sin cambios: PubMed («delayed postoperative spinal epidural hematoma» con incidence/systematic review/meta-analysis desde 2021, 29 resultados, y «(delayed OR late) postoperative spinal epidural hematoma» desde 2023, 146) y Consensus («delayed onset spinal epidural hematoma after lumbar spine surgery… beyond 72 hours»); lo más cercano, el metaanálisis de Chen 2022 (Eur Spine J), ya citado en la misma pregunta, da 0,16 % de hematoma tardío sin separar la fracción tardía tras cirugía lumbar posterior, y lo posterior son series unicéntricas (Yokosuka 2026, Cureus) y casos clínicos; sin fe de erratas ni retractación. |
+| [Yale 2020](#yale-2020) | razonamiento fase 2 | 1 | 2026-12 · Sin cambios: PubMed («(Fothergill sign OR Carnett sign) abdominal wall», sin límite de fecha, 51 resultados, y «rectus sheath hematoma[Title]» con revisiones o cohortes desde 2021, 34) y Consensus («Fothergill sign rectus sheath hematoma diagnosis…»); no hay estudios de precisión diagnóstica del signo de Fothergill, solo casos y series que lo describen (p. ej., Kaneko 2026, J Surg Case Rep, con Carnett positivo sin masa), así que la carta sigue siendo la descripción de referencia; sin fe de erratas ni retractación. |
+| [Ogrodnik 2021](#ogrodnik-2021) | razonamiento fase 2 | 1 | 2026-12 · Sin cambios: PubMed («compartment syndrome» con anticoagulant/warfarin/apixaban/rivaroxaban y spontaneous/non-traumatic/atraumatic, desde 2021, 57 resultados, casi todo casos clínicos) y Consensus («non-traumatic acute compartment syndrome associated with anticoagulation systematic review»); lo más cercano, la serie multicéntrica de Smith 2024 (Injury; 572 síndromes compartimentales no traumáticos, 68 por estado hipocoagulable), no separa en el resumen los debidos a anticoagulantes y no contradice el uso como ejemplo; sin fe de erratas ni retractación. |
 
 ## 1. Tarjetas de consulta
 
@@ -1811,7 +1811,7 @@ Autores: Akhondi, Lui y Varacallo
 Título: *Anterior Interosseous Syndrome*  
 Publicación: StatPearls [Internet], NBK525956 (act. 2025-07-07)  
 DOI: —  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: PubMed («anterior interosseous» + «syndrome/neuropathy/palsy/neuritis» desde 2025-07; 41 resultados, casi todos sobre transferencias nerviosas) y WebSearch (Consensus sin cuota; «anterior interosseous nerve syndrome OK sign clinical diagnosis review»); el capítulo sigue con fecha 2025-07-07 (PubMed, PMID 30247831); solo hay casos y estudios piloto de imagen (p. ej., ecografía fascicular, Plast Reconstr Surg Glob Open 2026) que no cambian el signo del «OK» ni el carácter motor puro que se citan; sin fe de erratas ni retractación.  
 Nota: Capítulo de StatPearls (NCBI Bookshelf); PDF aportado por el usuario, leído entero (2026-11). La clave lleva el año de la última actualización del capítulo. Signo del «OK» o de la pinza, sin alteración sensitiva. Interóseo anterior de co13.
 
 Citada como:
@@ -2149,7 +2149,7 @@ Autores: Amaniyan, Ghobadi, Vaismoradi et al.
 Título: *Cold Application on Bruising at the Subcutaneous Heparin Injection Site: A Systematic Review and Meta-Analysis*  
 Publicación: SAGE Open Nurs 6:2377960820901370  
 DOI: 10.1177/2377960820901370  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: PubMed («heparin subcutaneous injection bruising systematic review» y, ampliada, «heparin/enoxaparin injection site bruising OR hematoma incidence», desde 2020) y Consensus («incidence of bruising at subcutaneous LMWH injection site»); lo posterior (Cochrane Mohammady 2021; Li 2021, J Clin Pharm Ther; Cao 2026, Front Pain Res) compara técnicas o el frío y confirma que el moratón local es frecuente, sin contradecir el uso de la app, que no da cifra; sin fe de erratas ni retractación.  
 Nota: Revisión sistemática y metaanálisis del frío tras la heparina subcutánea; la frecuencia del moretón local (26–90 %) está en la introducción, de segunda mano. Texto completo leído en PMC (2026-10). Condición especial «Paciente anticoagulado o antiagregado» (Fase P, docs/anticoagulado.md).
 
 Citada como:
@@ -4359,7 +4359,7 @@ Autores: Brooker, Brown, Thornton et al.
 Título: *Emergency fasciotomy in an anticoagulated patient with low energy posterior thigh injury*  
 Publicación: BMJ Case Rep 13(9)  
 DOI: 10.1136/bcr-2019-232709  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: PubMed («compartment syndrome anticoagulation» con revisión, serie de casos o revisión sistemática, desde 2020, 60 resultados) y Consensus («acute compartment syndrome in anticoagulated patients after minor trauma or spontaneous»); solo hay casos y series pequeñas (Kim 2026, J Clin Med; Jade 2026, J Orthop Case Rep; Mazur 2019), ya representadas en la app con Nemunaitis 2022, Ogrodnik y Kim 2026, sin revisión sistemática ni guía que la supere o contradiga; sin fe de erratas ni retractación.  
 Nota: Caso clínico con apixabán: síndrome compartimental del muslo tras un traumatismo de baja energía; signos cardinales. Texto completo leído en PMC (2026-10). Condición especial «Paciente anticoagulado o antiagregado» (Fase P, docs/anticoagulado.md).
 
 Citada como:
@@ -4469,7 +4469,7 @@ Autores: Buchanan y Varacallo
 Título: *Lateral Epicondylitis (Tennis Elbow)*  
 Publicación: StatPearls [Internet], NBK431092 (act. 2023-08-04)  
 DOI: —  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: PubMed («lateral epicondylitis/lateral elbow tendinopathy/tennis elbow» + «diagnos*/physical examination/Cozen», revisiones sistemáticas, metaanálisis, guías y consensos desde 2023-08; 8 resultados) y Consensus («lateral epicondylitis clinical diagnosis resisted wrist extension Cozen test accuracy»); el capítulo sigue con fecha 2023-08-04 (PubMed, PMID 28613744); lo más cercano, la guía JOA 2024 (Amako 2026, J Orthop Sci), solo leída en resumen, y Blonna 2025 (Am J Sports Med) sobre errores diagnósticos no contradicen la localización del dolor ni el aumento con la extensión resistida que se citan; sin fe de erratas ni retractación.  
 Nota: Capítulo de StatPearls (NCBI Bookshelf); PDF aportado por el usuario, leído entero (2026-11). La clave lleva el año de la última actualización del capítulo. Dolor máximo sobre el epicóndilo o 1–2 cm distal; más dolor con la extensión resistida con el codo extendido y el antebrazo en pronación. Cozen de co1.
 
 Citada como:
@@ -5603,7 +5603,7 @@ Autores: Chenoweth, Gaona, Faul, Holmes y Nishijima
 Título: *Incidence of Delayed Intracranial Hemorrhage in Older Patients After Blunt Head Trauma*  
 Publicación: JAMA Surg 153(6):570–575  
 DOI: 10.1001/jamasurg.2017.6159  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: PubMed (hemorragia intracraneal tardía tras traumatismo craneal con anticoagulantes o antiagregantes, desde 2018) y Consensus («delayed intracranial hemorrhage after head trauma anticoagulated…»); las revisiones posteriores, Pessôa 2024 (World Neurosurg, 2,0 % en el TAC de control de 24 h) y Karamian 2024 (J Neurol, 1,7 %), y la cohorte de André 2024 (Scand J Trauma Resusc Emerg Med, solo resumen: 0,08 % clínicamente relevante, a los 4 y 7 días) confirman que es rara pero puede aparecer días después; solo un editorial, sin fe de erratas ni retractación.  
 Nota: Cohorte prospectiva multicéntrica (n = 859, ≥ 55 años): hemorragia intracraneal tardía 0,3 %; dos de las tres, a los días 3 y 5. Texto completo leído en PMC (2026-10). Condición especial «Paciente anticoagulado o antiagregado» (Fase P, docs/anticoagulado.md).
 
 Citada como:
@@ -6644,7 +6644,7 @@ Autores: Davis y Kane
 Título: *Ulnar Nerve Entrapment*  
 Publicación: StatPearls [Internet], NBK555929 (act. 2023-08-07)  
 DOI: —  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: PubMed («ulnar nerve» + «subluxation/instability/hypermobility/dislocation/snapping» en título o resumen desde 2023-08; 146 resultados) y Consensus («ulnar nerve subluxation at the elbow clinical examination snapping cubital tunnel neuropathy»); el capítulo sigue con fecha 2023-08-07 (PubMed, PMID 32310389); lo más cercano, Garozzo 2026 (Brain Spine), retrospectivo sin controles que asocia hipermovilidad y neuropatía, y Vega 2026 (Sports Health), con luxación asintomática en el 16 % de jugadores de béisbol, refuerzan que la subluxación no es diagnóstica y no cambian la pregunta por el chasquido que se cita; sin fe de erratas ni retractación.  
 Nota: Capítulo de StatPearls (NCBI Bookshelf); PDF aportado por el usuario, leído entero (2026-11). La clave lleva el año de la última actualización del capítulo y dos autores porque Davis 2024 (ciática) ya existía. Preguntar por un chasquido o resalte en el codo (movilidad del nervio en el túnel cubital). Subluxación del cubital de co8.
 
 Citada como:
@@ -7264,7 +7264,7 @@ Autores: Dididze, Tafti y Sherman
 Título: *Pronator Teres Syndrome*  
 Publicación: StatPearls [Internet], NBK526090 (act. 2023-07-03)  
 DOI: —  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: PubMed («pronator syndrome/pronator teres syndrome/proximal median nerve/lacertus» desde 2023-07; 96 resultados) y Consensus («pronator syndrome clinical examination diagnosis provocative tests median nerve forearm»); el capítulo sigue con fecha 2023-07-03 (PubMed, PMID 30252346); solo hay revisiones narrativas (Al Saleem 2024, JSES Rev Rep Tech) y Fang 2026 (J Hand Surg Eur), dolor a la palpación del lacertus en 14 de 72 brazos sanos, ningún estudio de precisión que dé cifras a los tests de co13, que siguen sin puntuar; sin fe de erratas ni retractación.  
 Nota: Capítulo de StatPearls (NCBI Bookshelf); PDF aportado por el usuario, leído entero (2026-10; autores, NBK y fecha comprobados en Europe PMC). La clave lleva el año de la última actualización del capítulo. Razonamiento del árbol CIF de codo (fase 4). Releído entero (2026-11) para los tests de co13 (fase 4b).
 
 Citada como:
@@ -11676,7 +11676,7 @@ Autores: Hodge y Schroeder
 Título: *Medial Epicondyle Apophysitis (Little League Elbow)*  
 Publicación: StatPearls [Internet], NBK570592 (act. 2023-03-27)  
 DOI: —  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: PubMed («little league elbow/medial epicondyle apophysitis» o «medial epicondyle» + jóvenes lanzadores, desde 2023-03; 27 resultados) y Consensus («little league elbow medial epicondyle apophysitis youth throwers physical examination valgus stress»); el capítulo sigue con fecha 2023-03-27 (PubMed, PMID 34033354); lo más cercano, Koseki 2024 (Sports), con el valgo móvil positivo más a menudo con dolor, y Saito 2026 (Orthop J Sports Med, solo resumen), con más apertura ecográfica del lado que lanza también sin lesión, no dan precisión diagnóstica ni un ángulo propio del niño; sin fe de erratas ni retractación.  
 Nota: Capítulo de StatPearls (NCBI Bookshelf); PDF aportado por el usuario, leído entero (2026-10; autores, NBK y fecha comprobados en Europe PMC). La clave lleva el año de la última actualización del capítulo. Razonamiento del árbol CIF de codo (fase 4). Releído entero (2026-11) para el valgo de co15 (fase 4b).
 
 Citada como:
@@ -15306,7 +15306,7 @@ Autores: Li, Hammad y Kaiser
 Título: *Medial Epicondylitis (Golfer's Elbow)*  
 Publicación: StatPearls [Internet], NBK519000 (act. 2026-01-02)  
 DOI: —  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: el capítulo sigue con fecha de actualización 2026-01-02 (efetch PMID 30085542); PubMed («medial epicondylitis/epicondylalgia/golfer's elbow/common flexor tendinopathy» en título o resumen, desde 2024, 50 resultados) y Consensus («medial epicondylitis clinical diagnosis physical examination resisted wrist flexion pronation tenderness») no encuentran estudios de precisión diagnóstica ni revisiones sistemáticas de la exploración; lo más cercano, Tahir 2026 y Adani 2025 (Cureus), son revisiones narrativas ya citadas; sin fe de erratas ni retractación.  
 Nota: Capítulo de StatPearls (NCBI Bookshelf); PDF aportado por el usuario, leído entero (2026-10; autores, NBK y fecha comprobados en Europe PMC). La clave lleva el año de la última actualización del capítulo. Razonamiento del árbol CIF de codo (fase 4). Releído entero (2026-11) para la técnica de los tests de co2 (fase 4b).
 
 Citada como:
@@ -20411,7 +20411,7 @@ Autores: National Institute for Health and Care Excellence
 Título: *Spinal metastases and metastatic spinal cord compression*  
 Publicación: NICE guideline NG234, 6 de septiembre de 2023  
 DOI: —  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: web de NICE (última revisión 19-03-2026; el cambio de marzo de 2026 solo retira recomendaciones generales de cuidados, y 1.3.2, 1.3.3, 1.3.6 y el recuadro 1 siguen con el mismo número y texto); PubMed («metastatic spinal cord compression/spinal metastases» + red flags, early recognition o guideline, revisiones y guías desde 2023, 20 resultados) y Consensus; lo más cercano, una revisión sistemática de errores diagnósticos (Eur Spine J 2026) y una revisión de alcance sobre safety netting (Hacking 2025, Musculoskelet Sci Pract), se apoyan en la propia NG234 y no la sustituyen.  
 Nota: PDF del usuario, leídos los capítulos 1.2, 1.3, 1.6 y 1.12 (2026-11). Recuadro 1 (rasgos del dolor de columna por metástasis y síntomas de compresión medular), 1.3.2 (compresión medular: urgencia oncológica inmediata), 1.3.3 (dolor con rasgos de metástasis: consejo en 24 h), 1.3.6 (qué vigilar). Sustituye a la CG75. Condición especial «Antecedente de cáncer» (Fase P, docs/antecedente-oncologico.md).
 
 Citada como:
@@ -20608,7 +20608,7 @@ Autores: National Institute for Health and Care Excellence
 Título: *Parkinson's disease in adults*  
 Publicación: NICE guideline NG71, 2017  
 DOI: —  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: web de NICE (última revisión 19-12-2024; cambios menores hasta mayo de 2026 sobre el gel intestinal, sin tocar 1.2.1–1.2.2, 1.3.2–1.3.4, 1.5.1, 1.5.8, 1.7.2–1.7.3 ni 1.7.8, que mantienen número y texto); PubMed (guías y consensos de Parkinson desde 2022, 56 resultados) y WebSearch (Consensus sin cuota); lo más cercano, la guía de la DGN 2024–2025 (J Neurol), coincide con lo citado y no la sustituye; hay una vigilancia anunciada por levodopa inhalada, sin decisión publicada.  
 Nota: Capítulo «Recommendations» leído en la web de NICE (2026-11). Sospecha (1.2.1) y derivación pronto y sin tratar (1.2.2); no retirar la medicación de golpe (1.3.2–1.3.4); somnolencia diurna (1.5.1); hipotensión ortostática (1.5.8); fisioterapia (1.7.2–1.7.3); logopedia (1.7.8). Condición especial «Parkinson» (Fase P, docs/parkinson.md).
 
 Citada como:
@@ -20970,7 +20970,7 @@ Autores: Ogrodnik, Oliver, Cani et al.
 Título: *Clinical Case of Acute Non-Traumatic Hand Compartment Syndrome and Systematic Review for the Upper Extremity*  
 Publicación: Hand (N Y) 16(3):285–291  
 DOI: 10.1177/1558944719856106  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: PubMed («compartment syndrome» con anticoagulant/warfarin/apixaban/rivaroxaban y spontaneous/non-traumatic/atraumatic, desde 2021, 57 resultados, casi todo casos clínicos) y Consensus («non-traumatic acute compartment syndrome associated with anticoagulation systematic review»); lo más cercano, la serie multicéntrica de Smith 2024 (Injury; 572 síndromes compartimentales no traumáticos, 68 por estado hipocoagulable), no separa en el resumen los debidos a anticoagulantes y no contradice el uso como ejemplo; sin fe de erratas ni retractación.  
 Nota: Revisión sistemática de 19 casos de síndrome compartimental no traumático del miembro superior (3 por anticoagulación) y un caso. Texto completo leído en PMC (2026-10). Condición especial «Paciente anticoagulado o antiagregado» (Fase P, docs/anticoagulado.md).
 
 Citada como:
@@ -21897,7 +21897,7 @@ Autores: Peker, Camkerten, Balci, Akin, Altay y Can
 Título: *Increased prevalence of pelvic venous congestion sign on sacroiliac MRI in women with clinically suspected sacroiliitis*  
 Publicación: North Clin Istanb 7(6):551–556  
 DOI: 10.14744/nci.2020.48030  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: PubMed («pelvic venous congestion sacroiliac MRI», 2 resultados, y, ampliada, «pelvic congestion syndrome OR pelvic venous disorder AND low back pain OR sacroiliac OR sciatica», desde 2020, 23) y Consensus («pelvic venous congestion imaging findings in women with low back or sacroiliac pain»); solo hay casos y revisiones narrativas de imagen (Moosa 2025, Can Assoc Radiol J; Yang 2025, Eur J Radiol), sin estudios nuevos con grupo control sobre el signo en la RM sacroilíaca; sigue siendo, con Çimşit 2017, la única evidencia directa; sin fe de erratas ni retractación.  
 Nota: Estudio retrospectivo solo de imagen, sin grupo control; texto completo en PMC7754859, leído en PubMed Central (2026-10). ca_u6, cadera; docs/congestion-pelvica.md.
 
 Citada como:
@@ -24916,7 +24916,7 @@ Autores: Shamrock y Das
 Título: *Radial Tunnel Syndrome*  
 Publicación: StatPearls [Internet], NBK555937 (act. 2023-08-14)  
 DOI: —  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: PubMed («radial tunnel/posterior interosseous nerve syndrome/neuropathy/supinator syndrome» desde 2023-08; 56 resultados) y WebSearch (Consensus sin cuota; «radial tunnel syndrome diagnosis physical examination tenderness resisted supination systematic review»); el capítulo sigue con fecha 2023-08-14 (PubMed, PMID 32310397); lo más relevante, Hones 2024 (Eur J Orthop Surg Traumatol, solo resumen), revisión sistemática de 13 series con dolor sobre el túnel radial en el 97 %, confirma la palpación como hallazgo principal pero no da precisión diagnóstica, y el resto son revisiones narrativas o estudios de imagen; sin fe de erratas ni retractación.  
 Nota: Capítulo de StatPearls (NCBI Bookshelf); PDF aportado por el usuario, leído entero (2026-10; autores, NBK y fecha comprobados en Europe PMC). La clave lleva el año de la última actualización del capítulo. Dos autores en la clave porque Shamrock 2023 (rotura del Aquiles) ya existía. Razonamiento del árbol CIF de codo (fase 4). Releído entero (2026-11) para la técnica de los tests de co9 (fase 4b).
 
 Citada como:
@@ -25399,7 +25399,7 @@ Autores: Simonet, Tolosa, Camara y Valldeoriola
 Título: *Emergencies and critical issues in Parkinson's disease*  
 Publicación: Pract Neurol 2020;20(1):15–25 (en línea en 2019)  
 DOI: 10.1136/practneurol-2018-002075  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: PubMed (urgencias del Parkinson: parkinsonismo-hiperpirexia, crisis acinética, fallo de la estimulación cerebral profunda, revisiones desde 2020, 18 resultados) y Consensus («emergencies Parkinson's disease akinetic crisis parkinsonism hyperpyrexia»); lo más relevante, la guía alemana Pötter-Nerger 2024 (J Neurol), ya está en el registro y coincide, y Sterk 2026 (Mov Disord Clin Pract) solo renombra el cuadro; sin fe de erratas ni retractación.  
 Nota: PMC7029239, leído entero (2026-11). Síndrome de parkinsonismo-hiperpirexia y sus desencadenantes (tabla 1), hipotensión ortostática, ataques de sueño, disfagia, caídas y fracturas, estimulación cerebral profunda (fallo de la estimulación: contactar con el centro implantador). Revisión narrativa; sus fármacos y dosis no van a la app. Condición especial «Parkinson» (Fase P, docs/parkinson.md).
 
 Citada como:
@@ -27954,7 +27954,7 @@ Autores: Wang, Wang, Zeng, Zhong, Chen y Li
 Título: *Delayed Onset Postoperative Spinal Epidural Hematoma after Lumbar Spinal Surgery: Incidence, Risk Factors, and Clinical Outcomes*  
 Publicación: Biomed Res Int 2020:8827962  
 DOI: 10.1155/2020/8827962  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: PubMed («delayed postoperative spinal epidural hematoma» con incidence/systematic review/meta-analysis desde 2021, 29 resultados, y «(delayed OR late) postoperative spinal epidural hematoma» desde 2023, 146) y Consensus («delayed onset spinal epidural hematoma after lumbar spine surgery… beyond 72 hours»); lo más cercano, el metaanálisis de Chen 2022 (Eur Spine J), ya citado en la misma pregunta, da 0,16 % de hematoma tardío sin separar la fracción tardía tras cirugía lumbar posterior, y lo posterior son series unicéntricas (Yokosuka 2026, Cureus) y casos clínicos; sin fe de erratas ni retractación.  
 Nota: Texto completo en PMC (Europe PMC), leído en 2026-10. Hematoma epidural tras cirugía lumbar posterior: 0,1–0,4 % en la literatura; el 31,9 % de los de la serie aparecieron después de 72 horas (hasta dos semanas). Razonamiento de pq_nervio_col.
 
 Citada como:
@@ -28747,7 +28747,7 @@ Autores: Yale, Tekiner y Yale
 Título: *Fothergill and Carnett signs and rectus sheath hematoma*  
 Publicación: J Rural Med 15(3):130–131  
 DOI: 10.2185/jrm.2019-019  
-Última revisión: **sin revisar**  
+Última revisión: 2026-12 · Sin cambios: PubMed («(Fothergill sign OR Carnett sign) abdominal wall», sin límite de fecha, 51 resultados, y «rectus sheath hematoma[Title]» con revisiones o cohortes desde 2021, 34) y Consensus («Fothergill sign rectus sheath hematoma diagnosis…»); no hay estudios de precisión diagnóstica del signo de Fothergill, solo casos y series que lo describen (p. ej., Kaneko 2026, J Surg Case Rep, con Carnett positivo sin masa), así que la carta sigue siendo la descripción de referencia; sin fe de erratas ni retractación.  
 Nota: Carta: descripción de los signos de Fothergill (masa de la vaina que queda fija) y Carnett. Texto completo leído en PMC (2026-10). Condición especial «Paciente anticoagulado o antiagregado» (Fase P, docs/anticoagulado.md).
 
 Citada como:
