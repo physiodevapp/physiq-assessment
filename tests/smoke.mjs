@@ -7550,6 +7550,33 @@ async function checkEntrena3dMovimiento(browser, errors) {
     r.leyenda = /Esquema/.test(ley) && /Kono 2020/.test(ley) && /Nha 2008/.test(ley) && /Ligamento cruzado anterior/.test(ley) && /porción anterior/.test(ley) && /piel virtual/.test(ley);
     await page.tap('.v3-herr [data-v3-menu="movimiento"]'); await page.waitForTimeout(250);
     r.leyendaCierra = (await estado()).menu === null;
+    // Arrastrar la tibia con el dedo flexiona (usuario, 2026-12); arrastrar el fémur gira la vista y no cambia el ángulo
+    await poner(30); await page.waitForTimeout(100);
+    const caja = await page.$eval('.visor-3d canvas', c => { const b = c.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; });
+    const buscar = seg => page.evaluate(({ caja, seg }) => {
+      const v = document.querySelector('.visor-3d');
+      for (let fy = 0.1; fy < 0.95; fy += 0.02) for (const fx of [0.5, 0.45, 0.55, 0.4, 0.6]) {
+        const x = caja.x + caja.w * fx, y = caja.y + caja.h * fy;
+        if (v.segmentoEn(x, y) === seg) return { x, y };
+      }
+      return null;
+    }, { caja, seg });
+    const arrastrar = async (p, dx, dy) => { await page.mouse.move(p.x, p.y); await page.mouse.down(); for (let k = 1; k <= 6; k++) await page.mouse.move(p.x + dx * k / 6, p.y + dy * k / 6); await page.mouse.up(); await page.waitForTimeout(100); };
+    const pTib = await buscar('seg_tibia'), pFem = await buscar('seg_femur') || await buscar('fijo');
+    if (pTib && pFem) {
+      const a0 = (await estado()).movimiento.angulo;
+      await arrastrar(pTib, 0, -60);
+      const a1 = (await estado()).movimiento.angulo;
+      await arrastrar(await buscar('seg_tibia') || pTib, 0, 60);
+      const a2 = (await estado()).movimiento.angulo;
+      const cam0 = (await estado()).distancia, vista0 = JSON.stringify((await estado()).objetivo);
+      await arrastrar(pFem, 50, 0);
+      const eF = await estado();
+      r.arrastre = a1 !== a0 && a2 !== a1 && Math.sign(a1 - a0) !== Math.sign(a2 - a1) && eF.movimiento.angulo === a2
+        && (await page.$eval('#v3MovRango', el => +el.value)) === Math.round(a2) && cam0 > 0 && vista0.length > 0;
+      if (!r.arrastre) r.arrastreDetalle = { a0, a1, a2, aF: eF.movimiento.angulo };
+    } else { r.arrastre = false; r.arrastreDetalle = { pTib, pFem }; }
+    await poner(90); await page.waitForTimeout(100);
     // Todo se mueve (piel virtual): con Tejidos se añaden los músculos; el ligamento rotuliano (con piel) se
     // mueve con la flexión y el aductor mayor (rígido del fémur) no; la rótula bascula (Nha 2008)
     await page.click('.v3-herr [data-v3-menu="tejidos"]'); await page.click('[data-v3-sis="musculo"]'); await page.keyboard.press('Escape');
@@ -7635,7 +7662,7 @@ async function checkEntrena3dMovimiento(browser, errors) {
     r.soloExplorar = !(await page.$('[data-v3-menu="movimiento"]'));
   } catch (e) { r.error = e.message; }
   await context.close();
-  r.ok = !r.error && ['entrar', 'colores', 'chips', 'leyenda', 'leyendaCierra', 'piel', 'tocarTubo', 'aislar', 'lachman', 'cajon', 'cabe', 'salir', 'restablecer', 'soloExplorar'].every(k => r[k] === true);
+  r.ok = !r.error && ['entrar', 'colores', 'chips', 'leyenda', 'leyendaCierra', 'arrastre', 'piel', 'tocarTubo', 'aislar', 'lachman', 'cajon', 'cabe', 'salir', 'restablecer', 'soloExplorar'].every(k => r[k] === true);
   return r;
 }
 
@@ -9081,7 +9108,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d-movimiento', titulo: 'Entrena: movimiento en el visor 3D (flexión de rodilla y Lachman, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dMovimiento(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} el botón Movimiento entra en la flexión sin abrir el menú, con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda es una fila de chips plegable sobre el deslizador (color, nombre corto y estado de cada ligamento); el menú de la barra dice «esquema», cada ligamento, la porción anterior de los colaterales, la piel virtual y las fuentes, y el mismo botón lo cierra; con Tejidos se añaden los músculos y lo que cruza se mueve con la piel (el ligamento rotuliano sí, el aductor mayor no) y la rótula bascula (Nha 2008); tocar el tubo del LCM lo elige con su estado en una ficha de una línea (el pie no tapa más del 45 % del visor) y «Aislar» lo deja solo con los huesos de fondo mientras el deslizador sigue; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; el cajón posterior a 90° lleva la tibia 12 mm atrás con el LCP en magenta (marcas de Briese 2025 y Wilebski 2026) y el deslizamiento lateral de la rótula pinta el retináculo medial en magenta, con «Se estira» y el freno en el menú; tras los ligamentos, la leyenda nombra los tejidos a la vista «sin tensión medida»; cabe a 320 px con letra grande; salir y Restablecer lo dejan todo como estaba; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} el botón Movimiento entra en la flexión sin abrir el menú, con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda es una fila de chips plegable sobre el deslizador (color, nombre corto y estado de cada ligamento); el menú de la barra dice «esquema», cada ligamento, la porción anterior de los colaterales, la piel virtual y las fuentes, y el mismo botón lo cierra; arrastrar la tibia con el dedo flexiona en los dos sentidos y arrastrar el fémur no cambia el ángulo; con Tejidos se añaden los músculos y lo que cruza se mueve con la piel (el ligamento rotuliano sí, el aductor mayor no) y la rótula bascula (Nha 2008); tocar el tubo del LCM lo elige con su estado en una ficha de una línea (el pie no tapa más del 45 % del visor) y «Aislar» lo deja solo con los huesos de fondo mientras el deslizador sigue; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; el cajón posterior a 90° lleva la tibia 12 mm atrás con el LCP en magenta (marcas de Briese 2025 y Wilebski 2026) y el deslizamiento lateral de la rótula pinta el retináculo medial en magenta, con «Se estira» y el freno en el menú; tras los ligamentos, la leyenda nombra los tejidos a la vista «sin tensión medida»; cabe a 320 px con letra grande; salir y Restablecer lo dejan todo como estaba; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

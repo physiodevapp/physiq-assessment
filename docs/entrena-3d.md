@@ -1074,6 +1074,10 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
     lugar en el modelo sería solo decoración); Parejas (tarjetas pequeñas, un visor por carta pesaría
     demasiado).
 
+#### Arrastrar el hueso (usuario, 2026-12)
+
+En el movimiento, además del deslizador, se arrastra con un dedo el hueso que se mueve (la tibia; la rótula en su deslizamiento lateral) y el visor lo lleva siguiendo el punto cogido: en cada movimiento del dedo calcula cuánto se desplaza ese punto en pantalla al cambiar el valor y cambia lo que lo acerca al dedo. Visto de frente la flexión casi no se mueve en pantalla, y entonces vale el arrastre vertical. Arrastrar cualquier otra cosa (el fémur, el fondo) sigue girando la vista; tocar sin arrastrar sigue eligiendo. El deslizador se queda como alternativa (teclado, lector de pantalla). No en los juegos ni mientras «¿Qué test es?» reproduce el test. Qué es «la tibia» lo decide el peso de la piel de la cara tocada (o el hueso del que cuelga la pieza). Smoke: `entrena-3d-movimiento`.
+
 ### Paso a paso por región (una región por sesión o por varias; revisión del usuario antes de `main`)
 
 Lo de rodilla que ya está hecho se marca así en la tabla de la Fase R.

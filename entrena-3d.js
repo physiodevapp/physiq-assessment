@@ -348,6 +348,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       ${esTest() ? '' : `<ul class="v3-mov-ligs" id="v3MovLigs">${ligamentosMovHTML(e)}</ul>`}
       ${notas}
       ${ocultos(m).length ? `<p class="v3-pop-nota">${esc(baseDe(m).notaOcultar || m.notaOcultar || 'No se dibuja: ' + ocultos(m).map(nombreLig).join(', '))}</p>` : ''}
+      <p class="v3-pop-nota">Arrastra ${m.mueve[0] === 'rotula' ? 'la rótula' : 'la tibia'} con el dedo para moverla, o usa la barra de abajo; arrastrar lo demás gira la vista.</p>
       <p class="v3-pop-nota">Fuente: ${esc(m.fuenteTexto || m.fuente)}</p>
       <button class="v3-op v3-op-todos" data-v3="salir-movimiento"><span>Salir del movimiento</span></button>`;
   };
@@ -356,14 +357,19 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // menú con la escala, cada ligamento y la fuente. Moverlo no repinta el pie (se perdería el arrastre).
   raiz.addEventListener('input', e => {
     if (e.target.id !== 'v3MovRango' || !MOV) return;
-    MOV.angulo = +e.target.value; posarMovimiento();
+    ponerValor(+e.target.value);
+  });
+  // El valor del movimiento, desde el deslizador o arrastrando el hueso que se mueve.
+  function ponerValor(v) {
+    MOV.angulo = v; posarMovimiento();
     raiz.querySelector('#v3MovGrados').textContent = textoValor();
-    e.target.setAttribute('aria-valuetext', textoValor(true));
+    const rango = raiz.querySelector('#v3MovRango');
+    if (rango) { if (+rango.value !== v) rango.value = v; rango.setAttribute('aria-valuetext', textoValor(true)); }
     if (menu === 'movimiento') pintarMenu();
     actualizarChips();
     const bm = raiz.querySelector('[data-v3-insignia="movimiento"]'); if (bm) bm.textContent = insignia();
     render();
-  });
+  }
   // «Estructuras»: buscador y lista por sistemas. Se pinta una vez al abrirlo y luego solo la lista,
   // para no perder lo que se está escribiendo. Elegir una cierra el menú (se ve la pieza y su ficha).
   // «Relacionado»: lo que el contenido de la región dice de la pieza elegida; sigue a la selección y se
@@ -522,7 +528,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       el.classList.remove('v3-pie-info');
       // La pieza elegida (con su estado si es un ligamento con tubo) encima del deslizador; la leyenda, una
       // fila de chips plegable sobre él (un chip por ligamento: color, nombre corto y estado; tocarlo lo elige).
-      el.innerHTML = `<div class="v3-mov-col">${pz ? fichaMovHTML(pz) : ''}<div class="v3-ficha v3-mov-pie"><label class="v3-mov-etq" for="v3MovRango">${esc(m.nombre)} · <b id="v3MovGrados">${textoValor()}</b> <span class="v3-mov-esq">esquema</span></label>
+      el.innerHTML = `<div class="v3-mov-col">${pz ? fichaMovHTML(pz) : ''}<div class="v3-ficha v3-mov-pie"><label class="v3-mov-etq" for="v3MovRango">${esc(m.nombre)} · <b id="v3MovGrados">${textoValor()}</b> <span class="v3-mov-esq">esquema</span> <span class="v3-mov-esq">· arrastra ${m.mueve[0] === 'rotula' ? 'la rótula' : 'la tibia'}</span></label>
         <button class="v3-ficha-btn" data-v3="leyenda" aria-expanded="${MOV.leyenda}" aria-controls="v3MovChips">Leyenda</button>
         <button class="v3-ficha-x" data-v3="salir-movimiento" aria-label="Salir del movimiento" title="Salir del movimiento">${ICONO.cerrar}</button>
         ${MOV.leyenda ? `<div class="v3-mov-chips" id="v3MovChips" role="group" aria-label="Leyenda">${chipsHTML()}${tiposHTML()}</div>` : ''}
@@ -751,6 +757,68 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   canvas.addEventListener('pointerdown', abajo);
   canvas.addEventListener('pointerup', arriba);
 
+  // En el movimiento, arrastrar con un dedo el hueso que se mueve (la tibia al flexionar, la rótula en su
+  // deslizamiento) lo lleva como si se cogiera con la mano (usuario, 2026-12); arrastrar lo demás sigue
+  // girando la vista, y el deslizador queda como alternativa (teclado, lector de pantalla). El punto cogido
+  // se sigue con el dedo: en cada movimiento se mira cuánto se desplaza en pantalla ese punto al cambiar
+  // el valor y se cambia lo que acerca el punto al dedo. Si casi no se mueve en pantalla (la flexión vista
+  // de frente), sirve el arrastre vertical. No en los juegos ni mientras un test se reproduce solo.
+  let agarre = null;
+  const segmentoDe = h => {
+    const o = h.object;
+    if (o.isSkinnedMesh && h.face) {
+      const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, peso = {};
+      for (const v of [h.face.a, h.face.b, h.face.c]) for (let k = 0; k < 4; k++) {
+        const b = o.skeleton.bones[si.getComponent(v, k)], w = sw.getComponent(v, k);
+        if (b && w) peso[b.name] = (peso[b.name] || 0) + w;
+      }
+      return Object.entries(peso).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    }
+    for (let p = o.parent; p; p = p.parent) if (p.isBone) return p.name;
+    return null;
+  };
+  const segmentosArrastre = m => new Set(m.mueve.flatMap(s => s === 'tibia' ? ['seg_tibia', 'seg_medio_75', 'seg_medio_50'] : ['seg_' + s]));
+  const invertirGiros = g => [...g].reverse().map(x => x.desplazar ? { desplazar: x.desplazar.map(c => -c) } : { ...x, grados: -x.grados });
+  const pantalla = (p, r) => { const v = new THREE.Vector3(...p).project(camara); return [(v.x + 1) / 2 * r.width, (1 - v.y) / 2 * r.height]; };
+  function cogerHueso(e) {
+    if (!MOV || juego || animTest || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const r = canvas.getBoundingClientRect();
+    ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ptr, camara);
+    const vis = Object.values(mallas).filter(m => m.visible && !m.userData.fondo && m.material.opacity > 0.2);
+    for (const m of vis) if (m.isSkinnedMesh && !m.boundingSphere) { m.skeleton.update(); m.computeBoundingSphere(); }
+    const h = ray.intersectObjects(vis, false)[0];
+    if (!h || !segmentosArrastre(MOV.mov).has(segmentoDe(h))) return;
+    const seg = MOV.mov.mueve[0];
+    const giros = poseHuesos(MOV.mov, MOV.angulo, puntos, movimientos)[seg] || [];
+    agarre = { id: e.pointerId, seg, punto: aplicarGiros(h.point.toArray(), invertirGiros(giros)), x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, activo: false };
+    controles.enabled = false;
+  }
+  function moverHueso(e) {
+    if (!agarre || e.pointerId !== agarre.id) return;
+    if (!agarre.activo) { if (Math.hypot(e.clientX - agarre.x0, e.clientY - agarre.y0) <= TOQUE_PX) return; agarre.activo = true; }
+    const m = MOV.mov, [lo, hi] = m.rango, r = canvas.getBoundingClientRect();
+    const dx = e.clientX - agarre.x, dy = e.clientY - agarre.y;
+    agarre.x = e.clientX; agarre.y = e.clientY;
+    const en = v => pantalla(aplicarGiros(agarre.punto, poseHuesos(m, v, puntos, movimientos)[agarre.seg] || []), r);
+    const paso = esTest() && !enGrados() ? 0.25 : 1, v0 = MOV.angulo;
+    const b = v0 + paso <= hi ? v0 + paso : v0 - paso, p0 = en(v0), p1 = en(b);
+    const s = [(p1[0] - p0[0]) / (b - v0), (p1[1] - p0[1]) / (b - v0)], s2 = s[0] * s[0] + s[1] * s[1];
+    let dv = s2 > 0.25 ? (dx * s[0] + dy * s[1]) / s2 : -dy * (hi - lo) / 250;
+    dv = Math.max(-(hi - lo) / 8, Math.min((hi - lo) / 8, dv));
+    const v = Math.max(lo, Math.min(hi, v0 + dv));
+    if (v !== v0) ponerValor(Math.round(v * 100) / 100);
+  }
+  function soltarHueso(e) {
+    if (!agarre || e.pointerId !== agarre.id) return;
+    agarre = null; controles.enabled = true;
+  }
+  // En captura, antes que los controles de la cámara, para que no giren la vista mientras se arrastra.
+  caja.addEventListener('pointerdown', cogerHueso, true);
+  window.addEventListener('pointermove', moverHueso);
+  window.addEventListener('pointerup', soltarHueso);
+  window.addEventListener('pointercancel', soltarHueso);
+
   // Lugares resaltados (modos con puntos, Recorre el árbol y la vista de «Relacionado»). `ultimos` guarda los
   // que puso Entrena, para devolverlos al salir de una vista.
   let ultimos = null;
@@ -825,6 +893,14 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   caja.vertice = (id, i) => { const m = mallas[id]; m.updateMatrixWorld(true); m.skeleton?.update(); return m.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(m.matrixWorld).toArray().map(v => +v.toFixed(5)); };
   caja.piel = () => conPiel.map(m => m.name);
   // ¿Qué test es?: el test en marcha, si se ve su carga y el color de cada tubo (para las pruebas).
+  // Para las pruebas: el segmento del esqueleto bajo un punto de la pantalla (el que decide si arrastrar mueve el hueso).
+  caja.segmentoEn = (x, y) => {
+    const r = canvas.getBoundingClientRect();
+    ptr.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, camara);
+    const vis = Object.values(mallas).filter(m => m.visible && !m.userData.fondo && m.material.opacity > 0.2);
+    for (const m of vis) if (m.isSkinnedMesh && !m.boundingSphere) { m.skeleton.update(); m.computeBoundingSphere(); }
+    const h = ray.intersectObjects(vis, false)[0]; return h ? segmentoDe(h) || 'fijo' : null;
+  };
   caja.estadoTest = () => MOV ? { id: MOV.mov.id, oculto: !!MOV.oculto, angulo: MOV.angulo, colores: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => '#' + t.material.color.getHexString()) } : null;
   // Para las pruebas: poner capa, «Solo esta» y una vista fija sin pasar por los menús.
   caja.preparar = ({ capa = 1, soloCapa = false, vista = 'anterior' } = {}) => { Object.assign(E, { capa, soloCapa }); ponerVista(vista); pintar(); };
@@ -888,6 +964,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       clearTimeout(saliendo); ro.disconnect(); controles.dispose(); raiz.removeEventListener('click', alClic);
       document.removeEventListener('pointerdown', fuera, true); document.removeEventListener('keydown', tecla, true);
       canvas.removeEventListener('pointerdown', abajo); canvas.removeEventListener('pointerup', arriba);
+      caja.removeEventListener('pointerdown', cogerHueso, true); window.removeEventListener('pointermove', moverHueso); window.removeEventListener('pointerup', soltarHueso); window.removeEventListener('pointercancel', soltarHueso);
       gltf.scene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
       vaciar(grupoLugar); vaciar(grupoMov); marcaMalla.geometry.dispose(); marcaMalla.material.dispose();
       renderer.dispose();
