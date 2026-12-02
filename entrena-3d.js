@@ -139,6 +139,35 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   gltf.scene.updateMatrixWorld(true);
   for (const b of Object.values(ESQ)) { b.userData.reposo = b.matrix.clone(); b.userData.reposoMundo = b.matrixWorld.clone(); }
   const conPiel = Object.values(mallas).filter(m => m.isSkinnedMesh);
+  // Pliegue del hueco poplíteo (usuario, 2026-12): al flexionar, lo de detrás del muslo y lo de detrás de la
+  // pierna se atraviesan (la piel no choca) y, donde se cruzan, asomaba a manchas la cara de dentro de los
+  // músculos, en su color plano de corte. En una franja de 3 cm a cada lado del plano que biseca el muslo y la
+  // pierna, solo detrás de la rodilla, esa cara de dentro no se pinta: donde se cruzan se ve la superficie de
+  // la otra pieza, sin manchas. Delante no se toca. Solo en el movimiento y desde 30° de flexión. (Recortar
+  // las piezas con el plano dejaba huecos, y aplastarlas contra él, láminas planas.)
+  const PLIEGUE = { uPliegueActivo: { value: 0 }, uPliegue: { value: new THREE.Vector4() }, uPliegueAtras: { value: new THREE.Vector4() } };
+  const conPliegue = mat => {
+    mat.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, PLIEGUE);
+      sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vPliegueW;\nvoid main() {')
+        .replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvPliegueW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', `uniform float uPliegueActivo;\nuniform vec4 uPliegue;\nuniform vec4 uPliegueAtras;\nvarying vec3 vPliegueW;\nvoid main() {
+  if (uPliegueActivo > 0.5 && dot(vPliegueW, uPliegueAtras.xyz) > uPliegueAtras.w && abs(dot(vPliegueW, uPliegue.xyz) - uPliegue.w) < 0.03) discard;`);
+    };
+    mat.customProgramCacheKey = () => 'pliegue';
+  };
+  for (const m of conPiel) if (m.userData.dentro) conPliegue(m.userData.dentro.material);
+  const ejeRodilla = (() => { const a = puntos.epicondilo_femoral_lateral, b = puntos.epicondilo_femoral_medial; return a && b ? new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize() : new THREE.Vector3(1, 0, 0); })();
+  function ponerPliegue(gTibia) {
+    const muslo = new THREE.Vector3(0, 1, 0), pierna = new THREE.Vector3(0, -1, 0).transformDirection(gTibia);
+    const flexion = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(-pierna.y, -1, 1)));
+    PLIEGUE.uPliegueActivo.value = flexion >= 30 ? 1 : 0;
+    if (!PLIEGUE.uPliegueActivo.value) return;
+    const atras = muslo.clone().add(pierna); atras.addScaledVector(ejeRodilla, -atras.dot(ejeRodilla)).normalize();
+    const n = new THREE.Vector3().crossVectors(ejeRodilla, atras).normalize(); if (n.dot(muslo) < 0) n.negate();
+    PLIEGUE.uPliegue.value.set(n.x, n.y, n.z, n.dot(pivoteRodilla));
+    PLIEGUE.uPliegueAtras.value.set(atras.x, atras.y, atras.z, atras.dot(pivoteRodilla));
+  }
   const centro = new THREE.Box3().setFromObject(gltf.scene).getCenter(new THREE.Vector3());
   const radio = new THREE.Box3().setFromObject(gltf.scene).getBoundingSphere(new THREE.Sphere()).radius;
 
@@ -236,6 +265,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     }
     gltf.scene.updateMatrixWorld(true);
     for (const m of conPiel) { m.boundingSphere = null; m.boundingBox = null; }
+    ponerPliegue(gTibia);
     vaciar(grupoMov);
     // El color: en un giro, cuánto se alarga cada ligamento según la fuente; en un test, la estructura que
     // carga (en magenta) y las demás en gris.
@@ -320,7 +350,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   }
   function salirMovimiento() {
     if (!MOV) return;
-    MOV = null; vaciar(grupoMov);
+    MOV = null; vaciar(grupoMov); PLIEGUE.uPliegueActivo.value = 0;
     for (const b of Object.values(ESQ)) { b.matrix.copy(b.userData.reposo); b.matrix.decompose(b.position, b.quaternion, b.scale); b.matrixAutoUpdate = true; }
     gltf.scene.updateMatrixWorld(true);
     for (const m of conPiel) { m.boundingSphere = null; m.boundingBox = null; }

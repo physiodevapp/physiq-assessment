@@ -1086,6 +1086,10 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
     lugar en el modelo sería solo decoración); Parejas (tarjetas pequeñas, un visor por carta pesaría
     demasiado).
 
+#### Pliegue del hueco poplíteo (usuario, 2026-12)
+
+A unos 90° y más, en el hueco poplíteo asomaban manchas rojas: donde lo de detrás del muslo y lo de detrás de la pierna se atraviesan (la piel no choca), se veía la cara de dentro de los músculos, en su color plano de corte. Ahora, solo en el movimiento y desde 30° de flexión, esa cara de dentro no se pinta en una franja de 3 cm a cada lado del plano que biseca el muslo y la pierna por el eje de la rodilla, y solo detrás de ella (`PLIEGUE`, `ponerPliegue()` en `entrena-3d.js`): donde se cruzan se ve la superficie de la otra pieza. Se probaron antes, y se descartaron, recortar las piezas con ese plano (dejaba huecos por los que se veía el interior) y aplastar contra él lo que lo cruzaba (dejaba láminas planas). Los tejidos se siguen atravesando por dentro: quitarlo del todo exigiría simular el choque.
+
 #### Arrastrar el hueso (usuario, 2026-12)
 
 En el movimiento, además del deslizador, se arrastra con un dedo el hueso que se mueve (la tibia; la rótula en su deslizamiento lateral) y el visor lo lleva siguiendo el punto cogido: en cada movimiento del dedo calcula cuánto se desplaza ese punto en pantalla al cambiar el valor y cambia lo que lo acerca al dedo. Visto de frente la flexión casi no se mueve en pantalla, y entonces vale el arrastre vertical. Arrastrar cualquier otra cosa (el fémur, el fondo) sigue girando la vista; tocar sin arrastrar sigue eligiendo. El deslizador se queda como alternativa (teclado, lector de pantalla). No en los juegos ni mientras «¿Qué test es?» reproduce el test. Qué es «la tibia» lo decide el peso de la piel de la cara tocada (o el hueso del que cuelga la pieza). Smoke: `entrena-3d-movimiento`.
