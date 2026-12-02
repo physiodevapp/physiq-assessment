@@ -7219,10 +7219,10 @@ async function checkEntrena3dJuego(browser, errors) {
     // Inicio: los tres modos en la sección 3D de rodilla, ninguno en lumbar
     await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#lumbar', { waitUntil: 'networkidle' });
     await page.waitForSelector('[data-modo="flechas"]', { timeout: 10000 });
-    const enLumbar = await page.$$eval('[data-modo="recorrer3d"], [data-modo="donde3d"], [data-modo="quesale3d"], [data-modo="arbol3d"]', xs => xs.length);
+    const enLumbar = await page.$$eval('[data-modo="recorrer3d"], [data-modo="donde3d"], [data-modo="quesale3d"], [data-modo="arbol3d"], [data-modo="quetest3d"]', xs => xs.length);
     await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
     await page.waitForSelector('[data-modo="anat3d"]', { timeout: 10000 });
-    r.fichas = enLumbar === 0 && await page.$$eval('section.grupo', ss => { const g = ss.find(s => s.querySelector('h2').textContent.startsWith('Anatomía 3D')); return ['anat3d', 'recorrer3d', 'donde3d', 'quesale3d', 'arbol3d'].every(m => g && g.querySelector(`[data-modo="${m}"]`)); });
+    r.fichas = enLumbar === 0 && await page.$$eval('section.grupo', ss => { const g = ss.find(s => s.querySelector('h2').textContent.startsWith('Anatomía 3D')); return ['anat3d', 'recorrer3d', 'donde3d', 'quesale3d', 'arbol3d', 'quetest3d'].every(m => g && g.querySelector(`[data-modo="${m}"]`)); });
     // Cada modo puntuado dice en pantalla qué hace (el `title` no se ve en táctil)
     const ques = await page.$$eval('[data-modo="donde3d"] .que, [data-modo="quesale3d"] .que, [data-modo="arbol3d"] .que', xs => xs.map(x => x.offsetHeight > 0 ? x.textContent.replace(/\s+/g, ' ') : ''));
     r.fichas = r.fichas && ques.join('|') === 'Nombre →a sitio|Sitio →a nombre|Paso →a sus sitios';
@@ -7373,6 +7373,27 @@ async function checkEntrena3dJuego(browser, errors) {
     await page.click(`[data-q3="${buena}"]`);
     r.queSale = r.queSale && await page.$eval(`[data-q3="${buena}"]`, b => b.classList.contains('ok')) && await page.$eval('.marcador', el => parseInt(el.textContent) > 0);
     if (!r.queSale) r.queSaleDetalle = { hq, ops, idsOps, bloqueado: q.bloqueado, lugar: q.lugar, zonas: q.zonasLugar };
+    // ¿Qué test es?: el visor hace el movimiento de un test sin decir su nombre ni lo que carga (tubos en gris);
+    // cuatro nombres distintos de tests; acertar pinta en magenta lo que carga
+    await entrar('quetest3d');
+    await page.waitForFunction(() => { const e = document.querySelector('.visor-3d').estadoTest?.(); return e && e.angulo !== 0; }, null, { timeout: 8000 }).catch(() => {});
+    const tid = await hid(), t0 = await page.evaluate(() => document.querySelector('.visor-3d').estadoTest());
+    const MOVS = (await page.evaluate(() => import('./data/movimientos3d.js').then(m => m.MOVIMIENTOS_3D.rodilla.map(x => ({ id: x.id, nombre: x.nombre, carga: x.carga, tipo: x.tipo })))));
+    const opsT = await page.$$eval('[data-q3]', bs => bs.map(b => b.textContent.trim()));
+    const mT = MOVS.find(x => x.id === tid), buenaT = opsT.indexOf(mT?.nombre);
+    r.queTest = !!t0 && t0.id === tid && t0.oculto && t0.colores.every(c => c === '#9ca3af') && opsT.length === 4 && new Set(opsT).size === 4 && buenaT >= 0
+      && opsT.every(n => MOVS.some(x => x.nombre === n && ['traslacion', 'apertura', 'rotacion'].includes(x.tipo))) && !(await page.$('#j3Preg .chip'));
+    await page.click(`[data-q3="${buenaT}"]`);
+    const t1 = await page.evaluate(() => document.querySelector('.visor-3d').estadoTest());
+    r.queTest = r.queTest && await page.$eval(`[data-q3="${buenaT}"]`, b => b.classList.contains('ok')) && !t1.oculto
+      && (!mT.carga.length || t1.colores.includes('#ff2bd6')) && new RegExp(mT.nombre.replace(/[()]/g, '.')).test(await page.$eval('#j3Panel', e => e.textContent));
+    // Fallar enseña cuál era y deja pasar a la siguiente
+    await entrar('quetest3d');
+    const tid2 = await hid(), ops2 = await page.$$eval('[data-q3]', bs => bs.map(b => b.textContent.trim()));
+    const mala = ops2.findIndex(n => n !== MOVS.find(x => x.id === tid2).nombre);
+    await page.click(`[data-q3="${mala}"]`);
+    r.queTest = r.queTest && !!(await page.$('#j3Panel [data-acc="siguiente-3d"]')) && /No es ese/.test(await page.$eval('#j3Panel', e => e.textContent));
+    if (!r.queTest) r.queTestDetalle = { tid, t0, t1, opsT, buenaT, tid2, mala };
     // Ajustes «Esperar para mirar el modelo»: tras acertar no pasa sola; Siguiente pasa
     await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('physiq-entrena-prefs') || '{}'); p.pausa3d = true; localStorage.setItem('physiq-entrena-prefs', JSON.stringify(p)); });
     await entrar('quesale3d');
@@ -7399,7 +7420,7 @@ async function checkEntrena3dJuego(browser, errors) {
     r.atras = !!(await page.$('[data-modo="arbol3d"]')) && !(await page.$('.visor-3d'));
   } catch (e) { r.error = e.message; }
   await context.close();
-  r.ok = !r.error && ['fichas', 'dondeAcierto', 'dondeFallo', 'colorReal', 'dondeFin', 'repaso', 'recorrer', 'filaPaso', 'queSale', 'pausa', 'arbol', 'atras'].every(k => r[k] === true);
+  r.ok = !r.error && ['fichas', 'dondeAcierto', 'dondeFallo', 'colorReal', 'dondeFin', 'repaso', 'recorrer', 'filaPaso', 'queSale', 'queTest', 'pausa', 'arbol', 'atras'].every(k => r[k] === true);
   return r;
 }
 
@@ -9066,7 +9087,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d-juego', titulo: 'Entrena: modos con puntos de la anatomía 3D (¿Dónde está?, ¿Qué sale aquí?, Del árbol al cuerpo):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dJuego(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} los tres modos en la sección 3D de rodilla y en ninguna otra región, cada uno con su línea de qué hace («Nombre → sitio»…); ¿Dónde está? sin «Estructuras», con Comprobar solo tras poner la marca; acertar pone la marca en verde, suma puntos y pasa sola a la siguiente pregunta, que empieza con el modelo como al entrar; fallar la pone en roja, enseña el lugar en verde y qué se tocó, y quita una vida; corrigiendo, tocar fuera del modelo lo enseña en su color real y otro toque lo vuelve a resaltar; con tres fallos termina y guarda el récord, y cada fallo del repaso abre el visor con su lugar en verde (‹ › entre fallos; Escape y Atrás vuelven al resultado); Recorre el árbol pinta cada hipótesis del paso en su color, una respuesta deja las suyas y una hipótesis la suya, tocar fuera las enseña en su color real, al tocar una pieza su ficha dice de qué hipótesis es, ‹ › y «sigue en el paso» cambian de paso, y «valorar en la región Cadera» lleva a Entrena en cadera; a 320 px, con letra normal y grande, el número del paso va a la izquierda con el título y «k de n» a su derecha; ¿Qué sale aquí? resalta el lugar sin dejar tocar y da cuatro hipótesis distintas, ninguna con el mismo lugar; con «Esperar para mirar el modelo» en Ajustes, un acierto no pasa solo y Siguiente pasa; Del árbol al cuerpo dice el paso y «1 de n», sin vidas; Atrás vuelve al inicio y suelta el visor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} los tres modos en la sección 3D de rodilla y en ninguna otra región, cada uno con su línea de qué hace («Nombre → sitio»…); ¿Dónde está? sin «Estructuras», con Comprobar solo tras poner la marca; acertar pone la marca en verde, suma puntos y pasa sola a la siguiente pregunta, que empieza con el modelo como al entrar; fallar la pone en roja, enseña el lugar en verde y qué se tocó, y quita una vida; corrigiendo, tocar fuera del modelo lo enseña en su color real y otro toque lo vuelve a resaltar; con tres fallos termina y guarda el récord, y cada fallo del repaso abre el visor con su lugar en verde (‹ › entre fallos; Escape y Atrás vuelven al resultado); Recorre el árbol pinta cada hipótesis del paso en su color, una respuesta deja las suyas y una hipótesis la suya, tocar fuera las enseña en su color real, al tocar una pieza su ficha dice de qué hipótesis es, ‹ › y «sigue en el paso» cambian de paso, y «valorar en la región Cadera» lleva a Entrena en cadera; a 320 px, con letra normal y grande, el número del paso va a la izquierda con el título y «k de n» a su derecha; ¿Qué sale aquí? resalta el lugar sin dejar tocar y da cuatro hipótesis distintas, ninguna con el mismo lugar; ¿Qué test es? mueve la rodilla con un test sin nombre y en gris, da cuatro tests distintos, y acertar pinta en magenta lo que carga; con «Esperar para mirar el modelo» en Ajustes, un acierto no pasa solo y Siguiente pasa; Del árbol al cuerpo dice el paso y «1 de n», sin vidas; Atrás vuelve al inicio y suelta el visor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

@@ -188,7 +188,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // defecto se ven los huesos (translúcidos) y esos tubos; Capas y Tejidos añaden lo demás, en su color y sin
   // la escala (la escala es solo para lo que tiene curva con fuente). Tocar un tubo elige su ligamento y
   // «Aislar» lo deja solo con los huesos de fondo, y el deslizador sigue. Al salir, todo como estaba.
-  let MOV = null, INSERCIONES = null, ANTES = null;
+  let MOV = null, INSERCIONES = null, ANTES = null, animTest = 0;
   const grupoMov = new THREE.Group(); escena.add(grupoMov);
   const matrizGiros = giros => {
     const m = new THREE.Matrix4();
@@ -241,7 +241,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // carga (en magenta) y las demás en gris.
     const ligs = ligamentosMov(), e = esTest() ? {} : alargamientos(MOV.mov, MOV.angulo, puntos, Object.fromEntries(ligs), movimientos);
     MOV.alargamiento = e;
-    const colorLig = lig => esTest() ? (MOV.mov.carga.includes(lig) ? COLOR_CARGA : COLOR_SIN_CARGA) : colorAlargamiento(e[lig]);
+    const colorLig = lig => esTest() ? (!MOV.oculto && MOV.mov.carga.includes(lig) ? COLOR_CARGA : COLOR_SIN_CARGA) : colorAlargamiento(e[lig]);
     for (const [lig, ins] of ligs) {
       const [a, b] = Object.values(insercionesEnPose(ins, giros)).map(v => new THREE.Vector3(...v));
       const largo = a.distanceTo(b);
@@ -283,7 +283,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const tubosIds = () => new Set(MOV ? ligamentosMov().map(([lig]) => lig) : []);
   // El estado de un ligamento en este momento (chips de la leyenda y su ficha).
   const estadoLig = lig => resaltados().includes(lig) ? 'Se estira' : esTest() ? (MOV.mov.carga.includes(lig) ? 'Lo pone a prueba' : 'No lo carga') : (ESCALA_ALARGAMIENTO.find(k => (MOV.alargamiento || {})[lig] <= k.hasta)?.texto || '');
-  const resaltados = () => esTest() ? (MOV.mov.resaltar || []) : [];
+  const resaltados = () => esTest() && !MOV.oculto ? (MOV.mov.resaltar || []) : [];
   const colorChip = lig => resaltados().includes(lig) ? '#' + new THREE.Color(COLOR_CARGA).getHexString() : '#' + new THREE.Color(grupoMov.getObjectByName('tubo:' + lig)?.userData.color ?? COLOR_SIN_CARGA).getHexString();
   // En un test, primero lo que carga (en magenta): es lo que importa y no debe quedar fuera de la fila.
   const chipsHTML = () => [...resaltados().map(id => [id]), ...ligamentosMov()].sort(([a], [b]) => esTest() ? MOV.mov.carga.includes(b) - MOV.mov.carga.includes(a) : 0).map(([lig]) => { const pz = pieza(M, lig); return `<button class="v3-chip" data-v3-pieza="${lig}" aria-pressed="${E.elegida === lig}"><i data-chip-color="${lig}" style="background:${colorChip(lig)}"></i><b>${esc(pz?.corto || pz?.nombre || lig)}</b><span data-chip-txt="${lig}">${esc(estadoLig(lig))}</span></button>`; }).join('');
@@ -824,6 +824,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // del esqueleto, en el sistema del modelo.
   caja.vertice = (id, i) => { const m = mallas[id]; m.updateMatrixWorld(true); m.skeleton?.update(); return m.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(m.matrixWorld).toArray().map(v => +v.toFixed(5)); };
   caja.piel = () => conPiel.map(m => m.name);
+  // ¿Qué test es?: el test en marcha, si se ve su carga y el color de cada tubo (para las pruebas).
+  caja.estadoTest = () => MOV ? { id: MOV.mov.id, oculto: !!MOV.oculto, angulo: MOV.angulo, colores: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => '#' + t.material.color.getHexString()) } : null;
   // Para las pruebas: poner capa, «Solo esta» y una vista fija sin pasar por los menús.
   caja.preparar = ({ capa = 1, soloCapa = false, vista = 'anterior' } = {}) => { Object.assign(E, { capa, soloCapa }); ponerVista(vista); pintar(); };
   caja.proyectarPunto = v => {
@@ -853,9 +855,35 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // La marca del dedo: 'bien' o 'mal' al corregir; null la quita.
     marca(tono) { if (!tono) marcaMalla.visible = false; else marcaMalla.material.color.set(COLOR_MARCA[tono]); render(); },
     bloquear(v) { bloqueado = !!v; },
+    // ¿Qué test es? (Entrena): el visor hace el movimiento de un test sin decir su nombre ni lo que carga
+    // (todo en gris; la flecha sí, es el movimiento), de ida y vuelta mientras dura la pregunta. Con
+    // movimiento reducido se queda quieto al final del recorrido. `revelar()` pinta lo que carga.
+    async test(id) {
+      this.pararTest();
+      const i = movimientos.findIndex(m => m.id === id); if (i < 0) return;
+      await entrarMovimiento(i);
+      MOV.oculto = true;
+      // De lado se ven las traslaciones hacia delante y atrás; de frente, las aperturas, el deslizamiento y las rotaciones.
+      ponerVista(['anterior', 'posterior'].includes(MOV.mov.direccion) ? 'lateral' : 'anterior');
+      const m = MOV.mov, desde = m.tipo === 'rotacion' ? m.rango[0] : m.referencia, hasta = m.rango[1];
+      const poner = v => { MOV.angulo = v; posarMovimiento(); render(); };
+      if (sinMovimiento()) return poner(hasta);
+      const t0 = performance.now(), PERIODO = 2400; let ultimo = 0;
+      const paso = t => {
+        if (!MOV || MOV.mov !== m) return;
+        animTest = requestAnimationFrame(paso);
+        if (t - ultimo < 45) return; ultimo = t;
+        const f = (1 - Math.cos(((t - t0) % PERIODO) / PERIODO * 2 * Math.PI)) / 2;
+        poner(desde + (hasta - desde) * f);
+      };
+      animTest = requestAnimationFrame(paso);
+    },
+    revelar() { if (!MOV) return; cancelAnimationFrame(animTest); MOV.oculto = false; posarMovimiento(); pintar(); },
+    pararTest() { cancelAnimationFrame(animTest); animTest = 0; if (MOV) salirMovimiento(); },
     // Cada pregunta empieza igual: todo como al entrar (capas, tejidos, vista), sin marca ni lugar.
-    reiniciar() { cerrarMenu(); ultimos = null; LUGAR = null; vaciar(grupoLugar); marcaMalla.visible = false; bloqueado = false; restablecer(); },
+    reiniciar() { this.pararTest(); cerrarMenu(); ultimos = null; LUGAR = null; vaciar(grupoLugar); marcaMalla.visible = false; bloqueado = false; restablecer(); },
     destruir() {
+      cancelAnimationFrame(animTest);
       if (VISTA) { VISTA = null; historial?.soltar(cerrarVista); }
       clearTimeout(saliendo); ro.disconnect(); controles.dispose(); raiz.removeEventListener('click', alClic);
       document.removeEventListener('pointerdown', fuera, true); document.removeEventListener('keydown', tecla, true);

@@ -1026,6 +1026,12 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
     traslaciones (las de acceso abierto solo llegan a unos 50°: Suzuki 2012, Westphal 2013).
   - **Rotación de la tibia acoplada a la flexión:** Rajagopal la tiene (unos 15° a 90°); la nuestra no,
     porque las fuentes leídas no coinciden en ella (nota de la flexión). Sin cambio.
+  **Licencia, segunda búsqueda (2026-12-02):** los dos artículos, leídos en PMC, no nombran licencia:
+  Rajagopal 2016 (PMC5507211) dice que el modelo «is freely available for download at simtk.org» y anima a
+  mejorarlo y compartirlo; su rótula sale de Arnold 2010 (PMC2903973), que dice «available for public
+  evaluation, refinement, and application» y no da las cifras de la rótula en el texto. Ninguna de las dos
+  frases es un permiso para publicar un derivado. Conclusión: con lo leído **no se puede usar**; solo queda
+  la licencia de la página del proyecto en simtk.org, que esta sesión no puede abrir (red del entorno).
   **Para seguir:** abrir simtk.org en la red del entorno y leer la licencia del proyecto `full_body`. Si
   permite publicar un derivado con atribución, se añade la traslación de la rótula como acoplamiento (y el
   modelo al registro de referencias); si no, queda como comprobación.
@@ -1051,9 +1057,15 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
     - *Detective inverso* — la pista inicial es el lugar de la hipótesis en el modelo en vez de su nombre.
     - *Caso* — al corregir, el camino del caso se repasa en el modelo, paso a paso, como en «Recorre el
       árbol». La pregunta sigue en texto.
-  - **Sí, modo nuevo:** *¿Qué test es?* — el visor hace el movimiento de un test de `data/movimientos3d.js`
+  - **Sí, modo nuevo (hecho 2026-12-02):** *¿Qué test es?* — el visor hace el movimiento de un test de `data/movimientos3d.js`
     (Lachman, cajones, valgo y varo, rotaciones, deslizamiento de la rótula) y se elige su nombre entre
     cuatro; al corregir, lo que pone a prueba y sus marcas. Hoy serían 9 tests en rodilla.
+    Hecho: `quetest3d` en `entrena.js` (3 vidas, 25 s, los 9 tests en orden al azar; la ficha sale con 4 o más
+    tests con movimiento) y en el visor `test(id)` / `revelar()` / `pararTest()` (`entrena-3d.js`): el
+    movimiento de ida y vuelta (quieto al final con movimiento reducido), de lado en las traslaciones
+    anteroposteriores y de frente en lo demás, con todos los tubos en gris y la flecha; al corregir,
+    lo que carga en magenta y «pone a prueba: …» (o «se estira: …» y el freno). Smoke `entrena-3d-juego`.
+    Las demás variantes de esta lista siguen pendientes.
   - **Más adelante:** *Hoy* con una pregunta 3D en las regiones con modelo; *Duelo* y *Pasar el móvil* con
     preguntas de ¿Dónde está? (el código del duelo tendría que llevar el tipo de pregunta).
   - **No:** Desliza, Flechas, ¿En qué paso?, Muerte súbita, Mezcla, Encuentra el error, Completa el paso,
