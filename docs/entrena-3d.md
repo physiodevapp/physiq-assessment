@@ -1006,6 +1006,29 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   miembro inferior, leer su licencia, llevar su cinemática de rodilla a los huesos de Z-Anatomy y
   comparar con 0.3. Si la licencia no permite publicar un derivado, se usa solo para comprobar los
   rangos y la cinemática se escribe a partir de la fuente leída.
+  **Resultado del 0.5 (2026-12-02), sin publicar nada.** Modelo elegido: Rajagopal 2016 (cuerpo entero,
+  `Models/Rajagopal/Rajagopal2016.osim` del repositorio público opensim-org/opensim-models). **Licencia sin
+  confirmar**: el repositorio no trae archivo de licencia ni la menciona en su README, y la página del
+  proyecto (simtk.org/projects/full_body), la web de OpenSim y su wiki no se pueden abrir desde el entorno
+  (el proxy las rechaza). Por eso, como dice el plan, sus datos solo se usan para comprobar y no entran en
+  `data/` ni en el `.glb`. Lo que trae su rodilla: articulación `walker_knee_r` (flexión 0–120° con
+  rotación de la tibia acoplada, hasta unos 15° hacia los 90°, y aducción de unos 2°, más traslaciones de
+  1–7 mm) y una rótula con su propia articulación, `patellofemoral_r`, acoplada al ángulo de rodilla
+  (basculación y dos traslaciones tabuladas cada 10°). Comparación con nuestro movimiento:
+  - **Basculación de la rótula:** Rajagopal 14,5° a 30°, 72° a 90° y 102° a 120°; la nuestra (Nha 2008,
+    desde la posición a 0°) 13,6° a 30° y 58° a 90°. Coinciden al principio; a 90° Rajagopal bascula unos
+    14° más. Sin cambio: Nha 2008 es medida in vivo.
+  - **Traslación de la rótula:** en Rajagopal el origen de la rótula se acerca al centro de la rodilla al
+    flexionar, de 53,5 mm a 0° a 36 mm a 90° y 29 mm a 120° (unos 17–24 mm: se mete en la escotadura). En
+    nuestro modelo la rótula solo gira alrededor del eje transepicondíleo y su polo inferior se queda a 47,6
+    mm del eje en todo el recorrido. Eso explica que a 90° se vea separada de los cóndilos. Es la pieza que
+    falta; entraría con los datos de Rajagopal si la licencia lo permite, o con una fuente leída que dé esas
+    traslaciones (las de acceso abierto solo llegan a unos 50°: Suzuki 2012, Westphal 2013).
+  - **Rotación de la tibia acoplada a la flexión:** Rajagopal la tiene (unos 15° a 90°); la nuestra no,
+    porque las fuentes leídas no coinciden en ella (nota de la flexión). Sin cambio.
+  **Para seguir:** abrir simtk.org en la red del entorno y leer la licencia del proyecto `full_body`. Si
+  permite publicar un derivado con atribución, se añade la traslación de la rótula como acoplamiento (y el
+  modelo al registro de referencias); si no, queda como comprobación.
 - **0.6 Medida en un móvil real** (fluidez, batería en 10 min, peso). Umbral propuesto: ≥ 30 fps al
   mover en un móvil de gama media, ≤ 4 MB por región. Si no pasa, se simplifica antes de seguir.
 - **0.7 Revisión del usuario** de todo el bloque en la vista previa del móvil. Solo entonces se
@@ -1018,6 +1041,26 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   viendo en él lo que se pregunta) y cuáles no (los de estructura y numeración de las hojas, decisión 5).
   Solo una propuesta razonada para el usuario, sin código; lo que se acepte entra como paso del bloque 0
   o de cada región.
+  **Propuesta del 0.8 (2026-12-02), pendiente de tu respuesta.** Criterio: un modo gana en el visor
+  cuando lo que pregunta es un sitio o un movimiento; no gana cuando pregunta la estructura o la
+  numeración de las hojas (decisión 5).
+  - **Sí, como variante 3D del mismo modo:**
+    - *¿De quién es este test?* — el test se ve en el modelo (las estructuras de su `anatomia` en magenta
+      y, si tiene movimiento, el movimiento) y se elige la hipótesis. Solo con los tests que tienen
+      `anatomia` o movimiento; los demás siguen en texto.
+    - *Detective inverso* — la pista inicial es el lugar de la hipótesis en el modelo en vez de su nombre.
+    - *Caso* — al corregir, el camino del caso se repasa en el modelo, paso a paso, como en «Recorre el
+      árbol». La pregunta sigue en texto.
+  - **Sí, modo nuevo:** *¿Qué test es?* — el visor hace el movimiento de un test de `data/movimientos3d.js`
+    (Lachman, cajones, valgo y varo, rotaciones, deslizamiento de la rótula) y se elige su nombre entre
+    cuatro; al corregir, lo que pone a prueba y sus marcas. Hoy serían 9 tests en rodilla.
+  - **Más adelante:** *Hoy* con una pregunta 3D en las regiones con modelo; *Duelo* y *Pasar el móvil* con
+    preguntas de ¿Dónde está? (el código del duelo tendría que llevar el tipo de pregunta).
+  - **No:** Desliza, Flechas, ¿En qué paso?, Muerte súbita, Mezcla, Encuentra el error, Completa el paso,
+    Ordena el árbol y Hoja fantasma (estructura y numeración de las hojas); Positivo si… y ¿Cuánto pesa?
+    (criterios y cifras escritos; el modelo no añade nada); Batería (elegir los tests de una hipótesis: su
+    lugar en el modelo sería solo decoración); Parejas (tarjetas pequeñas, un visor por carta pesaría
+    demasiado).
 
 ### Paso a paso por región (una región por sesión o por varias; revisión del usuario antes de `main`)
 
