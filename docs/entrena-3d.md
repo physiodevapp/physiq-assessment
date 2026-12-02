@@ -1035,11 +1035,17 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   **Licencia, resuelta (2026-12-02):** el usuario abrió simtk.org/projects/full_body: la descarga «Full Body
   Model» va con licencia **MIT** («MIT Use Agreement», «Copyright (c) 2015, Stanford University»). MIT
   permite usar, modificar y publicar derivados con la única condición de conservar el aviso de copyright y
-  el texto de la licencia, y es compatible con publicar el `.glb` como CC BY-SA 4.0. **Siguiente paso
-  (propuesto, sin hacer):** añadir la traslación de la rótula como acoplamiento de la flexión con las cifras
-  tabuladas de `patellofemoral_r`, el aviso MIT de Stanford en `modelos/LICENCIA.txt` y en el crédito del
-  modo, y Rajagopal 2016 (y Arnold 2010, de donde sale su rótula) en el registro de referencias. Se hará en
-  otra sesión, con revisión del usuario antes de `main`. La rotación de la tibia acoplada sigue sin
+  el texto de la licencia, y es compatible con publicar el `.glb` como CC BY-SA 4.0. **Hecho (2026-12-02, pendiente de revisión
+  del usuario):** la flexión lleva un acoplamiento nuevo, `acercar` (`lib/movimiento3d.js`): tras su
+  basculación (Nha 2008), la rótula se traslada hacia el eje transepicondíleo, en perpendicular a él, los mm de
+  una tabla medidos en su polo inferior. Las cifras de Rajagopal (17,5 mm más cerca a 90°, 24,1 a 120°)
+  metían nuestra rótula hasta 7 mm dentro del fémur, porque nuestros huesos no son los suyos; así que cada
+  valor es el menor entre el de Rajagopal y el que deja la rótula a la misma distancia del fémur que a 0°
+  (3,6 mm, el hueco del cartílago), medido con el `.glb` cada 10°: 1,1 · 1,2 · 2,3 · 3,3 · 5,2 · 7,2 · 7,8 ·
+  8,7 · 11,1 · 12,8 · 13 · 12,7 mm de 10° a 120°, fijo después. Desde 20° manda el contacto, no Rajagopal: de
+  él queda el sentido del movimiento (meterse en la escotadura) y que crezca con la flexión. El aviso MIT de
+  Stanford está en `modelos/LICENCIA.txt` y el modelo en el registro (`'Rajagopal 2016'`). Tests unitarios:
+  la tabla y que la rótula no atraviese el fémur de 0 a 140°. La rotación de la tibia acoplada sigue sin
   cambio: no es cuestión de licencia, sino de que las fuentes leídas no coinciden.
 - **0.6 Medida en un móvil real** (fluidez, batería en 10 min, peso). Umbral propuesto: ≥ 30 fps al
   mover en un móvil de gama media, ≤ 4 MB por región. Si no pasa, se simplifica antes de seguir.

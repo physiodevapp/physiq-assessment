@@ -484,12 +484,37 @@ test('anatomía 3D: esqueleto con piel — rígidas colgadas de su hueso, el res
 
 test('motor de movimiento: la rótula bascula en la flexión lo que mide Nha 2008 (desde su sitio a 0°)', () => {
   const lista = MOVIMIENTOS_3D.rodilla, flex = lista.find(m => m.id === 'flexion');
-  const rot = a => (MV.poseHuesos(flex, a, PUNTOS, lista).rotula || []).reduce((t, g) => t + g.grados, 0);
+  const rot = a => (MV.poseHuesos(flex, a, PUNTOS, lista).rotula || []).filter(g => !g.desplazar).reduce((t, g) => t + g.grados, 0);
   // Nha 2008: 8,1° a 0°, 21,7° a 30°, 66,1° a 90° y 94,8° a 135° de rodilla
   for (const [a, r] of [[0, 0], [30, 21.7 - 8.1], [90, 66.1 - 8.1], [135, 94.8 - 8.1], [140, 94.8 - 8.1]])
     assert.ok(Math.abs(rot(a) - r) < 0.05, `rótula a ${a}°: ${rot(a).toFixed(2)} (esperado ${r.toFixed(1)})`);
-  assert.ok(flex.acoplamientos.every(c => c.fuente === 'Nha 2008' && c.mueve.join() === 'rotula'));
+  assert.ok(flex.acoplamientos.filter(c => !c.acercar).every(c => c.fuente === 'Nha 2008' && c.mueve.join() === 'rotula'));
   assert.ok(!flex.ocultar, 'la rótula y el ligamento rotuliano ya se ven en la flexión');
+});
+
+test('motor de movimiento: la rótula se mete en la escotadura lo que hace la de Rajagopal 2016 (licencia MIT)', () => {
+  const lista = MOVIMIENTOS_3D.rodilla, flex = lista.find(m => m.id === 'flexion');
+  const ac = flex.acoplamientos.find(c => c.acercar);
+  assert.ok(ac && ac.fuente === 'Rajagopal 2016' && ac.mueve.join() === 'rotula');
+  const eje = ['epicondilo_femoral_lateral', 'epicondilo_femoral_medial'];
+  const dist = a => MV.distanciaAlEje(MV.aplicarGiros(PUNTOS.polo_inferior_rotula, MV.poseHuesos(flex, a, PUNTOS, lista).rotula), PUNTOS, eje) * 1000;
+  const d0 = dist(0);
+  // Rajagopal hasta tocar el fémur (11,1 mm a 90° en vez de 17,5); fijo pasados los 120°
+  for (const [a, mm] of [[0, 0], [90, 11.1], [120, 12.7], [140, 12.7]])
+    assert.ok(Math.abs(d0 - dist(a) - mm) < 0.05, `rótula a ${a}°: ${(d0 - dist(a)).toFixed(2)} mm más cerca (esperado ${mm})`);
+  // La licencia MIT de Stanford va con los modelos
+  assert.ok(/MIT License[\s\S]*Copyright \(c\) 2015, Stanford University/.test(leer('modelos', 'LICENCIA.txt')));
+});
+
+test('motor de movimiento: al meterse en la escotadura, la rótula nunca atraviesa el fémur (0–140°)', () => {
+  const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
+  const vert = m => { const pos = m.geometry.attributes.position, out = []; for (let i = 0; i < pos.count; i++) out.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).toArray()); return out; };
+  const rot = vert(mallas.rotula), fem = vert(mallas.femur);
+  const lista = MOVIMIENTOS_3D.rodilla, flex = lista.find(m => m.id === 'flexion');
+  const minimo = a => { const g = MV.poseHuesos(flex, a, PUNTOS, lista).rotula; let m = 1; for (const p0 of rot) { const p = MV.aplicarGiros(p0, g); for (const f of fem) m = Math.min(m, MV.distancia(p, f)); } return m * 1000; };
+  const hueco0 = minimo(0);
+  // El mismo hueco que a 0° (el del cartílago), con medio milímetro de margen
+  for (let a = 10; a <= 140; a += 10) assert.ok(minimo(a) >= hueco0 - 0.5, `a ${a}°: ${minimo(a).toFixed(2)} mm del fémur (a 0°, ${hueco0.toFixed(2)})`);
 });
 
 test('motor de movimiento: estrés en valgo y en varo — abre el lado que toca los mm del deslizador y estira su colateral', () => {
