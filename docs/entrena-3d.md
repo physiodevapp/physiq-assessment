@@ -1032,9 +1032,15 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   evaluation, refinement, and application» y no da las cifras de la rótula en el texto. Ninguna de las dos
   frases es un permiso para publicar un derivado. Conclusión: con lo leído **no se puede usar**; solo queda
   la licencia de la página del proyecto en simtk.org, que esta sesión no puede abrir (red del entorno).
-  **Para seguir:** abrir simtk.org en la red del entorno y leer la licencia del proyecto `full_body`. Si
-  permite publicar un derivado con atribución, se añade la traslación de la rótula como acoplamiento (y el
-  modelo al registro de referencias); si no, queda como comprobación.
+  **Licencia, resuelta (2026-12-02):** el usuario abrió simtk.org/projects/full_body: la descarga «Full Body
+  Model» va con licencia **MIT** («MIT Use Agreement», «Copyright (c) 2015, Stanford University»). MIT
+  permite usar, modificar y publicar derivados con la única condición de conservar el aviso de copyright y
+  el texto de la licencia, y es compatible con publicar el `.glb` como CC BY-SA 4.0. **Siguiente paso
+  (propuesto, sin hacer):** añadir la traslación de la rótula como acoplamiento de la flexión con las cifras
+  tabuladas de `patellofemoral_r`, el aviso MIT de Stanford en `modelos/LICENCIA.txt` y en el crédito del
+  modo, y Rajagopal 2016 (y Arnold 2010, de donde sale su rótula) en el registro de referencias. Se hará en
+  otra sesión, con revisión del usuario antes de `main`. La rotación de la tibia acoplada sigue sin
+  cambio: no es cuestión de licencia, sino de que las fuentes leídas no coinciden.
 - **0.6 Medida en un móvil real** (fluidez, batería en 10 min, peso). Umbral propuesto: ≥ 30 fps al
   mover en un móvil de gama media, ≤ 4 MB por región. Si no pasa, se simplifica antes de seguir.
 - **0.7 Revisión del usuario** de todo el bloque en la vista previa del móvil. Solo entonces se
