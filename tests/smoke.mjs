@@ -7440,6 +7440,9 @@ async function checkEntrena3dInicio(browser, errors) {
       ancho: document.documentElement.scrollWidth, vw: innerWidth, canvas: !!document.querySelector('canvas'), ini3d: document.body.classList.contains('con-ini3d'),
       expandida: hoja?.querySelector('.hoja3d-asa').getAttribute('aria-expanded'), inert: hoja?.querySelector('.hoja3d-cuerpo').inert, hist: history.length };
   });
+  // La hoja sube y baja con una transición: esperar a que acabe, no un tiempo fijo (con la CI cargada,
+  // 350 ms no bastaban y se medía la hoja a medio subir, 2026-12).
+  const quieta = async () => { await page.waitForTimeout(60); await page.waitForFunction(() => !document.querySelector('#hoja3d') || document.querySelector('#hoja3d').getAnimations({ subtree: true }).length === 0, null, { timeout: 5000 }); };
   await page.goto(URL3, { waitUntil: 'networkidle' });
   // Por defecto, el inicio de siempre, con el interruptor en la sección 3D; en otra región no hay interruptor.
   r.clasico = !(await page.$('#hoja3d')) && !!(await page.$('[data-acc="ini3d-si"]'));
@@ -7453,23 +7456,23 @@ async function checkEntrena3dInicio(browser, errors) {
   // Sin «Explorar en 3D» en la hoja (el inicio ya lo es), con los demás modos 3D.
   r.modos = await page.evaluate(() => !document.querySelector('#hoja3d [data-modo="anat3d"]') && ['recorrer3d', 'donde3d', 'quesale3d', 'arbol3d', 'diario', 'desliza'].every(m => document.querySelector(`#hoja3d [data-modo="${m}"]`)));
   const h0 = a.hist;
-  await page.tap('.hoja3d-asa'); await page.waitForTimeout(350);
+  await page.tap('.hoja3d-asa'); await quieta();
   const b = await med();
   r.media = b.altura === 'media' && b.hoja.top > b.visor.top && b.hoja.top < a.hoja.top && b.expandida === 'true' && b.inert === false && b.hist === h0 + 1;
-  await page.tap('.hoja3d-asa'); await page.waitForTimeout(350);
+  await page.tap('.hoja3d-asa'); await quieta();
   const c = await med();
   // Completa: hasta la cabecera, que se sigue viendo; una sola entrada en el historial para la hoja subida.
   r.completa = c.altura === 'completa' && Math.abs(c.hoja.top - c.visor.top) <= 12 && c.hist === h0 + 1 && c.ancho <= c.vw;
   // Cabe a 320 px con letra grande: nada se sale a lo ancho dentro de la hoja.
   r.cabe = await page.evaluate(() => [...document.querySelectorAll('#hoja3d *')].every(el => { const q = el.getBoundingClientRect(); return !q.width || q.right <= innerWidth + 0.5; }));
   // Atrás baja la hoja y se queda en el inicio.
-  await page.goBack(); await page.waitForTimeout(350);
+  await page.goBack(); await quieta();
   const d = await med();
   r.atras = d.altura === 'asomada' && d.ini3d && d.canvas;
   // Tocar el modelo con la hoja subida la baja.
-  await page.tap('.hoja3d-asa'); await page.waitForTimeout(350);
+  await page.tap('.hoja3d-asa'); await quieta();
   const box = await page.$eval('.visor-3d canvas', el => el.getBoundingClientRect().toJSON());
-  await page.touchscreen.tap(box.x + box.width / 2, box.y + 20); await page.waitForTimeout(350);
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + 20); await quieta();
   r.tocarModelo = (await med()).altura === 'asomada';
   // Arrastrar el asa hacia arriba la sube.
   const asa = await page.$eval('.hoja3d-asa', el => el.getBoundingClientRect().toJSON());
@@ -7493,7 +7496,7 @@ async function checkEntrena3dInicio(browser, errors) {
   // Se recuerda al recargar; «Volver al inicio clásico» lo deja como siempre.
   await page.reload({ waitUntil: 'networkidle' });
   r.recuerda = !!(await page.waitForSelector('#hoja3d', { timeout: 10000 }).catch(() => null));
-  await page.tap('.hoja3d-asa'); await page.tap('.hoja3d-asa'); await page.waitForTimeout(350);
+  await page.tap('.hoja3d-asa'); await page.tap('.hoja3d-asa'); await quieta();
   await page.$eval('[data-acc="ini3d-no"]', el => el.scrollIntoView());
   await page.tap('[data-acc="ini3d-no"]'); await page.waitForTimeout(400);
   const h = await med();
