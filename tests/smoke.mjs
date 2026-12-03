@@ -7586,8 +7586,15 @@ async function checkEntrena3dMovimiento(browser, errors) {
     const conMusculos = await estado();
     const vtx = id => page.evaluate(id => document.querySelector('.visor-3d').vertice(id, 0), id);
     const [lr90, ad90, ro90] = [await vtx('ligamento_rotuliano'), await vtx('aductor_mayor'), await vtx('rotula')];
+    // Piel automática (usuario, 2026-12-03): con músculos a 90° se enciende sola (el pliegue poplíteo se abre sin
+    // ella), y al bajar de 80° se apaga, sin repintar el deslizador
+    const pielAuto90 = await page.$eval('.v3-mov-pie [data-v3="piel"]', b => b.getAttribute('aria-pressed'));
     await poner(0); await page.waitForTimeout(100);
     const [lr0, ad0, ro0] = [await vtx('ligamento_rotuliano'), await vtx('aductor_mayor'), await vtx('rotula')];
+    const ePA = await estado();
+    r.pielAuto = conMusculos.capa === 1 && pielAuto90 === 'true' && ePA.capa === 2
+      && (await page.$eval('.v3-mov-pie [data-v3="piel"]', b => b.getAttribute('aria-pressed'))) === 'false';
+    if (!r.pielAuto) r.pielAutoDetalle = { capa: [conMusculos.capa, ePA.capa], pielAuto90 };
     const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     r.piel = conMusculos.visibles > e2.visibles && conMusculos.movimiento.tipos.includes('Músculo') && d(lr0, lr90) > 0.01 && d(ad0, ad90) < 1e-6 && d(ro0, ro90) > 0.005
       && (await page.evaluate(() => document.querySelector('.visor-3d').piel().length)) > 40;
@@ -7683,7 +7690,7 @@ async function checkEntrena3dMovimiento(browser, errors) {
     r.soloExplorar = !(await page.$('[data-v3-menu="movimiento"]'));
   } catch (e) { r.error = e.message; }
   await context.close();
-  r.ok = !r.error && ['entrar', 'colores', 'chips', 'leyenda', 'leyendaCierra', 'arrastre', 'piel', 'botonPiel', 'tocarTubo', 'aislar', 'lachman', 'cajon', 'cabe', 'salir', 'restablecer', 'soloExplorar'].every(k => r[k] === true);
+  r.ok = !r.error && ['entrar', 'colores', 'chips', 'leyenda', 'leyendaCierra', 'arrastre', 'piel', 'pielAuto', 'botonPiel', 'tocarTubo', 'aislar', 'lachman', 'cajon', 'cabe', 'salir', 'restablecer', 'soloExplorar'].every(k => r[k] === true);
   return r;
 }
 
