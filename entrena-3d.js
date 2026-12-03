@@ -140,23 +140,42 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   for (const b of Object.values(ESQ)) { b.userData.reposo = b.matrix.clone(); b.userData.reposoMundo = b.matrixWorld.clone(); }
   const conPiel = Object.values(mallas).filter(m => m.isSkinnedMesh);
   // Pliegue del hueco poplíteo (usuario, 2026-12): al flexionar, lo de detrás del muslo y lo de detrás de la
-  // pierna se atraviesan (la piel no choca) y, donde se cruzan, asomaba a manchas la cara de dentro de los
-  // músculos, en su color plano de corte. En una franja de 3 cm a cada lado del plano que biseca el muslo y la
-  // pierna, solo detrás de la rodilla, esa cara de dentro no se pinta: donde se cruzan se ve la superficie de
-  // la otra pieza, sin manchas. Delante no se toca. Solo en el movimiento y desde 30° de flexión. (Recortar
-  // las piezas con el plano dejaba huecos, y aplastarlas contra él, láminas planas.)
-  const PLIEGUE = { uPliegueActivo: { value: 0 }, uPliegue: { value: new THREE.Vector4() }, uPliegueAtras: { value: new THREE.Vector4() } };
+  // pierna se atravesaban (la piel no choca) y asomaban manchas y ruido. Ahora se aplastan uno contra otro: el
+  // plano que biseca el muslo y la pierna es la superficie de contacto, y cada vértice con piel, según su lado
+  // (cuánto lo mueve la tibia), no lo pasa nunca: a menos de 5 mm de él se frena con una exponencial (igual a sí
+  // mismo desde 5 mm, misma pendiente ahí), y lo que lo había cruzado queda pegado al plano, en el mismo orden
+  // en que estaba, así que las capas de un lado no se cruzan entre sí. Solo detrás de la rodilla (se desvanece
+  // en los 3 cm antes del eje) y desde 30° de flexión. Lo que mezcla muslo y pierna a partes iguales no se
+  // mueve. (Antes se probó recortar las piezas con el plano, que dejaba huecos; llevarlas de golpe a él, que
+  // dejaba láminas planas, y no pintar la cara de dentro, que no quitaba el ruido en una vista oblicua.)
+  const PLIEGUE = { uPliegueActivo: { value: 0 }, uPliegue: { value: new THREE.Vector4() }, uPliegueAtras: { value: new THREE.Vector4() }, uPliegueAncho: { value: 0.005 } };
+  // Cuánto lo mueve la tibia (0 muslo, 1 pierna): su peso en seg_tibia y la fracción de los huesos intermedios.
+  for (const m of conPiel) {
+    const g = m.geometry, idx = g.attributes.skinIndex, pes = g.attributes.skinWeight, n = idx.count, t = new Float32Array(n);
+    const f = m.skeleton.bones.map(b => b.name === 'seg_tibia' ? 1 : /^seg_medio_\d+$/.test(b.name) ? +b.name.slice(10) / 100 : 0);
+    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) t[i] += pes.getComponent(i, k) * f[idx.getComponent(i, k)];
+    g.setAttribute('aTibia', new THREE.BufferAttribute(t, 1));
+  }
   const conPliegue = mat => {
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, PLIEGUE);
-      sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vPliegueW;\nvoid main() {')
-        .replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvPliegueW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('void main() {', `uniform float uPliegueActivo;\nuniform vec4 uPliegue;\nuniform vec4 uPliegueAtras;\nvarying vec3 vPliegueW;\nvoid main() {
-  if (uPliegueActivo > 0.5 && dot(vPliegueW, uPliegueAtras.xyz) > uPliegueAtras.w && abs(dot(vPliegueW, uPliegue.xyz) - uPliegue.w) < 0.03) discard;`);
+      sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float aTibia;\nuniform float uPliegueActivo;\nuniform float uPliegueAncho;\nuniform vec4 uPliegue;\nuniform vec4 uPliegueAtras;\nvoid main() {')
+        .replace('#include <skinning_vertex>', `#include <skinning_vertex>
+  if (uPliegueActivo > 0.5) {
+    vec3 wPl = (modelMatrix * vec4(transformed, 1.0)).xyz;
+    float lado = 1.0 - 2.0 * aTibia;
+    float kPl = abs(lado) * smoothstep(-0.03, 0.0, dot(wPl, uPliegueAtras.xyz) - uPliegueAtras.w);
+    if (kPl > 0.0) {
+      float sPl = sign(lado), dPl = (dot(wPl, uPliegue.xyz) - uPliegue.w) * sPl, x = dPl / uPliegueAncho;
+      float ePl = x >= 1.0 ? dPl : uPliegueAncho * exp(x - 1.0);
+      wPl += uPliegue.xyz * sPl * (ePl - dPl) * kPl;
+      transformed = (inverse(modelMatrix) * vec4(wPl, 1.0)).xyz;
+    }
+  }`);
     };
     mat.customProgramCacheKey = () => 'pliegue';
   };
-  for (const m of conPiel) if (m.userData.dentro) conPliegue(m.userData.dentro.material);
+  for (const m of conPiel) { conPliegue(m.material); if (m.userData.dentro) conPliegue(m.userData.dentro.material); }
   const ejeRodilla = (() => { const a = puntos.epicondilo_femoral_lateral, b = puntos.epicondilo_femoral_medial; return a && b ? new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize() : new THREE.Vector3(1, 0, 0); })();
   function ponerPliegue(gTibia) {
     const muslo = new THREE.Vector3(0, 1, 0), pierna = new THREE.Vector3(0, -1, 0).transformDirection(gTibia);
