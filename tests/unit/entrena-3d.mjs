@@ -50,12 +50,12 @@ function bordesGLB(buffer) {
   return out;
 }
 
-test('anatomía 3D: las piezas son volúmenes cerrados (no se ven huecas), salvo la cápsula y las fascias', () => {
+test('anatomía 3D: las piezas son volúmenes cerrados (no se ven huecas), salvo la cápsula, las fascias y la piel', () => {
   // tools/modelo-3d/exportar.py tapa los cortes del recorte y del ligamento rotuliano y los extremos de
   // nervios y vasos. Las membranas (LAMINAS del script) se quedan abiertas a propósito. El gemelo medial
   // conserva dos agujeros de 3 aristas, de menos de 1 mm, que el exportador de glTF deja al quitar dos
   // triángulos (en Blender está cerrado); los tapa a la vista la cara interior pintada (entrena-3d.js).
-  const LAMINAS = ['capsula', 'fascia_lata', 'fascia_crural', 'fascia_poplitea', 'cintilla_iliotibial'];
+  const LAMINAS = ['capsula', 'fascia_lata', 'fascia_crural', 'fascia_poplitea', 'cintilla_iliotibial', 'piel'];
   const TOLERADAS = { gemelo_medial: 6 };
   const b = bordesGLB(bin(R.archivo));
   const abiertas = Object.entries(b).filter(([id, n]) => n > 0 && !LAMINAS.includes(id) && n > (TOLERADAS[id] || 0));
@@ -64,19 +64,25 @@ test('anatomía 3D: las piezas son volúmenes cerrados (no se ven huecas), salvo
   assert.ok(LAMINAS.every(id => py.includes(`'${id}'`)) && /LAMINAS = \{/.test(py), 'las mismas láminas que el script');
 });
 
-test('anatomía 3D: cada pieza con nombre, tipo, capa (1–7), sistema y, si la lleva, una clave de ESTRUCTURAS', () => {
+test('anatomía 3D: cada pieza con nombre, tipo, capa (1–8), sistema y, si la lleva, una clave de ESTRUCTURAS', () => {
   const sis = SISTEMAS_3D.map(s => s.id);
-  assert.deepEqual(CAPAS_3D.map(c => c.n), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(CAPAS_3D.map(c => c.n), [1, 2, 3, 4, 5, 6, 7, 8]);
   for (const p of R.piezas) {
     assert.ok(p.nombre && /^[A-ZÁÉÍÓÚ]/.test(p.nombre), p.id);
     assert.ok(TIPOS_PIEZA.includes(p.tipo), `${p.id}: tipo ${p.tipo}`);
-    assert.ok(Number.isInteger(p.capa) && p.capa >= 1 && p.capa <= 7, p.id);
+    assert.ok(Number.isInteger(p.capa) && p.capa >= 1 && p.capa <= 8, p.id);
     assert.ok(sis.includes(p.sistema), `${p.id}: sistema ${p.sistema}`);
     if (p.anatomia) assert.ok(ESTRUCTURAS[p.anatomia], `${p.id}: ${p.anatomia} no está en data/anatomia.js`);
   }
   // Toda capa tiene algo y los huesos son la última
   for (const c of CAPAS_3D) assert.ok(R.piezas.some(p => p.capa === c.n), `capa ${c.n} vacía`);
-  assert.ok(R.piezas.filter(p => p.capa === 7).every(p => p.tipo === 'hueso'));
+  assert.ok(R.piezas.filter(p => p.capa === 8).every(p => p.tipo === 'hueso'));
+  // La piel (dibujada por PhysiQ, 2026-12-03): sola en la capa 1, en su sistema fijo (no se apaga en Tejidos) y
+  // apagada al entrar (capaEntrada 2: la capa de fuera de antes).
+  assert.deepEqual(R.piezas.filter(p => p.capa === 1).map(p => p.id), ['piel']);
+  assert.equal(R.piezas.find(p => p.id === 'piel').tipo, 'piel');
+  assert.deepEqual(SISTEMAS_3D.filter(s => s.fijo).map(s => s.id), ['piel']);
+  assert.equal(R.capaEntrada, 2);
   // Las estructuras de rodilla que enlazan los tests y tienen pieza: su pieza las enlaza también
   for (const k of ['rotula', 'tibia', 'perone', 'femur', 'lca', 'lcp', 'lcm', 'lle', 'menisco_medial', 'menisco_lateral', 'grasa_hoffa', 'tendon_rotuliano', 'banda_iliotibial', 'pata_ganso', 'popliteo', 'semimembranoso', 'biceps_femoral', 'gastrocnemio', 'nervio_peroneo_comun', 'arteria_poplitea', 'art_tibioperonea', 'bursa_prerrotuliana', 'cuadriceps'])
     assert.ok(R.piezas.some(p => p.anatomia === k), `ninguna pieza enlaza ${k}`);
@@ -97,35 +103,40 @@ test('anatomía 3D: las zonas están en el archivo de puntos que escribe el scri
 
 test('anatomía 3D: capas y sistemas (lib/modelo3d.js)', () => {
   const E = L.estadoInicial3d(R);
-  assert.equal(L.piezasVisibles(R, E).length, R.piezas.length, 'al empezar se ve todo');
+  assert.equal(E.capa, 2, 'se entra sin la piel');
+  assert.equal(L.piezasVisibles(R, E).length, R.piezas.length - 1, 'al empezar se ve todo menos la piel');
+  assert.equal(L.ponerCapa(R, E), 1, '«Poner capa» llega a la piel');
+  assert.equal(L.piezasVisibles(R, { ...E, capa: 1 }).length, R.piezas.length);
   const vistas = [];
   for (;;) { vistas.push(E.capa); const c = L.quitarCapa(R, E); if (c === E.capa) break; E.capa = c; }
-  assert.deepEqual(vistas, [1, 2, 3, 4, 5, 6, 7]);
-  assert.ok(L.piezasVisibles(R, E).every(p => p.capa === 7));
-  assert.equal(L.ponerCapa(R, E), 6);
-  // Sin nervios y vasos, «Quitar capa» se salta la 4 (quedaría vacía)
-  const F = L.estadoInicial3d(R); F.sistemas.delete('neurovascular'); F.capa = 3;
-  assert.equal(L.quitarCapa(R, F), 5);
-  F.capa = 5; assert.equal(L.ponerCapa(R, F), 3);
-  assert.equal(L.capaConPiezas(R, F, 4), false, 'el menú de capas apaga la de nervios y vasos');
-  assert.equal(L.capaConPiezas(R, F, 7), true);
+  assert.deepEqual(vistas, [2, 3, 4, 5, 6, 7, 8]);
+  assert.ok(L.piezasVisibles(R, E).every(p => p.capa === 8));
+  assert.equal(L.ponerCapa(R, E), 7);
+  // Sin nervios y vasos, «Quitar capa» se salta la 5 (quedaría vacía)
+  const F = L.estadoInicial3d(R); F.sistemas.delete('neurovascular'); F.capa = 4;
+  assert.equal(L.quitarCapa(R, F), 6);
+  F.capa = 6; assert.equal(L.ponerCapa(R, F), 4);
+  assert.equal(L.capaConPiezas(R, F, 5), false, 'el menú de capas apaga la de nervios y vasos');
+  assert.equal(L.capaConPiezas(R, F, 8), true);
+  assert.equal(L.capaConPiezas(R, F, 1), true, 'la piel no depende de Tejidos');
   // «Solo esta capa»: solo las piezas de esa capa; los huesos, de fondo (no visibles ni elegibles)
-  const S = L.estadoInicial3d(R); S.soloCapa = true; S.capa = 4;
-  assert.ok(L.piezasVisibles(R, S).length && L.piezasVisibles(R, S).every(p => p.capa === 4));
+  const S = L.estadoInicial3d(R); S.soloCapa = true; S.capa = 5;
+  assert.ok(L.piezasVisibles(R, S).length && L.piezasVisibles(R, S).every(p => p.capa === 5));
   assert.deepEqual(R.piezas.filter(p => L.piezaFondo(p, S)).map(p => p.id).sort(), R.piezas.filter(p => p.tipo === 'hueso').map(p => p.id).sort());
   assert.ok(R.piezas.every(p => !(L.piezaFondo(p, S) && L.piezaVisible(p, S))), 'una pieza de fondo no cuenta como visible');
-  S.capa = 7; assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'en la capa de los huesos no hay fondo');
-  S.capa = 4; S.sistemas.delete('hueso'); assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'sin huesos en Tejidos, sin fondo');
+  S.capa = 8; assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'en la capa de los huesos no hay fondo');
+  S.capa = 5; S.sistemas.delete('hueso'); assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'sin huesos en Tejidos, sin fondo');
   S.sistemas.add('hueso'); S.aislada = 'lca'; assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'aislando, sin fondo');
   assert.ok(!R.piezas.some(p => L.piezaFondo(p, L.estadoInicial3d(R))), 'hacia dentro, sin fondo');
   // Aislar: solo esa pieza, aunque su capa o su sistema estén quitados
-  const G = L.estadoInicial3d(R); G.capa = 7; G.aislada = 'lca';
+  const G = L.estadoInicial3d(R); G.capa = 8; G.aislada = 'lca';
   assert.deepEqual(L.piezasVisibles(R, G).map(p => p.id), ['lca']);
 });
 
 test('anatomía 3D: la lista de estructuras va agrupada por sistema y se puede buscar (sin tildes)', () => {
-  const E = L.estadoInicial3d(R);
+  const E = { ...L.estadoInicial3d(R), capa: 1 };   // con la piel, para que salgan todos los grupos
   const g = L.gruposLista(R, E, SISTEMAS_3D);
+  assert.ok(!L.gruposLista(R, L.estadoInicial3d(R), SISTEMAS_3D).some(x => x.id === 'piel'), 'al entrar, sin el grupo de la piel');
   assert.deepEqual(g.map(x => x.id), SISTEMAS_3D.map(s => s.id), 'un grupo por sistema, en su orden');
   assert.equal(g.reduce((a, x) => a + x.piezas.length, 0), R.piezas.length);
   for (const x of g) assert.deepEqual(x.piezas.map(p => p.nombre), [...x.piezas.map(p => p.nombre)].sort((a, b) => a.localeCompare(b, 'es')));
@@ -243,8 +254,8 @@ test('anatomía 3D: cada hipótesis con lugar se puede acertar tocando desde alg
   };
   const sinAlcance = [];
   for (const h of Object.values(HYPOTHESES).filter(h => h.region === 'rodilla' && h.lugar)) {
-    const objetivos = [...h.lugar.piezas.map(id => ({ capa: R.piezas.find(p => p.id === id).capa, pts: muestras(id) })), ...h.lugar.zonas.map(z => ({ capa: 1, pts: [new THREE.Vector3(...PUNTOS[z])] }))];
-    const alcanza = objetivos.some(o => [{ capa: o.capa, soloCapa: false }, { capa: o.capa, soloCapa: true }, { capa: 1, soloCapa: false }].some(est => {
+    const objetivos = [...h.lugar.piezas.map(id => ({ capa: R.piezas.find(p => p.id === id).capa, pts: muestras(id) })), ...h.lugar.zonas.map(z => ({ capa: R.capaEntrada, pts: [new THREE.Vector3(...PUNTOS[z])] }))];
+    const alcanza = objetivos.some(o => [{ capa: o.capa, soloCapa: false }, { capa: o.capa, soloCapa: true }, { capa: R.capaEntrada, soloCapa: false }].some(est => {
       const E = { ...L.estadoInicial3d(R), ...est };
       const vis = R.piezas.filter(p => L.piezaVisible(p, E)).map(p => mallas[p.id]);
       return R.vistas.some(v => {

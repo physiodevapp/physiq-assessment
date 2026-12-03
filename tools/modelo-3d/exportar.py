@@ -38,7 +38,11 @@
 #      fuera) ni las venas y nervios.
 #   5d. Dibuja la plica medial, esquemática y de tipo B de Sakakibara (no está en Z-Anatomy), con su
 #      recorrido calculado a partir de la bolsa suprarrotuliana, la tróclea
-#      y la grasa de Hoffa. Es la única pieza dibujada por PhysiQ.
+#      y la grasa de Hoffa. Dibujada por PhysiQ, como la piel (5e).
+#   5e. Dibuja la piel, esquemática (no está en Z-Anatomy): un tubo que envuelve todo lo exportado, entre
+#      PIEL_HOLGURA_MM y PIEL_SUELO_MM por fuera de lo más externo y suavizado, abierto por arriba y por abajo.
+#      La otra pieza dibujada por PhysiQ (decisión del usuario, 2026-12-03); en el visor, la capa 1, apagada al
+#      entrar.
 #   6. Centra la rodilla en el origen (centro de la rótula en X e Y; Z de
 #      la superficie articular de la tibia).
 #   6b. Calcula las inserciones de los ligamentos de LIG_INSERCIONES (centro de su huella de contacto
@@ -46,8 +50,11 @@
 #   6c. Esqueleto con piel virtual (bloque 0.4b): huesos seg_femur, seg_tibia y seg_rotula (y tres
 #      intermedios, seg_medio_25/50/75, que el visor gira una fracción de la tibia); las
 #      piezas de RIGIDAS cuelgan de su hueso y las demás llevan pesos por vértice según su distancia a
-#      cada hueso del modelo. Imprime el reparto medio de cada pieza para revisarlo antes de dar por
+#      cada hueso del modelo (en la cara posterolateral, un campo angular alrededor del eje de flexión para
+#      que la superficie no se dé la vuelta al flexionar: peso_angular()). Imprime el reparto medio de cada pieza para revisarlo antes de dar por
 #      buena la exportación. La geometría en reposo no cambia.
+#   6d. Pesos de la piel: los de lo que tiene debajo, suavizados, y ajustados para que en la flexión no asome
+#      nada de lo que cubre (ver el paso).
 #   7b. Escribe los pesos en 8 bits (UNSIGNED_BYTE normalizado) en vez de float.
 #   7. Escribe además modelos/rodilla-puntos.json: la posición de los
 #      puntos de referencia de PUNTOS (el extremo que toca la estructura de
@@ -135,8 +142,8 @@ PIEZAS = [
 ]
 
 GRANDES = {'femur', 'tibia', 'perone', 'fascia_lata', 'fascia_crural', 'cintilla_iliotibial'}
-# Membranas: se quedan como lámina (en un corte, una línea), sin tapas.
-LAMINAS = {'capsula', 'fascia_lata', 'fascia_crural', 'fascia_poplitea', 'cintilla_iliotibial'}
+# Membranas: se quedan como lámina (en un corte, una línea), sin tapas. La piel (5e) también.
+LAMINAS = {'capsula', 'fascia_lata', 'fascia_crural', 'fascia_poplitea', 'cintilla_iliotibial', 'piel'}
 
 # Puntos de referencia (etiquetas «.j» de Z-Anatomy, sin lado: van en la derecha)
 PUNTOS = [
@@ -376,6 +383,87 @@ mp = bpy.data.meshes.new('plica_medial'); bmp.to_mesh(mp); bmp.free()
 op = bpy.data.objects.new('plica_medial', mp); nueva.objects.link(op); creados['plica_medial'] = op
 print(f'Plica: {len(mp.polygons)} triángulos, {bordes(mp)} aristas de borde')
 
+# 5e. Piel esquemática, dibujada por PhysiQ (Z-Anatomy no trae piel; decisión del usuario, 2026-12-03: una capa
+# nueva por fuera, «1 · Piel», opaca y apagada al entrar). No se dibuja a ojo: es un tubo que envuelve todo lo
+# exportado entre Z_MIN y Z_MAX, abierto por arriba y por abajo (una lámina: va en LAMINAS, sin tapas). Una rejilla de
+# PIEL_LADOS columnas alrededor del eje del miembro por anillos cada PIEL_PASO_MM: en cada nodo, el radio de lo más
+# externo que hay debajo (un rayo desde fuera hacia el centro del anillo y, como los rayos pueden pasar entre dos ramas
+# finas, la proyección de cada vértice de cada pieza sobre los cuatro nodos que lo rodean). El suelo de la piel es ese
+# radio dilatado y suavizado más PIEL_SUELO_MM; la piel empieza a PIEL_HOLGURA_MM y se suaviza (laplaciano) sin bajar
+# nunca de su suelo: así no copia cada relieve y las venas superficiales quedan debajo. Comprobado al final: en reposo
+# no corta nada (ningún vértice de otra pieza por fuera).
+import numpy as np
+PIEL_LADOS, PIEL_PASO_MM = 56, 4.5
+PIEL_HOLGURA_MM, PIEL_SUELO_MM, PIEL_DILATAR, PIEL_SUAVIZAR = 4.0, 3.0, 2, 100
+def lap_rejilla(X):
+    # Media de los cuatro vecinos en la rejilla (anillos × columnas, que dan la vuelta); en los anillos de los
+    # extremos, de los tres que tienen.
+    Y = X.copy(); izq, der = np.roll(X, 1, 1), np.roll(X, -1, 1)
+    Y[1:-1] = (X[:-2] + X[2:] + izq[1:-1] + der[1:-1]) / 4
+    Y[0] = (X[1] + izq[0] + der[0]) / 3; Y[-1] = (X[-2] + izq[-1] + der[-1]) / 3
+    return Y
+todo_v = np.array([v.co[:] for o in creados.values() for v in o.data.vertices])
+bmt = bmesh.new()
+for o in creados.values(): bmt.from_mesh(o.data)
+arbol_todo = BVHTree.FromBMesh(bmt); bmt.free()
+PIEL_ANILLOS = int(round((Z_MAX - Z_MIN) * 1000 / PIEL_PASO_MM)) + 1
+zs = np.linspace(Z_MIN, Z_MAX, PIEL_ANILLOS)
+# Centro de cada anillo: el centroide (x, y) de lo que hay a ±6 mm, suavizado a lo largo del miembro.
+cen = np.array([todo_v[np.abs(todo_v[:, 2] - z) < 0.006][:, :2].mean(0) for z in zs])
+for _ in range(20): cen[1:-1] = (cen[:-2] + 2 * cen[1:-1] + cen[2:]) / 4
+ang = np.arange(PIEL_LADOS) * 2 * math.pi / PIEL_LADOS
+dirs = np.c_[np.cos(ang), np.sin(ang)]
+rh = np.full((PIEL_ANILLOS, PIEL_LADOS), np.nan)
+LEJOS = 0.25
+for k, z in enumerate(zs):
+    zc = min(max(z, Z_MIN + 0.0015), Z_MAX - 0.0015)
+    for a in range(PIEL_LADOS):
+        d = dirs[a]
+        loc, _, _, dist = arbol_todo.ray_cast(Vector((cen[k, 0] + d[0] * LEJOS, cen[k, 1] + d[1] * LEJOS, zc)), Vector((-d[0], -d[1], 0)), LEJOS)
+        if loc is not None: rh[k, a] = LEJOS - dist
+for _ in range(50):
+    m = np.isnan(rh)
+    if not m.any(): break
+    rh[m] = np.nanmean(np.stack([np.roll(rh, 1, 1), np.roll(rh, -1, 1)]), 0)[m]
+kv = np.clip((todo_v[:, 2] - Z_MIN) / (zs[1] - zs[0]), 0, PIEL_ANILLOS - 1)
+k0 = np.floor(kv).astype(int); k1 = np.minimum(k0 + 1, PIEL_ANILLOS - 1)
+rel = todo_v[:, :2] - np.c_[np.interp(todo_v[:, 2], zs, cen[:, 0]), np.interp(todo_v[:, 2], zs, cen[:, 1])]
+av = (np.arctan2(rel[:, 1], rel[:, 0]) % (2 * math.pi)) / (2 * math.pi / PIEL_LADOS)
+a0 = np.floor(av).astype(int) % PIEL_LADOS; a1 = (a0 + 1) % PIEL_LADOS
+for kk in (k0, k1):
+    for aa in (a0, a1): np.maximum.at(rh, (kk, aa), (rel * dirs[aa]).sum(1))
+suelo = rh.copy()
+for _ in range(PIEL_DILATAR):
+    suelo = np.maximum.reduce([suelo, np.roll(suelo, 1, 1), np.roll(suelo, -1, 1), np.r_[suelo[:1], suelo[:-1]], np.r_[suelo[1:], suelo[-1:]]])
+for _ in range(PIEL_DILATAR): suelo = lap_rejilla(suelo)
+suelo = np.maximum(suelo + PIEL_SUELO_MM / 1000, rh + 0.001)
+radio = rh + PIEL_HOLGURA_MM / 1000
+for _ in range(PIEL_SUAVIZAR): radio = np.maximum(lap_rejilla(radio), suelo)
+bmp = bmesh.new()
+vp = [[bmp.verts.new((cen[k, 0] + dirs[a, 0] * radio[k, a], cen[k, 1] + dirs[a, 1] * radio[k, a], zs[k])) for a in range(PIEL_LADOS)] for k in range(PIEL_ANILLOS)]
+for k in range(PIEL_ANILLOS - 1):
+    for a in range(PIEL_LADOS):
+        b = (a + 1) % PIEL_LADOS   # (k, a) → (k, a+1) → (k+1, a+1): con el ángulo creciente hacia +Y, la normal mira fuera
+        bmp.faces.new((vp[k][a], vp[k][b], vp[k + 1][b])); bmp.faces.new((vp[k][a], vp[k + 1][b], vp[k + 1][a]))
+for f in bmp.faces: f.smooth = True              # sombreado suave: sin facetas ni vértices partidos en el .glb
+bmp.normal_update()
+fuera_ok = sum((f.normal.dot(Vector((f.calc_center_median().x - cen[0, 0], f.calc_center_median().y - cen[0, 1], 0))) > 0) for f in bmp.faces[:200])
+assert fuera_ok > 150, 'la piel mira hacia dentro'
+mpi = bpy.data.meshes.new('piel'); bmp.to_mesh(mpi); bmp.free()
+opi = bpy.data.objects.new('piel', mpi); nueva.objects.link(opi)
+# Comprobación: en reposo, ningún vértice de otra pieza por fuera de la piel (entre los dos cortes).
+bmc = bmesh.new(); bmc.from_mesh(mpi); arbol_piel = BVHTree.FromBMesh(bmc); bmc.free()
+asoman = 0
+for o in creados.values():
+    for v in o.data.vertices:
+        if not (Z_MIN + 0.002 < v.co.z < Z_MAX - 0.002): continue
+        loc, nor, _, _ = arbol_piel.find_nearest(v.co)
+        if loc is not None and (v.co - loc).dot(nor) > 0.0002: asoman += 1
+assert asoman == 0, f'{asoman} vértices por fuera de la piel en reposo'
+creados['piel'] = opi
+print(f'Piel: {len(mpi.polygons)} triángulos ({PIEL_ANILLOS} anillos × {PIEL_LADOS}), holgura media '
+      f'{(radio - rh).mean() * 1000:.1f} mm (mín. {(radio - rh).min() * 1000:.1f}), en reposo no asoma nada')
+
 # 6. Centrar
 bb = [rot.matrix_world @ Vector(c) for c in rot.bound_box]
 cx = sum(v.x for v in bb) / 8; cy = sum(v.y for v in bb) / 8
@@ -527,6 +615,44 @@ SUAVE_MM, VOXEL_MM = 22.0, 3.0
 # la cara de corte pintada de verde en 18 vistas a 58°, 100° y 140°: los píxeles de pliegue bajaron a una cuarta
 # parte con sigma 22 mm, y el informe «Pegado al hueso» de abajo vigila que las inserciones no se despeguen.
 ANCLA_MM = (2.0, 10.0)
+# Campo angular en la cara posterolateral (usuario, 2026-12-03: a 120–140° se abría por fuera una ventana entre
+# el bíceps femoral largo y la cintilla iliotibial por la que asomaban el cóndilo y la cápsula). La causa: alrededor
+# del eje de flexión, el peso de la tibia de la fascia lata, la crural y el bíceps pasaba de ~0,2 a ~0,9 en unos
+# 45°. Si un vértice gira θ·s (s = su peso de tibia) y s cambia con el ángulo φ alrededor del eje, la superficie se
+# da la vuelta cuando dφ'/dφ = 1 − θ·ds/dφ < 0: a 140° de flexión, cualquier transición más estrecha que ~140°. Así
+# que en esa cara s se lleva hacia una recta en φ que va de 0 (a ANGULAR_PHI[0]° del muslo) a 1 (a
+# ANGULAR_PHI[1]°, la pierna; tibia y peroné quedan desde 149° en ese sector, así que lo pegado a ellos sigue con
+# su hueso), 145° de ancho: a 140° se comprime pero no se da la vuelta. Para que las capas no se separen, el peso de
+# la mezcla (k) depende de dónde está el vértice, no de su profundidad: del sector alrededor del eje largo del
+# miembro (ψ: meseta en ANGULAR_SECTOR, cae en 30° a cada lado; fuera, nada cambia: ni la cara medial, ni el centro
+# del hueco poplíteo, que lleva el pliegue del visor) y de la altura respecto al eje (todo hasta
+# ANGULAR_ALTURA_MM[0], nada desde [1]). Solo detrás del plano frontal del eje (delante, la flexión estira y no
+# pliega). Lo pegado al fémur (ANGULAR_ANCLA_MM) se queda con él. Probado y descartado: en toda la cara posterior (la
+# safena mayor se abombaba en la medial), con máscara mediolateral o con el anclaje de ANCLA_MM a todos los huesos
+# (capas a distinta profundidad con pesos distintos: manchas rojas) y reducido cerca del eje (peor). Medido con el
+# .glb (triángulos dados la vuelta a 140°): bíceps largo 244 → 79, fascia lata 51 → 19, crural 339 → 185, gemelo
+# lateral 750 → 288, nervio peroneo común 341 → 204; la cara medial igual; «Pegado al hueso» sin cambios.
+ANGULAR_PHI = (5.0, 150.0)
+ANGULAR_SECTOR = (-150.0, -60.0)    # ψ en grados: 0 delante, −90 lateral, ±180 detrás (rodilla derecha)
+ANGULAR_ALTURA_MM = (50.0, 110.0)
+ANGULAR_ANCLA_MM = (2.0, 4.0)
+# Dentro de la cápsula: no tocan las capas de fuera y con el campo se daban la vuelta (LCA 199 → 244 triángulos,
+# geniculada media 0 → 506): se quedan con sus pesos.
+ANGULAR_EXCLUIR = {'lca', 'lcp', 'geniculada_media'}
+def _suave(x): x = min(1.0, max(0.0, x)); return x * x * (3 - 2 * x)
+_eje_ang = (desde_gltf(puntos['epicondilo_femoral_medial']) - desde_gltf(puntos['epicondilo_femoral_lateral'])).normalized()
+_arriba_ang = (Vector((0, 0, 1)) - _eje_ang * _eje_ang.z).normalized()
+_delante_ang = _eje_ang.cross(_arriba_ang)        # hacia delante (−Y de Blender)
+def peso_angular(co):
+    """(k, s): cuánto se lleva el peso de tibia (entre fémur y tibia) hacia s, la recta en φ."""
+    rel = co - pivote
+    ax = rel.dot(_eje_ang); rad = rel - _eje_ang * ax
+    phi = math.degrees(math.atan2(rad.dot(_delante_ang), rad.dot(_arriba_ang)))
+    if phi >= 0: return 0.0, 0.0
+    psi = math.degrees(math.atan2(rel.x, -rel.y))
+    k = (_suave((psi - (ANGULAR_SECTOR[0] - 30)) / 30) * _suave(((ANGULAR_SECTOR[1] + 30) - psi) / 30) * _suave(-phi / 15)
+         * _suave((ANGULAR_ALTURA_MM[1] - abs(rel.dot(_arriba_ang)) * 1000) / (ANGULAR_ALTURA_MM[1] - ANGULAR_ALTURA_MM[0])))
+    return k, min(1.0, max(0.0, (-phi - ANGULAR_PHI[0]) / (ANGULAR_PHI[1] - ANGULAR_PHI[0])))
 from mathutils.kdtree import KDTree
 celdas = {}
 def sumar_celda(co, w):
@@ -536,6 +662,7 @@ def sumar_celda(co, w):
     for s_, x in w.items(): c[2][s_] += x
 crudos = {}
 for id_, o in creados.items():
+    if id_ == 'piel': continue                   # la piel lleva sus pesos aparte (6d) y no cambia los de nadie
     s = rigida.get(id_)
     for v in o.data.vertices:
         w = {x: float(x == s) for x in SEGMENTOS} if s else pesos_vertice(v.co)
@@ -555,8 +682,12 @@ def pesos_suaves(co):
     return {s_: x / tot for s_, x in acc.items()} if tot else None
 REVISAR_PESOS = []                               # (id, reparto medio por segmento) para el informe de abajo
 PEGADOS = []                                     # peso de su hueso en lo que está a <2 mm de él (revisión)
+ANGULARES = []                                   # k de los vértices que toca el campo angular (revisión)
+DEBAJO = {}                                      # pesos (fémur, tibia, rótula) de cada vértice, para la piel (6d)
 for id_, o in sorted(creados.items()):
+    if id_ == 'piel': continue
     s = rigida.get(id_)
+    if s: DEBAJO[id_] = np.tile([float(s == 'femur'), float(s == 'tibia'), float(s == 'rotula')], (len(o.data.vertices), 1))
     if s == 'femur': continue
     if s:
         # Rígida de la tibia o la rótula: cuelga de su hueso sin moverse de sitio (la matriz inversa del padre
@@ -567,26 +698,162 @@ for id_, o in sorted(creados.items()):
         continue
     grupos = {s: o.vertex_groups.new(name='seg_' + s) for s in ['rotula', *CADENA]}
     suma_seg = {s: 0.0 for s in SEGMENTOS}
+    DEBAJO[id_] = np.zeros((len(o.data.vertices), 3))
     for v in o.data.vertices:
         crudo, suave = crudos[(id_, v.index)], pesos_suaves(v.co)
         d_ = {s_: a_.find_nearest(v.co, 1.0)[3] * 1000 for s_, a_ in arb_seg.items()}
         s0 = min(d_, key=d_.get)
         t = 0.0 if suave is None else min(1.0, max(0.0, (d_[s0] - ANCLA_MM[0]) / (ANCLA_MM[1] - ANCLA_MM[0])))
         w = {s_: (1 - t) * crudo[s_] + t * suave[s_] for s_ in SEGMENTOS}
+        ka, sa = (0.0, 0.0) if id_ in ANGULAR_EXCLUIR else peso_angular(v.co)
+        if s0 == 'femur': ka *= _suave((d_[s0] - ANGULAR_ANCLA_MM[0]) / (ANGULAR_ANCLA_MM[1] - ANGULAR_ANCLA_MM[0]))   # lo pegado al fémur, con él
+        if ka > 0:
+            ft = w['femur'] + w['tibia']
+            st = (1 - ka) * (w['tibia'] / ft if ft > 0 else 0) + ka * sa
+            w['tibia'], w['femur'] = ft * st, ft * (1 - st)
+            ANGULARES.append(ka)
         if d_[s0] < 2: PEGADOS.append(w[s0])
         for s, x in en_cadena(w).items():
             if x >= 0.004: grupos[s].add([v.index], x, 'REPLACE')
         for s, x in w.items(): suma_seg[s] += x
+        DEBAJO[id_][v.index] = (w['femur'], w['tibia'], w['rotula'])
     o.parent = arm
     mod = o.modifiers.new('esqueleto', 'ARMATURE'); mod.object = arm
     n = len(o.data.vertices)
     REVISAR_PESOS.append((id_, {s: round(x / n, 2) for s, x in suma_seg.items()}))
+# 6d. Pesos de la piel (5e). Una sola lámina, así que no tiene el problema de las capas que se atraviesan entre sí; lo
+# que importa es que no deje asomar nada de lo que cubre. Tres pasos:
+#   1. Cada vértice toma el peso de lo que tiene justo debajo (el punto más cercano de cualquier otra pieza, con sus
+#      pesos ya hechos arriba, interpolados en el triángulo), y se suaviza sobre la lámina (PIEL_SUAVE_TIBIA vueltas del
+#      laplaciano de la rejilla para el peso de tibia, PIEL_SUAVE_ROTULA para el de la rótula).
+#   2. Ajuste del peso de tibia: en la flexión de 20° a 140° (bisagra en el eje transepicondíleo como el visor; la
+#      rótula, solo su basculación de Nha 2008), y con el pliegue del hueco poplíteo del visor (PLIEGUE en
+#      entrena-3d.js), cada vértice mira, para 41 pesos posibles, cuánto queda por fuera de todo lo que hay a menos de
+#      PIEL_AJUSTE_MM en la peor pose (su holgura). Luego elige, a la vez que sus vecinos (modos condicionales iterados,
+#      PIEL_ITERAR vueltas), el peso con más holgura hasta PIEL_HOLGURA_OBJ_MM, penalizando PIEL_NEGATIVA veces más la
+#      holgura negativa (algo asoma), y con un coste por alejarse del peso de debajo (PIEL_LAMBDA, mm por unidad de
+#      peso) y de la media de sus vecinos (PIEL_LAMBDA_VECINOS): así solo cambia donde algo asomaba y sin escalones.
+#   3. Otro suavizado corto (PIEL_SUAVE_FINAL) y lo de menos de 0,01 o más de 0,99, a 0 o 1: lejos de la rodilla,
+#      exactamente con su hueso.
+# Probado y descartado (2026-12-03): un campo solo angular alrededor del eje, de 140° o más de ancho, como pedía la
+# condición 1 − θ·ds/dφ > 0. En la cara de detrás del miembro no cabe: entre lo más alto del muslo (φ ≈ −18°) y lo más
+# bajo de la pierna (φ ≈ −156°) hay 138°, así que a 140° se da la vuelta igual, y además la piel giraba más que el muslo
+# que cubre y se metía en él (asomaban los isquiotibiales). Con los pesos de debajo sin ajustar asomaban la fascia
+# crural y la safena mayor en la cara medial por debajo de la rodilla, y el cóndilo tibial medial a 92°.
+PIEL_SUAVE_TIBIA, PIEL_SUAVE_ROTULA, PIEL_SUAVE_FINAL = 20, 40, 3
+PIEL_AJUSTE_MM, PIEL_HOLGURA_OBJ_MM, PIEL_NEGATIVA, PIEL_LAMBDA, PIEL_LAMBDA_VECINOS, PIEL_ITERAR = 20.0, 1.0, 8.0, 4.0, 100.0, 30
+PIEL_POSES = [20, 40, 60, 80, 92, 100, 120, 130, 140]
+# Basculación de la rótula en la flexión (data/movimientos3d.js, Nha 2008): grados de rótula por grado de tibia, por
+# tramos; quieta pasados los 135°. Su acercamiento a la escotadura (Rajagopal 2016) no se usa aquí: la mete hacia dentro.
+NHA = [(0, 30, 0.4533), (30, 90, 0.74), (90, 135, 0.6378)]
+def rotula_grados(t): return sum(f * max(0.0, min(t, b) - a) for a, b, f in NHA)
+pie = creados['piel']
+ids_debajo = [id_ for id_ in creados if id_ != 'piel']
+Vd = np.concatenate([np.array([v.co[:] for v in creados[id_].data.vertices]) for id_ in ids_debajo])
+Wd = np.concatenate([DEBAJO[id_] for id_ in ids_debajo])                      # (n, 3): fémur, tibia, rótula
+con_pliegue = np.concatenate([np.full(len(creados[id_].data.vertices), id_ not in rigida) for id_ in ids_debajo])
+caras, ini = [], 0
+for id_ in ids_debajo:
+    caras += [tuple(ini + i for i in p.vertices) for p in creados[id_].data.polygons]; ini += len(creados[id_].data.vertices)
+arbol_debajo = BVHTree.FromPolygons([tuple(x) for x in Vd], caras)
+Vp_ = np.array([v.co[:] for v in pie.data.vertices]); Np_ = np.array([v.normal[:] for v in pie.data.vertices])
+s_piel = np.zeros(len(Vp_)); r_piel = np.zeros(len(Vp_))
+for i, x in enumerate(Vp_):
+    loc, _, fi, _ = arbol_debajo.find_nearest(Vector(x))
+    idx = caras[fi]; A = Vd[list(idx)]; L = np.array(loc[:])
+    if len(idx) == 3:
+        v0, v1, v2 = A[1] - A[0], A[2] - A[0], L - A[0]
+        d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1
+        den = d00 * d11 - d01 * d01 or 1e-12
+        wb = (d11 * d20 - d01 * d21) / den; wc = (d00 * d21 - d01 * d20) / den
+        w3 = np.clip([1 - wb - wc, wb, wc], 0, 1); w3 /= w3.sum()
+    else:
+        w3 = np.zeros(len(idx)); w3[np.argmin(np.linalg.norm(A - L, axis=1))] = 1
+    f_, t_, r_ = w3 @ Wd[list(idx)]
+    r_piel[i] = r_; s_piel[i] = t_ / (f_ + t_) if f_ + t_ > 0 else 0
+rej = lambda x: x.reshape(PIEL_ANILLOS, PIEL_LADOS)
+s_piel, r_piel = rej(s_piel), rej(r_piel)
+for _ in range(PIEL_SUAVE_TIBIA): s_piel = lap_rejilla(s_piel)
+for _ in range(PIEL_SUAVE_ROTULA): r_piel = lap_rejilla(r_piel)
+s_piel, r_piel = s_piel.ravel(), r_piel.ravel()
+# Poses (en el sistema de Blender, ya centrado): matrices 4×4 de fémur, intermedios, tibia y rótula.
+from mathutils import Matrix
+def giro(grados):
+    return Matrix.Translation(pivote) @ Matrix.Rotation(math.radians(grados), 4, _eje_ang) @ Matrix.Translation(-pivote)
+NOMBRES_CAD = ['femur', 'medio_25', 'medio_50', 'medio_75', 'tibia', 'rotula']
+FRAC = {'femur': 0, 'medio_25': 0.25, 'medio_50': 0.5, 'medio_75': 0.75, 'tibia': 1}
+def cadena(s, r):
+    """Pesos (n, 6) en NOMBRES_CAD, como en_cadena()."""
+    W = np.zeros((len(s), 6)); x = s * 4; k = np.minimum(x.astype(int), 3); f = x - k
+    for q in range(4):
+        m = k == q; W[m, q] += ((1 - r) * (1 - f))[m]; W[m, q + 1] += ((1 - r) * f)[m]
+    W[:, 5] += r; return W
+def pliegue_np(v, a_tib, t, activo):
+    # El de entrena-3d.js (PLIEGUE): solo detrás de la rodilla y desde 30°.
+    if t < 30: return v
+    R3 = np.array(giro(t).to_3x3()); muslo = np.array([0, 0, 1.0]); pierna = R3 @ np.array([0, 0, -1.0])
+    e = np.array(_eje_ang[:]); p0 = np.array(pivote[:])
+    at = muslo + pierna; at -= e * (at @ e); at /= np.linalg.norm(at)
+    n = np.cross(e, at); n /= np.linalg.norm(n)
+    if n @ muslo < 0: n = -n
+    lado = 1 - 2 * a_tib; tt = np.clip((v @ at - at @ p0 + 0.03) / 0.03, 0, 1)
+    k = np.abs(lado) * tt * tt * (3 - 2 * tt) * activo
+    sg = np.sign(lado); d = (v @ n - n @ p0) * sg; x = d / 0.005
+    e_ = np.where(x >= 1, d, 0.005 * np.exp(np.minimum(x, 1) - 1))
+    return v + n[None] * (sg * (e_ - d) * k)[:, None]
+POSE = []
+ft = Wd[:, 0] + Wd[:, 1]
+Wcad_d = cadena(np.where(ft > 0, Wd[:, 1] / np.maximum(ft, 1e-9), 0), Wd[:, 2])
+a_tib_d = Wcad_d[:, :5] @ np.array([0, 0.25, 0.5, 0.75, 1])
+for t in PIEL_POSES:
+    Ms = np.stack([np.array((giro(FRAC[nm] * t) if nm != 'rotula' else giro(rotula_grados(t)))) for nm in NOMBRES_CAD])  # (6,4,4)
+    q = np.einsum('nj,jab,nb->na', Wcad_d, Ms[:, :3, :3], Vd) + Wcad_d @ Ms[:, :3, 3]
+    POSE.append((t, Ms, pliegue_np(q, a_tib_d, t, con_pliegue.astype(float))))
+kd_debajo = KDTree(len(Vd))
+for i, x in enumerate(Vd): kd_debajo.insert(Vector(x), i)
+kd_debajo.balance()
+SC = np.linspace(0, 1, 41)
+holgura = np.full((len(Vp_), len(SC)), PIEL_HOLGURA_OBJ_MM)
+for i in range(len(Vp_)):
+    vec = kd_debajo.find_range(Vector(Vp_[i]), PIEL_AJUSTE_MM / 1000)
+    if not vec: continue
+    nb = np.array([k for _, k, _ in vec]); Wc = cadena(SC, np.full(len(SC), r_piel[i])); peor = np.full(len(SC), np.inf)
+    for t, Ms, Q in POSE:
+        Pc = Wc @ (np.einsum('jab,b->ja', Ms[:, :3, :3], Vp_[i]) + Ms[:, :3, 3])
+        Pc = pliegue_np(Pc, SC * (1 - r_piel[i]), t, np.ones(len(SC)))
+        Nc = Wc @ np.einsum('jab,b->ja', Ms[:, :3, :3], Np_[i]); Nc /= np.linalg.norm(Nc, axis=1, keepdims=True)
+        peor = np.minimum(peor, np.einsum('kna,ka->kn', Pc[:, None, :] - Q[nb][None], Nc).min(1))
+    holgura[i] = peor * 1000
+s_debajo = s_piel.copy(); s_aj = s_piel.copy()
+for _ in range(PIEL_ITERAR):
+    vecinos = lap_rejilla(rej(s_aj)).ravel()
+    nota = (np.minimum(holgura, PIEL_HOLGURA_OBJ_MM) + PIEL_NEGATIVA * np.minimum(holgura, 0)
+            - PIEL_LAMBDA * np.abs(SC[None] - s_debajo[:, None]) - PIEL_LAMBDA_VECINOS * np.abs(SC[None] - vecinos[:, None]))
+    s_aj = SC[nota.argmax(1)]
+cambiados = int((np.abs(s_aj - s_debajo) > 0.03).sum())
+s_piel = rej(s_aj)
+for _ in range(PIEL_SUAVE_FINAL): s_piel = lap_rejilla(s_piel)
+s_piel = np.clip(s_piel.ravel(), 0, 1); r_piel = np.clip(r_piel, 0, 1)
+s_piel[s_piel < 0.01] = 0; s_piel[s_piel > 0.99] = 1; r_piel[r_piel < 0.01] = 0
+grupos = {s: pie.vertex_groups.new(name='seg_' + s) for s in ['rotula', *CADENA]}
+suma_seg = {s: 0.0 for s in SEGMENTOS}
+for i in range(len(Vp_)):
+    w = {'femur': (1 - r_piel[i]) * (1 - s_piel[i]), 'tibia': (1 - r_piel[i]) * s_piel[i], 'rotula': r_piel[i]}
+    for s, x in en_cadena(w).items():
+        if x >= 0.004: grupos[s].add([i], x, 'REPLACE')
+    for s, x in w.items(): suma_seg[s] += x
+pie.parent = arm
+mod = pie.modifiers.new('esqueleto', 'ARMATURE'); mod.object = arm
+REVISAR_PESOS.append(('piel', {s: round(x / len(Vp_), 2) for s, x in suma_seg.items()}))
+neg = holgura[np.arange(len(Vp_)), np.rint(s_debajo * 40).astype(int)] < 0
+print(f'Piel, pesos: ajustados {cambiados} de {len(Vp_)} vértices; con el peso de debajo, {int(neg.sum())} asomaban algo en alguna pose')
 # Revisión de los pesos (para leerla antes de dar por buena una exportación): reparto medio de cada pieza que
 # cruza. Una pieza que va casi entera con un segmento quizá deba ir en RIGIDAS; una que reparte con la rótula
 # sin tocarla, revisarla.
 PEGADOS.sort()
 print(f'Pegado al hueso (<2 mm, {len(PEGADOS)} vértices): peso de su hueso, mediana {PEGADOS[len(PEGADOS)//2]:.2f}, '
       f'p10 {PEGADOS[len(PEGADOS)//10]:.2f}, por debajo de 0,8: {sum(x < 0.8 for x in PEGADOS) / max(1, len(PEGADOS)):.1%}')
+print(f'Campo angular posterolateral: {len(ANGULARES)} vértices, {sum(k > 0.5 for k in ANGULARES)} con k > 0,5')
 print('Pesos (reparto medio fémur / tibia / rótula):')
 for id_, r in REVISAR_PESOS: print(f"  {id_:34s} {r['femur']:.2f} {r['tibia']:.2f} {r['rotula']:.2f}")
 tot_rig = sum(1 for id_ in creados if id_ in rigida)

@@ -97,7 +97,7 @@ venv/bin/python tools/modelo-3d/exportar.py <Startup.blend> <carpeta del repo>
 6. Escribe `modelos/rodilla.glb` y `modelos/rodilla-puntos.json` (15 etiquetas de Z-Anatomy y el
    centro de la inserción del ligamento rotuliano en la rótula).
 
-Resultado: **86 piezas, 149 039 triángulos, 2,78 MB** (85 de Z-Anatomy y la plica medial dibujada por PhysiQ, ver abajo; antes 85 piezas, 148 378 triángulos, 2,74 MB) (2,27 MB con gzip; 12 piezas añadidas en la revisión anatómica). Rodilla derecha (decisión 4),
+Resultado: **87 piezas, 156 767 triángulos, 3,49 MB** con el esqueleto y la piel (85 de Z-Anatomy, la plica medial y la piel dibujadas por PhysiQ, ver abajo; antes de la piel, 86 piezas y 3,32 MB; antes de la plica, 85 piezas, 148 378 triángulos, 2,74 MB) (2,27 MB con gzip; 12 piezas añadidas en la revisión anatómica). Rodilla derecha (decisión 4),
 en extensión.
 
 ### Datos
@@ -125,30 +125,42 @@ ro17: { …, lugar: { piezas: […], zonas: […] } }, // la plica no viene en e
 
 Como quedó en `data/modelo3d.js` (`CAPAS_3D` y la `capa` de cada pieza), de fuera a dentro. «−» quita
 la capa de fuera de las que quedan y «＋» la devuelve, saltando las que quedarían vacías con los
-sistemas apagados:
+sistemas apagados. **Desde el 2026-12-03 hay ocho** (decisión del usuario): la piel es la capa 1 y las
+siete de antes pasan a ser la 2–8 (la numeración de las notas de más abajo anteriores a esa fecha es la
+de siete capas).
 
-1. Fascia lata, fascia crural y poplítea, cintilla iliotibial, retináculos rotulianos y bursas
-   subcutáneas (prerrotuliana subcutánea, infrarrotuliana subcutánea, de la tuberosidad).
-2. Músculos (17). Los tendones de la pata de ganso, el cuadricipital y el del bíceps van dentro de su
+1. **Piel** (esquemática, dibujada por PhysiQ: ver «Pliegue del hueco poplíteo»). **Apagada al entrar**:
+   el visor empieza en la capa 2 (`capaEntrada` en `MODELOS_3D.rodilla`), en Explorar, en los juegos,
+   en el inicio 3D y en el movimiento; Capas llega hasta la 1 y entonces se ve, opaca. En el movimiento,
+   además, un botón «Piel» junto al deslizador la pone y la quita (lleva a la capa 1 y vuelve a la de
+   antes). En el movimiento se pone sola en todo el recorrido si se ven tejidos blandos desde las capas 2–3,
+   y se quita si dejan de verse (ver «Pliegue del hueco poplíteo», «Piel automática»).
+2. Fascia lata, fascia crural y poplítea, cintilla iliotibial, retináculos rotulianos, bursas
+   subcutáneas (prerrotuliana subcutánea, infrarrotuliana subcutánea, de la tuberosidad) y venas y
+   nervio superficiales.
+3. Músculos (17). Los tendones de la pata de ganso, el cuadricipital y el del bíceps van dentro de su
    músculo en Z-Anatomy, así que se quitan con él.
-3. Ligamento rotuliano y bursas bajo los tendones (anserina, del sartorio, prerrotulianas subfascial
-   y subtendinosa). **Cambio respecto a la propuesta**: la anserina pasa de la capa 1 a la 3, porque
-   está bajo los tendones de la pata de ganso y en la capa 1 se vería por encima de ellos.
-4. Nervios y vasos.
-5. Cápsula, colaterales, ligamentos posteriores y popliteoperoneo, tibioperonea proximal y bursas
+4. Ligamento rotuliano y bursas bajo los tendones (anserina, del sartorio, prerrotulianas subfascial
+   y subtendinosa). **Cambio respecto a la propuesta**: la anserina pasa de la capa de fuera a esta,
+   porque está bajo los tendones de la pata de ganso y fuera se vería por encima de ellos.
+5. Nervios y vasos.
+6. Cápsula, colaterales, ligamentos posteriores y popliteoperoneo, tibioperonea proximal y bursas
    profundas (suprarrotuliana, infrarrotuliana profunda, del semimembranoso, de los gemelos, del
    bíceps).
-6. Interior: cruzados, meniscos y sus ligamentos, grasa de Hoffa (Z-Anatomy no trae cartílago ni
+7. Interior: cruzados, meniscos y sus ligamentos, grasa de Hoffa (Z-Anatomy no trae cartílago ni
    sinovial aparte).
-7. Huesos.
+8. Huesos.
 
 Cuatro interruptores por sistema (huesos · ligamentos y cápsula · músculos y tendones · nervios y
 vasos). Las bursas y los retináculos van con «ligamentos y cápsula»; las fascias y la cintilla, con
-«músculos y tendones».
+«músculos y tendones». La piel tiene su propio sistema, `piel`, marcado `fijo` en `SISTEMAS_3D`: no sale
+en Tejidos ni se apaga ahí (se ve o no solo con su capa) y en «Estructuras» es su propio grupo cuando se
+ve. Tocarla la elige como «Piel» con su ficha (Aislar, ✕), como cualquier pieza: así se puede aislar o
+soltar sin pasar por Capas.
 
 ## La plica dibujada (usuario, 2026-11)
 
-La única pieza que no viene de Z-Anatomy. La genera el exportador (paso 5d), no se dibuja a ojo: nace en la
+La primera pieza que no viene de Z-Anatomy (la otra es la piel, 2026-12). La genera el exportador (paso 5d), no se dibuja a ojo: nace en la
 pared medial de la bolsa suprarrotuliana (su punto más medial en la mitad inferior), baja por el borde
 anteromedial de la tróclea, 4 mm por fuera del hueso (el modelo no trae cartílago), y termina en el borde
 medial de la grasa de Hoffa (su punto más medial en la mitad superior): una curva de Bézier por esos tres
@@ -249,7 +261,7 @@ dentro de él:
     girar, la rueda enseña muy pocas a la vez y su inercia competiría con el giro del modelo.
   - **Vista:** Anterior · Medial · Lateral · Posterior (marca la actual; girar la quita). Se cierra al
     elegir.
-  - **Capas:** − y + y las 7 capas con su nombre, para saltar a cualquiera; se queda abierto mientras
+  - **Capas:** − y + y las capas con su nombre (8 desde la piel, 2026-12-03), para saltar a cualquiera; se queda abierto mientras
     se ajusta. Los números de las capas van unidos por un **carril vertical**: arrastrar el dedo por él
     pasa de capa en capa y el modelo cambia mientras se arrastra; la capa elegida es la parada grande, lo
     que se ve (de ella hacia dentro) va en color y lo quitado en gris. No es una rueda giratoria: con 7
@@ -812,7 +824,7 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
 - **0.4 Primer movimiento y primer test** en rodilla: flexión-extensión 0–140° con LCA, LCP y
   colaterales en color, más Lachman o cajón anterior (la tibia hacia delante con la rodilla a 20–30°
   o a 90°). Cada «se tensa en…» con fuente leída y **revisión del usuario**.
-  **Hecho (2026-11-28), pendiente de tu revisión.** Fuentes buscadas en abierto y leídas en texto completo
+  **Hecho (2026-11-28); revisado por el usuario en el móvil (2026-12-03).** Fuentes buscadas en abierto y leídas en texto completo
   en PMC por un agente (informe en esta sesión; lo que no se pudo abrir, abajo). En `data/movimientos3d.js`:
   - **Flexión de rodilla**, 0–140° desde 0° (Kono 2018: en cuclillas, de −2,8° a 145,5°, en carga; no
     es un rango de goniómetro). Bisagra alrededor del **eje transepicondíleo** (los dos epicóndilos del
@@ -912,7 +924,7 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   Entrena (el modelo en base64, porque claude.ai no sirve `.glb` ni deja leer `data:`) que se publica como
   artefacto privado en https://claude.ai/artifact/PSruoMSkdfoSbARMJGqH8C; en otra sesión, leerlo y publicar
   con ese `url`. El trabajo pasa de sesión en sesión como `git bundle` de la rama.
-  **(3) Primer bloque: estrés en valgo y en varo (2026-11-29), pendiente de tu revisión.** Fuentes buscadas en
+  **(3) Primer bloque: estrés en valgo y en varo (2026-11-29); revisado por el usuario en el móvil (2026-12-03).** Fuentes buscadas en
   abierto y leídas por un agente en la sesión. Un tipo nuevo de test, `apertura`: la tibia bascula sobre el
   cóndilo tibial del otro lado (eje anteroposterior) hasta que el lado que se abre se separa los mm del
   deslizador (`giroApertura()`, `lib/movimiento3d.js`); en magenta el colateral que carga y una flecha hacia
@@ -927,7 +939,7 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   - **No hecho:** varo a 0° (ninguna fuente leída da mm en extensión; la nota del de 30° dice qué significa
     que abra también a 0°), y dónde van las manos (ninguna fuente abierta leída lo describe; StatPearls no se
     pudo abrir). Los artículos de LaPrade (2008, 2010) no están en PMC: sus cifras solo de segunda mano.
-  **(3) Segundo bloque: rotación de la tibia a 90° y a 30° (2026-11-29), pendiente de tu revisión.** Tipo de
+  **(3) Segundo bloque: rotación de la tibia a 90° y a 30° (2026-11-29); revisado por el usuario en el móvil (2026-12-03).** Tipo de
   test nuevo, `rotacion` (`giroRotacion()`): la tibia gira alrededor de su eje largo, aproximado como la vertical
   del modelo por el centro de los cóndilos tibiales (el recorte no trae la tibia distal), en la pose de la
   flexión base; positivo = externa, y la flecha cambia de sentido con el signo. Rango y marcas de **Moewis
@@ -938,7 +950,7 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   anterolateral (sin fuente abierta). Los ~25° de Lasmar 2010 (cadáver, 6 Nm) no se usan: incluyen la holgura
   del montaje. **Para tu revisión:** el eje aproximado, el par bajo de Moewis (2,5 Nm, menos que un test a mano)
   y que en magenta vayan el LCM y el LCA en los dos sentidos.
-  **(3) Tercer bloque: cajones anterior y posterior a 90° (2026-11-29), pendiente de tu revisión.** Tipo
+  **(3) Tercer bloque: cajones anterior y posterior a 90° (2026-11-29); revisado por el usuario en el móvil (2026-12-03).** Tipo
   `traslacion` sobre la flexión de 90°, como el Lachman. Fuentes buscadas en abierto y leídas en PMC por un
   agente en la sesión (autores comprobados en PubMed):
   - **Cajón anterior** (LCA en magenta; mm desde la posición neutra): 8,4 mm rodilla intacta y 16 mm sin LCA,
@@ -955,7 +967,7 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   - En el modelo, la bisagra sin rodamiento deja el LCA a 90° cerca de su longitud mínima y la geometría lo
     alarga también en el cajón posterior; en los tests el visor no colorea por la geometría (solo la
     estructura que carga, según la fuente), así que no se ve.
-  **(3) Cuarto bloque: rótula y tibioperonea (2026-11-29), pendiente de tu revisión.** Fuentes buscadas en
+  **(3) Cuarto bloque: rótula y tibioperonea (2026-11-29); el deslizamiento lateral de la rótula, revisado por el usuario en el móvil (2026-12-03).** Fuentes buscadas en
   abierto por un agente en la sesión.
   - **Hecho: deslizamiento lateral de la rótula a 30°** (`glide_rotula`: traslación de la rótula, flecha en
     su polo inferior, `flechaEn`). Marcas 9,3 mm intacta y 13,8 mm con el ligamento patelofemoral medial
@@ -1068,8 +1080,8 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   **Licencia, resuelta (2026-12-02):** el usuario abrió simtk.org/projects/full_body: la descarga «Full Body
   Model» va con licencia **MIT** («MIT Use Agreement», «Copyright (c) 2015, Stanford University»). MIT
   permite usar, modificar y publicar derivados con la única condición de conservar el aviso de copyright y
-  el texto de la licencia, y es compatible con publicar el `.glb` como CC BY-SA 4.0. **Hecho (2026-12-02, pendiente de revisión
-  del usuario):** la flexión lleva un acoplamiento nuevo, `acercar` (`lib/movimiento3d.js`): tras su
+  el texto de la licencia, y es compatible con publicar el `.glb` como CC BY-SA 4.0. **Hecho (2026-12-02); revisado por el usuario en el
+  móvil (2026-12-03):** la flexión lleva un acoplamiento nuevo, `acercar` (`lib/movimiento3d.js`): tras su
   basculación (Nha 2008), la rótula se traslada hacia el eje transepicondíleo, en perpendicular a él, los mm de
   una tabla medidos en su polo inferior. Las cifras de Rajagopal (17,5 mm más cerca a 90°, 24,1 a 120°)
   metían nuestra rótula hasta 7 mm dentro del fémur, porque nuestros huesos no son los suyos; así que cada
@@ -1102,7 +1114,7 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
     - *Detective inverso* — la pista inicial es el lugar de la hipótesis en el modelo en vez de su nombre.
     - *Caso* — al corregir, el camino del caso se repasa en el modelo, paso a paso, como en «Recorre el
       árbol». La pregunta sigue en texto.
-  - **Sí, modo nuevo (hecho 2026-12-02):** *¿Qué test es?* — el visor hace el movimiento de un test de `data/movimientos3d.js`
+  - **Sí, modo nuevo (hecho 2026-12-02; revisado por el usuario en el móvil, 2026-12-03):** *¿Qué test es?* — el visor hace el movimiento de un test de `data/movimientos3d.js`
     (Lachman, cajones, valgo y varo, rotaciones, deslizamiento de la rótula) y se elige su nombre entre
     cuatro; al corregir, lo que pone a prueba y sus marcas. Hoy serían 9 tests en rodilla.
     Hecho: `quetest3d` en `entrena.js` (3 vidas, 25 s, los 9 tests en orden al azar; la ficha sale con 4 o más
@@ -1121,11 +1133,23 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
 
 #### Pliegue del hueco poplíteo (usuario, 2026-12)
 
-A unos 90° y más, en el hueco poplíteo lo de detrás del muslo y lo de detrás de la pierna se atravesaban (la piel no choca) y asomaban manchas y ruido, también a través de la fascia en una vista oblicua. Ahora se aplastan uno contra otro (`PLIEGUE`, `ponerPliegue()` en `entrena-3d.js`, en la tarjeta gráfica): el plano que biseca el muslo y la pierna por el eje de la rodilla es la superficie de contacto, y cada vértice con piel, según su lado (`aTibia`: cuánto lo mueve la tibia, de sus pesos), no lo pasa nunca. A menos de 5 mm del plano se frena con una exponencial (igual a sí misma desde 5 mm y con la misma pendiente ahí), y lo que lo había cruzado queda pegado al plano en el mismo orden en que estaba, así que las capas de un lado no se cruzan entre sí. Solo detrás de la rodilla (se desvanece en los 3 cm antes del eje), solo en el movimiento y desde 30° de flexión; lo que mezcla muslo y pierna a partes iguales no se mueve. Se probaron antes, y se descartaron: recortar las piezas con el plano (huecos), llevarlas de golpe a él (láminas planas), no pintar la cara de dentro (quitaba las manchas de las vistas laterales, no el ruido de la oblicua), la fascia opaca en el pliegue (una lámina crema en diagonal) y no pintar lo de debajo de la fascia (un agujero). No conserva volumen (el tejido no se abomba hacia los lados) y no corrige la selección por toque en la zona aplastada (el rayo usa la forma sin aplastar). Queda, por fuera, una ventana pequeña a 120–140° por la que se ve el interior: no es del choque (ya estaba antes, como una ranura roja oscura que el gemelo metido dentro del muslo tapaba en parte). Al ocultar las piezas una a una (2026-12-03) se vio que es un hueco en la cara externa entre el bíceps femoral largo (su cara de dentro hace el borde rojo) y la cintilla iliotibial, por el que asoman el cóndilo femoral y la cápsula; la fascia lata llega solo hasta ese borde y el modelo no tiene piel. Abombar en el visor lo aplastado hacia los lados no lo cerró (probado y descartado). **Pendiente (usuario, 2026-12-03), opción 1:** ajustar en el exportador (`tools/modelo-3d/exportar.py`, paso 6c) los pesos de la piel del bíceps femoral, la cintilla iliotibial y la fascia lata cerca de la rodilla para que esa superficie no se abra al flexionar, volver a exportar `rodilla.glb`, pasar `node tests/unit.js` y comparar a 92°, 120° y 140° en vista lateral y oblicua. Si no basta, opción 2: una capa de piel que envuelva la rodilla.
+A unos 90° y más, en el hueco poplíteo lo de detrás del muslo y lo de detrás de la pierna se atravesaban (la piel no choca) y asomaban manchas y ruido, también a través de la fascia en una vista oblicua. Ahora se aplastan uno contra otro (`PLIEGUE`, `ponerPliegue()` en `entrena-3d.js`, en la tarjeta gráfica): el plano que biseca el muslo y la pierna por el eje de la rodilla es la superficie de contacto, y cada vértice con piel, según su lado (`aTibia`: cuánto lo mueve la tibia, de sus pesos), no lo pasa nunca. A menos de 5 mm del plano se frena con una exponencial (igual a sí misma desde 5 mm y con la misma pendiente ahí), y lo que lo había cruzado queda pegado al plano en el mismo orden en que estaba, así que las capas de un lado no se cruzan entre sí. Solo detrás de la rodilla (se desvanece en los 3 cm antes del eje), solo en el movimiento y desde 30° de flexión; lo que mezcla muslo y pierna a partes iguales no se mueve. Se probaron antes, y se descartaron: recortar las piezas con el plano (huecos), llevarlas de golpe a él (láminas planas), no pintar la cara de dentro (quitaba las manchas de las vistas laterales, no el ruido de la oblicua), la fascia opaca en el pliegue (una lámina crema en diagonal) y no pintar lo de debajo de la fascia (un agujero). No conserva volumen (el tejido no se abomba hacia los lados) y no corrige la selección por toque en la zona aplastada (el rayo usa la forma sin aplastar). Queda, por fuera, una ventana pequeña a 120–140° por la que se ve el interior: no es del choque (ya estaba antes, como una ranura roja oscura que el gemelo metido dentro del muslo tapaba en parte). Al ocultar las piezas una a una (2026-12-03) se vio que es un hueco en la cara externa entre el bíceps femoral largo (su cara de dentro hace el borde rojo) y la cintilla iliotibial, por el que asoman el cóndilo femoral y la cápsula; la fascia lata llega solo hasta ese borde y el modelo no tiene piel. Abombar en el visor lo aplastado hacia los lados no lo cerró (probado y descartado). **Hecha la opción 1 (2026-12-03, pendiente de revisión del usuario):** la causa no era el choque sino la piel lineal. Alrededor del eje de flexión, en la cara posterolateral, el peso de la tibia de la fascia lata, la crural y el bíceps pasaba de ~0,2 a ~0,9 en unos 45°; si un vértice gira θ·s y s cambia con el ángulo φ alrededor del eje, la superficie se da la vuelta cuando 1 − θ·ds/dφ < 0, o sea, a 140° de flexión, con cualquier transición más estrecha que ~140°: esa cara vuelta del revés era la ventana (se veía la cara de dentro del bíceps y, por el hueco, el cóndilo y la cápsula). El exportador (`tools/modelo-3d/exportar.py`, paso 6c, `peso_angular()`) lleva ahora en esa cara el peso de tibia hacia una recta en φ que va de 0 a 5° del muslo a 1 a 150° (la pierna; tibia y peroné quedan desde 149°, así que lo pegado a ellos sigue con su hueso sin más), 145° de ancho: a 140° se comprime, pero no se da la vuelta. Para que las capas no se separen, cuánto se aplica depende de dónde está el vértice y no de su profundidad: un sector alrededor del eje largo del miembro (meseta de −150° a −60°, de posterolateral a lateral, y caída de 30° a cada lado; la cara medial y el centro del hueco poplíteo, que lleva el pliegue del visor, no cambian), la altura respecto al eje (entero hasta 5 cm, nada desde 11 cm) y solo detrás del plano frontal del eje. Lo pegado al fémur (a menos de 2–4 mm) se queda con él, y el LCA, el LCP y la geniculada media (dentro de la cápsula) conservan sus pesos. Se aplica a todas las piezas con piel de ese sector, no solo al bíceps, la cintilla y la fascia lata: con un campo solo en ellas, las capas de debajo (gemelo lateral, cápsula, nervio peroneo) se habrían separado. Probado y descartado: el campo en toda la cara posterior (la safena mayor se abombaba en la cara medial), con una máscara por la coordenada mediolateral (las capas a distinta profundidad tenían pesos distintos y asomaban manchas rojas en la pierna), reducido cerca del eje (más triángulos vueltos) y con el anclaje de 2–10 mm a todos los huesos (manchas rojas a 92–120°). Medido con el `.glb` (triángulos que se dan la vuelta a 140°, con las mismas poses que el visor): bíceps largo 244 → 79, fascia lata 51 → 19, crural 339 → 185, gemelo lateral 750 → 288, nervio peroneo común 341 → 204, poplíteo 184 → 75; la cara medial igual (gemelo medial 766 → 763). El informe «Pegado al hueso» no cambia (mediana 1,00, p10 0,99, 0,3 % por debajo de 0,8). Capturas a 92°, 120° y 140° en vista lateral, oblicua, posterior y medial antes y después: la ventana desaparece; quedan, a 120–140° en la oblicua, unas vetas rojas finas junto al bíceps, que se ven a través de la fascia translúcida, sin hueco. Si molestan, queda la opción 2: una capa de piel que envuelva la rodilla.
+
+**Hecha la opción 2 (2026-12-03, decisión del usuario; pendiente de su revisión): una capa de piel.** Con solo pesos no se podía: se probaron otras 9 variantes del campo angular (rango de φ, anclajes, sector, altura, pivote desplazado) y lo que limpiaba 140° ensuciaba 92–120°, porque el ángulo alrededor del eje cambia con la profundidad y capas superpuestas recibían pesos distintos. Una sola lámina por fuera no tiene ese problema entre capas. Así quedó:
+
+- **Pieza nueva `piel`**, «Piel (esquemática, dibujada por PhysiQ)», tipo `piel` (color propio, `0xc4977c`, un tono de piel neutro que no usa ningún tejido ni se parece al magenta de la selección), **capa 1**, opaca y con su cara de dentro pintada como las demás; **apagada al entrar** (ver «Capas»). Los pesos de las otras 86 piezas no cambian (comprobado vértice a vértice contra el `.glb` anterior) y la variante angular de arriba se queda como estaba.
+- **Geometría** (`exportar.py`, paso 5e): Z-Anatomy no trae piel (comprobado), así que se dibuja sobre su geometría, como la plica. Un tubo abierto por arriba y por abajo entre Z_MIN y Z_MAX (va en `LAMINAS`, sin tapas): 70 anillos cada 4,5 mm × 56 columnas alrededor del centro de cada anillo. En cada nodo, el radio de lo más externo que hay debajo, de **todas** las piezas (no solo la capa 2: en algún punto un músculo asomaba de la fascia): un rayo desde fuera y, como los rayos pueden pasar entre dos ramas finas, la proyección de cada vértice sobre los cuatro nodos que lo rodean. Su suelo es ese radio dilatado y suavizado más 3 mm; la piel empieza a 4 mm y se suaviza 100 veces sin bajar del suelo, así que no copia cada relieve y las safenas quedan debajo (holgura media 9,2 mm, mínima 3,0). El exportador comprueba que en reposo no queda por fuera ningún vértice de otra pieza. En vez de un *shrinkwrap* de Blender, para controlar la holgura y el suavizado. +173 KB en el `.glb` (3 920 vértices, 7 728 triángulos, sombreado suave): 3,49 MB, dentro de los 3,5 MB del test.
+- **Pesos** (paso 6d). El campo angular amplio que proponía el encargo (transición de 140° o más alrededor del eje) **no cabe** en la cara de detrás: entre lo más alto del muslo (φ ≈ −18°) y lo más bajo de la pierna (φ ≈ −156°) hay 138°, así que a 140° se da la vuelta igual, y además con un campo así la piel gira más que el muslo que cubre y se mete en él (asomarían los isquiotibiales). Así que la piel toma el peso de lo que tiene **justo debajo** (el punto más cercano de cualquier otra pieza, interpolado en el triángulo; el de la rótula también, para que siga a las bursas prerrotulianas), suavizado sobre la lámina, y luego se **ajusta**: para cada vértice y 41 pesos posibles, cuánto queda por fuera de todo lo que tiene a menos de 2 cm en la peor pose de la flexión (20–140°, bisagra transepicondílea como el visor, con el pliegue del visor reproducido en Python); un ajuste conjunto con sus vecinos (modos condicionales iterados) elige el peso con más holgura hasta 1 mm, penalizando 8 veces más que algo asome, sin alejarse mucho del de debajo ni de sus vecinos. Cambió el peso de 308 de 3 920 vértices; con el de debajo sin ajustar asomaban la fascia crural y la safena en la cara medial bajo la rodilla y el cóndilo tibial medial a 92°. Lejos de la rodilla, 0 o 1 exactos; en cadena con los huesos intermedios (`en_cadena`). El pliegue del visor actúa también sobre la piel.
+- **Cifras** (con el `.glb` exportado y las poses del visor). Triángulos de la piel dados la vuelta: sin el pliegue del visor 41 / 124 / 248 / 325 a 60 / 92 / 120 / 140° (a 140°, el 4,1 % de su área); con el pliegue, 23 / 72 / 146 / 178. No llega a ~0: están todos en la cara posterior y posteromedial, de 4 cm por debajo a 2 cm por encima del eje, dentro del pliegue entre muslo y pierna (con 138° de recorrido en φ no cabe otra cosa), tapados por la propia piel. Lo que se ve desde fuera (rayos paralelos cada 1,5 mm desde siete vistas, sin contar lo que se ve por los extremos abiertos del recorte): en las vistas lateral, posterolateral y anterolateral, nada a 92, 120 ni 140°; en la medial, nada a 92° y una rendija en el pliegue medial a 120–140° (24 y 36 puntos de 1,5 mm en la vista medial, por la que asoman la fascia crural y algo de la safena mayor). «Pegado al hueso» igual (mediana 1,00, p10 0,99, 0,3 % por debajo de 0,8). Con la piel apagada, las capturas a 92/120/140° en las cuatro vistas son idénticas píxel a píxel a las de antes: el encuadre de la cámara no cuenta la piel (`cajaModelo` en `entrena-3d.js`), y con la piel puesta sigue cabiendo.
+- **Límites honestos**: queda esa rendija pequeña en el pliegue medial a 120–140°; al quitar la piel con Capas, a 120–140° siguen las vetas rojas de la capa 2 junto al bíceps (no se tocó); la piel es un esquema (sin pliegues de la piel real, sin grosor de grasa medido) y, como todo lo de piel virtual, no conserva volumen. Por los extremos del recorte se sigue viendo el interior, como antes.
+- **Piel automática en el movimiento (2026-12-03, recomendación aceptada por el usuario; pendiente de su revisión en el móvil).** El usuario vio, a 95° y sin piel, el pliegue de detrás de la rodilla abierto (esquirlas rojas, el cóndilo y los vasos poplíteos). Es la cara medial: la cabeza medial del gemelo cruza la fascia crural al doblar (triángulos vueltos a 92°: gemelo medial 4,7 % del área en `main` y 4,4 % en esta rama; crural 3,8 % → 1,3 %), que la opción 1 no tocó (su sector es posterolateral). Con la piel queda cerrado. Primero se encendía sola al pasar de 80°; el usuario prefirió que no cambiara a mitad del arrastre (y el semimembranoso ya se dobla de golpe a 23°, ver abajo), así que ahora, en cualquier movimiento, la piel se pone en todo el recorrido (`ajustarPiel()` en `entrena-3d.js`, en `pintar()`) cuando hay tejidos blandos a la vista (Ligamentos y cápsula, Músculos o Nervios y vasos) desde la capa 2 o 3, sin «Solo esta» ni pieza aislada, y se quita, a la capa en que se estaba, cuando dejan de verse (también al aislar una pieza; vuelve al «Mostrar todo»). Con solo huesos y ligamentos (como entra el movimiento), o mirando desde la capa 4 hacia dentro, no se pone. Si se toca «Piel», o Capas cambia de capa mientras está puesta, deja de hacerlo hasta salir del movimiento. Smoke `entrena-3d-movimiento` (`pielAuto`).
+- **Límite: el doblez brusco del semimembranoso (2026-12-03, aceptado por el usuario como límite).** Aislado a 23–36° su tendón hace un codo y se aplasta detrás de la rodilla. Su tendón pasa a menos de 1 cm del cóndilo femoral medial y enseguida de la tibia, donde se inserta; lo pegado a un hueso va con él (`ANCLA_MM`), así que su peso de tibia pasa de 0 a 1 en unos 10 mm (de 2 a 3,2 cm por debajo del eje) y toda la curva se concentra ahí. Lo mismo, en menor grado, en otras piezas que tocan los dos huesos (ligamento colateral lateral, ligamento rotuliano, cápsula, poplíteo). Probado y descartado: suavizar el peso de tibia sobre la superficie de cada pieza (laplaciano, 40 vueltas, fijo solo lo que está a menos de 2 mm del hueso): en todas las piezas, los triángulos vueltos subieron un 50 % (bíceps, gemelos, cintilla); solo en el semimembranoso (150 vueltas), el codo apenas cambió (el tendón toca hueso a los dos lados) y sus triángulos vueltos pasaron de 82 a 201 a 92°. Con tejidos blandos en el movimiento la piel lo tapa. Arreglo de verdad, si se hace: ver «Tendones que se doblan: trayectoria con envolventes» (propuesta).
+- **Tendones que se doblan: trayectoria con envolventes (propuesta, 2026-12-03; sin decidir).** Lo más realista que cabe en el visor sin simular tejidos: cada músculo que cruza la rodilla sigue una trayectoria (origen, puntos de paso, inserción) que se enrolla sobre superficies sencillas puestas en los cóndilos (cilindros o elipsoides), como hacen los modelos musculoesqueléticos (OpenSim; Rajagopal 2016 ya se usó en el bloque 0.5 y es MIT: comprobar qué trayectorias y envolventes trae para isquiotibiales, gemelos y cuádriceps). Para cada ángulo se calcula esa trayectoria y la malla del músculo se dobla a lo largo de ella (cada vértice guarda su posición a lo largo del eje del músculo y su desplazamiento respecto a él), así que el codo queda donde el tendón se apoya en el hueso y con su radio, sin aplastarse. Se calcularía en el exportador a unos pocos ángulos y se guardaría como formas intermedias (morph targets) que el visor mezcla con el ángulo; aumentan el `.glb`, así que va con la compresión del punto «reducir el modelo». Riesgo: lo que está encima (fascia, otros músculos) sigue con su piel virtual y podría cruzarse con el músculo que se dobla distinto: probar primero solo con el semimembranoso y medirlo (triángulos vueltos, capturas a 23°, 36°, 90° y 140°) antes de ampliarlo a semitendinoso, grácil, sartorio, bíceps y gemelos. Descartados como arreglo de este doblez: la piel de cuaterniones duales (conserva el volumen al doblar, pero no mueve el sitio del codo) y una simulación de tejidos blandos precalculada (la más realista, pero cara de ajustar y de mantener al volver a exportar).
+- Probado y descartado por el camino: sin ajuste (pesos de debajo solo suavizados), que dejaba la rendija medial mucho más abierta y el cóndilo tibial asomando; el ajuste sin coste con los vecinos (picos en la silueta anterior); un pliegue del visor más estrecho para la piel (apenas cambiaba) y más resolución (4 veces más vértices: lo mismo).
 
 #### Arrastrar el hueso (usuario, 2026-12)
 
-En el movimiento, además del deslizador, se arrastra con un dedo el hueso que se mueve (la tibia; la rótula en su deslizamiento lateral) y el visor lo lleva siguiendo el punto cogido: en cada movimiento del dedo calcula cuánto se desplaza ese punto en pantalla al cambiar el valor y cambia lo que lo acerca al dedo. Visto de frente la flexión casi no se mueve en pantalla, y entonces vale el arrastre vertical. Arrastrar cualquier otra cosa (el fémur, el fondo) sigue girando la vista; tocar sin arrastrar sigue eligiendo. El deslizador se queda como alternativa (teclado, lector de pantalla). No en los juegos ni mientras «¿Qué test es?» reproduce el test. Qué es «la tibia» lo decide el peso de la piel de la cara tocada (o el hueso del que cuelga la pieza). Smoke: `entrena-3d-movimiento`.
+En el movimiento, además del deslizador, se arrastra con un dedo el hueso que se mueve (la tibia; la rótula en su deslizamiento lateral) y el visor lo lleva siguiendo el punto cogido: en cada movimiento del dedo calcula cuánto se desplaza ese punto en pantalla al cambiar el valor y cambia lo que lo acerca al dedo. Visto de frente la flexión casi no se mueve en pantalla, y entonces vale el arrastre vertical. Arrastrar cualquier otra cosa (el fémur, el fondo) sigue girando la vista; tocar sin arrastrar sigue eligiendo. El deslizador se queda como alternativa (teclado, lector de pantalla). No en los juegos ni mientras «¿Qué test es?» reproduce el test. Revisado por el usuario en el móvil (2026-12-03). Qué es «la tibia» lo decide el peso de la piel de la cara tocada (o el hueso del que cuelga la pieza). Smoke: `entrena-3d-movimiento`.
 
 ### Paso a paso por región (una región por sesión o por varias; revisión del usuario antes de `main`)
 
