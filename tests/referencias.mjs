@@ -141,7 +141,7 @@ const ancla = k => k.toLowerCase().replace(/[^\p{L}\d\s-]/gu, '').replace(/\s+/g
 
 // Todas las citas de data/: literatura (clave → citas y usos), tarjetas
 // (región → citas y usos), tests sin fuente y otras fuentes sin campo propio.
-export function recogerCitas({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPOS_TEJIDO = null, PLAN_TRATAMIENTO = null, IRRITABILIDAD = null, CONDICIONES = null, FARMACOS = null, EJERCICIO = null, IMPLANTES = null, NEURO = null, REFERENCIAS = {}, testPuntua }) {
+export function recogerCitas({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPOS_TEJIDO = null, PLAN_TRATAMIENTO = null, IRRITABILIDAD = null, CONDICIONES = null, FARMACOS = null, EJERCICIO = null, IMPLANTES = null, NEURO = null, MOVIMIENTOS = null, REFERENCIAS = {}, testPuntua }) {
   // Las claves con el tema entre paréntesis («Hansrani 2023 (ensayo)») también valen tal cual en una `fuente`.
   const alias = Object.entries(REFERENCIAS).flatMap(([k, r]) => [...(r.citadaComo || []), ...(r.citadaComo ? [k] : [])].map(a => [k, a]));
   const lit = new Map();        // clave → { citas: [texto], usos: [] }
@@ -342,6 +342,16 @@ export function recogerCitas({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPO
       }
     });
   }
+  // Movimientos del modo 3D de Entrena (data/movimientos3d.js)
+  if (MOVIMIENTOS) {
+    recorrer(MOVIMIENTOS, ['MOVIMIENTOS_3D'], (texto, ruta) => {
+      for (const { tipo, clave } of clavesDe(texto, alias)) {
+        if (tipo !== 'lit') continue;
+        anotar(lit, clave, texto, { region: ruta[1] || 'comun', hyp: '—', donde: `\`${ruta.join('.')}\``,
+          fase: 'Entrena · anatomía 3D (movimiento)', efecto: 'texto' });
+      }
+    });
+  }
   if (IMPLANTES) {
     recorrer(IMPLANTES, ['IMPLANTES'], (texto, ruta) => {
       for (const { tipo, clave } of clavesDe(texto, alias)) {
@@ -388,9 +398,9 @@ function lineaRegistro(r) {
   return [xs.join('  \n'), ''];
 }
 
-export function construirReferencias({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPOS_TEJIDO = null, PLAN_TRATAMIENTO = null, IRRITABILIDAD = null, CONDICIONES = null, FARMACOS = null, EJERCICIO = null, IMPLANTES = null, NEURO = null, REFERENCIAS, testPuntua }) {
+export function construirReferencias({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPOS_TEJIDO = null, PLAN_TRATAMIENTO = null, IRRITABILIDAD = null, CONDICIONES = null, FARMACOS = null, EJERCICIO = null, IMPLANTES = null, NEURO = null, MOVIMIENTOS = null, REFERENCIAS, testPuntua }) {
   const regiones = Object.keys(CIF_TREES);
-  const { lit, tarjetas, sinFuente, otras } = recogerCitas({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPOS_TEJIDO, PLAN_TRATAMIENTO, IRRITABILIDAD, CONDICIONES, FARMACOS, EJERCICIO, IMPLANTES, NEURO, REFERENCIAS, testPuntua });
+  const { lit, tarjetas, sinFuente, otras } = recogerCitas({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPOS_TEJIDO, PLAN_TRATAMIENTO, IRRITABILIDAD, CONDICIONES, FARMACOS, EJERCICIO, IMPLANTES, NEURO, MOVIMIENTOS, REFERENCIAS, testPuntua });
   const claveBase = Object.keys(REFERENCIAS).find(k => REFERENCIAS[k].tarjetas);
 
   const L = [];

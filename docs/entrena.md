@@ -104,7 +104,7 @@ Piloto de rodilla con three.js y Z-Anatomy para ubicar las hipótesis del árbol
 «Recorre el árbol» (cada paso con el sitio de sus hipótesis, en colores, adelante y atrás; sin puntos) y
 tres modos con puntos que usan el `lugar` de cada hipótesis: «¿Dónde está?» (tocar su lugar), «¿Qué
 sale aquí?» (se resalta un lugar y se elige la hipótesis entre las vecinas del árbol) y «Del árbol al
-cuerpo» (ubicar todas las hipótesis de un paso), cuyos fallos se repasan en 3D al acabar. three.js y el modelo solo se descargan al entrar.
+cuerpo» (ubicar todas las hipótesis de un paso), cuyos fallos se repasan en 3D al acabar. Al corregir, tocar fuera del modelo enseña el lugar en su color real; «Ajustes» (cabecera del inicio) elige si tras acertar se pasa sola a la siguiente o se espera para mirar el modelo, y guarda también sonidos y vibración. three.js y el modelo solo se descargan al entrar.
 
 ## Pruebas
 

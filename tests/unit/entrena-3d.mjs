@@ -148,8 +148,8 @@ test('anatomía 3D: la pieza elegida se pinta de un color que no es el de ningú
   for (const t of tejidos) { const [r2, g2, b2] = rgb(t); assert.ok(Math.hypot(r - r2, g - g2, b - b2) > 120, `demasiado parecido a ${t}`); }
 });
 
-test('anatomía 3D: presupuesto de peso (3 MB) y licencias junto a los archivos', () => {
-  assert.ok(bin(R.archivo).length <= 3e6, 'el .glb pasa de 3 MB');
+test('anatomía 3D: presupuesto de peso (3,5 MB con la piel) y licencias junto a los archivos', () => {
+  assert.ok(bin(R.archivo).length <= 3.5e6, 'el .glb pasa de 3,5 MB');
   const lic = leer('modelos', 'LICENCIA.txt');
   for (const t of ['CC BY-SA 4.0', 'Z-Anatomy', 'BodyParts3D', 'CC BY-SA 2.1', 'Qué se ha cambiado']) assert.ok(lic.includes(t), t);
   assert.ok(R.credito.includes('Z-Anatomy') && R.credito.includes('BodyParts3D'), 'crédito visible en el modo');
@@ -261,4 +261,290 @@ test('anatomía 3D: cada hipótesis con lugar se puede acertar tocando desde alg
     if (!alcanza) sinAlcance.push(h.id);
   }
   assert.deepEqual(sinAlcance, [], 'hipótesis que no se pueden acertar tocando');
+});
+
+// ---- Bloque 0.1: «Relacionado» (lib/indice3d.js) ----
+const I = await import('../../lib/indice3d.js');
+const MODELOS_3D_MOD = await import('../../data/modelo3d.js');
+const { CIF_TREES, SYSTEMIC_SCREENING } = await import('../../data.js');
+const { datosRegion } = await import('../../lib/entrena.js');
+const D = datosRegion('rodilla', CIF_TREES, HYPOTHESES), SIS = SYSTEMIC_SCREENING.rodilla.sistemas;
+const ind = id => I.indiceEstructura({ M: R, id, datos: D, hipotesis: HYPOTHESES, sistemas: SIS });
+
+test('anatomía 3D: toda clave de anatomía de los tests y el cribado de rodilla tiene pieza o motivo escrito', () => {
+  const conPieza = new Set(R.piezas.map(p => p.anatomia).filter(Boolean)), ids = new Set(R.piezas.map(p => p.id));
+  const claves = new Set();
+  for (const h of Object.values(HYPOTHESES).filter(h => h.region === 'rodilla')) h.tests.forEach(t => (t.anatomia || []).forEach(k => claves.add(k)));
+  for (const s of SIS) for (const q of s.preguntas || []) (q.anatomia || []).forEach(k => claves.add(k));
+  const sin = [...claves].filter(k => !conPieza.has(k) && !R.claves[k]);
+  assert.deepEqual(sin, [], 'claves sin pieza ni entrada en MODELOS_3D.rodilla.claves');
+  for (const [k, c] of Object.entries(R.claves)) {
+    assert.ok(ESTRUCTURAS[k], `${k}: no es una clave de data/anatomia.js`);
+    assert.ok(c.motivo && c.motivo.length > 20, `${k}: sin motivo`);
+    (c.piezas || []).forEach(id => assert.ok(ids.has(id), `${k}: pieza ${id} no existe`));
+    assert.ok(!conPieza.has(k), `${k}: ya tiene pieza propia, sobra en claves`);
+  }
+  // Cada zona está en la superficie de un hueso del modelo.
+  for (const z of R.zonas) assert.ok(R.piezas.some(p => p.id === z.hueso && p.tipo === 'hueso'), `zona ${z.id} sin hueso`);
+});
+
+test('anatomía 3D: «Relacionado» cruza lugar, tests, pasos y cribado sin inventar nada', () => {
+  const lca = ind('lca');
+  assert.deepEqual(lca.hipotesis.map(h => h.id), ['ro4']);
+  assert.ok(lca.tests.length >= 6 && lca.tests.every(t => HYPOTHESES[t.hid].tests[t.i].anatomia.includes('lca')));
+  assert.ok(lca.pasos.length >= 1 && lca.pasos.every(p => CIF_TREES.rodilla.steps.find(s => s.id === p.id).options.some(o => (o.hypothesis || []).includes('ro4'))));
+  // Una zona en la superficie del hueso cuenta: la tuberosidad tibial (Osgood-Schlatter) sale al tocar la tibia.
+  const tibia = ind('tibia');
+  assert.ok(tibia.hipotesis.some(h => h.zonas.includes('Tuberosidad tibial')));
+  // Alias: la articulación patelofemoral se enseña en la rótula; la fosa poplítea, en su fascia.
+  assert.ok(ind('rotula').tests.some(t => HYPOTHESES[t.hid].tests[t.i].anatomia.includes('art_patelofemoral')));
+  assert.ok(ind('fascia_poplitea').preguntas.length >= 1);
+  // Cribado: solo los sistemas propios de la región, con sus urgencias y banderas enlazadas.
+  const art = ind('arteria_poplitea');
+  assert.ok(art.preguntas.length >= 2 && art.preguntas.every(q => !q.sis.startsWith('transversal_')));
+  assert.ok(art.preguntas.some(q => q.urgencia) && art.preguntas.some(q => q.banderas.length));
+  // El total es la suma, y una pieza sin nada da 0.
+  for (const p of R.piezas) { const r = ind(p.id); assert.equal(r.total, r.hipotesis.length + r.tests.length + r.preguntas.length); }
+  assert.equal(ind('arteria_peronea').total, 0);
+});
+
+test('anatomía 3D: «Relacionado» se monta desde Entrena y no toca la sesión', () => {
+  const e = leer('entrena.js'), v = leer('entrena-3d.js');
+  assert.ok(/indice: indice3d/.test(e) && /indiceEstructura/.test(e));
+  assert.ok(!/data\.js|indice3d/.test(v.replace(/data\/modelo3d\.js/g, '')), 'el visor no importa los datos clínicos');
+  assert.ok(!/state\.js|app\.js|indexedDB|localStorage/.test(leer('lib/indice3d.js')));
+});
+
+test('anatomía 3D: cada tarjeta de «Relacionado» enseña en el modelo lo que le toca', () => {
+  const { COLORES_LUGARES } = MODELOS_3D_MOD;
+  const o = { M: R, datos: D, hipotesis: HYPOTHESES, sistemas: SIS, colores: COLORES_LUGARES };
+  const ids = new Set(R.piezas.map(p => p.id));
+  for (const p of R.piezas) {
+    const r = ind(p.id);
+    for (const x of [...r.hipotesis, ...r.tests, ...r.pasos, ...r.preguntas]) {
+      const v = I.vistaIndice(x.clave, o);
+      assert.equal(!!v, x.ver, `${p.id} ${x.clave}: ver y vista no coinciden`);
+      if (!v) continue;
+      assert.ok(v.titulo && v.lugares.length, x.clave);
+      for (const l of v.lugares) { l.piezas.forEach(id => assert.ok(ids.has(id), `${x.clave}: ${id}`)); l.zonas.forEach(z => assert.ok(R.zonas.some(zz => zz.id === z), z)); assert.ok(COLORES_LUGARES.includes(l.color)); }
+    }
+  }
+  // Hipótesis → su lugar; test → las piezas de sus claves, no el lugar; paso → una por hipótesis con lugar, en colores distintos.
+  assert.deepEqual(I.vistaIndice('h:ro4', o).lugares[0].piezas, D.hyp.ro4.lugar.piezas);
+  const ottawa = I.vistaIndice('t:ro11:0', o);
+  assert.deepEqual([...ottawa.lugares[0].piezas].sort(), I.piezasDeClaves(R, HYPOTHESES.ro11.tests[0].anatomia).sort());
+  const paso = I.vistaIndice('p:ro_step1', o);
+  assert.equal(new Set(paso.lugares.map(l => l.color)).size, paso.lugares.length);
+  assert.equal(paso.paso, 'ro_step1');
+  // Cribado: la urgencia viaja con la vista; una clave fuera del modelo no se puede ver.
+  assert.equal(I.vistaIndice('q:ro_vascular:r_v4', o).aviso, 'Urgencia');
+  assert.deepEqual(I.piezasDeClaves(R, ['gluteo_medio']), []);
+  assert.equal(I.vistaIndice('x:nada', o), null);
+});
+
+// ---------- Motor de movimiento (bloque 0.3 de docs/entrena-3d.md) ----------
+const MV = await import('../../lib/movimiento3d.js');
+const { MOVIMIENTOS_3D } = await import('../../data/movimientos3d.js');
+const { REFERENCIAS } = await import('../../data/referencias.js');
+const INS = JSON.parse(readFileSync(fileURLToPath(new URL('../../modelos/rodilla-inserciones.json', import.meta.url)), 'utf8'));
+const HUESOS_R = R.piezas.filter(p => p.tipo === 'hueso').map(p => p.id);
+const cerca = (a, b, tol = 1e-9) => a.every((x, i) => Math.abs(x - b[i]) < tol);
+
+test('motor de movimiento: rotarPunto gira con la regla de la mano derecha alrededor del eje y del pivote', () => {
+  assert(cerca(MV.rotarPunto([1, 0, 0], [0, 0, 0], [0, 0, 1], 90), [0, 1, 0]), 'x → y alrededor de z');
+  assert(cerca(MV.rotarPunto([2, 1, 0], [1, 1, 0], [0, 0, 1], 180), [0, 1, 0]), 'con pivote desplazado');
+  assert(cerca(MV.rotarPunto([0.3, 0.2, 0.1], [0, 0, 0], [1, 2, 3], 0), [0.3, 0.2, 0.1]), '0 grados no mueve');
+  const p = [0.03, -0.02, 0.01], q = MV.rotarPunto(p, [0.01, 0, 0], [0, 1, 1], 37);
+  assert(Math.abs(MV.distancia(p, [0.01, 0, 0]) - MV.distancia(q, [0.01, 0, 0])) < 1e-12, 'conserva la distancia al pivote');
+});
+
+test('motor de movimiento: inserciones de rodilla — ligamentos y huesos del modelo, dos por ligamento, con su origen', () => {
+  for (const [lig, ins] of Object.entries(INS)) {
+    assert(R.piezas.some(p => p.id === lig), `${lig} no es una pieza del modelo`);
+    const hs = Object.keys(ins);
+    assert(hs.length === 2 && hs.every(h => HUESOS_R.includes(h)), `${lig}: dos huesos del modelo (${hs})`);
+    for (const [h, x] of Object.entries(ins)) assert(x.centro.length === 3 && (x.vertices >= 3 || x.zanatomy), `${lig}/${h}: centro y origen (huella o zona de Z-Anatomy)`);
+  }
+  // El exportador las genera todas: misma lista en tools/modelo-3d/exportar.py
+  const src = leer('tools', 'modelo-3d', 'exportar.py');
+  const lista = JSON.parse(src.match(/LIG_INSERCIONES = (\[[^\]]*\])/)[1].replace(/'/g, '"'));
+  const za = [...src.matchAll(/'([a-z_]+)': \{'rotula'/g)].map(m => m[1]);
+  assert([...lista, ...za].sort().join() === Object.keys(INS).sort().join(), 'rodilla-inserciones.json al día con el exportador');
+  // Comprobación anatómica gruesa (x medial +, z anterior +): el LCA va de posterolateral en el fémur a
+  // anteromedial en la tibia; el LCP, de medial en el fémur a posterior en la tibia.
+  assert(INS.lca.femur.centro[0] < INS.lca.tibia.centro[0] && INS.lca.femur.centro[2] < INS.lca.tibia.centro[2], 'LCA: posterolateral → anteromedial');
+  assert(INS.lcp.femur.centro[0] > INS.lca.femur.centro[0] && INS.lcp.tibia.centro[2] < INS.lca.tibia.centro[2], 'LCP: medial en el fémur, posterior en la tibia');
+  assert(INS.lle.perone && INS.lcm_superficial.tibia, 'colaterales: LLE al peroné, LCM a la tibia');
+});
+
+// Movimiento de prueba (no es dato clínico: solo para el motor; los reales van en data/movimientos3d.js con fuente).
+const PRUEBA = { id: 'prueba', nombre: 'Prueba', articulacion: 'rodilla', mueve: ['tibia', 'perone'], eje: ['epicondilo_femoral_medial', 'epicondilo_femoral_lateral'], rango: [0, 140], referencia: 0, fuente: Object.keys(REFERENCIAS)[0] };
+test('motor de movimiento: en la posición de referencia todo alargamiento es 0, y solo cambian los ligamentos que cruzan la articulación movida', () => {
+  const ligs = Object.fromEntries(Object.entries(INS).filter(([k]) => k !== 'ligamento_rotuliano'));
+  const e0 = MV.alargamientos(PRUEBA, 0, PUNTOS, ligs);
+  assert(Object.values(e0).every(e => Math.abs(e) < 1e-12), 'referencia → 0');
+  const e90 = MV.alargamientos(PRUEBA, 90, PUNTOS, ligs);
+  assert(Object.values(e90).some(e => Math.abs(e) > 0.01), 'a 90° algo cambia');
+  // Mover los dos huesos de un ligamento juntos no lo alarga
+  const todo = { ...PRUEBA, mueve: ['femur', 'tibia', 'perone'] };
+  assert(Object.values(MV.alargamientos(todo, 60, PUNTOS, ligs)).every(e => Math.abs(e) < 1e-9), 'cuerpo rígido → 0');
+  // Acoplamiento: solo dentro de su tramo
+  const ac = { ...PRUEBA, acoplamientos: [{ eje: ['meseta_tibial', 'tuberosidad_tibial'], tramo: [0, 20], factor: 0.5, fuente: PRUEBA.fuente }] };
+  const g30 = MV.poseHuesos(ac, 30, PUNTOS).tibia, g60 = MV.poseHuesos(ac, 60, PUNTOS).tibia;
+  assert(g30.length === 2 && g30[0].grados === 10 && g60[0].grados === 10 && g30[1].grados === 30, 'el acoplamiento va primero (gira el hueso sobre su eje en la referencia) y suma 0.5 × 20° y no más');
+  assert(MV.colorAlargamiento(0) === MV.ESCALA_ALARGAMIENTO[1].color && MV.colorAlargamiento(0.2) === MV.ESCALA_ALARGAMIENTO[3].color, 'escala de color');
+});
+
+test('motor de movimiento: cada movimiento de data/movimientos3d.js está bien formado, con su fuente en el registro', () => {
+  assert(MV.problemasMovimiento(PRUEBA, { puntos: PUNTOS, huesos: HUESOS_R, registro: REFERENCIAS }).length === 0, 'el de prueba no tiene problemas');
+  assert(MV.problemasMovimiento({ ...PRUEBA, fuente: 'Nadie 2099', rango: [10, 0] }, { puntos: PUNTOS, huesos: HUESOS_R, registro: REFERENCIAS }).length === 2, 'detecta rango y fuente');
+  for (const [region, lista] of Object.entries(MOVIMIENTOS_3D)) {
+    assert(MODELOS_3D[region], `${region}: región sin modelo`);
+    const pts = JSON.parse(readFileSync(raiz + `modelos/${region}-puntos.json`, 'utf8'));
+    const hs = MODELOS_3D[region].piezas.filter(p => p.tipo === 'hueso').map(p => p.id);
+    const ins = JSON.parse(readFileSync(raiz + `modelos/${region}-inserciones.json`, 'utf8'));
+    for (const m of lista) { const p = MV.problemasMovimiento(m, { puntos: pts, huesos: hs, registro: REFERENCIAS, todos: lista, ligamentos: Object.keys(ins) }); assert(!p.length, `${region}/${m.id}: ${p.join('; ')}`); }
+  }
+});
+
+test('motor de movimiento: flexión de rodilla y Lachman — colores de la fuente, y el Lachman alarga el LCA en el modelo', () => {
+  const lista = MOVIMIENTOS_3D.rodilla, flex = lista.find(m => m.id === 'flexion'), lach = lista.find(m => m.id === 'lachman');
+  // Los colores salen de Kono 2020: el LCA se acorta, el LCP se alarga, los colaterales (enteros) igual
+  const e90 = MV.alargamientos(flex, 90, PUNTOS, INS, lista), e120 = MV.alargamientos(flex, 120, PUNTOS, INS, lista);
+  assert(Math.abs(e120.lca + 0.3015) < 1e-9 && e90.lcp > 0.2 && e90.lcm_superficial === 0 && e90.lle === 0, 'curvas de la fuente interpoladas');
+  assert(MV.colorAlargamiento(e90.lca) === MV.ESCALA_ALARGAMIENTO[0].color && MV.colorAlargamiento(e90.lcp) === MV.ESCALA_ALARGAMIENTO[3].color, 'LCA azul, LCP rojo a 90°');
+  // La traslación anterior de la tibia a 20° alarga el LCA en la geometría del modelo, más que cualquier otro:
+  // la estructura que el test carga (Tanaka 2022) es la que se estira.
+  const ligs = Object.fromEntries(Object.entries(INS).filter(([k]) => flex.ligamentos[k]));
+  const g = MV.alargamientos({ ...lach, ligamentos: undefined }, 13, PUNTOS, ligs, lista);
+  assert(g.lca > 0.05 && Object.entries(g).every(([k, v]) => k === 'lca' || v < g.lca), `el LCA es el que más se alarga (${JSON.stringify(g)})`);
+  // La flexión dobla la tibia hacia atrás: la tuberosidad tibial baja y va hacia posterior
+  const t = MV.aplicarGiros(PUNTOS.tuberosidad_tibial, MV.poseHuesos(flex, 90, PUNTOS, lista).tibia);
+  assert(t[2] < PUNTOS.tuberosidad_tibial[2], 'flexionar lleva la tibia hacia atrás');
+});
+
+// En los tests el visor no colorea por la geometría (solo resalta lo que la fuente dice que carga): aquí solo se
+// comprueba que la traslación va hacia el lado que estira el cruzado que carga. La bisagra del modelo, sin el
+// rodamiento posterior de la flexión real, deja el LCA a 90° cerca de su longitud mínima, y por eso también se
+// alarga en el cajón posterior: no se usa para colorear.
+test('motor de movimiento: cajones a 90° — el anterior alarga el LCA (y acorta el LCP) y el posterior alarga el LCP', () => {
+  const lista = MOVIMIENTOS_3D.rodilla, flex = lista.find(m => m.id === 'flexion');
+  const ligs = Object.fromEntries(Object.entries(INS).filter(([k]) => flex.ligamentos[k]));
+  for (const [id, lig] of [['cajon_anterior', 'lca'], ['cajon_posterior', 'lcp']]) {
+    const m = lista.find(x => x.id === id);
+    assert(m && m.base.angulo === 90 && m.carga.includes(lig), `${id}: a 90°, carga el ${lig}`);
+    const geo = { ...m, ligamentos: undefined }, base = MV.alargamientos(geo, 0, PUNTOS, ligs, lista), g = MV.alargamientos(geo, m.rango[1], PUNTOS, ligs, lista);
+    const d = Object.fromEntries(Object.keys(g).map(k => [k, g[k] - (base[k] ?? 0)]));
+    assert(d[lig] > 0.1, `${id}: el ${lig} se alarga (${JSON.stringify(d)})`);
+    if (id === 'cajon_anterior') assert(d.lcp < -0.1, `el cajón anterior acorta el LCP (${JSON.stringify(d)})`);
+  }
+});
+
+test('motor de movimiento: deslizamiento lateral de la rótula — solo la rótula va hacia lateral los mm del deslizador', () => {
+  const lista = MOVIMIENTOS_3D.rodilla, m = lista.find(x => x.id === 'glide_rotula');
+  assert(m && m.mueve.join() === 'rotula' && !m.carga.length && m.freno && PUNTOS[m.flechaEn], 'test de la rótula, con su freno en texto y su flecha');
+  assert(m.resaltar?.length && m.resaltar.every(id => R.piezas.some(p => p.id === id)), 'lo que resalta son piezas del modelo (el retináculo medial)');
+  const p = PUNTOS.polo_inferior_rotula, g0 = MV.poseHuesos(m, 0, PUNTOS, lista), g = MV.poseHuesos(m, 10, PUNTOS, lista);
+  const a = MV.aplicarGiros(p, g0.rotula), b = MV.aplicarGiros(p, g.rotula);
+  assert(Math.abs(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) - 0.010) < 1e-6 && b[0] < a[0], 'la rótula se mueve 10 mm hacia lateral (−X en la rodilla derecha)');
+  const t = PUNTOS.tuberosidad_tibial;
+  assert.deepEqual(MV.aplicarGiros(t, g.tibia), MV.aplicarGiros(t, g0.tibia), 'la tibia no se mueve');
+});
+
+// ---------- Esqueleto con piel virtual (bloque 0.4b de docs/entrena-3d.md) ----------
+test('anatomía 3D: esqueleto con piel — rígidas colgadas de su hueso, el resto con pesos de 8 bits que suman 1', () => {
+  const b = bin(R.archivo), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const lj = dv.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + lj))), b0 = 20 + lj + 8;
+  const nodo = n => j.nodes.find(x => x.name === n);
+  assert.deepEqual(j.skins.length, 1);
+  assert.deepEqual(j.skins[0].joints.map(i => j.nodes[i].name).sort(), ['seg_femur', 'seg_medio_25', 'seg_medio_50', 'seg_medio_75', 'seg_rotula', 'seg_tibia']);
+  // Las listas de rígidas del exportador, tal cual
+  const py = leer('tools', 'modelo-3d', 'exportar.py');
+  const bloque = py.slice(py.indexOf('RIGIDAS = {'));
+  const lista = seg => [...bloque.match(new RegExp(`'${seg}': \\[([^\\]]*)\\]`, 's'))[1].matchAll(/'([a-z_]+)'/g)].map(m => m[1]);
+  const rig = { femur: lista('femur'), tibia: lista('tibia'), rotula: lista('rotula') };
+  const hijos = s => (nodo('seg_' + s).children || []).map(i => j.nodes[i].name).filter(n => !n.startsWith('seg_'));
+  assert.deepEqual(hijos('tibia').sort(), [...rig.tibia].sort(), 'rígidas de la tibia, hijas de su hueso');
+  assert.deepEqual(hijos('rotula').sort(), [...rig.rotula].sort(), 'rígidas de la rótula, hijas de su hueso');
+  for (const id of rig.femur) assert.ok(nodo(id).skin === undefined, `${id}: rígida del fémur, sin piel`);
+  const todas = new Set(Object.values(rig).flat());
+  for (const p of R.piezas) {
+    const n = nodo(p.id);
+    if (todas.has(p.id)) { assert.ok(n.skin === undefined, `${p.id}: rígida con piel`); continue; }
+    assert.ok(n.skin === 0, `${p.id}: cruza la rodilla y no lleva piel`);
+    for (const pr of j.meshes[n.mesh].primitives) {
+      const a = j.accessors[pr.attributes.WEIGHTS_0], v = j.bufferViews[a.bufferView];
+      assert.ok(a.componentType === 5121 && a.normalized, `${p.id}: pesos en 8 bits normalizados`);
+      for (let k = 0; k < a.count; k++) { let t = 0; for (let c = 0; c < 4; c++) t += dv.getUint8(b0 + v.byteOffset + k * 4 + c); assert.equal(t, 255, `${p.id}: pesos del vértice ${k}`); }
+    }
+  }
+  // Presupuesto: la piel cabe en el 0.6 del plan (≤ 4 MB por región); aquí, con margen, 3,5 MB.
+  assert.ok(b.length <= 3.5e6, `el .glb pasa de 3,5 MB (${b.length})`);
+});
+
+test('motor de movimiento: la rótula bascula en la flexión lo que mide Nha 2008 (desde su sitio a 0°)', () => {
+  const lista = MOVIMIENTOS_3D.rodilla, flex = lista.find(m => m.id === 'flexion');
+  const rot = a => (MV.poseHuesos(flex, a, PUNTOS, lista).rotula || []).filter(g => !g.desplazar).reduce((t, g) => t + g.grados, 0);
+  // Nha 2008: 8,1° a 0°, 21,7° a 30°, 66,1° a 90° y 94,8° a 135° de rodilla
+  for (const [a, r] of [[0, 0], [30, 21.7 - 8.1], [90, 66.1 - 8.1], [135, 94.8 - 8.1], [140, 94.8 - 8.1]])
+    assert.ok(Math.abs(rot(a) - r) < 0.05, `rótula a ${a}°: ${rot(a).toFixed(2)} (esperado ${r.toFixed(1)})`);
+  assert.ok(flex.acoplamientos.filter(c => !c.acercar).every(c => c.fuente === 'Nha 2008' && c.mueve.join() === 'rotula'));
+  assert.ok(!flex.ocultar, 'la rótula y el ligamento rotuliano ya se ven en la flexión');
+});
+
+test('motor de movimiento: la rótula se mete en la escotadura lo que hace la de Rajagopal 2016 (licencia MIT)', () => {
+  const lista = MOVIMIENTOS_3D.rodilla, flex = lista.find(m => m.id === 'flexion');
+  const ac = flex.acoplamientos.find(c => c.acercar);
+  assert.ok(ac && ac.fuente === 'Rajagopal 2016' && ac.mueve.join() === 'rotula');
+  const eje = ['epicondilo_femoral_lateral', 'epicondilo_femoral_medial'];
+  const dist = a => MV.distanciaAlEje(MV.aplicarGiros(PUNTOS.polo_inferior_rotula, MV.poseHuesos(flex, a, PUNTOS, lista).rotula), PUNTOS, eje) * 1000;
+  const d0 = dist(0);
+  // Rajagopal hasta tocar el fémur (11,1 mm a 90° en vez de 17,5); fijo pasados los 120°
+  for (const [a, mm] of [[0, 0], [90, 11.1], [120, 12.7], [140, 12.7]])
+    assert.ok(Math.abs(d0 - dist(a) - mm) < 0.05, `rótula a ${a}°: ${(d0 - dist(a)).toFixed(2)} mm más cerca (esperado ${mm})`);
+  // La licencia MIT de Stanford va con los modelos
+  assert.ok(/MIT License[\s\S]*Copyright \(c\) 2015, Stanford University/.test(leer('modelos', 'LICENCIA.txt')));
+});
+
+test('motor de movimiento: al meterse en la escotadura, la rótula nunca atraviesa el fémur (0–140°)', () => {
+  const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
+  const vert = m => { const pos = m.geometry.attributes.position, out = []; for (let i = 0; i < pos.count; i++) out.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).toArray()); return out; };
+  const rot = vert(mallas.rotula), fem = vert(mallas.femur);
+  const lista = MOVIMIENTOS_3D.rodilla, flex = lista.find(m => m.id === 'flexion');
+  const minimo = a => { const g = MV.poseHuesos(flex, a, PUNTOS, lista).rotula; let m = 1; for (const p0 of rot) { const p = MV.aplicarGiros(p0, g); for (const f of fem) m = Math.min(m, MV.distancia(p, f)); } return m * 1000; };
+  const hueco0 = minimo(0);
+  // El mismo hueco que a 0° (el del cartílago), con medio milímetro de margen
+  for (let a = 10; a <= 140; a += 10) assert.ok(minimo(a) >= hueco0 - 0.5, `a ${a}°: ${minimo(a).toFixed(2)} mm del fémur (a 0°, ${hueco0.toFixed(2)})`);
+});
+
+test('motor de movimiento: estrés en valgo y en varo — abre el lado que toca los mm del deslizador y estira su colateral', () => {
+  const lista = MOVIMIENTOS_3D.rodilla;
+  const ligs = Object.fromEntries(Object.entries(INS).filter(([k]) => ['lca', 'lcp', 'lcm_superficial', 'lle'].includes(k)));
+  for (const [id, lado, col, otro] of [['valgo_0', 'medial', 'lcm_superficial', 'lle'], ['valgo_30', 'medial', 'lcm_superficial', 'lle'], ['varo_30', 'lateral', 'lle', 'lcm_superficial']]) {
+    const m = lista.find(x => x.id === id);
+    assert.ok(m && m.tipo === 'apertura' && m.lado === lado && m.carga.join() === col, id);
+    // Sin la base: el cóndilo del lado que se abre baja justo los mm del deslizador; el de la bisagra no se mueve
+    const g = MV.giroApertura(m, 8, PUNTOS), abre = PUNTOS[MV.CONDILOS[lado]], bis = PUNTOS[MV.CONDILOS[lado === 'medial' ? 'lateral' : 'medial']];
+    const a2 = MV.rotarPunto(abre, g.pivote, g.eje, g.grados);
+    assert.ok(Math.abs((abre[1] - a2[1]) * 1000 - 8) < 0.5, `${id}: el lado ${lado} baja 8 mm (${((abre[1] - a2[1]) * 1000).toFixed(2)})`);
+    assert.ok(MV.distancia(MV.rotarPunto(bis, g.pivote, g.eje, g.grados), bis) < 1e-9, `${id}: la bisagra no se mueve`);
+    // En la geometría del modelo, el colateral que carga se alarga y el del otro lado no
+    const e = MV.alargamientos({ ...m, ligamentos: undefined }, m.rango[1], PUNTOS, ligs, lista);
+    assert.ok(e[col] > 0.05 && e[otro] < e[col], `${id}: ${JSON.stringify(e)}`);
+  }
+});
+
+test('motor de movimiento: rotación de la tibia — la externa lleva la tuberosidad hacia lateral, alrededor del eje vertical', () => {
+  const lista = MOVIMIENTOS_3D.rodilla;
+  for (const id of ['rotacion_90', 'rotacion_30']) {
+    const m = lista.find(x => x.id === id);
+    assert.ok(m && m.tipo === 'rotacion' && m.unidad === '°' && m.rango[0] < 0 && m.rango[1] > 0, id);
+    // Sin la base: con la externa (+) la tuberosidad tibial va hacia lateral (−X); con la interna, hacia medial
+    const t = PUNTOS.tuberosidad_tibial, ext = MV.giroRotacion(m, 10, PUNTOS), int = MV.giroRotacion(m, -4, PUNTOS);
+    assert.ok(MV.rotarPunto(t, ext.pivote, ext.eje, ext.grados)[0] < t[0] && MV.rotarPunto(t, int.pivote, int.eje, int.grados)[0] > t[0], `${id}: sentido`);
+    assert.ok(Math.abs(MV.rotarPunto(t, ext.pivote, ext.eje, ext.grados)[1] - t[1]) < 1e-9, `${id}: gira en horizontal`);
+    // Con la base, la tibia queda en la flexión de la base
+    const g = MV.poseHuesos(m, 0, PUNTOS, lista).tibia, f = MV.poseHuesos(lista[0], m.base.angulo, PUNTOS, lista).tibia;
+    assert.ok(MV.distancia(MV.aplicarGiros(t, g), MV.aplicarGiros(t, f)) < 1e-9, `${id}: en la flexión base`);
+  }
 });

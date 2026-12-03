@@ -153,16 +153,65 @@ pared medial de la bolsa suprarrotuliana (su punto más medial en la mitad infer
 anteromedial de la tróclea, 4 mm por fuera del hueso (el modelo no trae cartílago), y termina en el borde
 medial de la grasa de Hoffa (su punto más medial en la mitad superior): una curva de Bézier por esos tres
 puntos. Es la forma típica, una cinta de hasta 10 mm de ancho (más estrecha en los extremos) y 1,5 mm de
-grosor, que se extiende desde ese borde hacia el centro de la tróclea, con 2,5 mm de margen al fémur, y es
-un volumen cerrado como las demás. La plica es muy variable (no está en todas las rodillas y su forma
-cambia), así que su nombre lo dice: «Plica medial (esquemática, dibujada por PhysiQ)», y el crédito del modo
+grosor (así hasta el 2026-11-28 se extendía desde ese borde hacia el centro de la tróclea; ahora, tipo B, hacia
+medial: ver abajo), con 2,5 mm de margen al fémur, y es un volumen cerrado como las demás. La plica es muy variable (no está en todas las rodillas y su forma
+cambia), así que su nombre lo dice: «Plica medial (esquemática, tipo B de Sakakibara, dibujada por PhysiQ)», y el crédito del modo
 y `modelos/LICENCIA.txt` también. **Sin fuente leída** (lo preguntó el usuario, 2026-11): ni imágenes ni
 textos de artículos o libros se consultaron para dibujarla; su recorrido sigue la descripción anatómica
 habitual de la plica mediopatelar (pared medial de la bolsa suprarrotuliana → borde medial de la tróclea →
 sinovial sobre la grasa de Hoffa) y su forma (cinta, repisa) y medidas son las de un esquema. **Pendiente:
 contrastarla con una fuente** (una revisión con figuras o la clasificación de Sakakibara de los tipos de
-plica) cuando el usuario la aporte, y ajustar el exportador si no cuadra. Tejido propio, `sinovial` (salmón claro, `0xe9b3a0`), capa 5, sistema
+plica) cuando el usuario la aporte, y ajustar el exportador si no cuadra. Contraste hecho el 2026-11-28 (abajo). Tejido propio, `sinovial` (salmón claro, `0xe9b3a0`), capa 5, sistema
 articular. El `lugar` de ro17 es solo esta pieza.
+
+### Contraste con imágenes y fuentes (2026-11-28)
+
+**Imágenes que aportó el usuario.** Una, con etiquetas en español, lleva la marca de Gemini (generada con
+IA) y es anatómicamente errónea: la «plica medial» es una banda gruesa de la rótula a la tibia que cruza
+el cóndilo como un ligamento, el menisco medial es una arandela con agujero y la plica suprarrotuliana
+parece un tendón. Descartada (y mejor que no llegue a alumnos ni pacientes). La otra, una ilustración en
+inglés con las cuatro plicas (suprarrotuliana, medial, infrarrotuliana y lateral), coincide con nuestro
+recorrido; la suya es algo más ancha. Sin autor ni licencia: no se cita ni se guarda en el repositorio.
+
+**Fuentes leídas en texto completo** (búsqueda de un agente en PubMed Central; no hay una de acceso
+abierto que dé medidas de anchura):
+- Ravikanth R, Pilar A, Majumdar P. Tzu Chi Med J 2020;32(4):351-6 (doi:10.4103/tcmj.tcmj_150_19,
+  PMC7605292; gratuita, sin licencia CC): «arises from the medial wall of the knee joint, runs obliquely
+  downward, and inserts into the synovium covering the infrapatellar fat pad and frequently has a separate
+  attachment or may be connected with the suprapatellar plica»; «The free border of a large mediopatellar
+  plica can run under the medial facet of the patella or may extend over the medial facet of the
+  trochlea». Grosor por resonancia: grado 1 < 1 mm, 2 < 2 mm, 3 < 3 mm (el 63,6 % de sus 22 rodillas
+  sintomáticas, grado 2). Tipos de Sakakibara: A, abultamiento membranoso o en cordón en la pared medial;
+  B, repisa cuya anchura supera 1/2–1/3 del cóndilo femoral medial; C, repisa grande que cubre la
+  superficie anteromedial del cóndilo; D, como C con una rotura en asa de cubo y doble inserción.
+- Griffith CJ, LaPrade RF. Curr Rev Musculoskelet Med 2008;1:53-60 (doi:10.1007/s12178-007-9006-z,
+  PMC2684145; gratuita, sin licencia CC): proximalmente unida al músculo articular de la rodilla; distalmente
+  pasa por la cara más medial del cóndilo femoral medial y se une a la sinovial distomedial, donde se funde
+  con el ligamento patelotibial medial en la cara medial de la grasa de Hoffa; «a thin, well-vascularized
+  intraarticular fold».
+- Hayashi D y cols. BMC Musculoskelet Disord 2013;14:292 (doi:10.1186/1471-2474-14-292, PMC3853110,
+  CC BY 2.0): tipo B, repisa que no cubre la superficie anterior de la tróclea medial; tipo C, la cubre;
+  frecuencias (de Nakayama 2011) A 35,2 %, B 22,4 %, C 12,3 %, D 10,0 %; prevalencia artroscópica del 18,5
+  al 80 %, el 47,7 % en su resonancia de rodillas con dolor.
+
+**Qué cuadra:** el recorrido (pared medial alta → oblicua hacia abajo junto a la faceta medial → sinovial
+sobre la grasa de Hoffa) y el grosor (1,5 mm, dentro del grado 2, el más frecuente en rodillas
+sintomáticas). **Qué no dice la pieza:** de qué tipo es. Nuestra cinta llega «hacia el centro de la
+tróclea», así que puede quedar entre B y C.
+
+**Hecho (aceptado por el usuario, 2026-11-28): tipo B de Sakakibara** (repisa que no cubre la superficie
+anterior de la tróclea medial: el primer tipo que se ve como repisa y el que suele tener sentido clínico;
+Hayashi 2013, Ravikanth 2020). En `tools/modelo-3d/exportar.py`, paso 5d, la curva por los tres puntos es
+ahora el **borde libre**, y la cinta se extiende desde él hacia medial, hacia la pared de la que nace, en
+vez de hacia el centro de la tróclea. El exportador comprueba al final que, a la altura de la rótula, el
+hueso más cercano a cada punto de la cinta mira hacia anteromedial o medial (normal a más de 30° de la
+dirección anterior; sin contar la cara inferior del cóndilo ni la punta que pasa junto a la escotadura),
+y falla si no: la cinta anterior llegaba a 14° (cubría la cara anterior, entre B y C) y la nueva queda a
+34°. El nombre lo dice: «Plica medial (esquemática, tipo B de Sakakibara, dibujada por PhysiQ)», y el
+crédito del modo y `modelos/LICENCIA.txt`. Reexportado con bpy 5.2.5 y el Startup.blend de Z-Anatomy
+(2023-05-02): el exportador sin el cambio reproducía `rodilla.glb` byte a byte, así que solo cambia la
+plica (mismas 86 piezas, 149 039 triángulos; `rodilla-puntos.json` igual). El `lugar` de ro17 se sigue
+pudiendo tocar (`node tests/unit.js`).
 
 ## Interacción (hecha)
 
@@ -266,6 +315,15 @@ correcto se ve en verde (lo demás en transparente, las zonas con su círculo) y
 o roja; con un fallo se dice qué se tocó. Lo que se deduce leyendo no se pregunta: el lugar nunca está
 resaltado en ¿Dónde está?.
 
+**Mirar la corrección (usuario, 2026-11-28).** Con el lugar resaltado y el visor bloqueado (corrigiendo, y
+el sitio de ¿Qué sale aquí?), se puede girar, y tocar fuera del modelo enseña el lugar en su color real
+con lo demás en transparente; otro toque lo vuelve a resaltar (lo mismo que en Explorar y Recorre el
+árbol; la marca se queda). El panel de corrección lo dice. Tras un acierto, por defecto se pasa sola a la
+siguiente pregunta en 1,4 s; en **Ajustes** (botón nuevo de la cabecera del inicio de Entrena, junto a «✨»,
+con «Sonidos y vibración» y «Al acertar en los modos 3D»: «Pasar sola a la siguiente» / «Esperar para
+mirar el modelo», `PREFS.pausa3d`) se puede elegir que espere con «Siguiente», sin reloj corriendo.
+Smoke `entrena-3d-juego` (color real al corregir, Esperar).
+
 **Cuándo acierta un toque** (`aciertaToque()`, `lib/modelo3d.js`, puro y con tests). El visor da las
 piezas bajo el dedo hasta la primera opaca incluida (cápsula, fascias y bursas son translúcidas y se
 ven y se tocan a través), el primer punto de hueso en esa línea aunque lo tapen partes blandas, y la
@@ -352,7 +410,7 @@ la lesión, no lo que el test explora (fuerza, complicaciones, descartar otra re
 | ro14 Bursitis pre e infrarrotuliana | las tres prerrotulianas, las dos infrarrotulianas y la subcutánea de la tuberosidad | — | |
 | ro15 Apofisitis (Osgood-Schlatter, Sinding-Larsen-Johansson) | — | tuberosidad tibial, polo inferior de la rótula | |
 | ro16 Lesión osteocondral | — | cóndilo femoral medial, cóndilo femoral lateral | |
-| ro17 Plica sinovial medial | plica medial (esquemática, dibujada por PhysiQ) | — | Z-Anatomy no trae plica ni sinovial. Primero sin lugar, luego por su recorrido (bolsa suprarrotuliana, grasa de Hoffa y tróclea) y al final **dibujada** (decisión del usuario, 2026-11, que levanta la decisión 6 solo para esta pieza; ver «La plica dibujada») |
+| ro17 Plica sinovial medial | plica medial (esquemática, tipo B de Sakakibara, dibujada por PhysiQ) | — | Z-Anatomy no trae plica ni sinovial. Primero sin lugar, luego por su recorrido (bolsa suprarrotuliana, grasa de Hoffa y tróclea) y al final **dibujada** (decisión del usuario, 2026-11, que levanta la decisión 6 solo para esta pieza; ver «La plica dibujada») |
 | ro18 Tibioperonea proximal | cápsula tibioperonea, ligamentos anterior y posterior de la cabeza del peroné | cabeza del peroné | |
 | ro19 Nervio peroneo común | nervio peroneo común | cuello del peroné | |
 | ro20 Quiste poplíteo (Baker) | bursa del semimembranoso, bursa subtendinosa medial del gastrocnemio | — | |
@@ -502,25 +560,611 @@ programen a propósito), ni anatomía interna (médula frente a cortical, fascí
 el modelo traiga, ni patología. Los tonos de cada tejido en cada paleta son un **dato que se escribe con
 fuente leída y lo revisa el usuario** antes de publicarse, como el resto del contenido clínico.
 
-## Pendientes de diseño para la próxima sesión (usuario, 2026-11-27)
+## Pendientes de diseño (usuario, 2026-11-27) — hechos, 2026-11-27
 
-1. **Que se vea qué hace cada modo puntuado.** En el móvil las fichas de «¿Dónde está?», «¿Qué sale
-   aquí?» y «Del árbol al cuerpo» solo muestran título y récord: su explicación está en el `title`
-   de `fichaHTML()` (`entrena.js`), que en táctil no se ve, y el usuario preguntó qué los diferencia.
-   Lo que hace cada uno:
-   - **¿Dónde está?**: sale una hipótesis y tocas su sitio en la rodilla (del nombre al cuerpo);
-     3 vidas, 45 s por pregunta.
-   - **¿Qué sale aquí?**: se resalta un sitio y eliges su hipótesis entre las vecinas del árbol
-     (del cuerpo al nombre, sin tocar el modelo); 3 vidas, 25 s.
-   - **Del árbol al cuerpo**: sale un paso del árbol y ubicas, una tras otra, todas sus hipótesis;
-     sin vidas, 45 s por hipótesis.
+1. **Qué hace cada modo puntuado, en pantalla.** Las fichas de «¿Dónde está?», «¿Qué sale aquí?» y
+   «Del árbol al cuerpo» llevan bajo el título una línea corta (`extra.que` de `fichaHTML()`,
+   `.ficha-modo .que`): «Nombre → sitio», «Sitio → nombre», «Paso → sus sitios». El `title` sigue
+   para el ratón; la flecha se oculta al lector de pantalla y se lee «a». Añade una fila a esas tres
+   fichas (las de la misma fila del mosaico quedan igual de altas), no a las demás.
+   - **¿Dónde está?**: sale una hipótesis y tocas su sitio en la rodilla; 3 vidas, 45 s.
+   - **¿Qué sale aquí?**: se resalta un sitio y eliges su hipótesis entre las vecinas del árbol,
+     sin tocar el modelo; 3 vidas, 25 s.
+   - **Del árbol al cuerpo**: sale un paso y ubicas, una tras otra, todas sus hipótesis; sin vidas,
+     45 s por hipótesis.
+2. **El número del paso nunca queda solo** en «Recorre el árbol»: `.r3-tit` es una rejilla de dos
+   columnas, el círculo «1b» a la izquierda ocupando las dos filas y, a su derecha, el título (que
+   parte en su propia columna) y «2 de 10» debajo. El smoke `entrena-3d-juego` lo comprueba a
+   320 px con letra normal y grande (raíz a 18 y 21 px) en varios pasos, sin desbordar.
 
-   Propuesta a decidir: una línea corta bajo el título de cada ficha del grupo 3D («Nombre → sitio»,
-   «Sitio → nombre», «Paso → sus sitios») o en la pantalla de inicio del modo, sin alargar el inicio.
-2. **El número del paso no debe quedar solo en una línea** en «Recorre el árbol» (`.r3-tit`,
-   `pintarRecorrer()`): en un móvil estrecho el círculo «1b» queda arriba, solo, y el título debajo.
-   Ponerlos en una fila (número a la izquierda, título y «2 de 10» a su derecha, el título partiendo
-   en su propia columna), con la letra grande y a 320 px; comprobarlo en el smoke `entrena-3d-juego`.
+## Ideas para valorar (usuario, 2026-11-27; sin código todavía)
+
+### A. Animaciones de movimientos articulares, tests de la 4b y banderas rojas
+
+Idea del usuario: animar los movimientos de cada región con los tejidos poniéndose en tensión, como
+en el modelo actual, y usarlo para los tests de la fase 4b y las banderas rojas por región.
+
+Opinión de Claude:
+- **Un control en vez de un vídeo.** Mejor un deslizador («Flexión 0–140°», «Valgo», «Cajón
+  anterior») que mueve el modelo dentro del visor que una animación cerrada: se puede girar en pausa
+  y siguen valiendo las capas, los tejidos y la selección.
+- **La «tensión» sería nuestra, no medida.** Lo defendible es un esquema: la longitud de cada
+  ligamento o unidad músculo-tendón (distancia entre sus inserciones) respecto a la de reposo,
+  coloreada. Cada movimiento y cada «se tensa aquí» necesita una fuente leída y revisión del usuario,
+  como el resto. Debe rotularse «esquema». Una animación transmite una certeza que el texto no.
+- **La cinemática real no es una bisagra** (en rodilla: rodamiento-deslizamiento, rotación
+  terminal). Inventarla a mano enseña mal. Fuente seria: modelos validados de OpenSim.
+- **Herramientas.** Blender para preparar (ya es el exportador, `bpy`, y Z-Anatomy nace en Blender):
+  esqueleto por articulación, inserciones de cada ligamento y glTF con animación por huesos (no
+  *morph targets*: pesan demasiado con 86 piezas). Alternativas:
+  - **OpenSim** (Stanford, gratis): cinemática y longitudes músculo-tendón validadas. Su geometría es
+    más tosca y la licencia va por modelo, así que conviene usarlo como fuente del movimiento y
+    aplicarlo a los huesos de Z-Anatomy.
+  - **Procedural en three.js**: ángulos por código y ligamentos como tubos entre inserciones,
+    recalculados en vivo. Es lo más ligero, sin animaciones horneadas, y encaja con el visor.
+    Combinación propuesta: Blender (preparar) + datos de OpenSim (movimiento) + three.js (en vivo).
+  - Maya, 3ds Max, Cinema 4D: de pago y sin ventaja aquí. Unity o Godot: demasiado para la web.
+  - Atlas comerciales con animaciones (Complete Anatomy, Primal Pictures, Visible Body, Zygote):
+    licencias de pago y no se pueden integrar.
+- **Tests de la 4b.** Lo que el 3D aporta es qué movimiento produce el test y qué estructura carga
+  (Lachman: la tibia hacia delante → se alarga el LCA). Las manos del examinador como flechas o
+  marcas, no un avatar: animar manos cuesta mucho y enseña menos que un vídeo real. Para la técnica,
+  mejor enlazar vídeos de personas.
+- **Banderas rojas.** Casi ninguna es un movimiento (cauda equina, TVP, cáncer, fractura): les sirve
+  el 3D estático, que resalta dónde está y qué comprime, no una animación. Cuidado especial con la
+  arteria vertebral en la rotación cervical: los estudios de flujo no son concordantes (IFOMPT,
+  Rushton 2023), y una animación de «la arteria se estira» enseñaría un mecanismo discutido.
+- **Orden propuesto:** (1) en rodilla, flexión-extensión con longitud de ligamentos en color, más
+  Lachman o cajón anterior, en procedural y con fuente; (2) medir fluidez en un móvil real y
+  revisión del usuario; (3) solo entonces la cadena Blender + OpenSim por región.
+
+### B. Entrena entera sobre la ventana 3D
+
+Idea del usuario: que toda la gamificación use la ventana 3D como base (explorar, estudiar, todos los
+juegos), con lo demás encima, pensando en el móvil.
+
+Opinión de Claude: **sí como escenario, no como obligación**.
+- **A favor:** el sitio ayuda a recordar; un solo patrón de interacción; la anatomía como índice
+  del contenido.
+- **En contra:**
+  - Solo rodilla tiene modelo, y cada región es un piloto entero (pasos 1–4). Hasta entonces el
+    juego sería de dos tipos.
+  - Muchos modos son de estructura y numeración de las hojas (Flechas, ¿En qué paso?, Ordena, Hoja
+    fantasma, el duelo): un lienzo 3D detrás los hace más lentos sin enseñar más.
+  - Batería, ≈ 3 MB por región, WebGL en móviles viejos, sin conexión.
+  - El 3D no es accesible; los modos de texto sí.
+- **Propuesta:**
+  1. En las regiones con modelo, el inicio de la región es el visor a pantalla completa, con los
+     modos en una hoja inferior de tres alturas (asomada, media, completa) y la pregunta como
+     tarjeta flotante en la zona del pulgar.
+  2. Los modos espaciales (sitio de las hipótesis, tests y estructura cargada, dónde está cada
+     bandera roja, recorrer el árbol) usan el visor; los abstractos siguen con su pantalla.
+  3. Explorar como índice: tocar una estructura lista sus hipótesis, los tests que la cargan, los
+     pasos del árbol, las banderas rojas y Kenhub. El dato casi existe: las claves `anatomia` de los
+     tests (Fase K) ↔ `anatomia` de cada pieza en `data/modelo3d.js`.
+  4. Probarlo primero en rodilla como disposición alternativa, y decidir con el uso (como el paso 8).
+
+## Plan de extensión a las 7 regiones (propuesta del 2026-11-27; decisiones 1–7 aceptadas por el usuario, 2026-11-28)
+
+Objetivo: llevar la anatomía 3D, con movimiento y tejidos en tensión, a las 7 regiones de Entrena
+(cervical, hombro, codo, lumbar, cadera, rodilla, tobillo y pie), y usar el visor como escenario de lo
+que tiene sitio en el cuerpo. Desarrolla las ideas A y B de arriba. Seguimiento por región: **Fase R**
+de `MIGRATION_PLAN.md`. Las 7 decisiones de abajo las aceptó el usuario el 2026-11-28; se empieza por
+el bloque 0 en rodilla.
+
+### Decisiones (aceptadas por el usuario, 2026-11-28)
+
+1. **Movimiento en vivo, no vídeo.** Deslizador por movimiento dentro del visor, calculado en el
+   navegador (three.js), con Blender solo para preparar el modelo. Propuesta: sí.
+2. **Qué significa «en tensión».** Alargamiento de cada ligamento o unidad músculo-tendón respecto a
+   su longitud en la posición de referencia, en color, rotulado «esquema». Nunca fuerza ni carga.
+   Cada «se tensa en…» con fuente leída. Propuesta: sí.
+3. **De dónde sale el movimiento.** Rangos articulares y acoplamientos de una fuente leída y, para
+   la cinemática (rodamiento-deslizamiento, ritmo escapulohumeral, acoplamiento vertebral), de un
+   modelo validado de OpenSim cuya licencia permita derivar y publicar. Nunca a ojo. Propuesta: sí.
+4. **Orden de regiones** (propuesta, razonada en «Orden» abajo): rodilla → tobillo y pie → cadera →
+   hombro → codo → lumbar → cervical.
+5. **El visor como inicio** de las regiones con modelo, con los modos en una hoja inferior. Los modos
+   abstractos (Flechas, ¿En qué paso?, Ordena, Hoja fantasma, duelo) siguen con su pantalla.
+   Propuesta: sí, primero como disposición alternativa en rodilla.
+6. **Banderas rojas en 3D quietas** (dónde está y qué comprime), sin animación. Arteria vertebral:
+   sin animar su «estiramiento» con la rotación cervical (mecanismo discutido). Propuesta: sí.
+7. **Tests de la 4b**: el movimiento que produce el test y la estructura que carga. Las manos del
+   examinador como flechas o marcas, nunca un avatar. La técnica se aprende con vídeo de personas
+   (enlace, como Kenhub). Propuesta: sí.
+
+### Bloque 0: común, una vez y en rodilla (antes de ninguna región nueva)
+
+Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las hipótesis.
+
+- **0.1 Índice por estructura.** Tocar una pieza abre una hoja con todo lo que la toca: hipótesis
+  (`lugar`), tests de la 4b que la nombran (`anatomia` de la Fase K ↔ `anatomia` de cada pieza en
+  `data/modelo3d.js`), pasos del árbol que llevan a esas hipótesis, preguntas de cribado y banderas
+  rojas con esa estructura, y Kenhub. Sin dato clínico nuevo: solo cruza lo que ya existe. Un test
+  unitario comprueba que cada clave `anatomia` de rodilla tiene pieza o un motivo escrito.
+  **Hecho (2026-11-28).** `lib/indice3d.js` (`clavesPieza()`, `indiceEstructura()`, pura) cruza, para la
+  pieza tocada: las hipótesis cuyo `lugar` la incluye o tiene una zona en su superficie (cada zona de
+  `data/modelo3d.js` lleva ahora `hueso`: la tuberosidad tibial sale al tocar la tibia), los tests de
+  la región con una de sus claves `anatomia`, los pasos del árbol con una respuesta que activa esas
+  hipótesis y las preguntas de cribado de los sistemas propios de la región (nunca los transversales)
+  con sus banderas enlazadas. Las claves que no tienen pieza propia van en `MODELOS_3D.rodilla.claves`
+  con su motivo: `art_patelofemoral` se enseña en la rótula y `fosa_poplitea` en la fascia poplítea
+  (su techo); `tensor_fascia_lata`, `gluteo_medio`, `art_cadera` y `nervio_obturador` quedan fuera del
+  recorte del modelo. En el visor, la ficha de la pieza lleva «Relacionado (N) ›», que abre un menú
+  dentro del visor (por encima de la ficha, sin taparla) con cuatro apartados: hipótesis con su sitio
+  aquí, tests que la exploran (con su «cuánto pesa»), pasos del árbol que llevan aquí y preguntas de
+  cribado (urgencia o derivación marcadas, banderas debajo). Sigue a la selección y Escape lo cierra.
+  En Explorar y en Recorre el árbol; no en los modos con puntos (daría la respuesta). Entrena le pasa
+  `indice` al visor, que no importa datos clínicos. Unitarios: toda clave de rodilla tiene pieza o
+  motivo, el cruce no inventa nada (LCA → ro4, sus tests y sus pasos; tibia → Osgood por la
+  tuberosidad; arteria poplítea → urgencias del cribado). Smoke `entrena-3d`.
+  **Tarjetas que se ven en el 3D (usuario, 2026-11-28).** Cada tarjeta con algo que enseñar es un botón
+  («Ver ›»); `vistaIndice()` (`lib/indice3d.js`) dice qué: una hipótesis, su `lugar`; un test, las piezas de
+  sus claves `anatomia` (lo que explora, no el lugar de la hipótesis; `piezasDeClaves()`); un paso, cada
+  hipótesis con lugar en su color, como Recorre el árbol, con «Abrir en Recorre el árbol →» (entra en ese
+  paso); una pregunta de cribado, las piezas de sus claves, con «Urgencia» o «Derivación» en la barra. Una
+  tarjeta cuyas claves están fuera del modelo dice «Fuera del modelo» y no es botón. Se ve como en los
+  juegos (el sitio aunque esté por dentro; capas y tejidos no se tocan) y abajo, en lugar de la ficha,
+  «Viendo · <qué> · ‹ <pieza>». La vuelta («‹ <pieza>», Atrás del sistema o el gesto del borde, Escape)
+  deja la pieza de origen elegida, el panel abierto en el mismo punto, la cámara, las capas y, en Recorre
+  el árbol, los lugares del paso como estaban; la vista ocupa una entrada del historial de Entrena
+  (`historial` de `montarVisor`). Un solo nivel: tocar otra pieza en el modelo la elige (y la deja a la
+  vista aunque su capa estuviera quitada) y la vuelta desaparece; Restablecer también la quita.
+  Unitario «cada tarjeta enseña lo que le toca» y smoke `entrena-3d` (también letra grande a 21 px) y
+  `entrena-3d-juego` (desde Recorre el árbol).
+- **0.2 El visor como inicio (disposición alternativa).** En el móvil: visor a pantalla completa,
+  barra de iconos arriba, hoja inferior de tres alturas (asomada con el nombre de la región; media
+  con los modos; completa con la lista), pregunta como tarjeta flotante en la zona del pulgar, nada
+  bajo la barra del sistema. Un interruptor para volver a la disposición actual. Smoke a 320 px con
+  letra grande, como hoy.
+  **Hecho (2026-11-28), como alternativa.** En rodilla, la sección «Anatomía 3D · piloto» del inicio de
+  siempre lleva «Probar el inicio en 3D…»; elegido (`PREFS.inicio3d`, se recuerda), el inicio
+  (`pintarInicio3d()`, `entrena.js`) es la cabecera de siempre, el visor de Explorar en 3D (con
+  «Relacionado») llenando el resto de la pantalla y una hoja inferior: **asomada** (solo el asa, con
+  «Rodilla · modos» y el estado del reto del día; el visor acaba donde empieza, así que no tapa nada),
+  **media** (56 % de la pantalla: los modos 3D sin «Explorar en 3D», que ya es el inicio, y luego Hoy) y
+  **completa** (hasta la cabecera, que se sigue viendo: todo el inicio, el crédito del modelo y «Volver al
+  inicio clásico»). El asa se toca (asomada → media → completa → media) o se arrastra (a la altura más
+  cercana, o a la siguiente con un gesto rápido); tocar el modelo baja la hoja. La hoja subida ocupa una
+  sola entrada del historial: Atrás la baja y no sale del inicio. Un modo cualquiera suelta el visor y la
+  hoja (también los que no son 3D, por `vista()`), y Atrás vuelve al inicio en 3D con la hoja asomada.
+  Nada bajo la barra del sistema (`env(safe-area-inset-bottom)`); el aviso de versión nueva va encima de
+  la hoja. En una región sin modelo, el inicio de siempre aunque esté elegido. La pregunta de los modos
+  con puntos sigue en su pantalla, como hoy: llevarla a una tarjeta flotante sobre el visor es para
+  cuando se decida con el uso si este inicio se queda. Smoke `entrena-3d-inicio` (320 px con letra
+  grande: alturas, historial, tocar y arrastrar, salir y volver, recordar, volver al clásico, lumbar).
+- **0.3 Motor de movimiento procedural.** Cada movimiento es un dato: `{ id, nombre, articulación,
+  eje, rango: [min, max], referencia, fuente }`, más los acoplamientos (p. ej., rotación tibial en
+  los últimos grados de extensión). Huesos que mueven, pivote y eje desde el modelo; ligamentos y
+  tendones como tubos entre sus inserciones (puntos marcados en Blender), recalculados en cada
+  fotograma, coloreados por alargamiento. Una sola escala de color con leyenda. Dibujar solo cuando
+  algo cambia, como el visor actual. Tests: cada movimiento con fuente del registro; los rangos dentro
+  de la fuente; las inserciones existen en el `.glb`; en la posición de referencia todo alargamiento
+  es 0.
+  **Hecha la parte pura (2026-11-28); el dibujo en el visor va con el 0.4**, porque sin un movimiento con
+  fuente no hay nada que enseñar (el visor no pinta movimientos de prueba). Lo hecho:
+  - `lib/movimiento3d.js` (pura): `rotarPunto()` (Rodrigues), `ejeDesdePuntos()` (eje por dos puntos con
+    nombre del modelo, por su punto medio), `poseHuesos()` (los giros de cada hueso que se mueve, con los
+    acoplamientos solo dentro de su tramo), `alargamientos()` ((L − L₀)/L₀ de cada ligamento entre sus
+    inserciones, L₀ en la referencia), `ESCALA_ALARGAMIENTO`/`colorAlargamiento()` (una escala de cuatro
+    colores: más corto, igual, algo más largo, más largo; cortes de dibujo, no umbrales clínicos) y
+    `problemasMovimiento()`.
+  - `data/movimientos3d.js`: el esquema `{ id, nombre, articulacion, mueve, eje: [punto, punto], rango,
+    referencia, fuente, acoplamientos? }`, vacío hasta el 0.4.
+  - **Inserciones** (`modelos/rodilla-inserciones.json`, paso 6b del exportador): Z-Anatomy solo marca
+    las de los músculos (colección «Muscular insertions»), no las de cruzados ni colaterales. Salen de su
+    propia malla: la huella de cada ligamento sobre cada hueso (sus vértices a menos de 2 mm del hueso) y
+    su centro; cada uno debe tocar exactamente dos huesos o el exportador falla. LCA, LCP, LCM
+    superficial (fémur–tibia) y LLE (fémur–peroné); el rotuliano usa sus zonas marcadas de Z-Anatomy
+    (rótula «.or», tibia «.er»). Contraste con las etiquetas del modelo: inserción femoral del LCM a 3,7 mm
+    del epicóndilo medial; la tibial del rotuliano, a 6 mm de la tuberosidad; el LLE a 13 mm del
+    epicóndilo lateral y a 12 mm de la etiqueta de la cabeza del peroné (solo 12 y 6 vértices de huella:
+    la menos precisa). LCA de posterolateral en el fémur a anteromedial en la tibia, LCP de medial en el
+    fémur a posterior en la tibia; longitudes entre centros 26 y 28 mm (el centro de la huella acorta
+    respecto a la longitud anatómica: es un esquema, y el alargamiento relativo no depende de eso).
+    Reexportar no cambió `rodilla.glb`.
+  - Unitarios (`tests/unit/entrena-3d.mjs`): el giro, las inserciones (dos huesos del modelo, su origen,
+    al día con el exportador, dirección del LCA y del LCP), alargamiento 0 en la referencia y en un
+    movimiento de cuerpo rígido, acoplamiento solo en su tramo, y cada movimiento de los datos sin
+    problemas y con su fuente en el registro.
+  **Visor hecho (2026-11-28):** botón «Movimiento» en la barra (solo en Explorar y en el inicio en 3D, no
+  en Recorre el árbol ni en los modos con puntos, y solo si la región tiene movimientos). La primera vez
+  entra en el primero sin abrir el menú; abajo, dentro del visor, «<movimiento> · 90° ESQUEMA», el
+  deslizador, «Leyenda» y ✕ (el deslizador no va en el menú: lo tapaba). Solo se ven los huesos, en
+  translúcido (los cruzados van por la escotadura), y los ligamentos como tubos; Capas y Tejidos no
+  aplican; el giro se centra en el eje. «Leyenda» abre el menú: otros movimientos, la nota, la escala,
+  cada ligamento con su color y palabra (la vía accesible), las notas de cada ligamento, lo que no se
+  dibuja y la fuente. Salir o Restablecer lo dejan todo como estaba. Se pinta solo al mover el deslizador.
+  Smoke `entrena-3d-movimiento`.
+- **0.4 Primer movimiento y primer test** en rodilla: flexión-extensión 0–140° con LCA, LCP y
+  colaterales en color, más Lachman o cajón anterior (la tibia hacia delante con la rodilla a 20–30°
+  o a 90°). Cada «se tensa en…» con fuente leída y **revisión del usuario**.
+  **Hecho (2026-11-28), pendiente de tu revisión.** Fuentes buscadas en abierto y leídas en texto completo
+  en PMC por un agente (informe en esta sesión; lo que no se pudo abrir, abajo). En `data/movimientos3d.js`:
+  - **Flexión de rodilla**, 0–140° desde 0° (Kono 2018: en cuclillas, de −2,8° a 145,5°, en carga; no
+    es un rango de goniómetro). Bisagra alrededor del **eje transepicondíleo** (los dos epicóndilos del
+    modelo): una aproximación, dicha en la leyenda; Kono 2018 lo da por cercano al de flexión y Hancock
+    2013 (cadáver) prefiere el cilíndrico, del que se separa una media de 5° (2–11°). **Sin rotación
+    automática**: las fuentes van de unos 4° a 17° y en tramos distintos (0–20° clásico; 0–40° en Kono
+    2018), y el modelo recortado no tiene un punto para el eje largo de la tibia. Sin rótula ni ligamento
+    rotuliano (su recorrido por la tróclea es otro movimiento, sin fuente).
+  - **Colores de los ligamentos, de la fuente y no de la geometría.** Con la bisagra, el modelo daba el
+    LCP (+26 % a 90°) y el LCM (+10 % a 100°) como Kono 2020 (+38 %, +10 %), pero el LCA se acortaba y
+    volvía (−28 % a 60°, −5 % a 120°, frente a −30 % a 120° medido) y el LLE al revés (−14 % a 90°
+    frente a +14 % de sus fibras anteriores): sin el rodamiento y deslizamiento ni la rotación, la
+    geometría no basta. Por eso cada ligamento lleva su curva de Kono 2020 (en cuclillas, distancia
+    entre inserciones, 0° de referencia), interpolada en línea recta: LCA [0°: 0; 120°: −30,15 %;
+    150°: −12,85 %], LCP [0°: 0; 145°: +37,6 %, el final de las cuclillas de Kono 2018]. Los
+    **colaterales en gris** («igual»), con la nota de que solo su porción anterior se alarga (LCM
+    superficial +10 % hasta 100°; LLE hasta +14 %) y la media y la posterior no cambian de forma
+    significativa: un tubo para todo el ligamento no puede enseñar eso. Kono 2020 avisa de que sus
+    cambios (>30 %) son mayores que los de estudios previos (<10 %), y probablemente son las mismas 8
+    rodillas que Kono 2018.
+  - **Test de Lachman** (tipo «traslacion»): la tibia y el peroné avanzan 0–13 mm en la pose de la
+    flexión a 20° (Rohman 2016: unos 20° para aislar el LCA; 15° en Tanaka 2022, que da la técnica: una
+    mano fija el fémur y la otra lleva la tibia hacia delante; positivo, más desplazamiento que el lado
+    sano). El color ya no es el alargamiento sino lo que el test pone a prueba (decisión 7): el LCA en
+    magenta, los demás en gris, y una flecha en la tuberosidad tibial hacia donde va la mano. Marcas:
+    5,8 mm de media en rodillas sanas y 13 mm sin LCA (KT-1000, Daniel y cols., citado en Rohman 2016),
+    y en la nota la diferencia entre lados de 2–3 mm según el aparato. Un unitario comprueba que en la
+    geometría del modelo esa traslación alarga el LCA más que ningún otro ligamento.
+  - **No hecho: el cajón anterior**, porque no hay milímetros con fuente leída para él (la posición, 90°,
+    sí: Tanaka 2022). Tampoco la hiperextensión (la fuente leída es de pacientes operados del LCA).
+  - Registro: Kono 2018, Kono 2020, Hancock 2013, Rohman 2016 (nuevas) y Tanaka 2022; `docs/referencias.md`
+    cuenta las citas de `data/movimientos3d.js` («Entrena · anatomía 3D (movimiento)»).
+  - Lo que no se pudo abrir (la red de la sesión lo bloquea): el rango normativo de adultos (McKay 2017,
+    1000 Norms Project, tabla solo en imagen; Soucie 2011, CDC), la gradación del Lachman en mm y
+    StatPearls. Con esos PDF se podría afinar el rango y añadir el cajón.
+  **Para tu revisión:** el rango 0–140°, el eje, dejar fuera la rotación automática, los colaterales en
+  gris, los 20° y las dos marcas del Lachman.
+- **0.4b Propuesta (usuario, 2026-11-28): todos los movimientos de la rodilla y todos los tejidos
+  moviéndose, cada uno aislable, sin que sea un caos.** **Aceptada por el usuario (2026-11-28), con
+  todas las recomendaciones.** Orden de trabajo: (1) esqueleto con piel virtual en el exportador
+  (`tools/modelo-3d/exportar.py`; bpy 5.2.5 y el Startup.blend de Z-Anatomy, que reproduce el `.glb`
+  byte a byte), revisando los pesos, y todos los tejidos moviéndose en la flexión; (2) Capas, Tejidos y
+  Aislar dentro del movimiento, tocar un tubo para elegir el ligamento, leyenda como fila plegable sobre
+  el deslizador; (3) los movimientos nuevos, uno a uno, solo con fuente leída (buscar en abierto o PDF
+  del usuario: el rango normativo de adultos, la gradación del Lachman y los milímetros del cajón) y
+  revisión del usuario. El (1) y el (2) no dependen de fuentes nuevas.
+  **(1) y (2) hechos (2026-11-28), pendientes de tu revisión en la vista previa.**
+  - **(1) Esqueleto con piel virtual** (`tools/modelo-3d/exportar.py`, paso 6c; el `.glb` sigue saliendo
+    idéntico al reexportar). Tres huesos: `seg_femur` (la raíz, quieto), `seg_tibia` (tibia y peroné) y
+    `seg_rotula`. Rígidas, colgadas de su hueso: los huesos, los meniscos y sus ligamentos, la tibioperonea
+    proximal, los músculos, arterias y nervios de la pierna que no cruzan, las bursas de la tibia y las
+    prerrotulianas (con la rótula); del fémur, el aductor mayor, la arteria y la vena femorales y el ciático
+    (lista `RIGIDAS`, que un unitario compara con el `.glb`). Las otras 51 piezas llevan piel: cada vértice
+    reparte su peso entre los tres segmentos según su distancia a cada hueso (1/d³, d en mm + 1): lo pegado a
+    un hueso va con él y lo que queda entre dos se reparte. **Pesos revisados** con el reparto medio que
+    imprime el exportador y con capturas a 0°, 90° y 140° desde medial y lateral: la safena, las fascias y
+    los isquiotibiales se doblan sin saltos; a 140° la pantorrilla se mete en el muslo (no hay choques entre
+    tejidos, y la piel lineal aplasta lo de detrás de la rodilla): un esquema, y la leyenda lo dice. Pesos en
+    8 bits (paso 7b): el `.glb` pasa de 2,78 a 3,27 MB (presupuesto del unitario: 3,5 MB; el del 0.6, 4 MB).
+  - **La rótula se mueve** (antes se ocultaba): bascula alrededor del eje transepicondíleo lo que mide
+    **Nha 2008** (in vivo, en carga, 8 rodillas; flexión de la rótula respecto al fémur alrededor del mismo
+    eje): 8,1° a 0°, 21,7° a 30°, 66,1° a 90° y 94,8° a 135°, contado desde su sitio a 0° y en línea recta
+    entre esos puntos (tres acoplamientos en `data/movimientos3d.js`); quieta pasados los 135°. Sin su
+    desplazamiento lateral ni su inclinación, y sin traslación (el texto no da milímetros): a 90° queda
+    separada del fémur por un hueco parecido al del cartílago, que el modelo no trae. Buscada y leída por un
+    agente en la sesión (texto completo en PMC). Para la longitud del ligamento rotuliano encontró DeFrate
+    2007 (más largo de 0° a 30°, estable de 30° a 110°): no se usa todavía.
+  - **(2) En el visor:** el visor solo gira los huesos del esqueleto (la tarjeta gráfica deforma la piel).
+    Por defecto, en el movimiento solo los huesos (translúcidos) y los cuatro ligamentos con curva como
+    tubos; **Capas y Tejidos** funcionan dentro y añaden lo demás en su color, sin la escala; al salir
+    vuelve lo que se veía antes. **Tocar un tubo** elige su ligamento (un cilindro invisible de 5 mm de radio
+    para el dedo; gana a los huesos translúcidos que lo envuelven): ficha con «Ahora: <estado>», Kenhub y
+    Relacionado. **Aislar** deja solo esa estructura con los huesos de fondo, y el deslizador sigue. La
+    **leyenda** es una fila de chips sobre el deslizador (color, nombre corto —LCA, LCP, LCM, LLE— y estado;
+    tocar uno elige el ligamento), abierta al entrar y plegable con «Leyenda»; el botón Movimiento de la
+    barra abre el menú con los otros movimientos, las notas, la piel virtual y las fuentes. Smoke
+    `entrena-3d-movimiento` (320 px, letra grande).
+  **Para tu revisión:** los pesos (cómo se doblan los tejidos), la rótula con Nha 2008 y lo que se ve por
+  defecto en el movimiento (solo huesos y los cuatro tubos; los demás ligamentos salen con «Ligamentos y
+  cápsula»).
+  **Ficha de una línea (2026-11-29):** en el móvil, la ficha del ligamento elegido y la leyenda tapaban dos
+  tercios del visor. Dentro del movimiento la ficha es una línea (nombre corto y estado, Aislar, ✕; Relacionado
+  y Kenhub siguen fuera del movimiento), los chips van en una fila que se desliza y, en un test, primero lo
+  que carga. El smoke comprueba que el pie no pasa del 45 % del visor.
+  **Ruido entre tejidos al flexionar (usuario, 2026-11-29):** en el móvil, a 90° y 140°, los músculos asomaban
+  a manchas rojas a través de la fascia. Causa: un resto de peso del otro segmento (≈1 % del muslo en mitad de
+  la pierna) movía esos vértices unos 2 mm, más que los 1,5 mm entre fascia y músculo, y los músculos rígidos de
+  la pierna no seguían a la fascia con piel. Arreglo en el exportador: cada segmento pesa solo dentro de una
+  banda de 40 mm de más que el hueso más cercano (caída suave), así que lejos de la rodilla todo va al 100 % con
+  su hueso, y sóleo, tibial anterior, peroneo largo, extensor largo de los dedos y aductor mayor llevan piel con
+  el mismo campo que su fascia (30 rígidas, 56 con piel; `.glb` 3,32 MB). Comprobado con capturas antes y
+  después a 91° y 140° desde lateral, medial y posterior: sin manchas en muslo y pierna; queda algo de
+  solapamiento justo en la articulación a 140° (pantorrilla contra isquiotibiales), propio de la piel lineal sin
+  choques.
+  **Probar en el móvil sin vista previa (2026-11-29):** con la cuenta de GitHub bloqueada no hay push ni
+  vista previa de Cloudflare. `python3 tools/artefacto-entrena.py <carpeta>` hace una copia de prueba de
+  Entrena (el modelo en base64, porque claude.ai no sirve `.glb` ni deja leer `data:`) que se publica como
+  artefacto privado en https://claude.ai/artifact/PSruoMSkdfoSbARMJGqH8C; en otra sesión, leerlo y publicar
+  con ese `url`. El trabajo pasa de sesión en sesión como `git bundle` de la rama.
+  **(3) Primer bloque: estrés en valgo y en varo (2026-11-29), pendiente de tu revisión.** Fuentes buscadas en
+  abierto y leídas por un agente en la sesión. Un tipo nuevo de test, `apertura`: la tibia bascula sobre el
+  cóndilo tibial del otro lado (eje anteroposterior) hasta que el lado que se abre se separa los mm del
+  deslizador (`giroApertura()`, `lib/movimiento3d.js`); en magenta el colateral que carga y una flecha hacia
+  donde va la pierna. Tres movimientos en `data/movimientos3d.js`:
+  - **Valgo a 0°** (LCM superficial; marcas 3,2 · 6,4 · 12,0 mm) y **valgo a 30°** (6,0 · 10,7 · 19,6 mm): lo
+    que se abre de más que la rodilla intacta al cortar el LCM superficial, luego el oblicuo posterior y luego
+    el LCA, en cadáver con 10 Nm (**Briese 2025**, tabla 1, texto completo en PMC). La nota del de 30° da la
+    gradación de Hughston (<5, 5–10, >10 mm) con el aviso de los autores: la rodilla intacta ya cae en sus
+    grados I–II.
+  - **Varo a 30°** (LLE; marcas 4 mm, esquina posterolateral de grado III según LaPrade a 20°, citado en
+    **Figueroa 2021**, y 5,4 mm, mediana tras romperla en cadáver, **Henningsen 2023**).
+  - **No hecho:** varo a 0° (ninguna fuente leída da mm en extensión; la nota del de 30° dice qué significa
+    que abra también a 0°), y dónde van las manos (ninguna fuente abierta leída lo describe; StatPearls no se
+    pudo abrir). Los artículos de LaPrade (2008, 2010) no están en PMC: sus cifras solo de segunda mano.
+  **(3) Segundo bloque: rotación de la tibia a 90° y a 30° (2026-11-29), pendiente de tu revisión.** Tipo de
+  test nuevo, `rotacion` (`giroRotacion()`): la tibia gira alrededor de su eje largo, aproximado como la vertical
+  del modelo por el centro de los cóndilos tibiales (el recorte no trae la tibia distal), en la pose de la
+  flexión base; positivo = externa, y la flecha cambia de sentido con el signo. Rango y marcas de **Moewis
+  2016** (in vivo, fluoroscopia, 2,5 Nm): rodilla sana 4,0° interna y 10,0° externa a 90°, 3,7° y 7,6° a 30°;
+  sin LCA 9,3° y 16,8°, 8,7° y 11,6°. En magenta el LCM superficial y el LCA; la nota dice qué fibras del LCM
+  alarga cada rotación (**Willinger 2020**, cadáver). **No hecho:** a 0° (no se mide, por el bloqueo); el test
+  del dial (la fuente que lo describe con el umbral de 10° no se pudo verificar en sus autores); el ligamento
+  anterolateral (sin fuente abierta). Los ~25° de Lasmar 2010 (cadáver, 6 Nm) no se usan: incluyen la holgura
+  del montaje. **Para tu revisión:** el eje aproximado, el par bajo de Moewis (2,5 Nm, menos que un test a mano)
+  y que en magenta vayan el LCM y el LCA en los dos sentidos.
+  **(3) Tercer bloque: cajones anterior y posterior a 90° (2026-11-29), pendiente de tu revisión.** Tipo
+  `traslacion` sobre la flexión de 90°, como el Lachman. Fuentes buscadas en abierto y leídas en PMC por un
+  agente en la sesión (autores comprobados en PubMed):
+  - **Cajón anterior** (LCA en magenta; mm desde la posición neutra): 8,4 mm rodilla intacta y 16 mm sin LCA,
+    cadáver con 134 N (**Nhan 2021**, tabla 1; el texto da ± 3,3 para la intacta y la tabla ± 3,6), y 4,2 mm
+    en rodillas sanas in vivo con Rolimeter (**Lorenz 2015**). La nota añade el menisco medial como freno
+    secundario en flexión alta (**Seon 2009**: +6,4 mm a 90° al quitar cuerpo y cuerno posterior a una rodilla
+    sin LCA). **No hecho:** técnica a mano y gradación en mm (solo en StatPearls, que no se pudo abrir).
+  - **Cajón posterior** (LCP en magenta; como el valgo, en mm **de más** que la rodilla intacta): 8 y 12 mm,
+    umbrales de la radiografía de estrés en rodillas (rotura completa del LCP / lesión combinada), y la técnica
+    (cadera a 45°, rodilla a 80–90°, mirar el escalón del platillo medial antes de empujar), de **Wilebski
+    2026** (revisión narrativa, tabla 3); 9,8 mm con el LCP cortado y 15,4 mm con el complejo posteromedial,
+    cadáver con Telos a 147 N (**Briese 2025, LCP**, tabla 1; distinto artículo que el de valgo, que pasa a
+    `'Briese 2025 (valgo)'`). El hundimiento posterior (sag) no va: sus fuentes no dan mm.
+  - En el modelo, la bisagra sin rodamiento deja el LCA a 90° cerca de su longitud mínima y la geometría lo
+    alarga también en el cajón posterior; en los tests el visor no colorea por la geometría (solo la
+    estructura que carga, según la fuente), así que no se ve.
+  **(3) Cuarto bloque: rótula y tibioperonea (2026-11-29), pendiente de tu revisión.** Fuentes buscadas en
+  abierto por un agente en la sesión.
+  - **Hecho: deslizamiento lateral de la rótula a 30°** (`glide_rotula`: traslación de la rótula, flecha en
+    su polo inferior, `flechaEn`). Marcas 9,3 mm intacta y 13,8 mm con el ligamento patelofemoral medial
+    cortado, cadáver con 22 N (Hautamaa, citado en **Bhimani 2022**, cuyo texto se leyó en PMC; Hautamaa no
+    está en abierto); nota con «más de 2 cuadrantes» (Bhimani 2022) y unos 11 mm en rodillas sanas vivas en
+    extensión con 18 N (**Zheng 2008**). El freno principal, el ligamento patelofemoral medial, no es una pieza
+    del modelo: el test no lleva `carga` y lo dice en `freno` («Freno: …» en el menú). El retináculo medial,
+    que se estira con la piel, va en magenta con un chip «Se estira» el primero (`resaltar`; a petición del
+    usuario, 2026-11-29).
+  - **No hecho: traslación de la rótula en la flexión.** Ninguna fuente abierta da el desplazamiento
+    proximal-distal ni anteroposterior respecto al fémur más allá de unos 50° (Suzuki 2012 y Westphal 2013
+    llegan a 50°, cada uno con su origen, que no se pueden combinar). Por eso la rótula solo bascula (Nha 2008)
+    y a 90° sigue quedando algo separada de los cóndilos. El desplazamiento medial-lateral de Nha 2008 (de
+    4,3 a 5,0 mm, menos de 2 mm de cambio) no se ve en el modelo y no se ha añadido.
+  - **No hecho: tibioperonea proximal.** Solo un cadáver de 4 especímenes (Scott 2007, 1–3 mm
+    anteroposterior, leído en resumen) y una revisión narrativa sin cifras (Sarma 2015): ni cinemática in vivo
+    ni milímetros del test clínico.
+  **Ruido en la cara medial y el hueco poplíteo (usuario, 2026-11-29):** el peso por distancia al hueso cambia
+  con la profundidad, así que capas vecinas (fascia, isquiotibiales, gemelos, grácil) se movían distinto y se
+  plegaban; donde se plegaban se veía la cara de corte (manchas rojas). Medida: copia de prueba con la cara de
+  corte en verde (los extremos recortados del modelo no la usan) y 18 vistas a 0°, 58°, 100° y 140°; luego, con
+  un color por pieza, qué piezas se pliegan (gemelo lateral y bíceps largo a 58°; grácil y gemelos a 140°).
+  Arreglo en el exportador (paso 6c): los pesos se suavizan en el espacio, entre todas las piezas (gaussiana de
+  sigma 22 mm sobre una rejilla de 3 mm; las rígidas entran como anclas con su hueso al 100 %), y lo que está a
+  menos de 2 mm de un hueso conserva su peso por distancia (mezcla lineal hasta 10 mm). Píxeles de pliegue
+  respecto al modelo anterior: 5 254 → 1 982 a 58°, 7 340 → 4 653 a 100° y 16 826 → 3 793 a 140°; el informe
+  «Pegado al hueso» del exportador da mediana 1,00 y solo un 0,3 % por debajo de 0,8 (sin anclas, con sigma
+  22 mm, era un 31 %: las inserciones se habrían despegado). Queda algo de pliegue a 100°–140° en el hueco
+  poplíteo, donde la pantorrilla y el muslo chocan: eso ya pide choques entre tejidos.
+  **Leyenda con los demás tejidos (usuario, 2026-11-29):** tras los chips de los cuatro ligamentos con curva
+  (los únicos con escala, de Kono 2020), «Sin tensión medida:» y un chip discontinuo por cada tipo de tejido
+  a la vista, en su color, sin estado: se mueven con la piel, pero ninguna fuente leída mide cuánto se estiran.
+  **Ruido en la cara anterior al final de la flexión (usuario, 2026-11-29):** la piel lineal mezcla matrices:
+  un vértice a medias entre fémur (0°) y tibia (140°) se hunde hacia el eje, y las capas de delante de la
+  rodilla (fascia, retináculos, tendón) se cruzaban a manchas. Tres huesos intermedios (`seg_medio_25/50/75`,
+  exportador, paso 6c) que el visor gira 1/4, 1/2 y 3/4 de lo que hace la tibia alrededor del centro de los
+  epicóndilos (`fraccionTibia()`, `entrena-3d.js`): el mismo reparto fémur–tibia, repartido en la cadena, con
+  vecinos a menos de 35°. Comprobado con capturas desde delante y abajo a 120° y 140°: casi sin manchas por
+  delante. Queda el solapamiento por detrás (pantorrilla contra isquiotibiales), que pide choques.
+  **Para tu revisión:** las marcas (son cadáver con carga fija, no un test a mano), los 30° de la base del
+  varo con la marca de LaPrade medida a 20°, y que el valgo a 0° solo pinte el LCM (el oblicuo posterior y
+  los cruzados, que también lo frenan, no son tubos).
+  **PDF que se piden al usuario** (no se pudieron abrir desde la sesión, 2026-11-28; los trae cuando
+  quiera, solo hacen falta para el (3)):
+  - McKay 2017, 1000 Norms Project (rango normal de adultos de 20 a 59 años; la tabla 2 solo está como
+    imagen): https://pmc.ncbi.nlm.nih.gov/articles/PMC5200854/
+  - Soucie 2011, valores de referencia de los CDC: https://doi.org/10.1111/j.1365-2516.2010.02399.x (DOI
+    de memoria, sin comprobar) y su página de los CDC, https://www.cdc.gov/ncbddd/jointrom/ (sin
+    comprobar; puede haberse movido).
+  - StatPearls del test de Lachman y del cajón anterior (búsqueda, sin capítulo concreto elegido):
+    https://www.ncbi.nlm.nih.gov/books/?term=lachman+test
+  - Gradación del Lachman en mm y milímetros normales del cajón anterior (búsqueda, sin artículo
+    elegido): https://pubmed.ncbi.nlm.nih.gov/?term=lachman+anterior+drawer+grading+millimeters
+  - Para valgo y varo, rotaciones tibiales, rótula y tibioperonea proximal: fuentes por buscar en
+    abierto en la sesión que los añada.
+  - **Tejidos que se mueven: piel virtual (skinning) preparada en Blender**, no a mano en el navegador.
+    Un esqueleto con un hueso por segmento (fémur fijo; tibia con peroné; rótula aparte) y pesos por
+    vértice: los huesos, los meniscos y lo que se inserta solo en la tibia van rígidos con su hueso; lo
+    que cruza la articulación (cápsula, músculos, tendones, fascias, vasos, nervios) se deforma
+    repartido entre los dos. Se exporta en el mismo `.glb` (three.js lo anima en la tarjeta gráfica, sin
+    coste en el procesador) y los pesos se revisan en Blender antes de exportar. Es lo que el plan ya
+    llevaba para el 0.5. Los ligamentos con curva de fuente siguen como tubos de color; los demás, con su
+    malla deformada en su color.
+  - **Limpio de ver, con tres reglas:**
+    1. **Un movimiento a la vez**, con su deslizador abajo (como ahora) y una lista corta de
+       movimientos en el menú.
+    2. **Por defecto, solo huesos y ligamentos** (lo que el movimiento explica). Capas y Tejidos vuelven
+       a funcionar dentro del movimiento para añadir músculos, cápsula, vasos… en su color, sin la
+       escala de tensión (la escala es solo para lo que tiene curva con fuente).
+    3. **Aislar dentro del movimiento:** tocar un ligamento (su tubo) o cualquier pieza la elige; «Aislar»
+       deja solo esa estructura con los huesos en transparente de fondo, y el deslizador sigue
+       funcionando. La leyenda se vuelve una fila de chips plegable sobre el deslizador en vez de un
+       menú que tapa el modelo.
+  - **Movimientos de la rodilla** (cada uno solo con fuente leída y revisión del usuario; si no hay
+    fuente con cifras, no entra): flexión-extensión (hecho), rotación interna y externa de la tibia
+    (rodilla flexionada), estrés en valgo y en varo a 0° y 30° (LCM y LLE), cajón anterior y posterior
+    a 90° (LCA y LCP), Lachman (hecho), deslizamiento y basculación de la rótula, deslizamiento
+    anteroposterior de la articulación tibioperonea proximal. La rotación automática y el rodamiento
+    del fémur entran como acoplamientos cuando una fuente dé cifras en las que coincidan.
+- **0.5 Prueba de la cadena Blender + OpenSim**, sin publicar nada: elegir el modelo de OpenSim de
+  miembro inferior, leer su licencia, llevar su cinemática de rodilla a los huesos de Z-Anatomy y
+  comparar con 0.3. Si la licencia no permite publicar un derivado, se usa solo para comprobar los
+  rangos y la cinemática se escribe a partir de la fuente leída.
+  **Resultado del 0.5 (2026-12-02), sin publicar nada.** Modelo elegido: Rajagopal 2016 (cuerpo entero,
+  `Models/Rajagopal/Rajagopal2016.osim` del repositorio público opensim-org/opensim-models). **Licencia sin
+  confirmar**: el repositorio no trae archivo de licencia ni la menciona en su README, y la página del
+  proyecto (simtk.org/projects/full_body), la web de OpenSim y su wiki no se pueden abrir desde el entorno
+  (el proxy las rechaza). Por eso, como dice el plan, sus datos solo se usan para comprobar y no entran en
+  `data/` ni en el `.glb`. Lo que trae su rodilla: articulación `walker_knee_r` (flexión 0–120° con
+  rotación de la tibia acoplada, hasta unos 15° hacia los 90°, y aducción de unos 2°, más traslaciones de
+  1–7 mm) y una rótula con su propia articulación, `patellofemoral_r`, acoplada al ángulo de rodilla
+  (basculación y dos traslaciones tabuladas cada 10°). Comparación con nuestro movimiento:
+  - **Basculación de la rótula:** Rajagopal 14,5° a 30°, 72° a 90° y 102° a 120°; la nuestra (Nha 2008,
+    desde la posición a 0°) 13,6° a 30° y 58° a 90°. Coinciden al principio; a 90° Rajagopal bascula unos
+    14° más. Sin cambio: Nha 2008 es medida in vivo.
+  - **Traslación de la rótula:** en Rajagopal el origen de la rótula se acerca al centro de la rodilla al
+    flexionar, de 53,5 mm a 0° a 36 mm a 90° y 29 mm a 120° (unos 17–24 mm: se mete en la escotadura). En
+    nuestro modelo la rótula solo gira alrededor del eje transepicondíleo y su polo inferior se queda a 47,6
+    mm del eje en todo el recorrido. Eso explica que a 90° se vea separada de los cóndilos. Es la pieza que
+    falta; entraría con los datos de Rajagopal si la licencia lo permite, o con una fuente leída que dé esas
+    traslaciones (las de acceso abierto solo llegan a unos 50°: Suzuki 2012, Westphal 2013).
+  - **Rotación de la tibia acoplada a la flexión:** Rajagopal la tiene (unos 15° a 90°); la nuestra no,
+    porque las fuentes leídas no coinciden en ella (nota de la flexión). Sin cambio.
+  **Licencia, segunda búsqueda (2026-12-02):** los dos artículos, leídos en PMC, no nombran licencia:
+  Rajagopal 2016 (PMC5507211) dice que el modelo «is freely available for download at simtk.org» y anima a
+  mejorarlo y compartirlo; su rótula sale de Arnold 2010 (PMC2903973), que dice «available for public
+  evaluation, refinement, and application» y no da las cifras de la rótula en el texto. Ninguna de las dos
+  frases es un permiso para publicar un derivado. Conclusión: con lo leído **no se puede usar**; solo queda
+  la licencia de la página del proyecto en simtk.org, que esta sesión no puede abrir (red del entorno).
+  **Licencia, resuelta (2026-12-02):** el usuario abrió simtk.org/projects/full_body: la descarga «Full Body
+  Model» va con licencia **MIT** («MIT Use Agreement», «Copyright (c) 2015, Stanford University»). MIT
+  permite usar, modificar y publicar derivados con la única condición de conservar el aviso de copyright y
+  el texto de la licencia, y es compatible con publicar el `.glb` como CC BY-SA 4.0. **Hecho (2026-12-02, pendiente de revisión
+  del usuario):** la flexión lleva un acoplamiento nuevo, `acercar` (`lib/movimiento3d.js`): tras su
+  basculación (Nha 2008), la rótula se traslada hacia el eje transepicondíleo, en perpendicular a él, los mm de
+  una tabla medidos en su polo inferior. Las cifras de Rajagopal (17,5 mm más cerca a 90°, 24,1 a 120°)
+  metían nuestra rótula hasta 7 mm dentro del fémur, porque nuestros huesos no son los suyos; así que cada
+  valor es el menor entre el de Rajagopal y el que deja la rótula a la misma distancia del fémur que a 0°
+  (3,6 mm, el hueco del cartílago), medido con el `.glb` cada 10°: 1,1 · 1,2 · 2,3 · 3,3 · 5,2 · 7,2 · 7,8 ·
+  8,7 · 11,1 · 12,8 · 13 · 12,7 mm de 10° a 120°, fijo después. Desde 20° manda el contacto, no Rajagopal: de
+  él queda el sentido del movimiento (meterse en la escotadura) y que crezca con la flexión. El aviso MIT de
+  Stanford está en `modelos/LICENCIA.txt` y el modelo en el registro (`'Rajagopal 2016'`). Tests unitarios:
+  la tabla y que la rótula no atraviese el fémur de 0 a 140°. La rotación de la tibia acoplada sigue sin
+  cambio: no es cuestión de licencia, sino de que las fuentes leídas no coinciden.
+- **0.6 Medida en un móvil real** (fluidez, batería en 10 min, peso). Umbral propuesto: ≥ 30 fps al
+  mover en un móvil de gama media, ≤ 4 MB por región. Si no pasa, se simplifica antes de seguir.
+- **0.7 Revisión del usuario** de todo el bloque en la vista previa del móvil. Solo entonces se
+  abre la primera región nueva.
+- **0.8 Pendiente (usuario, 2026-11-28): qué juegos de siempre se pueden jugar desde el modelo.** Al
+  acabar lo pendiente del bloque 0, revisar uno por uno los modos del árbol (Desliza, Flechas, ¿En qué
+  paso?, Muerte súbita, Mezcla, Encuentra el error, Completa el paso, Caso, Detective inverso, Ordena,
+  Hoja fantasma, Parejas) y de la 4b (¿De quién es?, Batería, Positivo si…, ¿Cuánto pesa?) y decir cuáles
+  ganarían jugándose sobre el visor (la pregunta como tarjeta flotante y la respuesta tocando el modelo o
+  viendo en él lo que se pregunta) y cuáles no (los de estructura y numeración de las hojas, decisión 5).
+  Solo una propuesta razonada para el usuario, sin código; lo que se acepte entra como paso del bloque 0
+  o de cada región.
+  **Propuesta del 0.8 (2026-12-02), pendiente de tu respuesta.** Criterio: un modo gana en el visor
+  cuando lo que pregunta es un sitio o un movimiento; no gana cuando pregunta la estructura o la
+  numeración de las hojas (decisión 5).
+  - **Sí, como variante 3D del mismo modo:**
+    - *¿De quién es este test?* — el test se ve en el modelo (las estructuras de su `anatomia` en magenta
+      y, si tiene movimiento, el movimiento) y se elige la hipótesis. Solo con los tests que tienen
+      `anatomia` o movimiento; los demás siguen en texto.
+    - *Detective inverso* — la pista inicial es el lugar de la hipótesis en el modelo en vez de su nombre.
+    - *Caso* — al corregir, el camino del caso se repasa en el modelo, paso a paso, como en «Recorre el
+      árbol». La pregunta sigue en texto.
+  - **Sí, modo nuevo (hecho 2026-12-02):** *¿Qué test es?* — el visor hace el movimiento de un test de `data/movimientos3d.js`
+    (Lachman, cajones, valgo y varo, rotaciones, deslizamiento de la rótula) y se elige su nombre entre
+    cuatro; al corregir, lo que pone a prueba y sus marcas. Hoy serían 9 tests en rodilla.
+    Hecho: `quetest3d` en `entrena.js` (3 vidas, 25 s, los 9 tests en orden al azar; la ficha sale con 4 o más
+    tests con movimiento) y en el visor `test(id)` / `revelar()` / `pararTest()` (`entrena-3d.js`): el
+    movimiento de ida y vuelta (quieto al final con movimiento reducido), de lado en las traslaciones
+    anteroposteriores y de frente en lo demás, con todos los tubos en gris y la flecha; al corregir,
+    lo que carga en magenta y «pone a prueba: …» (o «se estira: …» y el freno). Smoke `entrena-3d-juego`.
+    Las demás variantes de esta lista siguen pendientes.
+  - **Más adelante:** *Hoy* con una pregunta 3D en las regiones con modelo; *Duelo* y *Pasar el móvil* con
+    preguntas de ¿Dónde está? (el código del duelo tendría que llevar el tipo de pregunta).
+  - **No:** Desliza, Flechas, ¿En qué paso?, Muerte súbita, Mezcla, Encuentra el error, Completa el paso,
+    Ordena el árbol y Hoja fantasma (estructura y numeración de las hojas); Positivo si… y ¿Cuánto pesa?
+    (criterios y cifras escritos; el modelo no añade nada); Batería (elegir los tests de una hipótesis: su
+    lugar en el modelo sería solo decoración); Parejas (tarjetas pequeñas, un visor por carta pesaría
+    demasiado).
+
+#### Pliegue del hueco poplíteo (usuario, 2026-12)
+
+A unos 90° y más, en el hueco poplíteo lo de detrás del muslo y lo de detrás de la pierna se atravesaban (la piel no choca) y asomaban manchas y ruido, también a través de la fascia en una vista oblicua. Ahora se aplastan uno contra otro (`PLIEGUE`, `ponerPliegue()` en `entrena-3d.js`, en la tarjeta gráfica): el plano que biseca el muslo y la pierna por el eje de la rodilla es la superficie de contacto, y cada vértice con piel, según su lado (`aTibia`: cuánto lo mueve la tibia, de sus pesos), no lo pasa nunca. A menos de 5 mm del plano se frena con una exponencial (igual a sí misma desde 5 mm y con la misma pendiente ahí), y lo que lo había cruzado queda pegado al plano en el mismo orden en que estaba, así que las capas de un lado no se cruzan entre sí. Solo detrás de la rodilla (se desvanece en los 3 cm antes del eje), solo en el movimiento y desde 30° de flexión; lo que mezcla muslo y pierna a partes iguales no se mueve. Se probaron antes, y se descartaron: recortar las piezas con el plano (huecos), llevarlas de golpe a él (láminas planas), no pintar la cara de dentro (quitaba las manchas de las vistas laterales, no el ruido de la oblicua), la fascia opaca en el pliegue (una lámina crema en diagonal) y no pintar lo de debajo de la fascia (un agujero). No conserva volumen (el tejido no se abomba hacia los lados) y no corrige la selección por toque en la zona aplastada (el rayo usa la forma sin aplastar). Queda, por fuera, una ventana pequeña a 120–140° por la que se ve el interior: no es del choque (ya estaba antes, como una ranura roja oscura que el gemelo metido dentro del muslo tapaba en parte). Al ocultar las piezas una a una (2026-12-03) se vio que es un hueco en la cara externa entre el bíceps femoral largo (su cara de dentro hace el borde rojo) y la cintilla iliotibial, por el que asoman el cóndilo femoral y la cápsula; la fascia lata llega solo hasta ese borde y el modelo no tiene piel. Abombar en el visor lo aplastado hacia los lados no lo cerró (probado y descartado). **Pendiente (usuario, 2026-12-03), opción 1:** ajustar en el exportador (`tools/modelo-3d/exportar.py`, paso 6c) los pesos de la piel del bíceps femoral, la cintilla iliotibial y la fascia lata cerca de la rodilla para que esa superficie no se abra al flexionar, volver a exportar `rodilla.glb`, pasar `node tests/unit.js` y comparar a 92°, 120° y 140° en vista lateral y oblicua. Si no basta, opción 2: una capa de piel que envuelva la rodilla.
+
+#### Arrastrar el hueso (usuario, 2026-12)
+
+En el movimiento, además del deslizador, se arrastra con un dedo el hueso que se mueve (la tibia; la rótula en su deslizamiento lateral) y el visor lo lleva siguiendo el punto cogido: en cada movimiento del dedo calcula cuánto se desplaza ese punto en pantalla al cambiar el valor y cambia lo que lo acerca al dedo. Visto de frente la flexión casi no se mueve en pantalla, y entonces vale el arrastre vertical. Arrastrar cualquier otra cosa (el fémur, el fondo) sigue girando la vista; tocar sin arrastrar sigue eligiendo. El deslizador se queda como alternativa (teclado, lector de pantalla). No en los juegos ni mientras «¿Qué test es?» reproduce el test. Qué es «la tibia» lo decide el peso de la piel de la cara tocada (o el hueso del que cuelga la pieza). Smoke: `entrena-3d-movimiento`.
+
+### Paso a paso por región (una región por sesión o por varias; revisión del usuario antes de `main`)
+
+Lo de rodilla que ya está hecho se marca así en la tabla de la Fase R.
+
+1. **Inventario** de Z-Anatomy para la región: piezas, capas, sistemas, lo que falta (como el paso 1
+   de rodilla). Lista cerrada de piezas, sin nada con licencia no comercial.
+2. **Exportación** con `tools/modelo-3d/exportar.py`: recorte, piezas cerradas, músculos bajo la
+   fascia, `modelos/<region>.glb` + `<region>-puntos.json` + crédito en `modelos/LICENCIA.txt`.
+   `data/modelo3d.js` con nombre, tipo, capa, sistema y `anatomia` de cada pieza. `node tests/unit.js`.
+3. **Revisión anatómica** (como la de rodilla): piezas que faltan, capas, nombres en español.
+4. **`lugar` de las hipótesis** de la región en `data/<region>.js` (piezas y zonas), con la prueba
+   de rayos del test unitario. **Revisión del usuario.**
+5. **Modos puntuados** (¿Dónde está?, ¿Qué sale aquí?, Del árbol al cuerpo, Recorre el árbol): salen
+   solos con 2–4; solo se comprueban. Smoke por región.
+6. **Índice por estructura** (0.1) en la región: claves `anatomia` de sus tests y su cribado con su
+   pieza.
+7. **Inserciones** de ligamentos y unidades músculo-tendón de la región, marcadas en Blender y
+   exportadas como puntos.
+8. **Movimientos de la región** (lista propuesta abajo), cada uno con rango, acoplamientos y fuente.
+   Cinemática del modelo de OpenSim de la región si la licencia lo permite (0.5).
+   **Revisión del usuario.**
+9. **Tests de la 4b con movimiento**: solo los que son un movimiento o una carga reconocible
+   (traslación, estrés en varo o valgo, rotación, compresión). Para cada uno: movimiento, posición
+   de partida, estructura que carga y fuente. Tentativo: un campo `carga3d` en el test o en
+   `data/modelo3d.js`. Los de palpación, fuerza o gesto testigo no se animan. **Revisión del
+   usuario.**
+10. **Banderas rojas en 3D quietas**: preguntas de cribado de la región con un sitio (qué estructura
+    o zona resaltar y qué comprime). Tentativo: `lugar3d` en la pregunta. Sin animación.
+    **Revisión del usuario.**
+11. **Pruebas**: unitarias (claves, inserciones, rangos con fuente, rayos) y smoke `entrena-3d-<región>`
+    (carga, cabe a 320 px con letra grande, mover cada deslizador, Atrás).
+12. **Documentación**: este archivo, `docs/entrena.md`, la Fase R y el crédito.
+
+### Orden propuesto y lo propio de cada región
+
+| Orden | Región | Por qué en este orden | Movimientos (propuesta) | Cuidado especial |
+|---|---|---|---|---|
+| 1 | Rodilla | Modelo y `lugar` hechos | Flexión-extensión con rotación terminal; varo-valgo; rotación tibial | Cinemática de rodamiento-deslizamiento |
+| 2 | Tobillo y pie | Misma cadena y mismo modelo de OpenSim que rodilla; muchos esguinces (ligamentos) | Flexión dorsal y plantar; inversión-eversión (subastragalina); prono-supinación del antepié | Muchos huesos pequeños: peso y piezas que se tocan |
+| 3 | Cadera | Mismo modelo de OpenSim de miembro inferior | Flexión-extensión; abducción-aducción; rotaciones; FADIR y FABER como posiciones | Articulación profunda: capas y labrum visible |
+| 4 | Hombro | Primer miembro superior; cuatro articulaciones | Elevación en flexión y abducción con ritmo escapulohumeral; rotaciones a 0° y 90° | Escapulotorácica y clavícula acopladas; modelo de OpenSim del hombro |
+| 5 | Codo | Comparte modelo de miembro superior con hombro | Flexión-extensión; prono-supinación (radiocubitales); varo-valgo | La rotación del antebrazo mueve el radio alrededor del cúbito |
+| 6 | Lumbar | Varios segmentos, discos, raíces y cauda equina (banderas rojas con sitio) | Flexión-extensión; inclinación; rotación; repartido por segmento | Acoplamiento vertebral discutido: solo lo que diga la fuente |
+| 7 | Cervical | La más delicada: médula y arterias | Flexión-extensión; rotación (C1–C2 y resto); inclinación | Arteria vertebral sin animar su «estiramiento»; médula y raíces quietas |
+
+El orden es una propuesta: si el usuario prefiere lumbar antes por frecuencia clínica, se cambia aquí y
+en la Fase R.
+
+### Herramientas y modelos de OpenSim candidatos (de memoria: comprobar existencia y licencia en 0.5)
+
+- Blender (GPL; lo que se exporta es nuestro + Z-Anatomy, CC BY-SA): rig, inserciones, exportación.
+- OpenSim (Stanford, gratis), modelos candidatos: cuerpo entero o miembro inferior (Rajagopal 2016,
+  Arnold 2010) para rodilla, tobillo y cadera; miembro superior (Holzbaur 2005 / Saul 2015) para
+  codo; hombro toracoescapular (Seth 2016); columna lumbar (Christophy 2012); cuello (Vasavada 1998).
+  Cada uno con su licencia y su artículo leídos antes de usarlo. Si un modelo entra en una fuente,
+  va al registro de referencias.
+- three.js (ya en `lib/vendor/three/`): movimiento y tubos en vivo, sin animaciones horneadas.
+- Descartados: Maya, 3ds Max, Cinema 4D (de pago, sin ventaja), Unity y Godot (demasiado para una
+  web), atlas comerciales con animaciones (licencia de pago, no se pueden integrar).
+
+### Riesgos
+
+- **Falsa precisión**: un esquema que parece medido. Se rotula «esquema», y cada afirmación lleva su
+  fuente y la revisión del usuario.
+- **Peso y batería** en móviles modestos: medida 0.6 por región; cargar el modelo solo al entrar,
+  como hoy.
+- **Accesibilidad**: el 3D no sirve con lector de pantalla. El índice por estructura y los modos de
+  texto siguen siendo la vía accesible.
+- **Licencias**: Z-Anatomy obliga a publicar los derivados como CC BY-SA 4.0; un modelo de OpenSim con
+  licencia incompatible no se publica derivado (solo para comprobar).
+- **Tiempo**: cada región son varias sesiones. El juego actual sigue funcionando entero mientras tanto.
 
 ## Pasos
 
@@ -536,6 +1180,7 @@ fuente leída y lo revisa el usuario** antes de publicarse, como el resto del co
 7. Plano de corte arrastrable y paletas de imagen (TC, RM, ecografía; ver «Planos de corte y paletas
    de imagen»), con los tonos por tejido de fuente leída y **revisión del usuario**.
 8. Con el piloto usado, decidir si se extiende a otra región (una por sesión, como las fases D–K).
+   Propuesta para eso: «Plan de extensión a las 7 regiones», arriba, y la Fase R de `MIGRATION_PLAN.md`.
 
 ## Decisiones (aceptadas por el usuario, 2026-11-26)
 

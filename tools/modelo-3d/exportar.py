@@ -36,11 +36,19 @@
 #      se mueve a BAJO_FASCIA por dentro, a lo largo de la normal de la
 #      fascia. No se toca la fascia (hincharla tapaba la safena, que va por
 #      fuera) ni las venas y nervios.
-#   5d. Dibuja la plica medial, esquemática (no está en Z-Anatomy), con su
+#   5d. Dibuja la plica medial, esquemática y de tipo B de Sakakibara (no está en Z-Anatomy), con su
 #      recorrido calculado a partir de la bolsa suprarrotuliana, la tróclea
 #      y la grasa de Hoffa. Es la única pieza dibujada por PhysiQ.
 #   6. Centra la rodilla en el origen (centro de la rótula en X e Y; Z de
 #      la superficie articular de la tibia).
+#   6b. Calcula las inserciones de los ligamentos de LIG_INSERCIONES (centro de su huella de contacto
+#      con cada hueso) para el motor de movimiento: modelos/rodilla-inserciones.json.
+#   6c. Esqueleto con piel virtual (bloque 0.4b): huesos seg_femur, seg_tibia y seg_rotula (y tres
+#      intermedios, seg_medio_25/50/75, que el visor gira una fracción de la tibia); las
+#      piezas de RIGIDAS cuelgan de su hueso y las demás llevan pesos por vértice según su distancia a
+#      cada hueso del modelo. Imprime el reparto medio de cada pieza para revisarlo antes de dar por
+#      buena la exportación. La geometría en reposo no cambia.
+#   7b. Escribe los pesos en 8 bits (UNSIGNED_BYTE normalizado) en vez de float.
 #   7. Escribe además modelos/rodilla-puntos.json: la posición de los
 #      puntos de referencia de PUNTOS (el extremo que toca la estructura de
 #      la línea de cada etiqueta «.j» de Z-Anatomy),
@@ -294,8 +302,11 @@ print(f'Bajo la fascia: {movidos} vértices movidos')
 # recorrido sale de piezas del modelo. Nace en la pared medial de la bolsa suprarrotuliana (su punto más
 # medial en la mitad inferior), baja por el borde anteromedial de la tróclea, 4 mm por fuera del hueso
 # (el modelo no trae cartílago), y termina en el borde medial de la grasa de Hoffa (su punto más medial en
-# la mitad superior). Es la forma típica, una cinta de hasta 10 mm de ancho y 1,5 mm de grosor que se
-# extiende desde ese borde hacia el centro de la tróclea, y nunca se mete en el fémur (2,5 mm de margen).
+# la mitad superior). Esa curva es su borde libre. Tipo B de Sakakibara (usuario, 2026-11-28; Hayashi 2013,
+# Ravikanth 2020): una repisa que no cubre la superficie anterior de la tróclea medial, así que la cinta (hasta
+# 10 mm de ancho, 1,5 mm de grosor) se extiende desde ese borde hacia medial, hacia la pared de la que nace,
+# nunca hacia el centro de la tróclea, y nunca se mete en el fémur (2,5 mm de margen). Al final se comprueba
+# que ningún vértice queda delante de la cara anterior de la tróclea (ver ANTERIOR_MAX).
 import math
 ANTEROMEDIAL = Vector((0.6, -0.8, 0)).normalized()   # Blender: medial +X, delante −Y
 def vertices(id_): return [v.co.copy() for v in creados[id_].data.vertices]
@@ -319,7 +330,7 @@ for i in range(N + 1):
     loc, nf, _, _ = hueso.find_nearest(p, 0.05)
     fuera = (p - loc).normalized() if loc is not None and (p - loc).length > 1e-6 else ANTEROMEDIAL
     w = tg.cross(fuera).normalized()
-    if w.x > 0: w = -w                                # hacia lateral, hacia el centro de la tróclea
+    if w.x < 0: w = -w                                # hacia medial: tipo B, no cubre la cara anterior
     ancho = 0.010 * math.sin(math.pi * t) ** 0.6 + 0.0015
     fila = []
     for k in range(K + 1):
@@ -329,6 +340,22 @@ for i in range(N + 1):
             if nf.dot((q - loc)) < 0 or (q - loc).length < 0.0025: q = loc + nf.normalized() * 0.0025
         fila.append((q, fuera))
     filas.append(fila)
+# Comprobación del tipo B: a la altura de la rótula (la tróclea; por encima, la cinta nace bajo la bolsa,
+# sobre la diáfisis) el hueso más cercano a cada punto de la cinta mira hacia anteromedial o medial, nunca
+# hacia delante. Ángulo de su normal, en planta, desde la dirección anterior (ANTEROMEDIAL está a 37°).
+# No cuentan los puntos sobre la cara inferior del cóndilo (normal casi vertical) ni los que miran hacia
+# atrás (la punta distal pasa junto a la escotadura, camino de la grasa de Hoffa): no son la tróclea.
+ANTERIOR_MAX = 30
+zr = [v.z for v in vertices('rotula')]
+angulos = []
+for fila in filas:
+    for q, _ in fila:
+        loc, nf, _, _ = hueso.find_nearest(q, 0.05)
+        if min(zr) <= q.z <= max(zr) and abs(nf.z) < 0.7 and nf.y < 0:
+            angulos.append(math.degrees(math.atan2(nf.x, -nf.y)))
+peor = min(angulos)
+assert peor > ANTERIOR_MAX, f'La plica cubre la cara anterior de la tróclea ({peor:.0f}°)'
+print(f'Plica tipo B: {len(angulos)} puntos sobre la tróclea, normal del hueso a {peor:.0f}° de la anterior como mínimo')
 bmh.free()
 # Volumen cerrado: cara de fuera y de dentro (± 0,75 mm a lo largo de «fuera») y los cuatro bordes.
 G = 0.00075
@@ -378,14 +405,239 @@ for id_, nombre in PUNTOS_INSERCION:
     c = sum((v.co for v in m.vertices), Vector()) / len(m.vertices)
     puntos[id_] = a_gltf(c)
 
+# 6b. Inserciones de los ligamentos (bloque 0.3 de docs/entrena-3d.md: el motor de movimiento los dibuja
+# como tubos entre sus inserciones). Z-Anatomy no las marca para estos ligamentos (solo para músculos:
+# colección «Muscular insertions»), así que salen de su propia malla: la huella de cada ligamento sobre
+# cada hueso es el conjunto de sus vértices a menos de CONTACTO del hueso, y la inserción, el centro de esa
+# huella. Un ligamento debe tocar exactamente dos huesos; si no, falla. Cada inserción dice de dónde
+# sale: «vertices» (huella, con su número de vértices) o «zanatomy» (la zona marcada en la fuente).
+CONTACTO = 0.002
+LIG_INSERCIONES = ['lca', 'lcp', 'lcm_superficial', 'lle']
+# Donde Z-Anatomy sí marca la zona de inserción («.or» origen, «.er» inserción), se usa su centro.
+INSERCIONES_ZA = {'ligamento_rotuliano': {'rotula': 'Patellar ligament.or', 'tibia': 'Patellar ligament.er'}}
+HUESOS = ['femur', 'tibia', 'perone', 'rotula']
+arboles = {}
+for h in HUESOS:
+    bh = bmesh.new(); bh.from_mesh(creados[h].data); arboles[h] = BVHTree.FromBMesh(bh); bh.free()
+def gltf_local(v): return [round(v.x, 5), round(v.z, 5), round(-v.y, 5)]   # ya centrado
+inserciones = {}
+for lig in LIG_INSERCIONES:
+    huellas = {h: [] for h in HUESOS}
+    for v in creados[lig].data.vertices:
+        for h in HUESOS:
+            loc, _, _, d = arboles[h].find_nearest(v.co, CONTACTO)
+            if loc is not None: huellas[h].append(v.co.copy())
+    tocados = {h: vs for h, vs in huellas.items() if len(vs) >= 3}
+    if len(tocados) != 2: print('INSERCIONES', lig, {h: len(vs) for h, vs in huellas.items()}); sys.exit(1)
+    inserciones[lig] = {h: {'centro': gltf_local(sum(vs, Vector()) / len(vs)), 'vertices': len(vs)} for h, vs in tocados.items()}
+    print('Inserciones', lig, {h: x['vertices'] for h, x in inserciones[lig].items()})
+for lig, zonas in INSERCIONES_ZA.items():
+    inserciones[lig] = {}
+    for h, nombre in zonas.items():
+        m = malla_mundo(bpy.data.objects[nombre])
+        inserciones[lig][h] = {'centro': a_gltf(sum((v.co for v in m.vertices), Vector()) / len(m.vertices)), 'zanatomy': nombre}
+
+# 6c. Esqueleto con piel virtual (bloque 0.4b de docs/entrena-3d.md, aceptado por el usuario el 2026-11-28):
+# un hueso por segmento — fémur (quieto, la raíz), tibia con peroné, rótula — para que en un movimiento se
+# mueva todo, no solo los huesos. Tres clases de pieza:
+#   · RIGIDAS: van enteras con su segmento, sin deformarse (los huesos, los meniscos y sus ligamentos, lo que
+#     está entero a un lado de la rodilla). Las del fémur se quedan como estaban (el fémur no se mueve); las
+#     de la tibia y la rótula cuelgan de su hueso del esqueleto (en glTF, hijas de su articulación).
+#   · El resto cruza la rodilla (cápsula, colaterales y cruzados, músculos, tendones, fascias, vasos y
+#     nervios) y se deforma: cada vértice reparte su peso entre los segmentos según lo cerca que está de cada
+#     hueso del modelo (peso ∝ 1/d^POTENCIA, d = distancia a la superficie del hueso, en mm, más 1 mm para no
+#     dividir por cero). Lo pegado a un hueso va con él (sus inserciones) y lo que queda entre dos se reparte.
+# El visor solo gira los huesos del esqueleto; la tarjeta gráfica deforma las mallas (sin coste en el
+# procesador). Los pesos se revisan antes de exportar con REVISAR_PESOS (ver abajo).
+SEGMENTOS = {'femur': ['femur'], 'tibia': ['tibia', 'perone'], 'rotula': ['rotula']}
+RIGIDAS = {
+  'femur': ['femur', 'arteria_femoral', 'vena_femoral', 'nervio_ciatico'],
+  'tibia': ['tibia', 'perone', 'menisco_medial', 'menisco_lateral', 'lig_transverso',
+            'meniscotibial_ant_med', 'meniscotibial_ant_lat', 'meniscotibial_post_med', 'meniscotibial_post_lat',
+            'capsula_tibioperonea', 'lig_cabeza_perone_ant', 'lig_cabeza_perone_post',
+            'arteria_tibial_anterior', 'arteria_tibial_posterior', 'arteria_peronea',
+            'nervio_peroneo_superficial', 'nervio_peroneo_profundo',
+            'bursa_tuberosidad', 'bursa_anserina', 'bursa_biceps', 'bursa_sartorio', 'bursa_infrarrotuliana_profunda'],
+  'rotula': ['rotula', 'bursa_prerrotuliana_subcutanea', 'bursa_prerrotuliana_subfascial', 'bursa_prerrotuliana_subtendinosa'],
+}
+POTENCIA = 3
+# Banda (mm): un segmento solo pesa en un vértice si su hueso está a menos de BANDA de más que el hueso más
+# cercano, con caída suave (1 − x)². Así, lejos de la rodilla todo va al 100 % con su hueso. Sin banda, un
+# resto del 1 % del muslo en la mitad de la pierna la movía ~2 mm en la flexión, más que los 1,5 mm que hay
+# entre la fascia y los músculos (paso 5c), y los músculos asomaban a manchas a través de la fascia
+# (usuario, 2026-11-29). Por lo mismo, los músculos bajo la fascia (sóleo, tibial anterior, peroneo largo,
+# extensor largo de los dedos, aductor mayor) no van rígidos: llevan el mismo campo de pesos que su fascia.
+BANDA = 40
+# Huesos intermedios (usuario, 2026-11-29: ruido en la cara anterior al final de la flexión). La piel lineal
+# mezcla matrices: un vértice a medias entre el fémur (0°) y la tibia (140°) se hunde hacia el eje (a 140°, a
+# un tercio de su distancia), y la fascia de delante de la rodilla quedaba por dentro de las bursas de la
+# rótula. Con tres huesos entre los dos, que el visor gira 1/4, 1/2 y 3/4 de lo que gira la tibia, lo que
+# repartía fémur–tibia reparte entre dos vecinos de la cadena, a menos de 35° uno de otro: el hundimiento
+# baja a menos del 5 %. Mismo reparto de fondo (s = peso de la tibia entre fémur y tibia), solo repartido
+# en la cadena; la rótula no cambia.
+CADENA = ['femur', 'medio_25', 'medio_50', 'medio_75', 'tibia']
+def en_cadena(w):
+    ft = w['femur'] + w['tibia']
+    r = {'rotula': w['rotula']}
+    if ft <= 0: return r
+    x = w['tibia'] / ft * (len(CADENA) - 1)
+    k = min(int(x), len(CADENA) - 2); f = x - k
+    r[CADENA[k]] = r.get(CADENA[k], 0) + ft * (1 - f)
+    r[CADENA[k + 1]] = r.get(CADENA[k + 1], 0) + ft * f
+    return r
+rigida = {id_: s for s, ids in RIGIDAS.items() for id_ in ids}
+assert all(id_ in creados for id_ in rigida), [id_ for id_ in rigida if id_ not in creados]
+desde_gltf = lambda p: Vector((p[0], -p[2], p[1]))     # glTF (Y arriba) → Blender (Z arriba), ya centrado
+pivote = (desde_gltf(puntos['epicondilo_femoral_lateral']) + desde_gltf(puntos['epicondilo_femoral_medial'])) / 2
+c_rot = sum((creados['rotula'].data.vertices[i].co for i in range(len(creados['rotula'].data.vertices))), Vector()) / len(creados['rotula'].data.vertices)
+arm_data = bpy.data.armatures.new('esqueleto')
+arm = bpy.data.objects.new('esqueleto', arm_data); nueva.objects.link(arm)
+bpy.context.view_layer.objects.active = arm
+for o in bpy.context.scene.objects: o.select_set(False)
+arm.select_set(True)
+bpy.ops.object.mode_set(mode='EDIT')
+huesos_esq = {}
+for s, cabeza, cola in (('femur', pivote, pivote + Vector((0, 0, 0.05))), ('tibia', pivote, pivote - Vector((0, 0, 0.05))),
+                        ('rotula', c_rot, c_rot + Vector((0, 0, 0.02))),
+                        *((m, pivote, pivote - Vector((0, 0, 0.05))) for m in CADENA[1:-1])):
+    b = arm_data.edit_bones.new('seg_' + s); b.head = cabeza; b.tail = cola; huesos_esq[s] = b
+for s in ['tibia', 'rotula', *CADENA[1:-1]]: huesos_esq[s].parent = huesos_esq['femur']
+bpy.ops.object.mode_set(mode='OBJECT')
+# Árboles de distancia de cada segmento (la tibia con el peroné)
+arb_seg = {}
+for s, ids in SEGMENTOS.items():
+    bs = bmesh.new()
+    for id_ in ids: bs.from_mesh(creados[id_].data)
+    arb_seg[s] = BVHTree.FromBMesh(bs); bs.free()
+def pesos_vertice(co):
+    d = {s: a.find_nearest(co, 1.0)[3] * 1000 for s, a in arb_seg.items()}
+    dmin = min(d.values())
+    w = {s: max(0.0, 1 - (x - dmin) / BANDA) ** 2 / (x + 1.0) ** POTENCIA for s, x in d.items()}
+    t = sum(w.values())
+    return {s: x / t for s, x in w.items()}
+# Pesos suavizados en el espacio (usuario, 2026-11-29: ruido en la cara medial y el hueco poplíteo). El peso
+# por distancia al hueso cambia con la profundidad, así que dos capas vecinas (fascia, isquiotibiales, gemelo)
+# a pocos mm se movían distinto en la flexión y se atravesaban (manchas de la cara de corte). Cada vértice con
+# piel toma (lejos del hueso, ver ANCLA_MM) la media gaussiana (sigma SUAVE_MM) de los pesos crudos de todo lo que hay a menos de 2·sigma, de
+# todas las piezas; los vértices de las rígidas entran como anclas con su segmento al 100 %, para que lo pegado
+# a un hueso siga con él. Se promedia en una rejilla de VOXEL_MM para que sea rápido.
+SUAVE_MM, VOXEL_MM = 22.0, 3.0
+# Lo pegado al hueso no se suaviza (sus inserciones siguen con él): hasta ANCLA_MM[0] del hueso más cercano, el
+# peso por distancia; desde ANCLA_MM[1], el suavizado entero; en medio, la mezcla lineal. Medido (2026-11-29) con
+# la cara de corte pintada de verde en 18 vistas a 58°, 100° y 140°: los píxeles de pliegue bajaron a una cuarta
+# parte con sigma 22 mm, y el informe «Pegado al hueso» de abajo vigila que las inserciones no se despeguen.
+ANCLA_MM = (2.0, 10.0)
+from mathutils.kdtree import KDTree
+celdas = {}
+def sumar_celda(co, w):
+    k = tuple(int(c * 1000 // VOXEL_MM) for c in co)
+    c = celdas.setdefault(k, [Vector(), 0, {s: 0.0 for s in SEGMENTOS}])
+    c[0] += co; c[1] += 1
+    for s_, x in w.items(): c[2][s_] += x
+crudos = {}
+for id_, o in creados.items():
+    s = rigida.get(id_)
+    for v in o.data.vertices:
+        w = {x: float(x == s) for x in SEGMENTOS} if s else pesos_vertice(v.co)
+        if not s: crudos[(id_, v.index)] = w
+        sumar_celda(v.co, w)
+lista_celdas = [(c[0] / c[1], c[1], c[2]) for c in celdas.values()]
+arbol_celdas = KDTree(len(lista_celdas))
+for i, (co, _, _) in enumerate(lista_celdas): arbol_celdas.insert(co, i)
+arbol_celdas.balance()
+def pesos_suaves(co):
+    tot, acc = 0.0, {s: 0.0 for s in SEGMENTOS}
+    for _, i, d in arbol_celdas.find_range(co, 2 * SUAVE_MM / 1000):
+        _, n, w = lista_celdas[i]
+        g = __import__('math').exp(-0.5 * (d * 1000 / SUAVE_MM) ** 2)
+        tot += g * n
+        for s_ in SEGMENTOS: acc[s_] += g * w[s_]
+    return {s_: x / tot for s_, x in acc.items()} if tot else None
+REVISAR_PESOS = []                               # (id, reparto medio por segmento) para el informe de abajo
+PEGADOS = []                                     # peso de su hueso en lo que está a <2 mm de él (revisión)
+for id_, o in sorted(creados.items()):
+    s = rigida.get(id_)
+    if s == 'femur': continue
+    if s:
+        # Rígida de la tibia o la rótula: cuelga de su hueso sin moverse de sitio (la matriz inversa del padre
+        # deshace la posición de la cola del hueso, que es de donde cuelga un hijo de hueso en Blender).
+        pb = arm.pose.bones['seg_' + s]
+        o.parent = arm; o.parent_type = 'BONE'; o.parent_bone = 'seg_' + s
+        o.matrix_parent_inverse = (arm.matrix_world @ pb.matrix @ __import__('mathutils').Matrix.Translation((0, pb.length, 0))).inverted()
+        continue
+    grupos = {s: o.vertex_groups.new(name='seg_' + s) for s in ['rotula', *CADENA]}
+    suma_seg = {s: 0.0 for s in SEGMENTOS}
+    for v in o.data.vertices:
+        crudo, suave = crudos[(id_, v.index)], pesos_suaves(v.co)
+        d_ = {s_: a_.find_nearest(v.co, 1.0)[3] * 1000 for s_, a_ in arb_seg.items()}
+        s0 = min(d_, key=d_.get)
+        t = 0.0 if suave is None else min(1.0, max(0.0, (d_[s0] - ANCLA_MM[0]) / (ANCLA_MM[1] - ANCLA_MM[0])))
+        w = {s_: (1 - t) * crudo[s_] + t * suave[s_] for s_ in SEGMENTOS}
+        if d_[s0] < 2: PEGADOS.append(w[s0])
+        for s, x in en_cadena(w).items():
+            if x >= 0.004: grupos[s].add([v.index], x, 'REPLACE')
+        for s, x in w.items(): suma_seg[s] += x
+    o.parent = arm
+    mod = o.modifiers.new('esqueleto', 'ARMATURE'); mod.object = arm
+    n = len(o.data.vertices)
+    REVISAR_PESOS.append((id_, {s: round(x / n, 2) for s, x in suma_seg.items()}))
+# Revisión de los pesos (para leerla antes de dar por buena una exportación): reparto medio de cada pieza que
+# cruza. Una pieza que va casi entera con un segmento quizá deba ir en RIGIDAS; una que reparte con la rótula
+# sin tocarla, revisarla.
+PEGADOS.sort()
+print(f'Pegado al hueso (<2 mm, {len(PEGADOS)} vértices): peso de su hueso, mediana {PEGADOS[len(PEGADOS)//2]:.2f}, '
+      f'p10 {PEGADOS[len(PEGADOS)//10]:.2f}, por debajo de 0,8: {sum(x < 0.8 for x in PEGADOS) / max(1, len(PEGADOS)):.1%}')
+print('Pesos (reparto medio fémur / tibia / rótula):')
+for id_, r in REVISAR_PESOS: print(f"  {id_:34s} {r['femur']:.2f} {r['tibia']:.2f} {r['rotula']:.2f}")
+tot_rig = sum(1 for id_ in creados if id_ in rigida)
+print(f'Esqueleto: {tot_rig} piezas rígidas, {len(REVISAR_PESOS)} con piel')
+
 # 7. Exportar
 for o in bpy.context.scene.objects: o.select_set(False)
 for o in creados.values(): o.select_set(True)
+arm.select_set(True)
 salida = os.path.join(REPO, 'modelos', 'rodilla.glb')
 os.makedirs(os.path.dirname(salida), exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=salida, export_format='GLB', use_selection=True,
                           export_apply=True, export_materials='NONE', export_texcoords=False,
                           export_normals=True, export_yup=True, export_draco_mesh_compression_enable=False)
+# 7b. Pesos en 8 bits: el exportador de glTF los escribe como float (16 bytes por vértice); glTF admite
+# WEIGHTS_0 en UNSIGNED_BYTE normalizado (4 bytes), y three.js los lee igual. Se reescribe el bloque binario
+# del .glb con esos datos (cada peso redondeado a 1/255 y el mayor ajustado para que sumen 1). Así la piel
+# añade unos 0,4 MB en vez de 1,2 MB.
+import struct
+def pesos_8bits(ruta):
+    b = open(ruta, 'rb').read()
+    lj = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + lj])
+    bin0 = 20 + lj + 8; datos = b[bin0:bin0 + struct.unpack('<I', b[20 + lj:24 + lj])[0]]
+    pesos = {p['attributes']['WEIGHTS_0'] for m in j['meshes'] for p in m['primitives'] if 'WEIGHTS_0' in p['attributes']}
+    vistas = [bytes(datos[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']]) for v in j['bufferViews']]
+    for i in pesos:
+        a = j['accessors'][i]; assert a['componentType'] == 5126 and not a.get('byteOffset')
+        v = j['bufferViews'][a['bufferView']]; assert not v.get('byteStride')
+        f = struct.unpack(f"<{a['count'] * 4}f", vistas[a['bufferView']])
+        out = bytearray()
+        for k in range(a['count']):
+            q = [round(x * 255) for x in f[4 * k:4 * k + 4]]
+            q[q.index(max(q))] += 255 - sum(q)
+            out += bytes(q)
+        vistas[a['bufferView']] = bytes(out)
+        a['componentType'] = 5121; a['normalized'] = True
+        a.pop('min', None); a.pop('max', None)
+    nuevo = bytearray()
+    for v, d in zip(j['bufferViews'], vistas):
+        while len(nuevo) % 4: nuevo += b'\0'
+        v['byteOffset'] = len(nuevo); v['byteLength'] = len(d); nuevo += d
+    while len(nuevo) % 4: nuevo += b'\0'
+    j['buffers'][0]['byteLength'] = len(nuevo)
+    js = json.dumps(j, separators=(',', ':')).encode()
+    while len(js) % 4: js += b' '
+    total = 12 + 8 + len(js) + 8 + len(nuevo)
+    with open(ruta, 'wb') as f:
+        f.write(struct.pack('<III', 0x46546C67, 2, total)); f.write(struct.pack('<II', len(js), 0x4E4F534A)); f.write(js)
+        f.write(struct.pack('<II', len(nuevo), 0x004E4942)); f.write(nuevo)
+pesos_8bits(salida)
 json.dump(puntos, open(os.path.join(REPO, 'modelos', 'rodilla-puntos.json'), 'w'), indent=1)
+json.dump(inserciones, open(os.path.join(REPO, 'modelos', 'rodilla-inserciones.json'), 'w'), indent=1)
 tot = sum(len(o.data.polygons) for o in creados.values())
 print(f'OK {len(creados)} piezas, {tot} triángulos, {os.path.getsize(salida)/1e6:.2f} MB')

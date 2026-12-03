@@ -47,7 +47,9 @@ export const OPACIDAD_3D = { capsula: 0.55, fascia: 0.5, bursa: 0.85 };
 export const COLORES_LUGARES = ['#ff2bd6', '#22c55e', '#f59e0b', '#06b6d4', '#8b5cf6', '#a3e635', '#c2410c'];
 export const TIPOS_PIEZA = ['hueso', 'ligamento', 'menisco', 'capsula', 'sinovial', 'grasa', 'bursa', 'fascia', 'musculo', 'tendon', 'nervio', 'arteria', 'vena'];
 
-const P = (id, nombre, tipo, capa, sistema, anatomia) => ({ id, nombre, tipo, capa, sistema, ...(anatomia ? { anatomia } : {}) });
+// corto: nombre breve de los ligamentos que el movimiento enseña como tubos (los chips de su leyenda).
+const CORTO = { lca: 'LCA', lcp: 'LCP', lcm_superficial: 'LCM', lle: 'LLE' };
+const P = (id, nombre, tipo, capa, sistema, anatomia) => ({ id, nombre, tipo, capa, sistema, ...(anatomia ? { anatomia } : {}), ...(CORTO[id] ? { corto: CORTO[id] } : {}) });
 
 const PIEZAS_RODILLA = [
   // Huesos
@@ -81,7 +83,7 @@ const PIEZAS_RODILLA = [
   P('bursa_suprarrotuliana', 'Bursa suprarrotuliana', 'bursa', 5, 'articular'),
   // La única pieza que no viene de Z-Anatomy: dibujada por PhysiQ, esquemática (tools/modelo-3d/exportar.py, 5d;
   // decisión del usuario, 2026-11). Su nombre lo dice, para no confundirla con anatomía de la fuente.
-  P('plica_medial', 'Plica medial (esquemática, dibujada por PhysiQ)', 'sinovial', 5, 'articular'),
+  P('plica_medial', 'Plica medial (esquemática, tipo B de Sakakibara, dibujada por PhysiQ)', 'sinovial', 5, 'articular'),
   P('bursa_infrarrotuliana_profunda', 'Bursa infrarrotuliana profunda', 'bursa', 5, 'articular'),
   P('bursa_semimembranoso', 'Bursa del semimembranoso', 'bursa', 5, 'articular'),
   P('bursa_gemelo_medial', 'Bursa subtendinosa medial del gastrocnemio', 'bursa', 5, 'articular'),
@@ -150,24 +152,38 @@ const PIEZAS_RODILLA = [
 
 // Puntos de referencia: posición en modelos/rodilla-puntos.json (la escribe
 // el script, de las etiquetas de Z-Anatomy). Para lo que no es una pieza
-// entera («tuberosidad tibial»).
+// entera («tuberosidad tibial»). `hueso`: la pieza en cuya superficie está
+// (índice por estructura, bloque 0.1: tocar la tibia enseña lo que tiene su
+// sitio en la meseta o la tuberosidad).
 const ZONAS_RODILLA = [
-  { id: 'tuberosidad_tibial', nombre: 'Tuberosidad tibial' },
-  { id: 'polo_inferior_rotula', nombre: 'Polo inferior de la rótula' },
-  { id: 'epicondilo_femoral_lateral', nombre: 'Epicóndilo femoral lateral' },
-  { id: 'epicondilo_femoral_medial', nombre: 'Epicóndilo femoral medial' },
-  { id: 'condilo_femoral_lateral', nombre: 'Cóndilo femoral lateral' },
-  { id: 'condilo_femoral_medial', nombre: 'Cóndilo femoral medial' },
-  { id: 'condilo_tibial_lateral', nombre: 'Cóndilo tibial lateral' },
-  { id: 'condilo_tibial_medial', nombre: 'Cóndilo tibial medial' },
-  { id: 'meseta_tibial', nombre: 'Meseta tibial' },
-  { id: 'cabeza_perone', nombre: 'Cabeza del peroné' },
-  { id: 'cuello_perone', nombre: 'Cuello del peroné' },
-  { id: 'tuberculo_iliotibial', nombre: 'Tubérculo de Gerdy' },
-  { id: 'tuberculo_aductor', nombre: 'Tubérculo del aductor' },
-  { id: 'fosa_intercondilea', nombre: 'Fosa intercondílea' },
-  { id: 'superficie_rotuliana_femur', nombre: 'Tróclea femoral' },
+  { id: 'tuberosidad_tibial', nombre: 'Tuberosidad tibial', hueso: 'tibia' },
+  { id: 'polo_inferior_rotula', nombre: 'Polo inferior de la rótula', hueso: 'rotula' },
+  { id: 'epicondilo_femoral_lateral', nombre: 'Epicóndilo femoral lateral', hueso: 'femur' },
+  { id: 'epicondilo_femoral_medial', nombre: 'Epicóndilo femoral medial', hueso: 'femur' },
+  { id: 'condilo_femoral_lateral', nombre: 'Cóndilo femoral lateral', hueso: 'femur' },
+  { id: 'condilo_femoral_medial', nombre: 'Cóndilo femoral medial', hueso: 'femur' },
+  { id: 'condilo_tibial_lateral', nombre: 'Cóndilo tibial lateral', hueso: 'tibia' },
+  { id: 'condilo_tibial_medial', nombre: 'Cóndilo tibial medial', hueso: 'tibia' },
+  { id: 'meseta_tibial', nombre: 'Meseta tibial', hueso: 'tibia' },
+  { id: 'cabeza_perone', nombre: 'Cabeza del peroné', hueso: 'perone' },
+  { id: 'cuello_perone', nombre: 'Cuello del peroné', hueso: 'perone' },
+  { id: 'tuberculo_iliotibial', nombre: 'Tubérculo de Gerdy', hueso: 'tibia' },
+  { id: 'tuberculo_aductor', nombre: 'Tubérculo del aductor', hueso: 'femur' },
+  { id: 'fosa_intercondilea', nombre: 'Fosa intercondílea', hueso: 'femur' },
+  { id: 'superficie_rotuliana_femur', nombre: 'Tróclea femoral', hueso: 'femur' },
 ];
+
+// Claves de anatomía (data/anatomia.js) que usan los tests y el cribado de la región sin una pieza
+// con esa misma clave: o se enseñan en otra pieza (`piezas`) o no están en el modelo, con su motivo.
+// Un test unitario exige que toda clave de la región tenga pieza o esté aquí (bloque 0.1).
+const CLAVES_RODILLA = {
+  art_patelofemoral: { piezas: ['rotula'], motivo: 'Es la articulación entre la rótula y la tróclea del fémur, sin pieza propia: se enseña al tocar la rótula.' },
+  fosa_poplitea: { piezas: ['fascia_poplitea'], motivo: 'Es un espacio, no una pieza: se enseña al tocar la fascia poplítea, su techo.' },
+  tensor_fascia_lata: { motivo: 'Está en la cadera, fuera del recorte del modelo.' },
+  gluteo_medio: { motivo: 'Está en la cadera, fuera del recorte del modelo.' },
+  art_cadera: { motivo: 'Está fuera del recorte del modelo.' },
+  nervio_obturador: { motivo: 'Su recorrido está por encima del recorte del modelo.' },
+};
 
 // Vistas: dirección desde la que mira la cámara, en el sistema del .glb
 // (Y arriba, Z hacia delante; rodilla derecha, así que medial es +X).
@@ -183,9 +199,11 @@ export const MODELOS_3D = {
     lado: 'derecha',
     archivo: 'modelos/rodilla.glb',
     puntos: 'modelos/rodilla-puntos.json',
+    inserciones: 'modelos/rodilla-inserciones.json', // motor de movimiento (lib/movimiento3d.js)
     piezas: PIEZAS_RODILLA,
     zonas: ZONAS_RODILLA,
     vistas: VISTAS_RODILLA,
-    credito: 'Modelo: Z-Anatomy (CC BY-SA 4.0), derivado de BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 Japón); recortado y simplificado por PhysiQ, que dibujó la plica medial (esquemática). Visor: three.js (MIT).',
+    claves: CLAVES_RODILLA,
+    credito: 'Modelo: Z-Anatomy (CC BY-SA 4.0), derivado de BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 Japón); recortado y simplificado por PhysiQ, que dibujó la plica medial (esquemática, tipo B de Sakakibara). Visor: three.js (MIT).',
   },
 };

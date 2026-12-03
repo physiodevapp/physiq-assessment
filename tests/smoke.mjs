@@ -7219,10 +7219,14 @@ async function checkEntrena3dJuego(browser, errors) {
     // Inicio: los tres modos en la sección 3D de rodilla, ninguno en lumbar
     await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#lumbar', { waitUntil: 'networkidle' });
     await page.waitForSelector('[data-modo="flechas"]', { timeout: 10000 });
-    const enLumbar = await page.$$eval('[data-modo="recorrer3d"], [data-modo="donde3d"], [data-modo="quesale3d"], [data-modo="arbol3d"]', xs => xs.length);
+    const enLumbar = await page.$$eval('[data-modo="recorrer3d"], [data-modo="donde3d"], [data-modo="quesale3d"], [data-modo="arbol3d"], [data-modo="quetest3d"]', xs => xs.length);
     await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
     await page.waitForSelector('[data-modo="anat3d"]', { timeout: 10000 });
-    r.fichas = enLumbar === 0 && await page.$$eval('section.grupo', ss => { const g = ss.find(s => s.querySelector('h2').textContent.startsWith('Anatomía 3D')); return ['anat3d', 'recorrer3d', 'donde3d', 'quesale3d', 'arbol3d'].every(m => g && g.querySelector(`[data-modo="${m}"]`)); });
+    r.fichas = enLumbar === 0 && await page.$$eval('section.grupo', ss => { const g = ss.find(s => s.querySelector('h2').textContent.startsWith('Anatomía 3D')); return ['anat3d', 'recorrer3d', 'donde3d', 'quesale3d', 'arbol3d', 'quetest3d'].every(m => g && g.querySelector(`[data-modo="${m}"]`)); });
+    // Cada modo puntuado dice en pantalla qué hace (el `title` no se ve en táctil)
+    const ques = await page.$$eval('[data-modo="donde3d"] .que, [data-modo="quesale3d"] .que, [data-modo="arbol3d"] .que', xs => xs.map(x => x.offsetHeight > 0 ? x.textContent.replace(/\s+/g, ' ') : ''));
+    r.fichas = r.fichas && ques.join('|') === 'Nombre →a sitio|Sitio →a nombre|Paso →a sus sitios';
+    if (!r.fichas) r.fichasDetalle = { enLumbar, ques };
 
     // ¿Dónde está?: sin «Estructuras»; Comprobar se activa al poner la marca; acertar suma y pasa sola a la siguiente
     await entrar('donde3d');
@@ -7249,6 +7253,15 @@ async function checkEntrena3dJuego(browser, errors) {
     const vidas = await page.$$eval('.vidas > span:not(.vacia)', xs => xs.length);
     r.dondeFallo = ef.marca === '#ff3b30' && ef.lugar !== null && /Tocaste: Vasto/.test(aviso) && vidas === 2;
     if (!r.dondeFallo) r.dondeFalloDetalle = { h2, marca: ef.marca, lugar: ef.lugar, aviso, vidas };
+    // Corrigiendo, tocar fuera del modelo enseña el lugar en su color real, y otro toque lo vuelve a resaltar
+    {
+      const cv = await page.$eval('.visor-3d canvas', el => el.getBoundingClientRect().toJSON());
+      const fuera = () => page.touchscreen.tap(cv.x + 6, cv.y + 6);
+      await fuera(); await page.waitForTimeout(250); const n1 = await estado();
+      await page.waitForTimeout(400); await fuera(); await page.waitForTimeout(250); const n2 = await estado();
+      r.colorReal = n1.natural === true && n2.natural === false && n1.marca === '#ff3b30' && n1.lugar !== null && /color real/.test(aviso);
+      if (!r.colorReal) r.colorRealDetalle = { n1: n1.natural, n2: n2.natural, marca: n1.marca };
+    }
     for (let k = 0; k < 2; k++) {
       await page.click('[data-acc="siguiente-3d"]'); await page.waitForSelector('#j3Panel [data-acc="comprobar-3d"]');
       await tocarSitio(await hid(), false); await page.click('[data-acc="comprobar-3d"]'); await page.waitForSelector('.aviso-mal [data-acc="siguiente-3d"]');
@@ -7297,6 +7310,18 @@ async function checkEntrena3dJuego(browser, errors) {
         deFicha = (await estado()).deFicha; if (deFicha) break;
       } }
     const fichaBien = !pz || (deFicha || '').includes(HYP[h0].name.split(' (')[0]);
+    // «Relacionado» desde Recorre el árbol: ver una tarjeta y volver deja los lugares del paso como estaban
+    let recorrerVer = !pz; // con pieza tocada, la comprobación tiene que hacerse
+    if (deFicha && await page.$('#v3Elegida .v3-rel')) {
+      const antes = (await estado()).lugar;
+      await page.click('#v3Elegida .v3-rel'); await page.waitForSelector('#v3Pop[data-menu="indice"]:not([hidden])');
+      await page.click('#v3Pop [data-v3-ver]'); await page.waitForSelector('#v3Elegida .v3-viendo');
+      const enVista = (await estado()).viendo;
+      await page.click('[data-v3="volver-indice"]'); await page.waitForTimeout(300);
+      const tras = await estado();
+      recorrerVer = !!enVista && !tras.viendo && JSON.stringify(tras.lugar) === JSON.stringify(antes) && tras.menu === 'indice';
+      await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    }
     await page.click(`[data-r3h="${h0}"]`); const rVuelta = await col();
     // Tocar fuera: los lugares en su color real y otro toque, en sus colores
     const vac = await page.$eval('.visor-3d canvas', c => { const b = c.getBoundingClientRect(); return { x: b.left + 12, y: b.top + 70 }; });
@@ -7308,6 +7333,20 @@ async function checkEntrena3dJuego(browser, errors) {
     if (salto) { const dest = await salto.getAttribute('data-r3ir'); await salto.click(); const n = await page.$eval('.r3-tit .num-paso', el => el.textContent);
       const { datosRegion } = await import('../lib/entrena.js');
       saltaBien = n === datosRegion('rodilla', ARB, HYP).steps.find(x => x.id === dest).num; }
+    // El número del paso nunca queda solo en una línea: a su derecha el título y «k de n», a 320 px con
+    // letra normal y grande (Entrena sigue el tamaño de letra del navegador: se sube el de la raíz)
+    await page.setViewportSize({ width: 320, height: 720 });
+    const filaPaso = [];
+    for (const raiz of ['', '18px', '21px']) for (let k = 0; k < 6; k++) {
+      await page.evaluate(f => { document.documentElement.style.fontSize = f; }, raiz);
+      filaPaso.push(await page.$eval('.r3-tit', t => { const n = t.querySelector('.num-paso').getBoundingClientRect(), b = t.querySelector('b').getBoundingClientRect(), sm = t.querySelector('small').getBoundingClientRect(), c = t.getBoundingClientRect();
+        return { ok: b.left >= n.right && sm.left >= n.right && b.top < n.bottom && sm.top < c.bottom + 1 && Math.abs(b.left - sm.left) < 1 && b.right <= c.right + 1 && document.documentElement.scrollWidth <= innerWidth, num: t.querySelector('.num-paso').textContent }; }));
+      await page.click(`[data-r3p="${k < 3 ? 1 : -1}"]`);
+    }
+    await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+    await page.setViewportSize({ width: 390, height: 780 });
+    r.filaPaso = filaPaso.every(x => x.ok);
+    if (!r.filaPaso) r.filaPasoDetalle = filaPaso;
     // «Valorar en la región Cadera» enlaza a Entrena en esa región
     const k2c = ARB.rodilla.steps.findIndex(x => x.options.some(o => /valorar en la región Cadera/.test(o.label)));
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -7319,8 +7358,8 @@ async function checkEntrena3dJuego(browser, errors) {
     const enlaceCadera = await page.$('[data-reg="cadera"]');
     let vaCadera = false;
     if (enlaceCadera) { await enlaceCadera.click(); await page.waitForSelector('.titulo-region'); vaCadera = /Cadera/.test(await page.$eval('.titulo-region', e => e.textContent)) && !(await page.$('.visor-3d')); }
-    r.recorrer = r0 === hs1.length && rOp === conLugar(paso1.options[kop].hypothesis).length && rHip === 1 && rVuelta === r0 && natR && colR && fichaBien && tit2 !== tit1 && tit1 === '1' && saltaBien && vaCadera;
-    if (!r.recorrer) r.recorrerDetalle = { r0, hs1: hs1.length, rOp, rHip, rVuelta, natR, colR, deFicha, tit1, tit2, saltaBien, vaCadera };
+    r.recorrer = r0 === hs1.length && rOp === conLugar(paso1.options[kop].hypothesis).length && rHip === 1 && rVuelta === r0 && natR && colR && fichaBien && tit2 !== tit1 && tit1 === '1' && saltaBien && vaCadera && recorrerVer;
+    if (!r.recorrer) r.recorrerDetalle = { r0, hs1: hs1.length, rOp, rHip, rVuelta, natR, colR, deFicha, tit1, tit2, saltaBien, vaCadera, recorrerVer };
 
     // ¿Qué sale aquí?: el lugar resaltado sin poder tocar; cuatro hipótesis distintas, ninguna con el mismo lugar
     await entrar('quesale3d');
@@ -7334,6 +7373,42 @@ async function checkEntrena3dJuego(browser, errors) {
     await page.click(`[data-q3="${buena}"]`);
     r.queSale = r.queSale && await page.$eval(`[data-q3="${buena}"]`, b => b.classList.contains('ok')) && await page.$eval('.marcador', el => parseInt(el.textContent) > 0);
     if (!r.queSale) r.queSaleDetalle = { hq, ops, idsOps, bloqueado: q.bloqueado, lugar: q.lugar, zonas: q.zonasLugar };
+    // ¿Qué test es?: el visor hace el movimiento de un test sin decir su nombre ni lo que carga (tubos en gris);
+    // cuatro nombres distintos de tests; acertar pinta en magenta lo que carga
+    await entrar('quetest3d');
+    await page.waitForFunction(() => { const e = document.querySelector('.visor-3d').estadoTest?.(); return e && e.angulo !== 0; }, null, { timeout: 8000 }).catch(() => {});
+    const tid = await hid(), t0 = await page.evaluate(() => document.querySelector('.visor-3d').estadoTest());
+    const MOVS = (await page.evaluate(() => import('./data/movimientos3d.js').then(m => m.MOVIMIENTOS_3D.rodilla.map(x => ({ id: x.id, nombre: x.nombre, carga: x.carga, tipo: x.tipo })))));
+    const opsT = await page.$$eval('[data-q3]', bs => bs.map(b => b.textContent.trim()));
+    const mT = MOVS.find(x => x.id === tid), buenaT = opsT.indexOf(mT?.nombre);
+    r.queTest = !!t0 && t0.id === tid && t0.oculto && t0.colores.every(c => c === '#9ca3af') && opsT.length === 4 && new Set(opsT).size === 4 && buenaT >= 0
+      && opsT.every(n => MOVS.some(x => x.nombre === n && ['traslacion', 'apertura', 'rotacion'].includes(x.tipo))) && !(await page.$('#j3Preg .chip'));
+    await page.click(`[data-q3="${buenaT}"]`);
+    const t1 = await page.evaluate(() => document.querySelector('.visor-3d').estadoTest());
+    r.queTest = r.queTest && await page.$eval(`[data-q3="${buenaT}"]`, b => b.classList.contains('ok')) && !t1.oculto
+      && (!mT.carga.length || t1.colores.includes('#ff2bd6')) && new RegExp(mT.nombre.replace(/[()]/g, '.')).test(await page.$eval('#j3Panel', e => e.textContent));
+    // Fallar enseña cuál era y deja pasar a la siguiente
+    await entrar('quetest3d');
+    const tid2 = await hid(), ops2 = await page.$$eval('[data-q3]', bs => bs.map(b => b.textContent.trim()));
+    const mala = ops2.findIndex(n => n !== MOVS.find(x => x.id === tid2).nombre);
+    await page.click(`[data-q3="${mala}"]`);
+    r.queTest = r.queTest && !!(await page.$('#j3Panel [data-acc="siguiente-3d"]')) && /No es ese/.test(await page.$eval('#j3Panel', e => e.textContent));
+    if (!r.queTest) r.queTestDetalle = { tid, t0, t1, opsT, buenaT, tid2, mala };
+    // Ajustes «Esperar para mirar el modelo»: tras acertar no pasa sola; Siguiente pasa
+    await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('physiq-entrena-prefs') || '{}'); p.pausa3d = true; localStorage.setItem('physiq-entrena-prefs', JSON.stringify(p)); });
+    await entrar('quesale3d');
+    const hp = await hid(), opsP = await page.$$eval('[data-q3]', bs => bs.map(b => b.textContent.replace(/\s+/g, ' ').trim()));
+    const buenaP = opsP.map(t => Object.keys(nombres).find(id => t.endsWith(nombres[id]))).indexOf(hp);
+    await page.click(`[data-q3="${buenaP}"]`);
+    await page.waitForTimeout(2200);
+    const sigue1 = await page.$eval('.barra-juego .centro .progreso', el => el.textContent);
+    const conBoton = !!(await page.$('#j3Panel [data-acc="siguiente-3d"]'));
+    if (conBoton) await page.click('#j3Panel [data-acc="siguiente-3d"]');
+    await page.waitForFunction(() => /^2\//.test(document.querySelector('.barra-juego .centro .progreso')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
+    const sigue2 = await page.$eval('.barra-juego .centro .progreso', el => el.textContent);
+    r.pausa = /^1\//.test(sigue1) && conBoton && /^2\//.test(sigue2);
+    if (!r.pausa) r.pausaDetalle = { sigue1, conBoton, sigue2, buenaP };
+    await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('physiq-entrena-prefs') || '{}'); delete p.pausa3d; localStorage.setItem('physiq-entrena-prefs', JSON.stringify(p)); });
 
     // Del árbol al cuerpo: el paso y «k de n», sin vidas
     await entrar('arbol3d');
@@ -7345,7 +7420,252 @@ async function checkEntrena3dJuego(browser, errors) {
     r.atras = !!(await page.$('[data-modo="arbol3d"]')) && !(await page.$('.visor-3d'));
   } catch (e) { r.error = e.message; }
   await context.close();
-  r.ok = !r.error && ['fichas', 'dondeAcierto', 'dondeFallo', 'dondeFin', 'repaso', 'recorrer', 'queSale', 'arbol', 'atras'].every(k => r[k] === true);
+  r.ok = !r.error && ['fichas', 'dondeAcierto', 'dondeFallo', 'colorReal', 'dondeFin', 'repaso', 'recorrer', 'filaPaso', 'queSale', 'queTest', 'pausa', 'arbol', 'atras'].every(k => r[k] === true);
+  return r;
+}
+
+// Inicio en 3D (bloque 0.2 de docs/entrena-3d.md): disposición alternativa del inicio de rodilla, con
+// el visor a pantalla completa y los modos en una hoja inferior de tres alturas.
+async function checkEntrena3dInicio(browser, errors) {
+  const context = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+  await context.addInitScript(() => { try { localStorage.setItem('physiq-assessment-letra', 'grande'); } catch {} });
+  const page = await context.newPage();
+  page.on('pageerror', err => errors.push(`pageerror (entrena-3d-inicio): ${err.message}`));
+  page.on('console', msg => { if (msg.type() === 'error' && !KNOWN_NOISE.some(n => msg.text().includes(n))) errors.push(`console (entrena-3d-inicio): ${msg.text()}`); });
+  const r = {};
+  const URL3 = BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla';
+  const med = () => page.evaluate(() => {
+    const v = document.querySelector('.visor-3d')?.getBoundingClientRect(), hoja = document.getElementById('hoja3d'), h = hoja?.getBoundingClientRect();
+    return { visor: v && { top: v.top, bottom: v.bottom, alto: v.height }, hoja: h && { top: h.top, bottom: h.bottom }, altura: hoja?.dataset.altura, alto: innerHeight,
+      ancho: document.documentElement.scrollWidth, vw: innerWidth, canvas: !!document.querySelector('canvas'), ini3d: document.body.classList.contains('con-ini3d'),
+      expandida: hoja?.querySelector('.hoja3d-asa').getAttribute('aria-expanded'), inert: hoja?.querySelector('.hoja3d-cuerpo').inert, hist: history.length };
+  });
+  // La hoja sube y baja con una transición: esperar a que acabe, no un tiempo fijo (con la CI cargada,
+  // 350 ms no bastaban y se medía la hoja a medio subir, 2026-12).
+  const quieta = async () => { await page.waitForTimeout(60); await page.waitForFunction(() => !document.querySelector('#hoja3d') || document.querySelector('#hoja3d').getAnimations({ subtree: true }).length === 0, null, { timeout: 5000 }); };
+  await page.goto(URL3, { waitUntil: 'networkidle' });
+  // Por defecto, el inicio de siempre, con el interruptor en la sección 3D; en otra región no hay interruptor.
+  r.clasico = !(await page.$('#hoja3d')) && !!(await page.$('[data-acc="ini3d-si"]'));
+  await page.click('[data-acc="ini3d-si"]');
+  await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+  const a = await med();
+  // Asomada: el visor llena la pantalla bajo la cabecera y acaba donde empieza la hoja, que va pegada abajo.
+  r.asomada = a.altura === 'asomada' && a.hoja.bottom === a.alto && a.visor.bottom <= a.hoja.top && a.visor.alto >= 0.6 * a.alto
+    && a.expandida === 'false' && a.inert === true && a.ancho <= a.vw && a.ini3d;
+  if (!r.asomada) r.asomadaDetalle = a;
+  // Sin «Explorar en 3D» en la hoja (el inicio ya lo es), con los demás modos 3D.
+  r.modos = await page.evaluate(() => !document.querySelector('#hoja3d [data-modo="anat3d"]') && ['recorrer3d', 'donde3d', 'quesale3d', 'arbol3d', 'diario', 'desliza'].every(m => document.querySelector(`#hoja3d [data-modo="${m}"]`)));
+  const h0 = a.hist;
+  await page.tap('.hoja3d-asa'); await quieta();
+  const b = await med();
+  r.media = b.altura === 'media' && b.hoja.top > b.visor.top && b.hoja.top < a.hoja.top && b.expandida === 'true' && b.inert === false && b.hist === h0 + 1;
+  await page.tap('.hoja3d-asa'); await quieta();
+  const c = await med();
+  // Completa: hasta la cabecera, que se sigue viendo; una sola entrada en el historial para la hoja subida.
+  r.completa = c.altura === 'completa' && Math.abs(c.hoja.top - c.visor.top) <= 12 && c.hist === h0 + 1 && c.ancho <= c.vw;
+  // Cabe a 320 px con letra grande: nada se sale a lo ancho dentro de la hoja.
+  r.cabe = await page.evaluate(() => [...document.querySelectorAll('#hoja3d *')].every(el => { const q = el.getBoundingClientRect(); return !q.width || q.right <= innerWidth + 0.5; }));
+  // Atrás baja la hoja y se queda en el inicio.
+  await page.goBack(); await quieta();
+  const d = await med();
+  r.atras = d.altura === 'asomada' && d.ini3d && d.canvas;
+  // Tocar el modelo con la hoja subida la baja.
+  await page.tap('.hoja3d-asa'); await quieta();
+  const box = await page.$eval('.visor-3d canvas', el => el.getBoundingClientRect().toJSON());
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + 20); await quieta();
+  r.tocarModelo = (await med()).altura === 'asomada';
+  // Arrastrar el asa hacia arriba la sube.
+  const asa = await page.$eval('.hoja3d-asa', el => el.getBoundingClientRect().toJSON());
+  await page.evaluate(({ x, y }) => {
+    const el = document.querySelector('.hoja3d-asa'), ev = (t, yy) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: yy, button: 0, isPrimary: true }));
+    ev('pointerdown', y); for (let k = 1; k <= 10; k++) ev('pointermove', y - k * 25); ev('pointerup', y - 250);
+  }, { x: asa.x + 30, y: asa.y + 20 });
+  await page.waitForTimeout(400);
+  const e = await med();
+  r.arrastrar = e.altura !== 'asomada';
+  // Un modo que no es 3D suelta el visor y la hoja; Atrás vuelve al inicio en 3D con la hoja asomada.
+  if (e.altura === 'asomada') await page.tap('.hoja3d-asa');
+  await page.waitForTimeout(300);
+  await page.tap('#hoja3d [data-modo="desliza"]'); await page.waitForTimeout(500);
+  const f = await med();
+  r.salir = !f.canvas && !f.ini3d && !(await page.$('#hoja3d'));
+  await page.goBack();
+  await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+  const g = await med();
+  r.volver = g.altura === 'asomada' && g.ini3d && g.hist === f.hist;
+  // Se recuerda al recargar; «Volver al inicio clásico» lo deja como siempre.
+  await page.reload({ waitUntil: 'networkidle' });
+  r.recuerda = !!(await page.waitForSelector('#hoja3d', { timeout: 10000 }).catch(() => null));
+  await page.tap('.hoja3d-asa'); await page.tap('.hoja3d-asa'); await quieta();
+  await page.$eval('[data-acc="ini3d-no"]', el => el.scrollIntoView());
+  await page.tap('[data-acc="ini3d-no"]'); await page.waitForTimeout(400);
+  const h = await med();
+  r.clasicoOtraVez = !h.ini3d && !(await page.$('#hoja3d')) && !h.canvas && !!(await page.$('[data-modo="anat3d"]'));
+  // En lumbar, aunque esté elegido, el inicio de siempre (sin modelo).
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('physiq-entrena-prefs') || '{}'); p.inicio3d = true; localStorage.setItem('physiq-entrena-prefs', JSON.stringify(p)); });
+  await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#lumbar', { waitUntil: 'networkidle' });
+  r.otraRegion = !(await page.$('#hoja3d')) && !(await page.$('[data-acc="ini3d-si"]'));
+  await context.close();
+  r.ok = Object.entries(r).every(([k, v]) => k.endsWith('Detalle') || v === true);
+  return r;
+}
+
+// Movimiento (bloques 0.3 y 0.4 de docs/entrena-3d.md): la flexión de rodilla con los ligamentos del color de
+// la fuente y el test de Lachman, a 320 px con letra grande.
+async function checkEntrena3dMovimiento(browser, errors) {
+  const context = await browser.newContext({ viewport: { width: 320, height: 720 }, hasTouch: true, isMobile: true });
+  await context.addInitScript(() => { try { localStorage.setItem('physiq-assessment-letra', 'grande'); } catch {} });
+  const page = await context.newPage();
+  page.on('pageerror', err => errors.push(`pageerror (entrena-3d-movimiento): ${err.message}`));
+  page.on('console', msg => { if (msg.type() === 'error' && !KNOWN_NOISE.some(n => msg.text().includes(n))) errors.push(`console (entrena-3d-movimiento): ${msg.text()}`); });
+  const r = {};
+  try {
+    const estado = () => page.evaluate(() => document.querySelector('.visor-3d').estado());
+    const poner = v => page.$eval('#v3MovRango', (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+    await page.click('[data-modo="anat3d"]');
+    await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+    const e0 = await estado();
+    // El botón entra en la flexión sin abrir el menú: deslizador abajo, solo huesos y tubos
+    await page.click('.v3-herr [data-v3-menu="movimiento"]');
+    await page.waitForSelector('.v3-mov-pie #v3MovRango');
+    const e1 = await estado();
+    r.entrar = e0.herramientas.includes('movimiento') && e1.menu === null && e1.movimiento?.id === 'flexion' && e1.movimiento.angulo === 0
+      && e1.visibles < e0.visibles && e1.movimiento.tubos.length === 4;
+    // A 90°: LCA más corto (azul), LCP más largo (rojo), colaterales igual (gris), según Kono 2020
+    await poner(90); await page.waitForTimeout(150);
+    const e2 = await estado(), col = Object.fromEntries(e2.movimiento.tubos.map(t => [t.id, t.color]));
+    r.colores = col.lca === '#3b82f6' && col.lcp === '#ef4444' && col.lcm_superficial === '#9ca3af' && col.lle === '#9ca3af'
+      && (await page.textContent('#v3MovGrados')) === '90°';
+    if (!r.colores) r.coloresDetalle = col;
+    // Leyenda (bloque 0.4b): una fila de chips sobre el deslizador, abierta al entrar; «Leyenda» la pliega y la abre
+    r.chips = e2.movimiento.leyenda === true && e2.movimiento.chips.join('|') === 'LCAMás corto|LCPMás largo|LCMIgual|LLEIgual'
+      && e2.movimiento.tipos.join('|') === 'Hueso';   // tras los ligamentos, los tejidos a la vista, sin escala
+    await page.tap('.v3-mov-pie [data-v3="leyenda"]'); await page.waitForTimeout(150);
+    const plegada = await estado();
+    await page.tap('.v3-mov-pie [data-v3="leyenda"]'); await page.waitForTimeout(150);
+    r.chips = r.chips && plegada.movimiento.leyenda === false && !plegada.movimiento.chips.length && (await estado()).movimiento.chips.length === 4;
+    if (!r.chips) r.chipsDetalle = { chips: e2.movimiento.chips, tipos: e2.movimiento.tipos, plegada: plegada.movimiento.chips };
+    // El menú (botón de la barra): escala «esquema», cada ligamento, la piel virtual y las fuentes; el mismo botón lo cierra
+    await page.click('.v3-herr [data-v3-menu="movimiento"]');
+    await page.waitForSelector('#v3Pop:not([hidden]) .v3-mov-escala');
+    const ley = await page.textContent('#v3Pop');
+    r.leyenda = /Esquema/.test(ley) && /Kono 2020/.test(ley) && /Nha 2008/.test(ley) && /Ligamento cruzado anterior/.test(ley) && /porción anterior/.test(ley) && /piel virtual/.test(ley);
+    await page.tap('.v3-herr [data-v3-menu="movimiento"]'); await page.waitForTimeout(250);
+    r.leyendaCierra = (await estado()).menu === null;
+    // Arrastrar la tibia con el dedo flexiona (usuario, 2026-12); arrastrar el fémur gira la vista y no cambia el ángulo
+    await poner(30); await page.waitForTimeout(100);
+    const caja = await page.$eval('.visor-3d canvas', c => { const b = c.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; });
+    const buscar = seg => page.evaluate(({ caja, seg }) => {
+      const v = document.querySelector('.visor-3d');
+      for (let fy = 0.1; fy < 0.95; fy += 0.02) for (const fx of [0.5, 0.45, 0.55, 0.4, 0.6]) {
+        const x = caja.x + caja.w * fx, y = caja.y + caja.h * fy;
+        if (v.segmentoEn(x, y) === seg) return { x, y };
+      }
+      return null;
+    }, { caja, seg });
+    const arrastrar = async (p, dx, dy) => { await page.mouse.move(p.x, p.y); await page.mouse.down(); for (let k = 1; k <= 6; k++) await page.mouse.move(p.x + dx * k / 6, p.y + dy * k / 6); await page.mouse.up(); await page.waitForTimeout(100); };
+    const pTib = await buscar('seg_tibia'), pFem = await buscar('seg_femur') || await buscar('fijo');
+    if (pTib && pFem) {
+      const a0 = (await estado()).movimiento.angulo;
+      await arrastrar(pTib, 0, -60);
+      const a1 = (await estado()).movimiento.angulo;
+      await arrastrar(await buscar('seg_tibia') || pTib, 0, 60);
+      const a2 = (await estado()).movimiento.angulo;
+      const cam0 = (await estado()).distancia, vista0 = JSON.stringify((await estado()).objetivo);
+      await arrastrar(pFem, 50, 0);
+      const eF = await estado();
+      r.arrastre = a1 !== a0 && a2 !== a1 && Math.sign(a1 - a0) !== Math.sign(a2 - a1) && eF.movimiento.angulo === a2
+        && (await page.$eval('#v3MovRango', el => +el.value)) === Math.round(a2) && cam0 > 0 && vista0.length > 0;
+      if (!r.arrastre) r.arrastreDetalle = { a0, a1, a2, aF: eF.movimiento.angulo };
+    } else { r.arrastre = false; r.arrastreDetalle = { pTib, pFem }; }
+    await poner(90); await page.waitForTimeout(100);
+    // Todo se mueve (piel virtual): con Tejidos se añaden los músculos; el ligamento rotuliano (con piel) se
+    // mueve con la flexión y el aductor mayor (rígido del fémur) no; la rótula bascula (Nha 2008)
+    await page.click('.v3-herr [data-v3-menu="tejidos"]'); await page.click('[data-v3-sis="musculo"]'); await page.keyboard.press('Escape');
+    const conMusculos = await estado();
+    const vtx = id => page.evaluate(id => document.querySelector('.visor-3d').vertice(id, 0), id);
+    const [lr90, ad90, ro90] = [await vtx('ligamento_rotuliano'), await vtx('aductor_mayor'), await vtx('rotula')];
+    await poner(0); await page.waitForTimeout(100);
+    const [lr0, ad0, ro0] = [await vtx('ligamento_rotuliano'), await vtx('aductor_mayor'), await vtx('rotula')];
+    const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    r.piel = conMusculos.visibles > e2.visibles && conMusculos.movimiento.tipos.includes('Músculo') && d(lr0, lr90) > 0.01 && d(ad0, ad90) < 1e-6 && d(ro0, ro90) > 0.005
+      && (await page.evaluate(() => document.querySelector('.visor-3d').piel().length)) > 40;
+    if (!r.piel) r.pielDetalle = { tipos: conMusculos.movimiento.tipos, v: [conMusculos.visibles, e2.visibles], lr: d(lr0, lr90), ad: d(ad0, ad90), ro: d(ro0, ro90) };
+    await page.click('.v3-herr [data-v3-menu="tejidos"]'); await page.click('[data-v3-sis="musculo"]'); await page.keyboard.press('Escape');
+    // Tocar un tubo elige su ligamento (ficha con su estado); «Aislar» lo deja solo con los huesos de fondo y el deslizador sigue
+    await poner(90); await page.waitForTimeout(150);
+    const tubo = (await estado()).movimiento.tubos.find(t => t.id === 'lcm_superficial');
+    const pt = await page.evaluate(c => document.querySelector('.visor-3d').proyectarPunto(c), tubo.centro);
+    await page.touchscreen.tap(pt.x, pt.y); await page.waitForTimeout(250);
+    const eT = await estado();
+    r.tocarTubo = eT.elegida === 'lcm_superficial' && /LCM · Igual/.test(await page.textContent('#v3Elegida'))
+      && eT.movimiento.tubos.find(t => t.id === 'lcm_superficial').color === '#ff2bd6';
+    if (!r.tocarTubo) r.tocarTuboDetalle = { elegida: eT.elegida, pt };
+    // Con un ligamento elegido, la ficha (una línea) y el pie no tapan más del 45 % del visor (móvil, letra grande)
+    const ocupa = await page.evaluate(() => document.querySelector('#v3Elegida').offsetHeight / document.querySelector('.visor-3d').offsetHeight);
+    r.tocarTubo = r.tocarTubo && ocupa <= 0.45;
+    if (ocupa > 0.45) r.ocupa = ocupa;
+    if (eT.elegida) {
+      await page.click('#v3Elegida [data-v3="aislar"]'); await page.waitForTimeout(150);
+      const largo0 = (await estado()).movimiento.tubos.find(t => t.id === eT.elegida)?.largo;
+      await poner(30); await page.waitForTimeout(150);
+      const eA = await estado();
+      r.aislar = eA.aislada === eT.elegida && eA.movimiento.tubos.filter(t => t.visible).map(t => t.id).join() === eT.elegida && eA.fondo >= 3 && eA.visibles === 0
+        && eA.movimiento.angulo === 30 && eA.movimiento.tubos.find(t => t.id === eT.elegida).largo !== largo0;
+      if (!r.aislar) r.aislarDetalle = { aislada: eA.aislada, fondo: eA.fondo, visibles: eA.visibles };
+      await page.click('#v3Elegida [data-v3="soltar"]'); await page.waitForTimeout(150);
+    }
+    // Cambia al Lachman desde el menú
+    await page.tap('.v3-herr [data-v3-menu="movimiento"]'); await page.waitForSelector('#v3Pop:not([hidden]) .v3-mov-escala');
+    await page.click('[data-v3-mov="1"]'); await page.waitForTimeout(400);
+    const ley2 = await page.textContent('#v3Pop');
+    await page.keyboard.press('Escape');
+    await poner(13); await page.waitForTimeout(150);
+    const e3 = await estado(), c3 = Object.fromEntries(e3.movimiento.tubos.map(t => [t.id, t.color]));
+    r.lachman = e3.movimiento.id === 'lachman' && e3.movimiento.flecha && c3.lca === '#ff2bd6' && c3.lcp === '#9ca3af'
+      && (await page.textContent('#v3MovGrados')) === '13 mm' && /5,8 mm/.test(ley2) && /Tanaka 2022/.test(ley2);
+    if (!r.lachman) r.lachmanDetalle = { c3, ley2: ley2.slice(0, 300) };
+    // Cajón posterior a 90° (paso 3): la tibia va hacia atrás con el LCP en magenta, marcas de Briese 2025 y Wilebski 2026
+    const tub0 = await page.evaluate(() => document.querySelector('.visor-3d').vertice('tibia', 0));
+    await page.tap('.v3-herr [data-v3-menu="movimiento"]'); await page.waitForSelector('#v3Pop:not([hidden]) .v3-mov-escala');
+    await page.click('[data-v3-mov="3"]'); await page.waitForTimeout(400);
+    const ley3 = await page.textContent('#v3Pop');
+    await page.keyboard.press('Escape');
+    await poner(0); await page.waitForTimeout(100);
+    const tA = await page.evaluate(() => document.querySelector('.visor-3d').vertice('tibia', 0));
+    await poner(12); await page.waitForTimeout(150);
+    const tB = await page.evaluate(() => document.querySelector('.visor-3d').vertice('tibia', 0));
+    const eCaj = await estado(), cCaj = Object.fromEntries(eCaj.movimiento.tubos.map(t => [t.id, t.color]));
+    r.cajon = eCaj.movimiento.id === 'cajon_posterior' && cCaj.lcp === '#ff2bd6' && cCaj.lca === '#9ca3af' && (await page.textContent('#v3MovGrados')) === '12 mm'
+      && Math.abs(Math.hypot(tB[0] - tA[0], tB[1] - tA[1], tB[2] - tA[2]) - 0.012) < 1e-4 && /Wilebski 2026/.test(ley3) && /9,8 mm/.test(ley3) && !!tub0;
+    if (!r.cajon) r.cajonDetalle = { cCaj, ley3: ley3.slice(0, 300), tA, tB };
+    // Deslizamiento lateral de la rótula: el retináculo medial en magenta y su chip «Se estira» el primero
+    await page.tap('.v3-herr [data-v3-menu="movimiento"]'); await page.waitForSelector('#v3Pop:not([hidden]) .v3-mov-escala');
+    await page.click('[data-v3-mov="4"]'); await page.waitForTimeout(400);
+    const leyG = await page.textContent('#v3Pop');
+    await page.keyboard.press('Escape'); await poner(13); await page.waitForTimeout(150);
+    const eG = await estado();
+    r.cajon = r.cajon && eG.movimiento.id === 'glide_rotula' && eG.movimiento.resaltados.join() === '#ff2bd6' && /^Retináculo.*Se estira$/.test(eG.movimiento.chips[0] || '')
+      && /Se estira: Retináculo rotuliano medial/.test(leyG) && /Freno: Ligamento patelofemoral medial/.test(leyG);
+    if (!r.cajon) r.glideDetalle = { resaltados: eG.movimiento.resaltados, chips: eG.movimiento.chips, ley: leyG.slice(0, 200) };
+    // Cabe a 320 px con letra grande
+    // (la fila de chips se desliza en horizontal: cuenta la fila, no lo que queda a su derecha)
+    r.cabe = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.v3-mov-pie *')].filter(el => !el.closest('.v3-mov-chips')).every(el => { const q = el.getBoundingClientRect(); return !q.width || q.right <= innerWidth + 0.5; }));
+    // Salir lo deja todo como estaba; Restablecer también sale
+    await page.click('.v3-mov-pie [data-v3="salir-movimiento"]'); await page.waitForTimeout(200);
+    const e4 = await estado();
+    r.salir = e4.movimiento === null && e4.visibles === e0.visibles && e4.sistemas.length === e0.sistemas.length && !(await page.$('#v3MovRango'));
+    await page.click('.v3-herr [data-v3-menu="movimiento"]'); await page.waitForSelector('#v3MovRango');
+    await page.click('[data-v3="restablecer"]'); await page.waitForTimeout(200);
+    r.restablecer = (await estado()).movimiento === null;
+    // No en Recorre el árbol ni en los modos con puntos
+    await page.goBack(); await page.waitForSelector('[data-modo="recorrer3d"]');
+    await page.click('[data-modo="recorrer3d"]'); await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+    r.soloExplorar = !(await page.$('[data-v3-menu="movimiento"]'));
+  } catch (e) { r.error = e.message; }
+  await context.close();
+  r.ok = !r.error && ['entrar', 'colores', 'chips', 'leyenda', 'leyendaCierra', 'arrastre', 'piel', 'tocarTubo', 'aislar', 'lachman', 'cajon', 'cabe', 'salir', 'restablecer', 'soloExplorar'].every(k => r[k] === true);
   return r;
 }
 
@@ -7470,6 +7790,59 @@ async function checkEntrena3d(browser, errors) {
       const v = document.querySelector('.visor-3d').getBoundingClientRect(), f = document.querySelector('.v3-ficha').getBoundingClientRect();
       return f.top >= v.top && f.bottom <= v.bottom && f.left >= v.left && f.right <= v.right;
     });
+    // «Relacionado» (bloque 0.1): la ficha lleva el botón con su número; abre, dentro del visor, lo que el
+    // contenido de rodilla dice de la tibia (hipótesis con su sitio en ella, tests, pasos, cribado); Escape lo cierra
+    // y la tibia sigue elegida
+    const relTxt = await page.textContent('#v3Elegida .v3-rel').catch(() => '');
+    await page.click('#v3Elegida .v3-rel');
+    await page.waitForSelector('#v3Pop[data-menu="indice"]:not([hidden])');
+    const relInd = await page.evaluate(() => {
+      const p = document.querySelector('#v3Pop'), v = document.querySelector('.visor-3d').getBoundingClientRect(), b = p.getBoundingClientRect();
+      return { tits: [...p.querySelectorAll('.v3-ind-tit')].map(t => t.textContent.replace(/\s+\d+$/, '').trim()), items: p.querySelectorAll('.v3-ind li').length,
+        dentro: b.left >= v.left && b.right <= v.right && b.top >= v.top && b.bottom <= v.bottom + 1, desborda: p.scrollWidth > p.clientWidth + 1 };
+    });
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    const trasRel = await estado();
+    r.relacionado = /Relacionado \(\d+\)/.test(relTxt) && relInd.tits.includes('Hipótesis con su sitio aquí') && relInd.tits.includes('Pasos del árbol que llevan aquí')
+      && relInd.items >= 5 && relInd.dentro && !relInd.desborda && trasRel.menu === null && trasRel.elegida === 'tibia';
+    if (!r.relacionado) r.relacionadoDetalle = { relTxt, relInd, menu: trasRel.menu, elegida: trasRel.elegida };
+    // Tocar una tarjeta la enseña en el modelo (el test de Ottawa: sus piezas, no el lugar de la hipótesis), con
+    // «Viendo» y «‹ Tibia» abajo, dentro del visor y sin desbordar también con letra grande; «‹ Tibia», Atrás y Escape
+    // vuelven a la tibia con el panel abierto y las capas como estaban; tocar otra pieza la elige y la vuelta desaparece
+    const capaAntes = (await estado()).capa;
+    await page.click('#v3Elegida .v3-rel'); await page.waitForSelector('#v3Pop[data-menu="indice"]:not([hidden])');
+    await page.click('[data-v3-ver="t:ro11:0"]'); await page.waitForSelector('#v3Elegida .v3-viendo');
+    const ve = await estado();
+    const barra = await page.evaluate(() => {
+      const res = [];
+      for (const f of ['', '21px']) {
+        document.documentElement.style.fontSize = f;
+        const v = document.querySelector('.visor-3d').getBoundingClientRect(), b = document.querySelector('.v3-viendo').getBoundingClientRect(), btn = document.querySelector('[data-v3="volver-indice"]').getBoundingClientRect();
+        res.push(b.left >= v.left && b.right <= v.right + 1 && b.bottom <= v.bottom + 1 && btn.right <= b.right + 1 && btn.height >= 44 && document.documentElement.scrollWidth <= innerWidth);
+      }
+      document.documentElement.style.fontSize = '';
+      return { ok: res.every(Boolean), txt: document.querySelector('.v3-viendo').textContent.replace(/\s+/g, ' ') };
+    });
+    await page.click('[data-v3="volver-indice"]'); await page.waitForTimeout(250);
+    const v1 = await estado();
+    await page.click('[data-v3-ver="t:ro11:0"]'); await page.waitForSelector('#v3Elegida .v3-viendo');
+    await page.goBack(); await page.waitForTimeout(300);
+    const v2 = await estado(), sigueVisor = !!(await page.$('.visor-3d'));
+    await page.click('[data-v3-ver="t:ro11:0"]'); await page.waitForSelector('#v3Elegida .v3-viendo');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+    const v3 = await estado();
+    await page.click('[data-v3-ver="t:ro11:0"]'); await page.waitForSelector('#v3Elegida .v3-viendo');
+    { const p = await page.evaluate(() => document.querySelector('.visor-3d').proyectar('rotula')); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(400); }
+    const v4 = await estado();
+    await page.click('[data-v3-menu="lista"]'); await page.waitForSelector('[data-v3-pieza="tibia"]');
+    await page.click('[data-v3-pieza="tibia"]'); await page.waitForTimeout(300);
+    const v5 = await estado();
+    r.verEn3d = ve.viendo === 't:ro11:0' && ['rotula', 'perone', 'tibia'].every(id => ve.lugar?.includes(id)) && barra.ok && /Viendo.*Regla de Ottawa.*‹ Tibia/.test(barra.txt)
+      && !v1.viendo && v1.elegida === 'tibia' && v1.menu === 'indice' && v1.capa === capaAntes && !v1.lugar
+      && !v2.viendo && v2.elegida === 'tibia' && v2.menu === 'indice' && sigueVisor
+      && !v3.viendo && v3.elegida === 'tibia' && v3.menu === 'indice'
+      && !v4.viendo && v4.elegida === 'rotula' && !v4.lugar && v5.elegida === 'tibia';
+    if (!r.verEn3d) r.verEn3dDetalle = { ve: [ve.viendo, ve.lugar], barra, v1: [v1.viendo, v1.elegida, v1.menu, v1.capa, capaAntes, v1.lugar], v2: [v2.viendo, v2.elegida, v2.menu, sigueVisor], v3: [v3.viendo, v3.elegida, v3.menu], v4: [v4.viendo, v4.elegida, v4.lugar], v5: v5.elegida };
     const magenta = (await estado()).colorElegida;
     await page.click('[data-v3="aislar"]');
     const ais = await estado();
@@ -7615,7 +7988,7 @@ async function checkEntrena3d(browser, errors) {
     r.sinMovimiento = nombre === 'none' && await page.$eval('#v3Pop', p => p.hidden);
   } catch (e) { r.error = r.error || e.message; }
   await context.close();
-  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'seccion', 'carga', 'visor', 'ayudaMenu', 'animacion', 'ocultarAyuda', 'vista', 'capas', 'carril', 'soloCapa', 'sinMovimiento', 'escape', 'tocar', 'kenhub', 'fichaDentro', 'aislar', 'colorNatural', 'arrastrar', 'mover', 'tejidos', 'lista', 'fuera', 'dobleToque', 'encuadrar', 'restablecer', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
+  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'seccion', 'carga', 'visor', 'ayudaMenu', 'animacion', 'ocultarAyuda', 'vista', 'capas', 'carril', 'soloCapa', 'sinMovimiento', 'escape', 'tocar', 'kenhub', 'fichaDentro', 'relacionado', 'verEn3d', 'aislar', 'colorNatural', 'arrastrar', 'mover', 'tejidos', 'lista', 'fuera', 'dobleToque', 'encuadrar', 'restablecer', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
   return r;
 }
 
@@ -8726,13 +9099,25 @@ const SECCIONES = [
 
   { id: 'entrena-3d', titulo: 'Entrena: anatomía 3D de la rodilla (piloto, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3d(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla, donde se queda abajo; en rodilla, su sección justo después de «Hoy»; three.js y el modelo solo se piden al entrar; carga todas las piezas sin errores, las opacas con su cara interior pintada como superficie de corte; el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); los menús entran desde su botón con una animación corta y se desvanecen sin recibir toques, y sin animación con «reducir movimiento»; menú Capas (− y + sin cerrarse, saltar a una capa, insignia) y su carril (arrastrar por los números cambia de capa en vivo sin cerrar el menú); «Solo esta» enseña solo esa capa con los huesos de fondo, y «Hacia dentro» vuelve; Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; aislar (capas y tejidos apagados, con el color de su tejido y no el magenta) y mostrar todo; tocar fuera deja la pieza elegida en su color real y otro toque la suelta; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que deja un ⓘ abajo a la izquierda para volver a abrirla; Entrena recuerda lo último al volver a entrar; Encuadrar vuelve solo la cámara a la de entrada sin tocar capas, tejidos ni la pieza elegida; Restablecer lo deja todo como al entrar (capas, tejidos, selección, vista) y quita las insignias; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla, donde se queda abajo; en rodilla, su sección justo después de «Hoy»; three.js y el modelo solo se piden al entrar; carga todas las piezas sin errores, las opacas con su cara interior pintada como superficie de corte; el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); los menús entran desde su botón con una animación corta y se desvanecen sin recibir toques, y sin animación con «reducir movimiento»; menú Capas (− y + sin cerrarse, saltar a una capa, insignia) y su carril (arrastrar por los números cambia de capa en vivo sin cerrar el menú); «Solo esta» enseña solo esa capa con los huesos de fondo, y «Hacia dentro» vuelve; Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; su botón «Relacionado (N)» abre dentro del visor lo que el contenido de rodilla dice de ella (hipótesis con su sitio ahí, tests, pasos del árbol, cribado) y Escape lo cierra sin soltarla; tocar una de sus tarjetas la enseña en el modelo (el test, por sus estructuras) con «Viendo · ‹ Tibia» abajo, que cabe también con letra grande, y «‹ Tibia», Atrás o Escape vuelven a la tibia con el panel abierto y las capas como estaban, mientras que tocar otra pieza la elige y quita la vuelta; aislar (capas y tejidos apagados, con el color de su tejido y no el magenta) y mostrar todo; tocar fuera deja la pieza elegida en su color real y otro toque la suelta; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que deja un ⓘ abajo a la izquierda para volver a abrirla; Entrena recuerda lo último al volver a entrar; Encuadrar vuelve solo la cámara a la de entrada sin tocar capas, tejidos ni la pieza elegida; Restablecer lo deja todo como al entrar (capas, tejidos, selección, vista) y quita las insignias; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    return r.ok;
+  } },
+
+  { id: 'entrena-3d-inicio', titulo: 'Entrena: inicio en 3D de rodilla (disposición alternativa, 320 px con letra grande):', run: async ({ browser, errors }) => {
+    const r = await checkEntrena3dInicio(browser, errors);
+    console.log(`  ${r.ok ? '✓' : '✗'} por defecto, el inicio de siempre con «Probar el inicio en 3D» en la sección 3D; elegido, el visor llena la pantalla bajo la cabecera y la hoja de modos asoma abajo con la región, sin «Explorar en 3D» (el inicio ya lo es); tocar el asa la sube a media y otra vez a completa (hasta la cabecera), con una sola entrada en el historial; nada se sale a 320 px con letra grande; Atrás la baja sin salir del inicio, tocar el modelo también, y arrastrar el asa la sube; un modo que no es 3D suelta el visor y Atrás vuelve al inicio en 3D; se recuerda al recargar y «Volver al inicio clásico» lo deja como siempre; en lumbar (sin modelo), el inicio de siempre y sin interruptor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    return r.ok;
+  } },
+
+  { id: 'entrena-3d-movimiento', titulo: 'Entrena: movimiento en el visor 3D (flexión de rodilla y Lachman, 320 px con letra grande):', run: async ({ browser, errors }) => {
+    const r = await checkEntrena3dMovimiento(browser, errors);
+    console.log(`  ${r.ok ? '✓' : '✗'} el botón Movimiento entra en la flexión sin abrir el menú, con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda es una fila de chips plegable sobre el deslizador (color, nombre corto y estado de cada ligamento); el menú de la barra dice «esquema», cada ligamento, la porción anterior de los colaterales, la piel virtual y las fuentes, y el mismo botón lo cierra; arrastrar la tibia con el dedo flexiona en los dos sentidos y arrastrar el fémur no cambia el ángulo; con Tejidos se añaden los músculos y lo que cruza se mueve con la piel (el ligamento rotuliano sí, el aductor mayor no) y la rótula bascula (Nha 2008); tocar el tubo del LCM lo elige con su estado en una ficha de una línea (el pie no tapa más del 45 % del visor) y «Aislar» lo deja solo con los huesos de fondo mientras el deslizador sigue; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; el cajón posterior a 90° lleva la tibia 12 mm atrás con el LCP en magenta (marcas de Briese 2025 y Wilebski 2026) y el deslizamiento lateral de la rótula pinta el retináculo medial en magenta, con «Se estira» y el freno en el menú; tras los ligamentos, la leyenda nombra los tejidos a la vista «sin tensión medida»; cabe a 320 px con letra grande; salir y Restablecer lo dejan todo como estaba; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 
   { id: 'entrena-3d-juego', titulo: 'Entrena: modos con puntos de la anatomía 3D (¿Dónde está?, ¿Qué sale aquí?, Del árbol al cuerpo):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dJuego(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} los tres modos en la sección 3D de rodilla y en ninguna otra región; ¿Dónde está? sin «Estructuras», con Comprobar solo tras poner la marca; acertar pone la marca en verde, suma puntos y pasa sola a la siguiente pregunta, que empieza con el modelo como al entrar; fallar la pone en roja, enseña el lugar en verde y qué se tocó, y quita una vida; con tres fallos termina y guarda el récord, y cada fallo del repaso abre el visor con su lugar en verde (‹ › entre fallos; Escape y Atrás vuelven al resultado); Recorre el árbol pinta cada hipótesis del paso en su color, una respuesta deja las suyas y una hipótesis la suya, tocar fuera las enseña en su color real, al tocar una pieza su ficha dice de qué hipótesis es, ‹ › y «sigue en el paso» cambian de paso, y «valorar en la región Cadera» lleva a Entrena en cadera; ¿Qué sale aquí? resalta el lugar sin dejar tocar y da cuatro hipótesis distintas, ninguna con el mismo lugar; Del árbol al cuerpo dice el paso y «1 de n», sin vidas; Atrás vuelve al inicio y suelta el visor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} los tres modos en la sección 3D de rodilla y en ninguna otra región, cada uno con su línea de qué hace («Nombre → sitio»…); ¿Dónde está? sin «Estructuras», con Comprobar solo tras poner la marca; acertar pone la marca en verde, suma puntos y pasa sola a la siguiente pregunta, que empieza con el modelo como al entrar; fallar la pone en roja, enseña el lugar en verde y qué se tocó, y quita una vida; corrigiendo, tocar fuera del modelo lo enseña en su color real y otro toque lo vuelve a resaltar; con tres fallos termina y guarda el récord, y cada fallo del repaso abre el visor con su lugar en verde (‹ › entre fallos; Escape y Atrás vuelven al resultado); Recorre el árbol pinta cada hipótesis del paso en su color, una respuesta deja las suyas y una hipótesis la suya, tocar fuera las enseña en su color real, al tocar una pieza su ficha dice de qué hipótesis es, ‹ › y «sigue en el paso» cambian de paso, y «valorar en la región Cadera» lleva a Entrena en cadera; a 320 px, con letra normal y grande, el número del paso va a la izquierda con el título y «k de n» a su derecha; ¿Qué sale aquí? resalta el lugar sin dejar tocar y da cuatro hipótesis distintas, ninguna con el mismo lugar; ¿Qué test es? mueve la rodilla con un test sin nombre y en gris, da cuatro tests distintos, y acertar pinta en magenta lo que carga; con «Esperar para mirar el modelo» en Ajustes, un acierto no pasa solo y Siguiente pasa; Del árbol al cuerpo dice el paso y «1 de n», sin vidas; Atrás vuelve al inicio y suelta el visor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 
