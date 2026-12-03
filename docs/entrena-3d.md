@@ -97,7 +97,7 @@ venv/bin/python tools/modelo-3d/exportar.py <Startup.blend> <carpeta del repo>
 6. Escribe `modelos/rodilla.glb` y `modelos/rodilla-puntos.json` (15 etiquetas de Z-Anatomy y el
    centro de la inserción del ligamento rotuliano en la rótula).
 
-Resultado: **86 piezas, 149 039 triángulos, 2,78 MB** (85 de Z-Anatomy y la plica medial dibujada por PhysiQ, ver abajo; antes 85 piezas, 148 378 triángulos, 2,74 MB) (2,27 MB con gzip; 12 piezas añadidas en la revisión anatómica). Rodilla derecha (decisión 4),
+Resultado: **87 piezas, 156 767 triángulos, 3,49 MB** con el esqueleto y la piel (85 de Z-Anatomy, la plica medial y la piel dibujadas por PhysiQ, ver abajo; antes de la piel, 86 piezas y 3,32 MB; antes de la plica, 85 piezas, 148 378 triángulos, 2,74 MB) (2,27 MB con gzip; 12 piezas añadidas en la revisión anatómica). Rodilla derecha (decisión 4),
 en extensión.
 
 ### Datos
@@ -125,30 +125,41 @@ ro17: { …, lugar: { piezas: […], zonas: […] } }, // la plica no viene en e
 
 Como quedó en `data/modelo3d.js` (`CAPAS_3D` y la `capa` de cada pieza), de fuera a dentro. «−» quita
 la capa de fuera de las que quedan y «＋» la devuelve, saltando las que quedarían vacías con los
-sistemas apagados:
+sistemas apagados. **Desde el 2026-12-03 hay ocho** (decisión del usuario): la piel es la capa 1 y las
+siete de antes pasan a ser la 2–8 (la numeración de las notas de más abajo anteriores a esa fecha es la
+de siete capas).
 
-1. Fascia lata, fascia crural y poplítea, cintilla iliotibial, retináculos rotulianos y bursas
-   subcutáneas (prerrotuliana subcutánea, infrarrotuliana subcutánea, de la tuberosidad).
-2. Músculos (17). Los tendones de la pata de ganso, el cuadricipital y el del bíceps van dentro de su
+1. **Piel** (esquemática, dibujada por PhysiQ: ver «Pliegue del hueco poplíteo»). **Apagada al entrar**:
+   el visor empieza en la capa 2 (`capaEntrada` en `MODELOS_3D.rodilla`), en Explorar, en los juegos,
+   en el inicio 3D y en el movimiento; Capas llega hasta la 1 y entonces se ve, opaca. En el movimiento,
+   además, un botón «Piel» junto al deslizador la pone y la quita (lleva a la capa 1 y vuelve a la de
+   antes).
+2. Fascia lata, fascia crural y poplítea, cintilla iliotibial, retináculos rotulianos, bursas
+   subcutáneas (prerrotuliana subcutánea, infrarrotuliana subcutánea, de la tuberosidad) y venas y
+   nervio superficiales.
+3. Músculos (17). Los tendones de la pata de ganso, el cuadricipital y el del bíceps van dentro de su
    músculo en Z-Anatomy, así que se quitan con él.
-3. Ligamento rotuliano y bursas bajo los tendones (anserina, del sartorio, prerrotulianas subfascial
-   y subtendinosa). **Cambio respecto a la propuesta**: la anserina pasa de la capa 1 a la 3, porque
-   está bajo los tendones de la pata de ganso y en la capa 1 se vería por encima de ellos.
-4. Nervios y vasos.
-5. Cápsula, colaterales, ligamentos posteriores y popliteoperoneo, tibioperonea proximal y bursas
+4. Ligamento rotuliano y bursas bajo los tendones (anserina, del sartorio, prerrotulianas subfascial
+   y subtendinosa). **Cambio respecto a la propuesta**: la anserina pasa de la capa de fuera a esta,
+   porque está bajo los tendones de la pata de ganso y fuera se vería por encima de ellos.
+5. Nervios y vasos.
+6. Cápsula, colaterales, ligamentos posteriores y popliteoperoneo, tibioperonea proximal y bursas
    profundas (suprarrotuliana, infrarrotuliana profunda, del semimembranoso, de los gemelos, del
    bíceps).
-6. Interior: cruzados, meniscos y sus ligamentos, grasa de Hoffa (Z-Anatomy no trae cartílago ni
+7. Interior: cruzados, meniscos y sus ligamentos, grasa de Hoffa (Z-Anatomy no trae cartílago ni
    sinovial aparte).
-7. Huesos.
+8. Huesos.
 
 Cuatro interruptores por sistema (huesos · ligamentos y cápsula · músculos y tendones · nervios y
 vasos). Las bursas y los retináculos van con «ligamentos y cápsula»; las fascias y la cintilla, con
-«músculos y tendones».
+«músculos y tendones». La piel tiene su propio sistema, `piel`, marcado `fijo` en `SISTEMAS_3D`: no sale
+en Tejidos ni se apaga ahí (se ve o no solo con su capa) y en «Estructuras» es su propio grupo cuando se
+ve. Tocarla la elige como «Piel» con su ficha (Aislar, ✕), como cualquier pieza: así se puede aislar o
+soltar sin pasar por Capas.
 
 ## La plica dibujada (usuario, 2026-11)
 
-La única pieza que no viene de Z-Anatomy. La genera el exportador (paso 5d), no se dibuja a ojo: nace en la
+La primera pieza que no viene de Z-Anatomy (la otra es la piel, 2026-12). La genera el exportador (paso 5d), no se dibuja a ojo: nace en la
 pared medial de la bolsa suprarrotuliana (su punto más medial en la mitad inferior), baja por el borde
 anteromedial de la tróclea, 4 mm por fuera del hueso (el modelo no trae cartílago), y termina en el borde
 medial de la grasa de Hoffa (su punto más medial en la mitad superior): una curva de Bézier por esos tres
@@ -249,7 +260,7 @@ dentro de él:
     girar, la rueda enseña muy pocas a la vez y su inercia competiría con el giro del modelo.
   - **Vista:** Anterior · Medial · Lateral · Posterior (marca la actual; girar la quita). Se cierra al
     elegir.
-  - **Capas:** − y + y las 7 capas con su nombre, para saltar a cualquiera; se queda abierto mientras
+  - **Capas:** − y + y las capas con su nombre (8 desde la piel, 2026-12-03), para saltar a cualquiera; se queda abierto mientras
     se ajusta. Los números de las capas van unidos por un **carril vertical**: arrastrar el dedo por él
     pasa de capa en capa y el modelo cambia mientras se arrastra; la capa elegida es la parada grande, lo
     que se ve (de ella hacia dentro) va en color y lo quitado en gris. No es una rueda giratoria: con 7
@@ -1089,6 +1100,15 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
 #### Pliegue del hueco poplíteo (usuario, 2026-12)
 
 A unos 90° y más, en el hueco poplíteo lo de detrás del muslo y lo de detrás de la pierna se atravesaban (la piel no choca) y asomaban manchas y ruido, también a través de la fascia en una vista oblicua. Ahora se aplastan uno contra otro (`PLIEGUE`, `ponerPliegue()` en `entrena-3d.js`, en la tarjeta gráfica): el plano que biseca el muslo y la pierna por el eje de la rodilla es la superficie de contacto, y cada vértice con piel, según su lado (`aTibia`: cuánto lo mueve la tibia, de sus pesos), no lo pasa nunca. A menos de 5 mm del plano se frena con una exponencial (igual a sí misma desde 5 mm y con la misma pendiente ahí), y lo que lo había cruzado queda pegado al plano en el mismo orden en que estaba, así que las capas de un lado no se cruzan entre sí. Solo detrás de la rodilla (se desvanece en los 3 cm antes del eje), solo en el movimiento y desde 30° de flexión; lo que mezcla muslo y pierna a partes iguales no se mueve. Se probaron antes, y se descartaron: recortar las piezas con el plano (huecos), llevarlas de golpe a él (láminas planas), no pintar la cara de dentro (quitaba las manchas de las vistas laterales, no el ruido de la oblicua), la fascia opaca en el pliegue (una lámina crema en diagonal) y no pintar lo de debajo de la fascia (un agujero). No conserva volumen (el tejido no se abomba hacia los lados) y no corrige la selección por toque en la zona aplastada (el rayo usa la forma sin aplastar). Queda, por fuera, una ventana pequeña a 120–140° por la que se ve el interior: no es del choque (ya estaba antes, como una ranura roja oscura que el gemelo metido dentro del muslo tapaba en parte). Al ocultar las piezas una a una (2026-12-03) se vio que es un hueco en la cara externa entre el bíceps femoral largo (su cara de dentro hace el borde rojo) y la cintilla iliotibial, por el que asoman el cóndilo femoral y la cápsula; la fascia lata llega solo hasta ese borde y el modelo no tiene piel. Abombar en el visor lo aplastado hacia los lados no lo cerró (probado y descartado). **Hecha la opción 1 (2026-12-03, pendiente de revisión del usuario):** la causa no era el choque sino la piel lineal. Alrededor del eje de flexión, en la cara posterolateral, el peso de la tibia de la fascia lata, la crural y el bíceps pasaba de ~0,2 a ~0,9 en unos 45°; si un vértice gira θ·s y s cambia con el ángulo φ alrededor del eje, la superficie se da la vuelta cuando 1 − θ·ds/dφ < 0, o sea, a 140° de flexión, con cualquier transición más estrecha que ~140°: esa cara vuelta del revés era la ventana (se veía la cara de dentro del bíceps y, por el hueco, el cóndilo y la cápsula). El exportador (`tools/modelo-3d/exportar.py`, paso 6c, `peso_angular()`) lleva ahora en esa cara el peso de tibia hacia una recta en φ que va de 0 a 5° del muslo a 1 a 150° (la pierna; tibia y peroné quedan desde 149°, así que lo pegado a ellos sigue con su hueso sin más), 145° de ancho: a 140° se comprime, pero no se da la vuelta. Para que las capas no se separen, cuánto se aplica depende de dónde está el vértice y no de su profundidad: un sector alrededor del eje largo del miembro (meseta de −150° a −60°, de posterolateral a lateral, y caída de 30° a cada lado; la cara medial y el centro del hueco poplíteo, que lleva el pliegue del visor, no cambian), la altura respecto al eje (entero hasta 5 cm, nada desde 11 cm) y solo detrás del plano frontal del eje. Lo pegado al fémur (a menos de 2–4 mm) se queda con él, y el LCA, el LCP y la geniculada media (dentro de la cápsula) conservan sus pesos. Se aplica a todas las piezas con piel de ese sector, no solo al bíceps, la cintilla y la fascia lata: con un campo solo en ellas, las capas de debajo (gemelo lateral, cápsula, nervio peroneo) se habrían separado. Probado y descartado: el campo en toda la cara posterior (la safena mayor se abombaba en la cara medial), con una máscara por la coordenada mediolateral (las capas a distinta profundidad tenían pesos distintos y asomaban manchas rojas en la pierna), reducido cerca del eje (más triángulos vueltos) y con el anclaje de 2–10 mm a todos los huesos (manchas rojas a 92–120°). Medido con el `.glb` (triángulos que se dan la vuelta a 140°, con las mismas poses que el visor): bíceps largo 244 → 79, fascia lata 51 → 19, crural 339 → 185, gemelo lateral 750 → 288, nervio peroneo común 341 → 204, poplíteo 184 → 75; la cara medial igual (gemelo medial 766 → 763). El informe «Pegado al hueso» no cambia (mediana 1,00, p10 0,99, 0,3 % por debajo de 0,8). Capturas a 92°, 120° y 140° en vista lateral, oblicua, posterior y medial antes y después: la ventana desaparece; quedan, a 120–140° en la oblicua, unas vetas rojas finas junto al bíceps, que se ven a través de la fascia translúcida, sin hueco. Si molestan, queda la opción 2: una capa de piel que envuelva la rodilla.
+
+**Hecha la opción 2 (2026-12-03, decisión del usuario; pendiente de su revisión): una capa de piel.** Con solo pesos no se podía: se probaron otras 9 variantes del campo angular (rango de φ, anclajes, sector, altura, pivote desplazado) y lo que limpiaba 140° ensuciaba 92–120°, porque el ángulo alrededor del eje cambia con la profundidad y capas superpuestas recibían pesos distintos. Una sola lámina por fuera no tiene ese problema entre capas. Así quedó:
+
+- **Pieza nueva `piel`**, «Piel (esquemática, dibujada por PhysiQ)», tipo `piel` (color propio, `0xc4977c`, un tono de piel neutro que no usa ningún tejido ni se parece al magenta de la selección), **capa 1**, opaca y con su cara de dentro pintada como las demás; **apagada al entrar** (ver «Capas»). Los pesos de las otras 86 piezas no cambian (comprobado vértice a vértice contra el `.glb` anterior) y la variante angular de arriba se queda como estaba.
+- **Geometría** (`exportar.py`, paso 5e): Z-Anatomy no trae piel (comprobado), así que se dibuja sobre su geometría, como la plica. Un tubo abierto por arriba y por abajo entre Z_MIN y Z_MAX (va en `LAMINAS`, sin tapas): 70 anillos cada 4,5 mm × 56 columnas alrededor del centro de cada anillo. En cada nodo, el radio de lo más externo que hay debajo, de **todas** las piezas (no solo la capa 2: en algún punto un músculo asomaba de la fascia): un rayo desde fuera y, como los rayos pueden pasar entre dos ramas finas, la proyección de cada vértice sobre los cuatro nodos que lo rodean. Su suelo es ese radio dilatado y suavizado más 3 mm; la piel empieza a 4 mm y se suaviza 100 veces sin bajar del suelo, así que no copia cada relieve y las safenas quedan debajo (holgura media 9,2 mm, mínima 3,0). El exportador comprueba que en reposo no queda por fuera ningún vértice de otra pieza. En vez de un *shrinkwrap* de Blender, para controlar la holgura y el suavizado. +173 KB en el `.glb` (3 920 vértices, 7 728 triángulos, sombreado suave): 3,49 MB, dentro de los 3,5 MB del test.
+- **Pesos** (paso 6d). El campo angular amplio que proponía el encargo (transición de 140° o más alrededor del eje) **no cabe** en la cara de detrás: entre lo más alto del muslo (φ ≈ −18°) y lo más bajo de la pierna (φ ≈ −156°) hay 138°, así que a 140° se da la vuelta igual, y además con un campo así la piel gira más que el muslo que cubre y se mete en él (asomarían los isquiotibiales). Así que la piel toma el peso de lo que tiene **justo debajo** (el punto más cercano de cualquier otra pieza, interpolado en el triángulo; el de la rótula también, para que siga a las bursas prerrotulianas), suavizado sobre la lámina, y luego se **ajusta**: para cada vértice y 41 pesos posibles, cuánto queda por fuera de todo lo que tiene a menos de 2 cm en la peor pose de la flexión (20–140°, bisagra transepicondílea como el visor, con el pliegue del visor reproducido en Python); un ajuste conjunto con sus vecinos (modos condicionales iterados) elige el peso con más holgura hasta 1 mm, penalizando 8 veces más que algo asome, sin alejarse mucho del de debajo ni de sus vecinos. Cambió el peso de 308 de 3 920 vértices; con el de debajo sin ajustar asomaban la fascia crural y la safena en la cara medial bajo la rodilla y el cóndilo tibial medial a 92°. Lejos de la rodilla, 0 o 1 exactos; en cadena con los huesos intermedios (`en_cadena`). El pliegue del visor actúa también sobre la piel.
+- **Cifras** (con el `.glb` exportado y las poses del visor). Triángulos de la piel dados la vuelta: sin el pliegue del visor 41 / 124 / 248 / 325 a 60 / 92 / 120 / 140° (a 140°, el 4,1 % de su área); con el pliegue, 23 / 72 / 146 / 178. No llega a ~0: están todos en la cara posterior y posteromedial, de 4 cm por debajo a 2 cm por encima del eje, dentro del pliegue entre muslo y pierna (con 138° de recorrido en φ no cabe otra cosa), tapados por la propia piel. Lo que se ve desde fuera (rayos paralelos cada 1,5 mm desde siete vistas, sin contar lo que se ve por los extremos abiertos del recorte): en las vistas lateral, posterolateral y anterolateral, nada a 92, 120 ni 140°; en la medial, nada a 92° y una rendija en el pliegue medial a 120–140° (24 y 36 puntos de 1,5 mm en la vista medial, por la que asoman la fascia crural y algo de la safena mayor). «Pegado al hueso» igual (mediana 1,00, p10 0,99, 0,3 % por debajo de 0,8). Con la piel apagada, las capturas a 92/120/140° en las cuatro vistas son idénticas píxel a píxel a las de antes: el encuadre de la cámara no cuenta la piel (`cajaModelo` en `entrena-3d.js`), y con la piel puesta sigue cabiendo.
+- **Límites honestos**: queda esa rendija pequeña en el pliegue medial a 120–140°; al quitar la piel con Capas, a 120–140° siguen las vetas rojas de la capa 2 junto al bíceps (no se tocó); la piel es un esquema (sin pliegues de la piel real, sin grosor de grasa medido) y, como todo lo de piel virtual, no conserva volumen. Por los extremos del recorte se sigue viendo el interior, como antes.
+- Probado y descartado por el camino: sin ajuste (pesos de debajo solo suavizados), que dejaba la rendija medial mucho más abierta y el cóndilo tibial asomando; el ajuste sin coste con los vecinos (picos en la silueta anterior); un pliegue del visor más estrecho para la piel (apenas cambiaba) y más resolución (4 veces más vértices: lo mismo).
 
 #### Arrastrar el hueso (usuario, 2026-12)
 

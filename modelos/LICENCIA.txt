@@ -33,8 +33,12 @@ Lo hace `tools/modelo-3d/exportar.py`, a partir de `Startup.blend` de Z-Anatomy 
    fascia donde quedaba por fuera o pegada a ella (a través de la fascia se veían manchas).
 5b. La plica medial no está en Z-Anatomy: la dibuja PhysiQ, esquemática, con su recorrido calculado a
    partir de la bolsa suprarrotuliana, la tróclea y la grasa de Hoffa, como repisa de tipo B de Sakakibara
-   (no cubre la cara anterior de la tróclea medial). Es la única pieza dibujada y su
-   nombre lo dice: «Plica medial (esquemática, tipo B de Sakakibara, dibujada por PhysiQ)».
+   (no cubre la cara anterior de la tróclea medial). Su nombre lo dice: «Plica medial (esquemática,
+   tipo B de Sakakibara, dibujada por PhysiQ)».
+5c. La piel tampoco está en Z-Anatomy: la dibuja PhysiQ, esquemática, como un tubo abierto que envuelve a
+   unos milímetros por fuera, y suavizada, la geometría de Z-Anatomy de los pasos anteriores (2026-12). Al
+   derivar de esa geometría, sigue bajo CC BY-SA 4.0 como el resto. Su nombre también lo dice: «Piel
+   (esquemática, dibujada por PhysiQ)». Son las dos únicas piezas dibujadas.
 6. Los nombres de las piezas son identificadores de PhysiQ; su nombre en español está en
    `data/modelo3d.js`.
 7. `rodilla-puntos.json` guarda la posición de 15 etiquetas de Z-Anatomy (tuberosidad tibial,
@@ -45,7 +49,8 @@ Lo hace `tools/modelo-3d/exportar.py`, a partir de `Startup.blend` de Z-Anatomy 
 9. Se añade un esqueleto con piel virtual (tres huesos: fémur, tibia con peroné y rótula) para que el
    modelo se mueva: las piezas que están enteras a un lado de la rodilla cuelgan de su hueso sin
    deformarse, y las que cruzan la articulación llevan pesos por vértice, repartidos según la distancia
-   a cada hueso. La geometría en reposo no cambia.
+   a cada hueso. La geometría en reposo no cambia. La piel (5c) toma los pesos de lo que tiene debajo,
+   ajustados para que en la flexión no asome nada de lo que cubre.
 
 ## Cifras de movimiento del modelo de OpenSim (Rajagopal 2016)
 

@@ -12,13 +12,15 @@ import * as THREE from './lib/vendor/three/three.module.js';
 import { OrbitControls } from './lib/vendor/three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from './lib/vendor/three/addons/loaders/GLTFLoader.js';
 import { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, OPACIDAD_3D as OPACIDAD } from './data/modelo3d.js';
-import { estadoInicial3d, piezaVisible, piezaFondo, piezasVisibles, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
+import { estadoInicial3d, capaEntrada, piezaVisible, piezaFondo, piezasVisibles, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
 import { enlacesAnatomia } from './lib/tests-4b.js';
 import { poseHuesos, ejeDesdePuntos, insercionesEnPose, alargamientos, colorAlargamiento, ESCALA_ALARGAMIENTO, DIRECCIONES, aplicarGiros } from './lib/movimiento3d.js';
 
 // Colores fijos por tipo de tejido (iguales en los dos temas: el fondo es el de la página).
+// La piel (dibujada por PhysiQ, 2026-12): un tono de piel neutro, más oscuro y cálido que la fascia y el
+// hueso y más apagado que la sinovial (salmón), que se lee igual sobre el fondo claro y el oscuro.
 const COLOR = {
-  hueso: 0xe6d9bd, ligamento: 0xc8d3dc, menisco: 0xb9d2e6, capsula: 0xb3c1cc, sinovial: 0xe9b3a0, grasa: 0xeecb6a,
+  piel: 0xc4977c, hueso: 0xe6d9bd, ligamento: 0xc8d3dc, menisco: 0xb9d2e6, capsula: 0xb3c1cc, sinovial: 0xe9b3a0, grasa: 0xeecb6a,
   bursa: 0x7fb0e6, fascia: 0xd6cdc2, musculo: 0xb4544b, tendon: 0xebe6da, nervio: 0xf0c53f,
   arteria: 0xd44444, vena: 0x4b6fd4,
 };
@@ -78,7 +80,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   let conAyuda = ayuda && !juego;
   const M = MODELOS_3D[region];
   if (!M) throw new Error('sin modelo 3D para ' + region);
-  const E = estadoInicial3d(M);
+  const E = estadoInicial3d(M), ENTRADA = capaEntrada(M);
+  // Tejidos que se encienden y apagan en el menú (la piel no: va con su capa, la 1).
+  const SIS_MENU = SISTEMAS_3D.filter(s => !s.fijo);
   const tactil = matchMedia('(pointer: coarse)').matches;
   const herr = (k, titulo) => `<button class="v3-herr-btn" data-v3-menu="${k}" aria-haspopup="true" aria-expanded="false" aria-label="${titulo}" title="${titulo}">${ICONO[k]}<span class="v3-insignia" data-v3-insignia="${k}"></span></button>`;
   raiz.innerHTML = `
@@ -187,8 +191,12 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     PLIEGUE.uPliegue.value.set(n.x, n.y, n.z, n.dot(pivoteRodilla));
     PLIEGUE.uPliegueAtras.value.set(atras.x, atras.y, atras.z, atras.dot(pivoteRodilla));
   }
-  const centro = new THREE.Box3().setFromObject(gltf.scene).getCenter(new THREE.Vector3());
-  const radio = new THREE.Box3().setFromObject(gltf.scene).getBoundingSphere(new THREE.Sphere()).radius;
+  // El encuadre, sin la piel (capa 1, apagada al entrar): así la vista de entrada es la de siempre, y con la piel
+  // puesta (unos milímetros más) sigue cabiendo.
+  const cajaModelo = new THREE.Box3();
+  for (const p of M.piezas) if (p.tipo !== 'piel' && mallas[p.id]) cajaModelo.expandByObject(mallas[p.id]);
+  const centro = cajaModelo.getCenter(new THREE.Vector3());
+  const radio = cajaModelo.getBoundingSphere(new THREE.Sphere()).radius;
 
   let pedido = false;
   const render = () => { if (pedido) return; pedido = true; requestAnimationFrame(() => { pedido = false; renderer.render(escena, camara); }); };
@@ -221,12 +229,13 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         <button class="v3-modo-btn" data-v3="hacia-dentro" aria-pressed="${!E.soloCapa}">Hacia dentro</button>
         <button class="v3-modo-btn" data-v3="solo-capa" aria-pressed="${E.soloCapa}">Solo esta</button></div>
       <div class="v3-capa-fila"><button class="v3-paso" data-v3="poner" aria-label="${E.soloCapa ? 'Capa anterior' : 'Poner capa'}" ${ponerCapa(M, E) === E.capa ? 'disabled' : ''}>＋</button>
-        <p class="v3-capa-txt"><b>${E.soloCapa ? `Solo la capa ${E.capa}` : `Capa ${E.capa} de 7`}</b></p>
+        <p class="v3-capa-txt"><b>${E.soloCapa ? `Solo la capa ${E.capa}` : `Capa ${E.capa} de ${CAPAS_3D.length}`}</b></p>
         <button class="v3-paso" data-v3="quitar" aria-label="${E.soloCapa ? 'Capa siguiente' : 'Quitar capa'}" ${quitarCapa(M, E) === E.capa ? 'disabled' : ''}>−</button></div>
       <div class="v3-capas">${CAPAS_3D.map(c => `<button class="v3-op v3-op-capa" data-v3-capa="${c.n}" data-rel="${c.n === E.capa ? 'actual' : c.n > E.capa && !E.soloCapa ? 'dentro' : 'fuera'}" aria-pressed="${E.capa === c.n}" ${capaConPiezas(M, E, c.n) ? '' : 'disabled'}><span class="v3-parada" aria-hidden="true"><span class="v3-num">${c.n}</span></span><span>${esc(c.nombre)}</span></button>`).join('')}</div>
       <p class="v3-pop-nota">${E.soloCapa ? 'Desliza por los números o toca una capa para verla sola; los huesos quedan de fondo, en transparente.' : 'Desliza por los números o toca una capa para ver desde ella hacia dentro.'}</p>`,
-    tejidos: () => `<p class="v3-pop-tit">Tejidos</p>${SISTEMAS_3D.map(s => `<button class="v3-op" data-v3-sis="${s.id}" aria-pressed="${E.sistemas.has(s.id)}">${ICONO.marca}<span>${esc(s.nombre)}</span></button>`).join('')}
-      <button class="v3-op v3-op-todos" data-v3="tejidos-todos" ${E.sistemas.size === SISTEMAS_3D.length ? 'disabled' : ''}><span>Mostrar todos</span></button>`,
+    tejidos: () => `<p class="v3-pop-tit">Tejidos</p>${SIS_MENU.map(s => `<button class="v3-op" data-v3-sis="${s.id}" aria-pressed="${E.sistemas.has(s.id)}">${ICONO.marca}<span>${esc(s.nombre)}</span></button>`).join('')}
+      <button class="v3-op v3-op-todos" data-v3="tejidos-todos" ${SIS_MENU.every(s => E.sistemas.has(s.id)) ? 'disabled' : ''}><span>Mostrar todos</span></button>
+      <p class="v3-pop-nota">La piel va con su capa: Capas, la 1.</p>`,
   };
   // ---- Movimiento (bloques 0.3 y 0.4 de docs/entrena-3d.md) ----
   // Un movimiento de data/movimientos3d.js (lo pasa Entrena): los huesos que mueve giran alrededor de su
@@ -339,7 +348,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // Tras los ligamentos con curva, los demás tejidos que se ven, en su color y sin estado: se mueven con la
   // piel, pero ninguna fuente leída mide cuánto se estiran, así que no llevan escala (usuario, 2026-11-29:
   // la leyenda solo enseñaba ligamentos con otras estructuras a la vista).
-  const NOMBRE_TIPO = { hueso: 'Hueso', ligamento: 'Otros ligamentos', menisco: 'Menisco', capsula: 'Cápsula', sinovial: 'Sinovial', grasa: 'Grasa', bursa: 'Bursa', fascia: 'Fascia', musculo: 'Músculo', tendon: 'Tendón', nervio: 'Nervio', arteria: 'Arteria', vena: 'Vena' };
+  const NOMBRE_TIPO = { piel: 'Piel', hueso: 'Hueso', ligamento: 'Otros ligamentos', menisco: 'Menisco', capsula: 'Cápsula', sinovial: 'Sinovial', grasa: 'Grasa', bursa: 'Bursa', fascia: 'Fascia', musculo: 'Músculo', tendon: 'Tendón', nervio: 'Nervio', arteria: 'Arteria', vena: 'Vena' };
   const tiposVisibles = () => {
     const conTubo = new Set([...ligamentosMov().map(([l]) => l), ...resaltados()]), t = new Set();
     for (const p of M.piezas) { const m = mallas[p.id]; if (m?.visible && !m.userData.fondo && !conTubo.has(p.id)) t.add(p.tipo); }
@@ -361,7 +370,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // Lo que se veía antes se guarda y vuelve al salir; dentro, por defecto solo los huesos (y los tubos).
     if (!MOV) {
       ANTES = { capa: E.capa, soloCapa: E.soloCapa, sistemas: new Set(E.sistemas), elegida: E.elegida, aislada: E.aislada, natural: E.natural };
-      Object.assign(E, { capa: 1, soloCapa: false, sistemas: new Set(['hueso']), aislada: null, natural: false });
+      Object.assign(E, { capa: ENTRADA, soloCapa: false, sistemas: new Set(['hueso', 'piel']), aislada: null, natural: false });
       if (E.elegida && pieza(M, E.elegida)?.tipo !== 'hueso') E.elegida = null;
     }
     MOV = { i, mov, angulo: mov.referencia, leyenda: MOV ? MOV.leyenda : true };
@@ -549,8 +558,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     }
     // Insignias: la capa desde la que se ve y si hay tejidos ocultos. Con una pieza aislada, capas y
     // tejidos no aplican: sus botones se apagan y su menú se cierra.
-    raiz.querySelector('[data-v3-insignia="capas"]').textContent = E.capa > 1 || E.soloCapa ? E.capa : '';
-    raiz.querySelector('[data-v3-insignia="tejidos"]').textContent = E.sistemas.size < SISTEMAS_3D.length ? E.sistemas.size : '';
+    raiz.querySelector('[data-v3-insignia="capas"]').textContent = E.capa !== ENTRADA || E.soloCapa ? E.capa : '';
+    const enMenu = SIS_MENU.filter(s => E.sistemas.has(s.id)).length;
+    raiz.querySelector('[data-v3-insignia="tejidos"]').textContent = enMenu < SIS_MENU.length ? enMenu : '';
     for (const k of ['capas', 'tejidos']) {
       const b = raiz.querySelector(`[data-v3-menu="${k}"]`);
       b.disabled = !!E.aislada || !!LUGAR; b.title = LUGAR ? 'No se aplica mientras se ve el lugar' : E.aislada ? 'Con una pieza aislada no se aplica: «Mostrar todo» para volver' : (k === 'capas' ? 'Capas' : 'Tejidos');
@@ -581,7 +591,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         <button class="v3-ficha-btn" data-v3="leyenda" aria-expanded="${MOV.leyenda}" aria-controls="v3MovChips">Leyenda</button>
         <button class="v3-ficha-x" data-v3="salir-movimiento" aria-label="Salir del movimiento" title="Salir del movimiento">${ICONO.cerrar}</button>
         ${MOV.leyenda ? `<div class="v3-mov-chips" id="v3MovChips" role="group" aria-label="Leyenda">${chipsHTML()}${tiposHTML()}</div>` : ''}
-        <input type="range" class="v3-mov-rango" id="v3MovRango" min="${m.rango[0]}" max="${m.rango[1]}" step="${esTest() ? 0.5 : 1}" value="${MOV.angulo}" aria-valuetext="${textoValor(true)}"${m.marcas ? ' list="v3MovMarcas"' : ''}>
+        <div class="v3-mov-fila"><button class="v3-ficha-btn" data-v3="piel" aria-pressed="${pielVisible()}" title="${pielVisible() ? 'Quitar la piel' : 'Ver la piel'}">Piel</button>
+        <input type="range" class="v3-mov-rango" id="v3MovRango" min="${m.rango[0]}" max="${m.rango[1]}" step="${esTest() ? 0.5 : 1}" value="${MOV.angulo}" aria-valuetext="${textoValor(true)}"${m.marcas ? ' list="v3MovMarcas"' : ''}></div>
         ${m.marcas ? `<datalist id="v3MovMarcas">${m.marcas.map(x => `<option value="${x.valor}"></option>`).join('')}</datalist>` : ''}</div></div>`;
       return;
     }
@@ -672,8 +683,19 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const soltarCapa = e => { if (arrastre === e.pointerId) arrastre = null; };
   pop.addEventListener('pointerup', soltarCapa);
   pop.addEventListener('pointercancel', soltarCapa);
+  // La piel se ve con su capa (la 1). En el movimiento, el botón «Piel» la pone y la quita: lleva a la capa 1 y,
+  // al quitarla, vuelve a la capa en que se estaba (o a la de entrada).
+  const PIEL = M.piezas.find(p => p.tipo === 'piel');
+  const pielVisible = () => !!PIEL && piezaVisible(PIEL, E);
+  let capaSinPiel = null;
+  function alternarPiel() {
+    if (!PIEL) return;
+    if (pielVisible()) { Object.assign(E, { capa: capaSinPiel && capaSinPiel > PIEL.capa ? capaSinPiel : ENTRADA, soloCapa: false }); if (E.elegida === PIEL.id) E.elegida = null; if (E.aislada === PIEL.id) E.aislada = null; }
+    else { capaSinPiel = E.capa; Object.assign(E, { capa: PIEL.capa, soloCapa: false, aislada: null }); }
+    sinElegidaOculta(); pintar();
+  }
   const restablecer = () => {
-    Object.assign(E, { capa: 1, soloCapa: false, elegida: null, aislada: null, natural: false });
+    Object.assign(E, { capa: ENTRADA, soloCapa: false, elegida: null, aislada: null, natural: false });
     SISTEMAS_3D.forEach(s => E.sistemas.add(s.id));
     ponerVista('anterior'); pintar();
   };
@@ -716,6 +738,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // desde el menú Vista, que ya la recoloca sin tocar lo demás.
     if (a === 'restablecer') { cerrarMenu(); salirVista(); salirMovimiento(); return restablecer(); }
     if (a === 'salir-movimiento') { cerrarMenu({ foco: true }); return salirMovimiento(); }
+    if (a === 'piel') { alternarPiel(); return raiz.querySelector('[data-v3="piel"]')?.focus({ preventScroll: true }); }
     if (a === 'leyenda') { if (!MOV) return; MOV.leyenda = !MOV.leyenda; pintarPie(); return raiz.querySelector('[data-v3="leyenda"]')?.focus({ preventScroll: true }); }
     if (a === 'volver-indice') return volverIndice();
     if (a === 'ver-enlace') { const c = VISTA?.clave; salirVista(); return c && verEnlace?.(c); }
@@ -941,6 +964,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // del esqueleto, en el sistema del modelo.
   caja.vertice = (id, i) => { const m = mallas[id]; m.updateMatrixWorld(true); m.skeleton?.update(); return m.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(m.matrixWorld).toArray().map(v => +v.toFixed(5)); };
   caja.piel = () => conPiel.map(m => m.name);
+  // Para las pruebas: el vértice más bajo y el más alto de una pieza en reposo (índices).
+  caja.extremos = id => { const p = mallas[id].geometry.attributes.position; let lo = 0, hi = 0; for (let i = 1; i < p.count; i++) { if (p.getY(i) < p.getY(lo)) lo = i; if (p.getY(i) > p.getY(hi)) hi = i; } return [lo, hi]; };
   // ¿Qué test es?: el test en marcha, si se ve su carga y el color de cada tubo (para las pruebas).
   // Para las pruebas: el segmento del esqueleto bajo un punto de la pantalla (el que decide si arrastrar mueve el hueso).
   caja.segmentoEn = (x, y) => {
@@ -952,7 +977,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   };
   caja.estadoTest = () => MOV ? { id: MOV.mov.id, oculto: !!MOV.oculto, angulo: MOV.angulo, colores: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => '#' + t.material.color.getHexString()) } : null;
   // Para las pruebas: poner capa, «Solo esta» y una vista fija sin pasar por los menús.
-  caja.preparar = ({ capa = 1, soloCapa = false, vista = 'anterior' } = {}) => { Object.assign(E, { capa, soloCapa }); ponerVista(vista); pintar(); };
+  caja.preparar = ({ capa = ENTRADA, soloCapa = false, vista = 'anterior' } = {}) => { Object.assign(E, { capa, soloCapa }); ponerVista(vista); pintar(); };
   caja.proyectarPunto = v => {
     const c = new THREE.Vector3(...v).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };

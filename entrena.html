@@ -659,6 +659,11 @@ span.chips { display: inline-flex; vertical-align: middle; }
 /* Movimiento (bloques 0.3 y 0.4 de docs/entrena-3d.md): deslizador, escala «esquema» y ligamentos. */
 .v3-mov-etq { display: block; font-size: .92rem; margin: 2px 0 4px; }
 .v3-mov-pie { row-gap: 0; }
+/* «Piel» (capa 1, usuario 2026-12-03) a la izquierda del deslizador, en su misma fila: el pie no crece. */
+.v3-mov-fila { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+.v3-mov-fila .v3-ficha-btn { flex: none; padding: 6px 12px; }
+.v3-mov-fila .v3-mov-rango { flex: 1; min-width: 0; }
+.v3-ficha-btn[aria-pressed="true"] { border-color: var(--q); background: var(--q-bg); color: var(--q); }
 .v3-mov-pie .v3-mov-etq { margin: 0; min-width: 0; }
 .v3-mov-pie .v3-mov-rango { grid-column: 1 / -1; }
 .v3-mov-esq { font-family: var(--f-mono); font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text3); border: 1px solid var(--border2); border-radius: 6px; padding: 0 4px; white-space: nowrap; }
