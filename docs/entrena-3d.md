@@ -644,6 +644,39 @@ Opinión de Claude: **sí como escenario, no como obligación**.
      tests (Fase K) ↔ `anatomia` de cada pieza en `data/modelo3d.js`.
   4. Probarlo primero en rodilla como disposición alternativa, y decidir con el uso (como el paso 8).
 
+### C. Acabado visual para vídeos aparte (posible mejora, 2026-12-03; sin código)
+
+Origen: el usuario trajo una propuesta externa (Z-Anatomy + Blender + IA) para hacer animaciones
+anatómicas «realistas y con rigor». Valoración de Claude, aceptada como posible mejora futura, no
+como parte del visor:
+
+- **Qué se podría hacer.** Vídeos divulgativos renderizados en Blender (Cycles) a partir de lo que ya
+  hay: `rodilla.glb` con su esqueleto y los movimientos de `data/movimientos3d.js` (ángulo, eje,
+  acoplamientos, colores de tensión) convertidos en fotogramas clave. Encima, un acabado visual:
+  materiales con dispersión subsuperficial (función del motor de render, no de la IA) y, como mucho,
+  un relieve sutil y genérico.
+- **Condiciones.**
+  - Va **aparte del visor y de Entrena**, rotulado «ilustración», nunca como contenido clínico. El
+    visor sigue con colores planos por tejido, que enseñan mejor y pesan menos.
+  - **La geometría, el movimiento y la tensión no cambian**: salen de los mismos datos con fuente
+    leída y revisión del usuario. El acabado solo cambia el aspecto.
+  - Licencia: derivado de Z-Anatomy, así que **CC BY-SA 4.0**, también lo retexturizado.
+- **Descartado, aunque lo propusiera ese texto:**
+  - Retexturizado con difusión (ControlNet + AnimateDiff, ComfyUI): inventa detalle (vasos, fibras),
+    parpadea entre fotogramas y no respeta exactamente los bordes. Va contra el rigor.
+  - Texturas PBR a partir de fotos médicas: necesitan UV buenas (las mallas reducidas no las tienen),
+    engordan el modelo y las fotos tienen su propia licencia.
+  - Captura de movimiento desde vídeo (Move.ai, Plask, Flow Studio): no capta traslaciones de
+    milímetros, rotación tibial ni deslizamiento rotuliano, y su esqueleto no usa ejes anatómicos.
+    El movimiento sigue saliendo de estudios y de OpenSim.
+  - Fluidos (FLIP): solo aspecto, no hemodinámica, y fuera del ámbito musculoesquelético.
+- **Límites heredados** (si los vídeos pidieran más): la deformación de los tejidos blandos es
+  aproximada (pesos por distancia al hueso, sin contracción ni deslizamiento muscular); los
+  movimientos encadenados (marcha, sentadilla) necesitarían curvas publicadas por articulación
+  (p. ej. conjuntos de datos de marcha de OpenSim); y solo está hecha la rodilla.
+- **Cuándo:** después de cerrar el bloque 0 y, si acaso, con varias regiones hechas. Antes, decisión
+  del usuario.
+
 ## Plan de extensión a las 7 regiones (propuesta del 2026-11-27; decisiones 1–7 aceptadas por el usuario, 2026-11-28)
 
 Objetivo: llevar la anatomía 3D, con movimiento y tejidos en tensión, a las 7 regiones de Entrena
