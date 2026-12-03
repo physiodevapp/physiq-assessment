@@ -421,7 +421,6 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // El valor del movimiento, desde el deslizador o arrastrando el hueso que se mueve.
   function ponerValor(v) {
     MOV.angulo = v; posarMovimiento();
-    if (ajustarPiel()) pintar({ sinPie: true });
     raiz.querySelector('#v3MovGrados').textContent = textoValor();
     const rango = raiz.querySelector('#v3MovRango');
     if (rango) { if (+rango.value !== v) rango.value = v; rango.setAttribute('aria-valuetext', textoValor(true)); }
@@ -516,7 +515,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const t = op < 1; m.material.opacity = op; m.material.depthWrite = !t;
     if (m.material.transparent !== t) { m.material.transparent = t; m.material.needsUpdate = true; }
   };
-  function pintar({ sinPie = false } = {}) {
+  function pintar() {
     if (MOV) ajustarPiel();
     const tubos = tubosIds();
     if (MOV) pintarTubos();
@@ -570,7 +569,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     }
     const bm = raiz.querySelector('[data-v3-insignia="movimiento"]'); if (bm) bm.textContent = MOV ? insignia() : '';
     if ((E.aislada || LUGAR) && (menu === 'capas' || menu === 'tejidos')) cerrarMenu(); else pintarMenu();
-    if (sinPie) pielEnPie(); else pintarPie();
+    pintarPie();
     render();
   }
   // Abajo, dentro del visor: la ficha de la pieza elegida o, si no hay ninguna, la línea de gestos.
@@ -691,33 +690,26 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const PIEL = M.piezas.find(p => p.tipo === 'piel');
   const pielVisible = () => !!PIEL && piezaVisible(PIEL, E);
   let capaSinPiel = null;
-  // Piel automática en la flexión (usuario, 2026-12-03, pendiente de su revisión): sin la piel, a partir de
-  // unos 80° el pliegue de detrás de la rodilla se abre (la cabeza medial del gemelo cruza la fascia crural,
-  // `docs/entrena-3d.md`, «Pliegue del hueco poplíteo») y asoman el cóndilo y los vasos. Con tejidos blandos a
-  // la vista desde las capas de fuera (2–3), la piel se enciende sola al pasar de PIEL_AUTO y se apaga al bajar.
-  // Si se toca «Piel», o se quita la piel desde Capas, deja de hacerlo hasta salir del movimiento.
-  const PIEL_AUTO = 80;
+  // Piel automática en el movimiento (usuario, 2026-12-03, pendiente de su revisión): sin la piel, el pliegue de
+  // detrás de la rodilla se abre (la cabeza medial del gemelo cruza la fascia crural) y los tendones que tocan
+  // fémur y tibia a menos de 1 cm (el semimembranoso) se doblan de golpe; `docs/entrena-3d.md`, «Pliegue del hueco
+  // poplíteo». Con tejidos blandos a la vista desde las capas de fuera (2–3), la piel se pone en todo el recorrido
+  // (nunca a mitad de un arrastre) y se quita si dejan de verse. Con solo huesos y ligamentos, no. Si se toca
+  // «Piel», o se quita la piel desde Capas, deja de hacerlo hasta salir del movimiento.
   let pielAuto = false, pielTocada = false;
   function ajustarPiel() {
-    if (!PIEL || !MOV || esTest() || MOV.mov.id !== 'flexion' || pielTocada) return false;
-    if (pielAuto && !pielVisible()) { pielAuto = false; pielTocada = true; return false; }
-    const sube = MOV.angulo >= PIEL_AUTO;
-    const blandos = ['articular', 'musculo', 'neurovascular'].some(s => E.sistemas.has(s));
-    if (sube && !pielAuto && !pielVisible() && blandos && !E.soloCapa && !E.aislada && E.capa <= 3) {
-      capaSinPiel = E.capa; E.capa = PIEL.capa; pielAuto = true; return true;
-    }
-    if (!sube && pielAuto) {
+    if (!PIEL || !MOV || pielTocada) return false;
+    const quiere = ['articular', 'musculo', 'neurovascular'].some(s => E.sistemas.has(s)) && !E.soloCapa && !E.aislada;
+    if (pielAuto) {
+      // Capas la ha quitado (otra capa o «Solo esta»): manda quien la quitó.
+      if (E.capa !== PIEL.capa || E.soloCapa) { pielAuto = false; pielTocada = true; return false; }
+      if (quiere) return false;
       E.capa = capaSinPiel && capaSinPiel > PIEL.capa ? capaSinPiel : ENTRADA; pielAuto = false;
       if (E.elegida === PIEL.id) E.elegida = null;
       return true;
     }
+    if (quiere && !pielVisible() && E.capa <= 3) { capaSinPiel = E.capa; E.capa = PIEL.capa; pielAuto = true; return true; }
     return false;
-  }
-  // Tras encenderla o apagarla sola mientras se arrastra: el botón y la leyenda, sin repintar el deslizador.
-  function pielEnPie() {
-    const b = raiz.querySelector('.v3-mov-pie [data-v3="piel"]');
-    if (b) { b.setAttribute('aria-pressed', pielVisible()); b.title = pielVisible() ? 'Quitar la piel' : 'Ver la piel'; }
-    const ch = raiz.querySelector('#v3MovChips'); if (ch) { ch.innerHTML = chipsHTML() + tiposHTML(); actualizarChips(); }
   }
   function alternarPiel() {
     if (!PIEL) return;
