@@ -46,7 +46,8 @@
 #   6c. Esqueleto con piel virtual (bloque 0.4b): huesos seg_femur, seg_tibia y seg_rotula (y tres
 #      intermedios, seg_medio_25/50/75, que el visor gira una fracción de la tibia); las
 #      piezas de RIGIDAS cuelgan de su hueso y las demás llevan pesos por vértice según su distancia a
-#      cada hueso del modelo. Imprime el reparto medio de cada pieza para revisarlo antes de dar por
+#      cada hueso del modelo (en la cara posterolateral, un campo angular alrededor del eje de flexión para
+#      que la superficie no se dé la vuelta al flexionar: peso_angular()). Imprime el reparto medio de cada pieza para revisarlo antes de dar por
 #      buena la exportación. La geometría en reposo no cambia.
 #   7b. Escribe los pesos en 8 bits (UNSIGNED_BYTE normalizado) en vez de float.
 #   7. Escribe además modelos/rodilla-puntos.json: la posición de los
@@ -527,6 +528,44 @@ SUAVE_MM, VOXEL_MM = 22.0, 3.0
 # la cara de corte pintada de verde en 18 vistas a 58°, 100° y 140°: los píxeles de pliegue bajaron a una cuarta
 # parte con sigma 22 mm, y el informe «Pegado al hueso» de abajo vigila que las inserciones no se despeguen.
 ANCLA_MM = (2.0, 10.0)
+# Campo angular en la cara posterolateral (usuario, 2026-12-03: a 120–140° se abría por fuera una ventana entre
+# el bíceps femoral largo y la cintilla iliotibial por la que asomaban el cóndilo y la cápsula). La causa: alrededor
+# del eje de flexión, el peso de la tibia de la fascia lata, la crural y el bíceps pasaba de ~0,2 a ~0,9 en unos
+# 45°. Si un vértice gira θ·s (s = su peso de tibia) y s cambia con el ángulo φ alrededor del eje, la superficie se
+# da la vuelta cuando dφ'/dφ = 1 − θ·ds/dφ < 0: a 140° de flexión, cualquier transición más estrecha que ~140°. Así
+# que en esa cara s se lleva hacia una recta en φ que va de 0 (a ANGULAR_PHI[0]° del muslo) a 1 (a
+# ANGULAR_PHI[1]°, la pierna; tibia y peroné quedan desde 149° en ese sector, así que lo pegado a ellos sigue con
+# su hueso), 145° de ancho: a 140° se comprime pero no se da la vuelta. Para que las capas no se separen, el peso de
+# la mezcla (k) depende de dónde está el vértice, no de su profundidad: del sector alrededor del eje largo del
+# miembro (ψ: meseta en ANGULAR_SECTOR, cae en 30° a cada lado; fuera, nada cambia: ni la cara medial, ni el centro
+# del hueco poplíteo, que lleva el pliegue del visor) y de la altura respecto al eje (todo hasta
+# ANGULAR_ALTURA_MM[0], nada desde [1]). Solo detrás del plano frontal del eje (delante, la flexión estira y no
+# pliega). Lo pegado al fémur (ANGULAR_ANCLA_MM) se queda con él. Probado y descartado: en toda la cara posterior (la
+# safena mayor se abombaba en la medial), con máscara mediolateral o con el anclaje de ANCLA_MM a todos los huesos
+# (capas a distinta profundidad con pesos distintos: manchas rojas) y reducido cerca del eje (peor). Medido con el
+# .glb (triángulos dados la vuelta a 140°): bíceps largo 244 → 79, fascia lata 51 → 19, crural 339 → 185, gemelo
+# lateral 750 → 288, nervio peroneo común 341 → 204; la cara medial igual; «Pegado al hueso» sin cambios.
+ANGULAR_PHI = (5.0, 150.0)
+ANGULAR_SECTOR = (-150.0, -60.0)    # ψ en grados: 0 delante, −90 lateral, ±180 detrás (rodilla derecha)
+ANGULAR_ALTURA_MM = (50.0, 110.0)
+ANGULAR_ANCLA_MM = (2.0, 4.0)
+# Dentro de la cápsula: no tocan las capas de fuera y con el campo se daban la vuelta (LCA 199 → 244 triángulos,
+# geniculada media 0 → 506): se quedan con sus pesos.
+ANGULAR_EXCLUIR = {'lca', 'lcp', 'geniculada_media'}
+def _suave(x): x = min(1.0, max(0.0, x)); return x * x * (3 - 2 * x)
+_eje_ang = (desde_gltf(puntos['epicondilo_femoral_medial']) - desde_gltf(puntos['epicondilo_femoral_lateral'])).normalized()
+_arriba_ang = (Vector((0, 0, 1)) - _eje_ang * _eje_ang.z).normalized()
+_delante_ang = _eje_ang.cross(_arriba_ang)        # hacia delante (−Y de Blender)
+def peso_angular(co):
+    """(k, s): cuánto se lleva el peso de tibia (entre fémur y tibia) hacia s, la recta en φ."""
+    rel = co - pivote
+    ax = rel.dot(_eje_ang); rad = rel - _eje_ang * ax
+    phi = math.degrees(math.atan2(rad.dot(_delante_ang), rad.dot(_arriba_ang)))
+    if phi >= 0: return 0.0, 0.0
+    psi = math.degrees(math.atan2(rel.x, -rel.y))
+    k = (_suave((psi - (ANGULAR_SECTOR[0] - 30)) / 30) * _suave(((ANGULAR_SECTOR[1] + 30) - psi) / 30) * _suave(-phi / 15)
+         * _suave((ANGULAR_ALTURA_MM[1] - abs(rel.dot(_arriba_ang)) * 1000) / (ANGULAR_ALTURA_MM[1] - ANGULAR_ALTURA_MM[0])))
+    return k, min(1.0, max(0.0, (-phi - ANGULAR_PHI[0]) / (ANGULAR_PHI[1] - ANGULAR_PHI[0])))
 from mathutils.kdtree import KDTree
 celdas = {}
 def sumar_celda(co, w):
@@ -555,6 +594,7 @@ def pesos_suaves(co):
     return {s_: x / tot for s_, x in acc.items()} if tot else None
 REVISAR_PESOS = []                               # (id, reparto medio por segmento) para el informe de abajo
 PEGADOS = []                                     # peso de su hueso en lo que está a <2 mm de él (revisión)
+ANGULARES = []                                   # k de los vértices que toca el campo angular (revisión)
 for id_, o in sorted(creados.items()):
     s = rigida.get(id_)
     if s == 'femur': continue
@@ -573,6 +613,13 @@ for id_, o in sorted(creados.items()):
         s0 = min(d_, key=d_.get)
         t = 0.0 if suave is None else min(1.0, max(0.0, (d_[s0] - ANCLA_MM[0]) / (ANCLA_MM[1] - ANCLA_MM[0])))
         w = {s_: (1 - t) * crudo[s_] + t * suave[s_] for s_ in SEGMENTOS}
+        ka, sa = (0.0, 0.0) if id_ in ANGULAR_EXCLUIR else peso_angular(v.co)
+        if s0 == 'femur': ka *= _suave((d_[s0] - ANGULAR_ANCLA_MM[0]) / (ANGULAR_ANCLA_MM[1] - ANGULAR_ANCLA_MM[0]))   # lo pegado al fémur, con él
+        if ka > 0:
+            ft = w['femur'] + w['tibia']
+            st = (1 - ka) * (w['tibia'] / ft if ft > 0 else 0) + ka * sa
+            w['tibia'], w['femur'] = ft * st, ft * (1 - st)
+            ANGULARES.append(ka)
         if d_[s0] < 2: PEGADOS.append(w[s0])
         for s, x in en_cadena(w).items():
             if x >= 0.004: grupos[s].add([v.index], x, 'REPLACE')
@@ -587,6 +634,7 @@ for id_, o in sorted(creados.items()):
 PEGADOS.sort()
 print(f'Pegado al hueso (<2 mm, {len(PEGADOS)} vértices): peso de su hueso, mediana {PEGADOS[len(PEGADOS)//2]:.2f}, '
       f'p10 {PEGADOS[len(PEGADOS)//10]:.2f}, por debajo de 0,8: {sum(x < 0.8 for x in PEGADOS) / max(1, len(PEGADOS)):.1%}')
+print(f'Campo angular posterolateral: {len(ANGULARES)} vértices, {sum(k > 0.5 for k in ANGULARES)} con k > 0,5')
 print('Pesos (reparto medio fémur / tibia / rótula):')
 for id_, r in REVISAR_PESOS: print(f"  {id_:34s} {r['femur']:.2f} {r['tibia']:.2f} {r['rotula']:.2f}")
 tot_rig = sum(1 for id_ in creados if id_ in rigida)
