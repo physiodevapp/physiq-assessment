@@ -7588,12 +7588,16 @@ async function checkEntrena3dMovimiento(browser, errors) {
       && Math.abs(f25[1] - 0.5) < 1e-4 && Math.abs(f25[2] - 0.5) < 1e-4
       && Object.keys(await formas()).sort().join() === 'biceps_corto,semimembranoso,semitendinoso';
     // Aislado, el semimembranoso usa su otro juego («aislado_30», índice 8 + 2) y vuelve al de siempre al mostrar todo
+    await page.click('.v3-herr [data-v3-menu="tejidos"]'); await page.click('[data-v3-sis="musculo"]'); await page.keyboard.press('Escape');
     await page.click('.v3-herr [data-v3-menu="lista"]');
     await page.evaluate(() => document.querySelector('[data-v3-pieza="semimembranoso"]').click());
     await page.waitForTimeout(150); await page.evaluate(() => document.querySelector('[data-v3="aislar"]').click());
     await poner(30); await page.waitForTimeout(100); const fAis = (await formas()).semimembranoso || [];
     await page.evaluate(() => document.querySelector('[data-v3="todo"]').click()); await page.waitForTimeout(100);
     const fTodo = (await formas()).semimembranoso || [];
+    // Deja los tejidos como estaban (solo huesos y ligamentos) y sin pieza elegida, para lo que sigue
+    if ((await estado()).sistemas.includes('musculo')) { await page.click('.v3-herr [data-v3-menu="tejidos"]'); await page.click('[data-v3-sis="musculo"]'); await page.keyboard.press('Escape'); }
+    await page.evaluate(() => document.querySelector('#v3Elegida [data-v3="cerrar"], #v3Elegida .v3-ficha-cerrar')?.click());
     r.formas = r.formas && Math.abs(fAis[10] - 1) < 1e-4 && Math.abs(fAis.reduce((a, b) => a + b, 0) - 1) < 1e-4 && Math.abs(fTodo[2] - 1) < 1e-4 && fTodo[10] === 0;
     if (!r.formas) r.formasDetalle = { f30, f25, fAis, fTodo };
     await poner(90); await page.waitForTimeout(100);
