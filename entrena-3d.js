@@ -88,7 +88,7 @@ export function soporta3d() {
 // «Relacionado» (data-v3-ver); opciones.verEnlace(clave): «Abrir en Recorre el árbol» de un paso;
 // opciones.historial = { abrir(fn), soltar(fn) }: la vista ocupa una entrada del historial de Entrena, así
 // que Atrás (o el gesto del borde) vuelve como «‹ <pieza>»; fn({ desdeAtras }) la cierra.
-export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda = () => {}, juego = null, indice = null, ver = null, verEnlace = null, historial = null, movimientos = [] } = {}) {
+export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda = () => {}, juego = null, indice = null, ver = null, verEnlace = null, historial = null, movimientos = [], panel = false } = {}) {
   let conAyuda = ayuda && !juego;
   const M = MODELOS_3D[region];
   if (!M) throw new Error('sin modelo 3D para ' + region);
@@ -97,7 +97,14 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const SIS_MENU = SISTEMAS_3D.filter(s => !s.fijo);
   const tactil = matchMedia('(pointer: coarse)').matches;
   const herr = (k, titulo) => `<button class="v3-herr-btn" data-v3-menu="${k}" aria-haspopup="true" aria-expanded="false" aria-label="${titulo}" title="${titulo}">${ICONO[k]}<span class="v3-insignia" data-v3-insignia="${k}"></span></button>`;
+  // Panel lateral en pantalla ancha (plan del visor, punto 2; usuario, 2026-12-04): desde 1024 px en horizontal,
+  // la ficha de la pieza, las ocultas y Estructuras pasan a un panel fijo a la derecha del modelo. Solo donde
+  // Entrena lo pide (Explorar y el inicio en 3D), nunca en los modos con puntos. Por debajo, todo como siempre.
+  const conPanel = panel && !juego;
+  const mqAncho = matchMedia('(min-width: 1024px) and (orientation: landscape)');
+  let ancho = conPanel && mqAncho.matches;
   raiz.innerHTML = `
+    <div class="v3-marco">
     <div class="visor-3d" data-listo="0">
       <canvas aria-label="Modelo 3D de la ${esc(region)} ${esc(M.lado)}. Arrastra para girar, pellizca para acercar y toca una estructura para elegirla. El botón Estructuras tiene la misma lista como botones, con buscador."></canvas>
       <p class="visor-cargando" role="status">Cargando el modelo…</p>
@@ -108,6 +115,15 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       </div>
       <div class="v3-pop" id="v3Pop" hidden></div>
       <div class="v3-pie" id="v3Elegida" aria-live="polite"></div>
+    </div>
+    ${conPanel ? `<aside class="v3-panel" id="v3Panel" aria-label="Estructura elegida, ocultas y lista de estructuras" hidden>
+      <div id="v3PanelFicha" aria-live="polite"></div>
+      <div id="v3PanelOcultas"></div>
+      <section class="v3-panel-lista" aria-labelledby="v3PanelListaTit"><p class="v3-pop-tit" id="v3PanelListaTit">Estructuras</p>
+        <input type="search" class="v3-buscar" data-v3-buscar placeholder="Buscar estructura" aria-label="Buscar estructura" autocomplete="off">
+        <p class="v3-pop-nota" data-v3-lista-tit></p>
+        <div data-v3-lista></div></section>
+    </aside>` : ''}
     </div>
     <p class="v3-credito">${esc(M.credito)} <a class="enlace-ext" href="modelos/LICENCIA.txt" target="_blank" rel="noopener noreferrer">Licencia</a></p>`;
 
@@ -508,17 +524,20 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     return `<div class="v3-fila-c v3-fila-oculta"><button class="v3-fila" data-v3-pieza="${id}">${esc(pz.nombre)}</button><button class="v3-ojo" data-v3-mostrar="${id}" aria-pressed="false" aria-label="Mostrar ${esc(pz.nombre)}" title="Mostrar">${ICONO.ojoNo}</button></div>`;
   }).join('')}
     <button class="v3-op v3-op-todos" data-v3="mostrar-ocultas"><span>Mostrar todas</span></button>`;
-  menuHTML.lista = () => `<p class="v3-pop-tit" id="v3ListaTit"></p>
-    <input type="search" class="v3-buscar" id="v3Buscar" placeholder="Buscar estructura" aria-label="Buscar estructura" autocomplete="off">
-    <div id="v3Lista"></div>`;
+  menuHTML.lista = () => `<p class="v3-pop-tit" id="v3ListaTit" data-v3-lista-tit></p>
+    <input type="search" class="v3-buscar" id="v3Buscar" data-v3-buscar placeholder="Buscar estructura" aria-label="Buscar estructura" autocomplete="off">
+    <div id="v3Lista" data-v3-lista></div>`;
   const pintarMenu = () => {
     if (!menu) return;
     if (menu === 'indice' && !E.elegida) return cerrarMenu();
     if (menu === 'ocultas' && (!E.ocultas.length || E.aislada)) return cerrarMenu();
+    if (menu === 'lista' && ancho) return cerrarMenu();
     if (menu === 'lista' && pop.querySelector('#v3Lista')) return pintarLista();
     pop.innerHTML = menuHTML[menu]();
     if (menu === 'lista') pintarLista();
   };
+  // Con el panel, Estructuras no es un menú: «abrirlo» lleva al buscador del panel.
+  const buscarPanel = () => raiz.querySelector('#v3Panel [data-v3-buscar]');
   // Abrir y cerrar con una animación corta que sale del propio botón (decisión del usuario, 2026-11);
   // sin ella si el sistema pide menos movimiento. Al cerrar, el menú ya no cuenta (menu = null) y no
   // recibe toques mientras se desvanece.
@@ -526,6 +545,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   let saliendo = null;
   const ocultarPop = () => { clearTimeout(saliendo); saliendo = null; pop.classList.remove('v3-pop-sale'); pop.hidden = true; pop.innerHTML = ''; };
   function abrirMenu(k) {
+    if (k === 'lista' && ancho) { if (menu) cerrarMenu(); return buscarPanel()?.focus({ preventScroll: true }); }
     if (menu === k) return cerrarMenu();
     // La primera vez, el botón entra en el movimiento sin abrir el menú (el deslizador va abajo); con el
     // movimiento puesto, abre la leyenda.
@@ -686,8 +706,31 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // El menú «Relacionado» se abre con la ficha a la vista: acaba encima de ella, sin taparla.
   const medirPie = () => caja.style.setProperty('--v3-pie-alto', (raiz.querySelector('#v3Elegida')?.offsetHeight || 0) + 'px');
   function pintarPie() {
-    pintarPie0(); medirPie();
+    pintarPie0(); medirPie(); pintarPanel();
   }
+  // El panel: arriba la ficha (o «Viendo»), luego las ocultas y la lista de Estructuras, siempre a la vista. En el
+  // movimiento la ficha y las ocultas siguen abajo como hasta ahora (pasan al panel en el punto 3 del plan).
+  function pintarPanel() {
+    if (!conPanel) return;
+    const pn = raiz.querySelector('#v3Panel'); pn.hidden = !ancho;
+    if (!ancho) return;
+    const pz = E.elegida && pieza(M, E.elegida);
+    const ficha = pn.querySelector('#v3PanelFicha'), oc = pn.querySelector('#v3PanelOcultas');
+    if (MOV) { ficha.innerHTML = '<p class="v3-pop-nota">En el movimiento, la pieza elegida y las ocultas van bajo el modelo.</p>'; oc.innerHTML = ''; }
+    else {
+      ficha.innerHTML = VISTA ? vistaHTML() : pz ? fichaPiezaHTML(pz) : '<p class="v3-panel-vacio">Toca una estructura en el modelo o elígela en la lista.</p>';
+      oc.innerHTML = E.ocultas.length && !E.aislada ? `<div class="v3-panel-ocultas" role="group" aria-label="Piezas ocultas">${menuHTML.ocultas()}</div>` : '';
+    }
+    pintarLista();
+  }
+  const vistaHTML = () => {
+    const o = pieza(M, VISTA.origen), av = VISTA.info.aviso;
+    return `<div class="v3-ficha v3-viendo"><div class="v3-ficha-txt">
+        <p class="v3-de">Viendo${av ? ` · <span class="${av === 'Urgencia' ? 'v3-ind-urg' : 'v3-ind-der'}">${esc(av)}</span>` : ''}</p>
+        <p class="v3-nombre">${esc(VISTA.info.titulo)}</p>
+        ${VISTA.info.paso && verEnlace ? '<button class="v3-rel" data-v3="ver-enlace">Abrir en Recorre el árbol →</button>' : ''}</div>
+        <button class="v3-ficha-btn v3-volver" data-v3="volver-indice" aria-label="Volver a ${esc(o ? o.nombre : '')}" title="Volver a ${esc(o ? o.nombre : '')}">‹ ${esc(o ? o.nombre : '')}</button></div>`;
+  };
   function pintarPie0() {
     const el = raiz.querySelector('#v3Elegida'), pz = E.elegida && pieza(M, E.elegida);
     if (juego) { el.innerHTML = ''; return; } // en los modos con puntos, abajo va la pregunta de Entrena
@@ -706,14 +749,16 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       return;
     }
     // Viendo una tarjeta de «Relacionado»: qué se ve y la vuelta a la pieza de la que se vino.
-    if (VISTA) {
+    if (VISTA && !ancho) {
       el.classList.remove('v3-pie-info');
-      const o = pieza(M, VISTA.origen), av = VISTA.info.aviso;
-      el.innerHTML = `<div class="v3-ficha v3-viendo"><div class="v3-ficha-txt">
-        <p class="v3-de">Viendo${av ? ` · <span class="${av === 'Urgencia' ? 'v3-ind-urg' : 'v3-ind-der'}">${esc(av)}</span>` : ''}</p>
-        <p class="v3-nombre">${esc(VISTA.info.titulo)}</p>
-        ${VISTA.info.paso && verEnlace ? '<button class="v3-rel" data-v3="ver-enlace">Abrir en Recorre el árbol →</button>' : ''}</div>
-        <button class="v3-ficha-btn v3-volver" data-v3="volver-indice" aria-label="Volver a ${esc(o ? o.nombre : '')}" title="Volver a ${esc(o ? o.nombre : '')}">‹ ${esc(o ? o.nombre : '')}</button></div>`;
+      el.innerHTML = vistaHTML();
+      return;
+    }
+    // Con el panel, abajo solo queda la línea de gestos (o su ⓘ): ficha y ocultas están en el panel.
+    if (ancho) {
+      el.classList.toggle('v3-pie-info', !conAyuda && !menu);
+      el.innerHTML = menu ? '' : conAyuda ? `<p class="v3-ayuda"><span>${tactil ? AYUDA_TACTIL : AYUDA_RATON}</span><button class="v3-ayuda-x" data-v3="ocultar-ayuda" aria-label="Ocultar la ayuda de gestos" title="Ocultar (queda el botón ⓘ)">${ICONO.cerrar}</button></p>`
+        : `<button class="v3-info" data-v3="mostrar-ayuda" aria-label="Ver los gestos del visor" title="Ver los gestos">${ICONO.info}</button>`;
       return;
     }
     el.classList.toggle('v3-pie-info', !pz && !conAyuda && !menu);
@@ -764,9 +809,10 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // pieza elegida, los que el usuario abrió y, buscando, todos los que tienen resultados.
   const abiertos = new Set();
   function pintarLista() {
-    const lista = pop.querySelector('#v3Lista'); if (!lista) return;
-    pop.querySelector('#v3ListaTit').textContent = `Estructuras a la vista (${piezasVisibles(M, E).length})${E.ocultas.length && !E.aislada ? ` · ${E.ocultas.length} oculta${E.ocultas.length > 1 ? 's' : ''}` : ''}`;
-    const q = pop.querySelector('#v3Buscar').value;
+    const cont = ancho ? raiz.querySelector('#v3Panel') : pop;
+    const lista = cont?.querySelector('[data-v3-lista]'); if (!lista) return;
+    cont.querySelector('[data-v3-lista-tit]').textContent = `${ancho ? 'A la vista' : 'Estructuras a la vista'} (${piezasVisibles(M, E).length})${E.ocultas.length && !E.aislada ? ` · ${E.ocultas.length} oculta${E.ocultas.length > 1 ? 's' : ''}` : ''}`;
+    const q = cont.querySelector('[data-v3-buscar]').value;
     const grupos = gruposLista(M, E, SISTEMAS_3D, q);
     const el = pieza(M, E.elegida || '');
     lista.innerHTML = grupos.length ? grupos.map(g => `<details class="v3-grupo" data-v3-grupo="${g.id}" ${q.trim() || abiertos.has(g.id) || (el && el.sistema === g.id) ? 'open' : ''}>
@@ -782,7 +828,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const g = s.parentElement, id = g.dataset.v3Grupo;
     if (g.open) abiertos.delete(id); else abiertos.add(id);
   });
-  pop.addEventListener('input', e => { if (e.target.id === 'v3Buscar') pintarLista(); });
+  raiz.addEventListener('input', e => { if (e.target.matches?.('[data-v3-buscar]')) pintarLista(); });
   // Carril de capas: arrastrar por la columna de números pasa de capa en capa mientras se mueve el
   // dedo, y el modelo cambia en vivo; se salta las capas que no tienen nada con los tejidos encendidos.
   // Los botones de cada capa siguen siendo la vía accesible (teclado, lector de pantalla).
@@ -892,13 +938,13 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (d.v3Ojo) {
       const id = d.v3Ojo;
       if (E.ocultas.includes(id)) mostrarPieza(E, id); else { ocultarPieza(E, id); if (E.elegida === id) E.elegida = null; }
-      pintar(); return pop.querySelector(`[data-v3-ojo="${id}"]`)?.focus({ preventScroll: true });
+      pintar(); return (ancho ? raiz.querySelector('#v3Panel') : pop).querySelector(`[data-v3-ojo="${id}"]`)?.focus({ preventScroll: true });
     }
     if (d.v3Mostrar) {
       const i = [...E.ocultas].reverse().indexOf(d.v3Mostrar);
       mostrarPieza(E, d.v3Mostrar); pintar();
       // El foco pasa a la fila que queda en su sitio (o a la anterior); sin ninguna, el menú ya se ha cerrado.
-      const ojos = pop.querySelectorAll('[data-v3-mostrar]');
+      const ojos = (ancho && menu !== 'ocultas' ? raiz.querySelector('#v3Panel') : pop).querySelectorAll('[data-v3-mostrar]');
       return (ojos[Math.min(i, ojos.length - 1)] || canvas).focus({ preventScroll: true });
     }
     if (d.v3Ver) return verIndice(d.v3Ver);
@@ -932,7 +978,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       return pintar();
     }
     if (a === 'todo') { E.aislada = null; enfocar(centro); return pintar(); }
-    if (a === 'ocultar') { ocultarPieza(E, E.elegida); E.elegida = null; E.natural = false; pintar(); return raiz.querySelector('[data-v3="mostrar-ultima"]')?.focus({ preventScroll: true }); }
+    if (a === 'ocultar') { ocultarPieza(E, E.elegida); E.elegida = null; E.natural = false; pintar(); return raiz.querySelector('[data-v3="mostrar-ultima"], #v3Panel [data-v3-mostrar]')?.focus({ preventScroll: true }); }
     if (a === 'mostrar-ultima') { mostrarUltima(E); pintar(); return (raiz.querySelector('[data-v3="mostrar-ultima"]') || canvas).focus({ preventScroll: true }); }
     if (a === 'mostrar-ocultas') { E.ocultas.length = 0; if (menu === 'ocultas') cerrarMenu(); pintar(); return canvas.focus({ preventScroll: true }); }
     if (a === 'soltar' && E.aislada && E.elegida && E.elegida !== E.aislada) { E.elegida = E.aislada; return pintar(); }
@@ -1163,8 +1209,18 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Vector3(...v).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], movimiento: MOV ? { id: MOV.mov.id, angulo: MOV.angulo, flecha: !!grupoMov.getObjectByName('flecha'), tubos: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => ({ id: t.name.slice(5), visible: t.visible, centro: t.position.toArray(), color: '#' + t.material.color.getHexString(), largo: +t.scale.y.toFixed(5) })), alargamiento: MOV.alargamiento, resaltados: resaltados().filter(id => mallas[id]?.visible).map(id => '#' + mallas[id].material.color.getHexString()), leyenda: MOV.leyenda, chips: [...raiz.querySelectorAll('button.v3-chip')].map(c => c.textContent.trim()), tipos: [...raiz.querySelectorAll('.v3-chip-tipo')].map(c => c.textContent.trim()) } : null, visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length, camara: camara.position.toArray().map(v => +v.toFixed(4)), huesoOpaco: MOV ? huesoOpaco() : null, ocultas: [...E.ocultas], opacidadFemur: mallas.femur ? +mallas.femur.material.opacity.toFixed(2) : null });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn:not([hidden])')].map(b => b.dataset.v3Menu || b.dataset.v3), panel: ancho, sistemas: [...E.sistemas], movimiento: MOV ? { id: MOV.mov.id, angulo: MOV.angulo, flecha: !!grupoMov.getObjectByName('flecha'), tubos: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => ({ id: t.name.slice(5), visible: t.visible, centro: t.position.toArray(), color: '#' + t.material.color.getHexString(), largo: +t.scale.y.toFixed(5) })), alargamiento: MOV.alargamiento, resaltados: resaltados().filter(id => mallas[id]?.visible).map(id => '#' + mallas[id].material.color.getHexString()), leyenda: MOV.leyenda, chips: [...raiz.querySelectorAll('button.v3-chip')].map(c => c.textContent.trim()), tipos: [...raiz.querySelectorAll('.v3-chip-tipo')].map(c => c.textContent.trim()) } : null, visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length, camara: camara.position.toArray().map(v => +v.toFixed(4)), huesoOpaco: MOV ? huesoOpaco() : null, ocultas: [...E.ocultas], opacidadFemur: mallas.femur ? +mallas.femur.material.opacity.toFixed(2) : null });
 
+  // Pasar de una disposición a otra (girar la tableta, cambiar el tamaño de la ventana) sin recargar.
+  const marco = raiz.querySelector('.v3-marco');
+  function ponerAncho() {
+    ancho = conPanel && mqAncho.matches;
+    marco.classList.toggle('v3-ancho', ancho);
+    const bl = raiz.querySelector('.v3-herr [data-v3-menu="lista"]'); if (bl) bl.hidden = ancho;
+    if (ancho && menu === 'lista') cerrarMenu();
+  }
+  const cambioAncho = () => { ponerAncho(); pintar(); };
+  if (conPanel) { ponerAncho(); mqAncho.addEventListener('change', cambioAncho); }
   ajustar(); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();
   caja.dataset.listo = '1';
@@ -1216,7 +1272,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     destruir() {
       cancelAnimationFrame(animTest);
       if (VISTA) { VISTA = null; historial?.soltar(cerrarVista); }
-      clearTimeout(saliendo); ro.disconnect(); controles.dispose(); raiz.removeEventListener('click', alClic);
+      clearTimeout(saliendo); ro.disconnect(); if (conPanel) mqAncho.removeEventListener('change', cambioAncho); controles.dispose(); raiz.removeEventListener('click', alClic);
       document.removeEventListener('pointerdown', fuera, true); document.removeEventListener('keydown', tecla, true); document.removeEventListener('keydown', teclaCamara);
       canvas.removeEventListener('pointerdown', abajo); canvas.removeEventListener('pointerup', arriba);
       caja.removeEventListener('pointerdown', cogerHueso, true); window.removeEventListener('pointermove', moverHueso); window.removeEventListener('pointerup', soltarHueso); window.removeEventListener('pointercancel', soltarHueso);

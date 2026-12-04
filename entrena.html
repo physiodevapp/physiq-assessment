@@ -564,6 +564,7 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-herr-btn svg { width: 22px; height: 22px; }
 .v3-herr-btn[aria-expanded="true"] { background: var(--q-bg); border-color: var(--q); color: var(--q); }
 .v3-herr-btn:disabled { opacity: .45; }
+.v3-herr-btn[hidden] { display: none; }
 .v3-insignia { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--q); color: var(--sobre); font-family: var(--f-mono); font-size: .68rem; line-height: 18px; text-align: center; }
 .v3-insignia:empty { display: none; }
 .v3-pop { position: absolute; top: 8px; right: 60px; width: min(280px, calc(100% - 76px)); max-height: calc(100% - 16px); overflow: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--border2); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
@@ -709,6 +710,33 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-ficha-linea span { color: var(--text2); }
 .v3-mov-pie .v3-mov-etq { font-size: .88rem; }
 .v3-mov-pie .v3-mov-etq b { white-space: nowrap; }
+/* Panel lateral en pantalla ancha (plan del visor, punto 2): desde 1024 px en horizontal, el visor a casi todo
+   el ancho y a su derecha un panel fijo de 340 px con la ficha, las ocultas y Estructuras. entrena-3d.js pone
+   .v3-ancho solo en Explorar y el inicio en 3D; por debajo, ni el panel ni nada de esto. */
+.v3-marco { display: flex; flex-direction: column; min-height: 0; }
+.v3-marco.v3-ancho { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 8px; align-items: stretch; }
+.v3-panel { height: 0; min-height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.v3-panel[hidden] { display: none; }
+.v3-panel .v3-ficha { grid-template-columns: minmax(0, 1fr) 44px; box-shadow: none; background: var(--surface2); padding: 8px 4px 8px 12px; }
+.v3-panel .v3-ficha-txt { grid-column: 1; grid-row: 1; }
+.v3-panel .v3-ficha-x { grid-column: 2; grid-row: 1; align-self: start; }
+.v3-panel .v3-ficha > .v3-ficha-acc, .v3-panel .v3-ficha > .v3-ficha-btn { grid-column: 1 / -1; }
+.v3-panel .v3-ficha-acc { flex-direction: row; padding-right: 8px; }
+.v3-panel .v3-ficha-acc .v3-ficha-btn { flex: 1; }
+.v3-panel .v3-ficha.v3-viendo { grid-template-columns: minmax(0, 1fr); }
+.v3-panel .v3-viendo .v3-volver { grid-column: 1; grid-row: 2; max-width: none; justify-self: start; }
+.v3-panel-vacio { font-size: .88rem; color: var(--text3); padding: 10px 8px; }
+.v3-panel-ocultas { border: 1px solid var(--border2); border-radius: 12px; padding: 4px; }
+.v3-panel-ocultas .v3-op-todos { min-height: 40px; }
+.v3-panel-lista { display: flex; flex-direction: column; gap: 2px; }
+.v3-panel-lista .v3-pop-nota { padding-top: 2px; }
+@media (min-width: 1024px) and (orientation: landscape) {
+  .app:has(.v3-marco.v3-ancho) { max-width: 1600px; }
+  .ini3d:has(.v3-marco.v3-ancho) { max-width: none; }
+  .ini3d .v3-marco { flex: 1; min-height: 0; }
+  body:has(.ini3d .v3-marco.v3-ancho) .hoja3d { left: 16px; right: calc(16px + 348px); }
+}
+.ini3d .v3-marco { flex: 1; min-height: 0; }
 /* Inicio en 3D (bloque 0.2 de docs/entrena-3d.md): el visor a pantalla completa bajo la cabecera y los
    modos en una hoja inferior de tres alturas (asomada, media, completa). Nada bajo la barra del sistema. */
 body.con-ini3d { overflow: hidden; }

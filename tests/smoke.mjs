@@ -7514,7 +7514,9 @@ async function checkEntrena3dInicio(browser, errors) {
 // la fuente y el test de Lachman, a 320 px con letra grande.
 async function checkEntrena3dTeclas(browser, errors) {
   // Ordenador (sin pantalla táctil): las teclas mueven la cámara y el botón «Hueso» del movimiento (usuario, 2026-12-04)
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  // 1000 px: por debajo del panel lateral (desde 1024 px), así Estructuras sigue siendo un menú y la ficha va abajo;
+  // el panel tiene su propia comprobación (checkEntrena3dPanel).
+  const context = await browser.newContext({ viewport: { width: 1000, height: 800 } });
   const page = await context.newPage();
   page.on('pageerror', err => errors.push(`pageerror (entrena-3d-teclas): ${err.message}`));
   page.on('console', msg => { if (msg.type() === 'error' && !KNOWN_NOISE.some(n => msg.text().includes(n))) errors.push(`console (entrena-3d-teclas): ${msg.text()}`); });
@@ -7642,6 +7644,103 @@ async function checkEntrena3dTeclas(browser, errors) {
   } catch (e) { r.error = e.message; }
   await context.close();
   r.ok = !r.error && ['ayuda', 'conMenu', 'girar', 'mover', 'zoom', 'encuadrar', 'escribir', 'deslizador', 'hueso', 'limiteMover', 'limiteZoom', 'ocultar', 'ojo', 'ultima', 'todas', 'teclaH', 'menuOcultas'].every(k => r[k]);
+  return r;
+}
+
+// Panel lateral en pantalla ancha (plan del visor, punto 2): a 1280 × 800 la ficha, las ocultas y Estructuras van
+// en un panel a la derecha del modelo, sin taparlo; a 390 px, todo como siempre.
+async function checkEntrena3dPanel(browser, errors) {
+  const r = {};
+  const rect = (page, sel) => page.$eval(sel, el => { const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; });
+  const cortan = (a, b) => a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1;
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    page.on('pageerror', err => errors.push(`pageerror (entrena-3d-panel): ${err.message}`));
+    page.on('console', msg => { if (msg.type() === 'error' && !KNOWN_NOISE.some(n => msg.text().includes(n))) errors.push(`console (entrena-3d-panel): ${msg.text()}`); });
+    try {
+      const estado = () => page.evaluate(() => document.querySelector('.visor-3d').estado());
+      await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+      await page.click('[data-modo="anat3d"]');
+      await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+      const e0 = await estado();
+      const visor = await rect(page, '.visor-3d'), panel = await rect(page, '#v3Panel'), barra = await rect(page, '.v3-herr');
+      r.disposicion = e0.panel && !e0.herramientas.includes('lista') && panel.w >= 320 && panel.w <= 360 && visor.w > 800
+        && !cortan(visor, panel) && panel.r <= 1280 && barra.r <= visor.r && Math.abs(panel.h - visor.h) < 2
+        && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+      if (!r.disposicion) r.disposicionDetalle = { visor, panel, barra, h: e0.herramientas };
+      // La lista en el panel: buscar y elegir pone la ficha en el panel, no abajo
+      await page.fill('#v3Panel [data-v3-buscar]', 'gastrocnemio');
+      await page.click('#v3Panel [data-v3-pieza="gemelo_medial"]');
+      const e1 = await estado();
+      r.ficha = e1.elegida === 'gemelo_medial' && /Gastrocnemio/.test(await page.textContent('#v3PanelFicha .v3-nombre'))
+        && !(await page.$('#v3Elegida .v3-ficha')) && !cortan(await rect(page, '#v3PanelFicha'), visor);
+      // Ocultar desde la ficha del panel: la sección de ocultas aparece con su ojo; el ojo la vuelve a mostrar
+      await page.click('#v3PanelFicha [data-v3="ocultar"]');
+      const e2 = await estado();
+      const filas = await page.$$eval('#v3PanelOcultas [data-v3-mostrar]', bs => bs.map(b => b.dataset.v3Mostrar));
+      await page.click('#v3PanelOcultas [data-v3-mostrar="gemelo_medial"]');
+      const e3 = await estado();
+      r.ocultas = e2.ocultas.join() === 'gemelo_medial' && filas.join() === 'gemelo_medial' && e3.ocultas.length === 0 && !(await page.$('#v3PanelOcultas .v3-panel-ocultas'));
+      // Teclas: H oculta la elegida, Mayús + H la muestra, y la cámara se mueve con el foco fuera del buscador
+      await page.click('#v3Panel [data-v3-pieza="gemelo_medial"]');
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.keyboard.press('h');
+      const e4 = await estado();
+      await page.keyboard.press('Shift+H');
+      const e5 = await estado();
+      await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(60);
+      const e6 = await estado();
+      r.teclas = e4.ocultas.join() === 'gemelo_medial' && e5.ocultas.length === 0 && JSON.stringify(e6.camara) !== JSON.stringify(e5.camara);
+      // «Relacionado» se abre sobre el modelo y Escape lo cierra; una tarjeta pone «Viendo» en el panel
+      const c = await page.evaluate(() => document.querySelector('.visor-3d').proyectar('tibia'));
+      await page.mouse.click(c.x, c.y);
+      await page.click('#v3PanelFicha [data-v3-menu="indice"]');
+      await page.waitForSelector('#v3Pop:not([hidden])');
+      const pop = await rect(page, '#v3Pop');
+      await page.keyboard.press('Escape');
+      const e7 = await estado();
+      await page.click('#v3PanelFicha [data-v3-menu="indice"]'); await page.click('#v3Pop [data-v3-ver]');
+      const viendo = (await estado()).viendo && /Viendo/.test(await page.textContent('#v3PanelFicha'));
+      await page.click('#v3PanelFicha [data-v3="volver-indice"]'); await page.keyboard.press('Escape');
+      r.relacionado = pop.r <= visor.r && !cortan(pop, panel) && !e7.menu && e7.elegida === 'tibia' && !!viendo && (await estado()).elegida === 'tibia';
+      // El movimiento sigue abajo (punto 3 del plan), y el panel avisa
+      await page.click('.v3-herr [data-v3-menu="movimiento"]');
+      await page.waitForSelector('.v3-mov-pie #v3MovRango');
+      r.movimiento = /bajo el modelo/.test(await page.textContent('#v3PanelFicha'));
+      await page.click('.v3-mov-pie [data-v3="salir-movimiento"]');
+      // Más estrecho que 1024 px, sin recargar: vuelve el menú Estructuras y la ficha abajo
+      await page.setViewportSize({ width: 900, height: 800 }); await page.waitForTimeout(200);
+      const e8 = await estado();
+      r.estrechar = !e8.panel && e8.herramientas.includes('lista') && await page.$eval('#v3Panel', el => el.hidden) && !!(await page.$('#v3Elegida .v3-ficha'));
+      await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(200);
+      r.ensanchar = (await estado()).panel && !(await page.$('#v3Elegida .v3-ficha'));
+      // Inicio en 3D: también con el panel, y la hoja de modos bajo el visor, no bajo el panel
+      await page.evaluate(() => { const k = 'physiq-entrena-prefs'; const v = JSON.parse(localStorage.getItem(k) || '{}'); v.inicio3d = true; localStorage.setItem(k, JSON.stringify(v)); });
+      await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+      await page.waitForSelector('.ini3d .visor-3d[data-listo="1"]', { timeout: 60000 });
+      const v2 = await rect(page, '.visor-3d'), p2 = await rect(page, '#v3Panel'), hoja = await rect(page, '.hoja3d');
+      r.inicio = (await estado()).panel && !cortan(v2, p2) && p2.w >= 320 && hoja.r <= p2.l + 1 && v2.b <= hoja.t + 1;
+      if (!r.inicio) r.inicioDetalle = { v2, p2, hoja };
+    } catch (e) { r.error = e.message; }
+    await context.close();
+  }
+  {
+    // 390 px (móvil): sin panel, Estructuras en la barra y la ficha abajo, como siempre
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    try {
+      await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+      await page.click('[data-modo="anat3d"]');
+      await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+      const e = await page.evaluate(() => document.querySelector('.visor-3d').estado());
+      const c = await page.evaluate(() => document.querySelector('.visor-3d').proyectar('tibia'));
+      await page.touchscreen.tap(c.x, c.y); await page.waitForTimeout(200);
+      r.movil = !e.panel && e.herramientas.includes('lista') && await page.$eval('#v3Panel', el => el.hidden) && !!(await page.$('#v3Elegida .v3-ficha'));
+    } catch (e) { r.errorMovil = e.message; }
+    await context.close();
+  }
+  r.ok = !r.error && !r.errorMovil && ['disposicion', 'ficha', 'ocultas', 'teclas', 'relacionado', 'movimiento', 'estrechar', 'ensanchar', 'inicio', 'movil'].every(k => r[k]);
   return r;
 }
 
@@ -9328,10 +9427,12 @@ const SECCIONES = [
     return r.ok;
   } },
 
-  { id: 'entrena-3d-teclas', titulo: 'Entrena: teclas del visor 3D, hueso opaco o translúcido, límites de la cámara y ocultar piezas (ordenador):', run: async ({ browser, errors }) => {
+  { id: 'entrena-3d-teclas', titulo: 'Entrena: panel lateral en pantalla ancha, teclas del visor 3D, hueso opaco o translúcido, límites de la cámara y ocultar piezas (ordenador):', run: async ({ browser, errors }) => {
+    const p = await checkEntrena3dPanel(browser, errors);
+    console.log(`  ${p.ok ? '✓' : '✗'} panel lateral a 1280 × 800: el visor a casi todo el ancho y el panel de 340 px a su derecha, sin taparse ni salirse, y sin botón Estructuras en la barra; buscar y elegir en la lista pone la ficha en el panel; Ocultar la lleva a la sección de ocultas, cuyo ojo la vuelve a mostrar; H, Mayús + H y las flechas siguen; «Relacionado» se abre sobre el modelo sin tapar el panel, Escape lo cierra y una tarjeta pone «Viendo» en el panel; el movimiento sigue abajo; estrechando a 900 px vuelven el menú y la ficha abajo, y ensanchando, el panel; el inicio en 3D también con panel y la hoja de modos bajo el visor; a 390 px, sin panel y como siempre${p.ok ? '' : ' ' + JSON.stringify(p)}`);
     const r = await checkEntrena3dTeclas(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} la ayuda de ratón dice «Mayús o botón derecho + arrastra: mover» y Vista lista las teclas; con un menú abierto no mueven nada; las flechas giran, W A S D mueven, + y − acercan y alejan, 0 vuelve al encuadre de entrada; escribiendo en la búsqueda no mueven; con el foco en el deslizador del movimiento, las flechas cambian el ángulo y no la cámara; en el movimiento el hueso es translúcido con solo huesos y ligamentos, opaco con los músculos a la vista, y «Hueso» lo cambia a mano; trasladando sin parar, el centro del giro no sale de la caja del modelo, y el zoom tiene tope al alejar y al acercar; «Ocultar» en la ficha quita la pieza y deja «1 oculta · Mostrar última»; en Estructuras la oculta sale tachada y el ojo oculta otra («2 ocultas»); «Mostrar última», «Todas» y Restablecer las vuelven a mostrar; H oculta la elegida y Mayús + H muestra la última; «N ocultas ▾» abre la lista de ocultas (la última primero), su ojo muestra una y «Mostrar todas» las muestra y cierra el menú${r.ok ? '' : ' ' + JSON.stringify(r)}`);
-    return r.ok;
+    console.log(`  ${r.ok ? '✓' : '✗'} (a 1000 px, sin panel) la ayuda de ratón dice «Mayús o botón derecho + arrastra: mover» y Vista lista las teclas; con un menú abierto no mueven nada; las flechas giran, W A S D mueven, + y − acercan y alejan, 0 vuelve al encuadre de entrada; escribiendo en la búsqueda no mueven; con el foco en el deslizador del movimiento, las flechas cambian el ángulo y no la cámara; en el movimiento el hueso es translúcido con solo huesos y ligamentos, opaco con los músculos a la vista, y «Hueso» lo cambia a mano; trasladando sin parar, el centro del giro no sale de la caja del modelo, y el zoom tiene tope al alejar y al acercar; «Ocultar» en la ficha quita la pieza y deja «1 oculta · Mostrar última»; en Estructuras la oculta sale tachada y el ojo oculta otra («2 ocultas»); «Mostrar última», «Todas» y Restablecer las vuelven a mostrar; H oculta la elegida y Mayús + H muestra la última; «N ocultas ▾» abre la lista de ocultas (la última primero), su ojo muestra una y «Mostrar todas» las muestra y cierra el menú${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    return r.ok && p.ok;
   } },
 
   { id: 'entrena-3d-movimiento', titulo: 'Entrena: movimiento en el visor 3D (flexión de rodilla y Lachman, 320 px con letra grande):', run: async ({ browser, errors }) => {
