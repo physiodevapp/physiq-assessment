@@ -57,6 +57,9 @@
 #   6d. Pesos de la piel: los de lo que tiene debajo, suavizados, y ajustados para que en la flexión no asome
 #      nada de lo que cubre (ver el paso).
 #   7b. Escribe los pesos en 8 bits (UNSIGNED_BYTE normalizado) en vez de float.
+#   7a. Ajustes de la geometría sobre el .glb sin comprimir (tools/modelo-3d/ajustes.mjs, necesita node): corta
+#      las cuatro cabezas del cuádriceps en la base de la rótula (Z-Anatomy las hace rodearla y bajar hasta la tibia)
+#      y saca de los huesos la cara profunda de los músculos que Z-Anatomy dibuja metida en ellos (2026-12-04).
 #   7b2. Formas intermedias (morph targets) de los tendones que se doblan: piloto, el semimembranoso
 #      (tools/modelo-3d/envolventes.mjs).
 #   7c. Comprime el .glb con meshopt (tools/modelo-3d/comprimir.mjs; necesita node y npx).
@@ -918,7 +921,10 @@ import subprocess
 # 7b2. Formas intermedias de los tendones que se doblan (piloto: semimembranoso; tools/modelo-3d/envolventes.mjs,
 # docs/entrena-3d.md, «Tendones que se doblan»), sobre el .glb sin comprimir.
 con_formas = os.path.join(os.path.dirname(sin_comprimir), 'rodilla-con-formas.glb')
-subprocess.run(['node', os.path.join(REPO, 'tools', 'modelo-3d', 'envolventes.mjs'), sin_comprimir, con_formas], check=True)
+# 7a. Cuádriceps cortado en la rótula y músculos fuera del hueso (tools/modelo-3d/ajustes.mjs)
+ajustado = os.path.join(os.path.dirname(sin_comprimir), 'rodilla-ajustada.glb')
+subprocess.run(['node', os.path.join(REPO, 'tools', 'modelo-3d', 'ajustes.mjs'), sin_comprimir, ajustado], check=True)
+subprocess.run(['node', os.path.join(REPO, 'tools', 'modelo-3d', 'envolventes.mjs'), ajustado, con_formas], check=True)
 subprocess.run(['node', os.path.join(REPO, 'tools', 'modelo-3d', 'comprimir.mjs'), con_formas, salida], check=True)
 json.dump(puntos, open(os.path.join(REPO, 'modelos', 'rodilla-puntos.json'), 'w'), indent=1)
 json.dump(inserciones, open(os.path.join(REPO, 'modelos', 'rodilla-inserciones.json'), 'w'), indent=1)

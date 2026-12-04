@@ -269,9 +269,33 @@ test('anatomía 3D: cuándo un toque acierta el lugar (piezas, zonas bajo el ded
 const THREE = await import('../../lib/vendor/three/three.module.js');
 const { GLTFLoader } = await import('../../lib/vendor/three/addons/loaders/GLTFLoader.js');
 const { OPACIDAD_3D } = await import('../../data/modelo3d.js');
+const { CORTES: CORTES_AJUSTE, FUERA_MM: FUERA_MM_AJUSTE } = await import('../../tools/modelo-3d/ajustes.mjs');
 const glb = readFileSync(raiz + R.archivo);
 const escena = (await new Promise((ok, ko) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '', ok, ko))).scene;
 escena.updateMatrixWorld(true);
+test('anatomía 3D: el cuádriceps termina en la base de la rótula y los músculos no se meten en el hueso (ajustes.mjs, paso 7a)', () => {
+  // docs/entrena-3d.md, «Cuádriceps cortado en la rótula» y «Músculos fuera del hueso» (usuario, 2026-12-04).
+  const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
+  const mundo = (m, i) => new THREE.Vector3().fromBufferAttribute(m.geometry.attributes.position, i).applyMatrix4(m.matrixWorld);
+  const rot = mallas.rotula; let yTop = -Infinity; for (let i = 0; i < rot.geometry.attributes.position.count; i++) yTop = Math.max(yTop, mundo(rot, i).y);
+  for (const id of ['recto_femoral', 'vasto_intermedio', 'vasto_medial', 'vasto_lateral']) {
+    const m = mallas[id]; let yMin = Infinity; for (let i = 0; i < m.geometry.attributes.position.count; i++) yMin = Math.min(yMin, mundo(m, i).y);
+    assert.ok(Math.abs((yMin - yTop) * 1000 - CORTES_AJUSTE[id]) < 0.1, `${id}: su extremo a ${((yMin - yTop) * 1000).toFixed(1)} mm del borde superior de la rótula`);
+  }
+  // Ningún vértice de músculo dentro de un hueso (paridad de un rayo, en reposo; sin el plano del recorte, que
+  // corta músculo y hueso a la vez, ni lo que queda a menos de FUERA_MM de la superficie: es el roce que el paso deja)
+  const ray = new THREE.Raycaster(); ray.firstHitOnly = false;
+  const huesos = ['femur', 'tibia', 'perone', 'rotula'].map(id => { const h = mallas[id]; h.material.side = THREE.DoubleSide; return { h, caja: new THREE.Box3().setFromObject(h) }; });
+  const dentro = [], DIRS_DENTRO = [[1, 0.0001, 0.0002], [-0.0003, 1, 0.0001], [0.0002, -0.0001, 1]].map(d => new THREE.Vector3(...d).normalize());   // mayoría de tres rayos, como ajustes.mjs
+  for (const p of R.piezas.filter(x => x.tipo === 'musculo')) {
+    const m = mallas[p.id]; let n = 0;
+    for (let i = 0; i < m.geometry.attributes.position.count; i += 3) { const v = mundo(m, i);
+      for (const { h, caja } of huesos) { if (!caja.containsPoint(v) || (h.name === 'femur' && v.y > caja.max.y - 0.002) || (h.name !== 'femur' && h.name !== 'rotula' && v.y < caja.min.y + 0.002)) continue; let votos = 0, cerca = Infinity; for (const d of DIRS_DENTRO) { ray.set(v, d); const hs = ray.intersectObject(h, false); votos += hs.length % 2; if (hs.length) cerca = Math.min(cerca, hs[0].distance); } if (votos >= 2 && cerca > FUERA_MM_AJUSTE / 1000) n++; } }
+    if (n) dentro.push(`${p.id}: ${n}`);
+  }
+  assert.deepEqual(dentro, [], 'vértices de músculo dentro del hueso: vuelve a exportar (tools/modelo-3d/ajustes.mjs)');
+  assert.ok(leer('tools', 'modelo-3d', 'exportar.py').includes("'ajustes.mjs'"), 'el exportador hace el paso 7a');
+});
 test('anatomía 3D: cada hipótesis con lugar se puede acertar tocando desde alguna vista y capa', () => {
   const mallas = {}; escena.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; mallas[o.name] = o; } });
   const caja = new THREE.Box3().setFromObject(escena), centro = caja.getCenter(new THREE.Vector3());
@@ -519,7 +543,7 @@ test('anatomía 3D: esqueleto con piel — rígidas colgadas de su hueso, el res
       for (let k = 0; k < a.count; k++) { let t = 0; for (let c = 0; c < 4; c++) t += dv.getUint8((a.byteOffset || 0) + k * paso + c); assert.equal(t, 255, `${p.id}: pesos del vértice ${k}`); }
     }
   }
-  // Presupuesto: comprimido con meshopt (3,49 → 0,83 MB); con las formas de los 8 músculos, 1,41 MB.
+  // Presupuesto: comprimido con meshopt (3,49 → 0,83 MB); con las formas de los 8 músculos y los ajustes del paso 7a, 1,39 MB.
   assert.ok(b.length <= 1.5e6, `el .glb pasa de 1,5 MB (${b.length})`);
 });
 
