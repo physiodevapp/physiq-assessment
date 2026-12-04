@@ -127,6 +127,8 @@ const PIEZAS_RODILLA = [
   P('vasto_lateral', 'Vasto lateral', 'musculo', 3, 'musculo', 'cuadriceps'),
   P('vasto_medial', 'Vasto medial', 'musculo', 3, 'musculo', 'cuadriceps'),
   P('vasto_intermedio', 'Vasto intermedio', 'musculo', 3, 'musculo', 'cuadriceps'),
+  // Tendón del cuádriceps: Z-Anatomy lo dibuja como el final de las cuatro cabezas; lo separa tools/modelo-3d/ajustes.mjs (paso 7a)
+  P('tendon_cuadricipital', 'Tendón del cuádriceps', 'tendon', 3, 'musculo', 'cuadriceps'),
   P('sartorio', 'Sartorio', 'musculo', 3, 'musculo'),
   P('gracil', 'Grácil', 'musculo', 3, 'musculo'),
   P('semitendinoso', 'Semitendinoso', 'musculo', 3, 'musculo'),

@@ -59,7 +59,9 @@
 #   7b. Escribe los pesos en 8 bits (UNSIGNED_BYTE normalizado) en vez de float.
 #   7a. Ajustes de la geometría sobre el .glb sin comprimir (tools/modelo-3d/ajustes.mjs, necesita node): corta
 #      las cuatro cabezas del cuádriceps en la base de la rótula (Z-Anatomy las hace rodearla y bajar hasta la tibia)
-#      y saca de los huesos la cara profunda de los músculos que Z-Anatomy dibuja metida en ellos (2026-12-04).
+#      y saca de los huesos la cara profunda de los músculos que Z-Anatomy dibuja metida en ellos (2026-12-04); separa
+#      su tramo final como pieza nueva, el tendón del cuádriceps, y estira el borde de arriba del ligamento rotuliano
+#      hasta el polo inferior de la rótula (2026-12-04).
 #   7b2. Formas intermedias (morph targets) de los tendones que se doblan: piloto, el semimembranoso
 #      (tools/modelo-3d/envolventes.mjs).
 #   7c. Comprime el .glb con meshopt (tools/modelo-3d/comprimir.mjs; necesita node y npx).

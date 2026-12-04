@@ -269,26 +269,35 @@ test('anatomía 3D: cuándo un toque acierta el lugar (piezas, zonas bajo el ded
 const THREE = await import('../../lib/vendor/three/three.module.js');
 const { GLTFLoader } = await import('../../lib/vendor/three/addons/loaders/GLTFLoader.js');
 const { OPACIDAD_3D } = await import('../../data/modelo3d.js');
-const { CORTES: CORTES_AJUSTE, FUERA_MM: FUERA_MM_AJUSTE } = await import('../../tools/modelo-3d/ajustes.mjs');
+const { CORTES: CORTES_AJUSTE, TENDON: TENDON_AJUSTE, TENDON_ID, FUERA_MM: FUERA_MM_AJUSTE } = await import('../../tools/modelo-3d/ajustes.mjs');
 const glb = readFileSync(raiz + R.archivo);
 const escena = (await new Promise((ok, ko) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '', ok, ko))).scene;
 escena.updateMatrixWorld(true);
-test('anatomía 3D: el cuádriceps termina en la base de la rótula y los músculos no se meten en el hueso (ajustes.mjs, paso 7a)', () => {
+test('anatomía 3D: el cuádriceps sigue en su tendón hasta la base de la rótula, el rotuliano sube hasta ella y nada se mete en el hueso (ajustes.mjs, paso 7a)', () => {
   // docs/entrena-3d.md, «Cuádriceps cortado en la rótula» y «Músculos fuera del hueso» (usuario, 2026-12-04).
   const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
   const mundo = (m, i) => new THREE.Vector3().fromBufferAttribute(m.geometry.attributes.position, i).applyMatrix4(m.matrixWorld);
   const rot = mallas.rotula; let yTop = -Infinity; for (let i = 0; i < rot.geometry.attributes.position.count; i++) yTop = Math.max(yTop, mundo(rot, i).y);
+  const rango = id => { const m = mallas[id]; let a = Infinity, b = -Infinity; for (let i = 0; i < m.geometry.attributes.position.count; i++) { const y = mundo(m, i).y; a = Math.min(a, y); b = Math.max(b, y); } return [(a - yTop) * 1000, (b - yTop) * 1000]; };
+  // Cada cabeza acaba donde empieza su tramo de tendón (±1 mm: sacar del hueso mueve un poco la tapa)
   for (const id of ['recto_femoral', 'vasto_intermedio', 'vasto_medial', 'vasto_lateral']) {
-    const m = mallas[id]; let yMin = Infinity; for (let i = 0; i < m.geometry.attributes.position.count; i++) yMin = Math.min(yMin, mundo(m, i).y);
-    assert.ok(Math.abs((yMin - yTop) * 1000 - CORTES_AJUSTE[id]) < 1,   // ±1 mm: sacar la tapa de la rótula la mueve un poco
-       `${id}: su extremo a ${((yMin - yTop) * 1000).toFixed(1)} mm del borde superior de la rótula`);
+    const [yMin] = rango(id);
+    assert.ok(Math.abs(yMin - TENDON_AJUSTE[id]) < 1, `${id}: su extremo a ${yMin.toFixed(1)} mm del borde superior de la rótula`);
   }
+  // El tendón del cuádriceps es una pieza del modelo y va del músculo a la base y los bordes de la rótula
+  assert.ok(R.piezas.some(p => p.id === TENDON_ID && p.tipo === 'tendon'), `${TENDON_ID} en data/modelo3d.js`);
+  const [tMin, tMax] = rango(TENDON_ID);
+  assert.ok(Math.abs(tMin - Math.min(...Object.values(CORTES_AJUSTE))) < 1 && Math.abs(tMax - Math.max(...Object.values(TENDON_AJUSTE))) < 1, `tendón del cuádriceps de ${tMin.toFixed(1)} a ${tMax.toFixed(1)} mm`);
+  // El ligamento rotuliano ya no acaba en un corte plano bajo el vértice: sube por el polo inferior
+  let yBot = Infinity; for (let i = 0; i < rot.geometry.attributes.position.count; i++) yBot = Math.min(yBot, mundo(rot, i).y);
+  const [, lMax] = rango('ligamento_rotuliano');
+  assert.ok(lMax > (yBot - yTop) * 1000 + 5, `ligamento rotuliano: su borde de arriba a ${(lMax - (yBot - yTop) * 1000).toFixed(1)} mm del vértice de la rótula`);
   // Ningún vértice de músculo dentro de un hueso (paridad de un rayo, en reposo; sin el plano del recorte, que
   // corta músculo y hueso a la vez, ni lo que queda a menos de FUERA_MM de la superficie: es el roce que el paso deja)
   const ray = new THREE.Raycaster(); ray.firstHitOnly = false;
   const huesos = ['femur', 'tibia', 'perone', 'rotula'].map(id => { const h = mallas[id]; h.material.side = THREE.DoubleSide; return { h, caja: new THREE.Box3().setFromObject(h) }; });
   const dentro = [], DIRS_DENTRO = [[1, 0.0001, 0.0002], [-0.0003, 1, 0.0001], [0.0002, -0.0001, 1]].map(d => new THREE.Vector3(...d).normalize());   // mayoría de tres rayos, como ajustes.mjs
-  for (const p of R.piezas.filter(x => x.tipo === 'musculo')) {
+  for (const p of R.piezas.filter(x => x.tipo === 'musculo' || x.tipo === 'tendon')) {
     const m = mallas[p.id]; let n = 0;
     for (let i = 0; i < m.geometry.attributes.position.count; i += 3) { const v = mundo(m, i);
       for (const { h, caja } of huesos) { if (!caja.containsPoint(v) || (h.name === 'femur' && v.y > caja.max.y - 0.002) || (h.name !== 'femur' && h.name !== 'rotula' && v.y < caja.min.y + 0.002)) continue; let votos = 0, cerca = Infinity; for (const d of DIRS_DENTRO) { ray.set(v, d); const hs = ray.intersectObject(h, false); votos += hs.length % 2; if (hs.length) cerca = Math.min(cerca, hs[0].distance); } if (votos >= 2 && cerca > FUERA_MM_AJUSTE / 1000) n++; } }
