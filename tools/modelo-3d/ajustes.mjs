@@ -25,7 +25,7 @@ const REPO = new URL('../../', import.meta.url).pathname;
 export const FUERA_MM = 0.5;
 // Altura del corte, en mm por encima del borde superior de la rótula (negativo: por debajo). La base de la rótula es
 // donde se insertan las cuatro cabezas (el tendón del cuádriceps); 2 mm por debajo, el extremo queda tocándola.
-export const CORTES = { recto_femoral: -12, vasto_intermedio: -2, vasto_medial: -8, vasto_lateral: -8 };
+export const CORTES = { recto_femoral: -12, vasto_intermedio: -2, vasto_medial: -38, vasto_lateral: -38 };
 export const HUESOS = ['femur', 'tibia', 'perone', 'rotula'];
 
 export async function ajustar(glbBuffer, { cortes = CORTES, fuera = true } = {}) {
