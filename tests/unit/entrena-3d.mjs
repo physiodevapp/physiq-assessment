@@ -269,7 +269,7 @@ test('anatomía 3D: cuándo un toque acierta el lugar (piezas, zonas bajo el ded
 const THREE = await import('../../lib/vendor/three/three.module.js');
 const { GLTFLoader } = await import('../../lib/vendor/three/addons/loaders/GLTFLoader.js');
 const { OPACIDAD_3D } = await import('../../data/modelo3d.js');
-const { CORTES: CORTES_AJUSTE, TENDON: TENDON_AJUSTE, TENDON_ID, FUERA_MM: FUERA_MM_AJUSTE } = await import('../../tools/modelo-3d/ajustes.mjs');
+const { CORTES: CORTES_AJUSTE, TENDON: TENDON_AJUSTE, TENDON_ID, ZIGZAG, FUERA_MM: FUERA_MM_AJUSTE } = await import('../../tools/modelo-3d/ajustes.mjs');
 const glb = readFileSync(raiz + R.archivo);
 const escena = (await new Promise((ok, ko) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '', ok, ko))).scene;
 escena.updateMatrixWorld(true);
@@ -279,17 +279,18 @@ test('anatomía 3D: el cuádriceps sigue en su tendón hasta la base de la rótu
   const mundo = (m, i) => new THREE.Vector3().fromBufferAttribute(m.geometry.attributes.position, i).applyMatrix4(m.matrixWorld);
   const rot = mallas.rotula; let yTop = -Infinity; for (let i = 0; i < rot.geometry.attributes.position.count; i++) yTop = Math.max(yTop, mundo(rot, i).y);
   const rango = id => { const m = mallas[id]; let a = Infinity, b = -Infinity; for (let i = 0; i < m.geometry.attributes.position.count; i++) { const y = mundo(m, i).y; a = Math.min(a, y); b = Math.max(b, y); } return [(a - yTop) * 1000, (b - yTop) * 1000]; };
-  // Cada cabeza acaba donde empieza su tramo de tendón (±1 mm: sacar del hueso mueve un poco la tapa)
+  // Cada cabeza acaba donde empieza su tramo de tendón, en una onda de ±ZIGZAG.mm (±1,5 mm: sacar del hueso
+  // mueve un poco la tapa)
   for (const id of ['recto_femoral', 'vasto_intermedio', 'vasto_medial', 'vasto_lateral']) {
     const [yMin] = rango(id);
-    assert.ok(Math.abs(yMin - TENDON_AJUSTE[id]) < 1, `${id}: su extremo a ${yMin.toFixed(1)} mm del borde superior de la rótula`);
+    assert.ok(Math.abs(yMin - (TENDON_AJUSTE[id] - ZIGZAG.mm)) < 1.5, `${id}: su extremo a ${yMin.toFixed(1)} mm del borde superior de la rótula`);
   }
   // El tendón del cuádriceps es una pieza del modelo y va del músculo a la base y los bordes de la rótula
   assert.ok(R.piezas.some(p => p.id === TENDON_ID && p.tipo === 'tendon'), `${TENDON_ID} en data/modelo3d.js`);
   // y, con la lámina prerrotuliana, baja por delante de la rótula hasta su vértice (donde empieza el rotuliano)
   let yBot = Infinity; for (let i = 0; i < rot.geometry.attributes.position.count; i++) yBot = Math.min(yBot, mundo(rot, i).y);
   const [tMin, tMax] = rango(TENDON_ID), vertice = (yBot - yTop) * 1000;
-  assert.ok(tMin < vertice + 3 && Math.abs(tMax - Math.max(...Object.values(TENDON_AJUSTE))) < 1, `tendón del cuádriceps de ${tMin.toFixed(1)} a ${tMax.toFixed(1)} mm (vértice de la rótula a ${vertice.toFixed(1)})`);
+  assert.ok(tMin < vertice + 3 && Math.abs(tMax - Math.max(...Object.values(TENDON_AJUSTE)) - ZIGZAG.mm) < 1.5, `tendón del cuádriceps de ${tMin.toFixed(1)} a ${tMax.toFixed(1)} mm (vértice de la rótula a ${vertice.toFixed(1)})`);
   // A media altura de la rótula, el tendón está por delante de ella
   const zMax = (id, y0) => { const m = mallas[id]; let z = -Infinity; for (let i = 0; i < m.geometry.attributes.position.count; i++) { const v = mundo(m, i); if (Math.abs((v.y - yTop) * 1000 - y0) < 3) z = Math.max(z, v.z); } return z; };
   const medio = vertice / 2;
@@ -309,6 +310,23 @@ test('anatomía 3D: el cuádriceps sigue en su tendón hasta la base de la rótu
   }
   assert.deepEqual(dentro, [], 'vértices de músculo dentro del hueso: vuelve a exportar (tools/modelo-3d/ajustes.mjs)');
   assert.ok(leer('tools', 'modelo-3d', 'exportar.py').includes("'ajustes.mjs'"), 'el exportador hace el paso 7a');
+});
+test('anatomía 3D: vasos y nervios giran enteros en la flexión (pesos suavizados a lo largo del tubo, ajustes.mjs paso 3)', () => {
+  // usuario, 2026-12-04: la geniculada inferior lateral se abría como una cinta a 122°. Dos vértices de un mismo
+  // vaso o nervio a menos de 3 mm llevan casi la misma fracción de tibia (en la cadena fémur → intermedios → tibia).
+  const FR = { seg_femur: 0, seg_medio_25: 0.25, seg_medio_50: 0.5, seg_medio_75: 0.75, seg_tibia: 1 };
+  const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
+  const malos = [];
+  for (const p of R.piezas.filter(x => ['arteria', 'vena', 'nervio'].includes(x.tipo))) {
+    const m = mallas[p.id]; if (!m?.isSkinnedMesh) continue;
+    const pos = m.geometry.attributes.position, si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, huesos = m.skeleton.bones.map(b => b.name);
+    const s = Array.from({ length: pos.count }, (_, i) => { let ft = 0, st = 0; for (let c = 0; c < 4; c++) { const nm = huesos[si.getComponent(i, c)], w = sw.getComponent(i, c); if (nm in FR) { ft += w; st += w * FR[nm]; } } return ft ? st / ft : 0; });
+    let peor = 0;
+    for (let i = 0; i < pos.count; i += 2) for (let j = i + 1; j < pos.count; j += 3) {
+      const d = Math.hypot(pos.getX(i) - pos.getX(j), pos.getY(i) - pos.getY(j), pos.getZ(i) - pos.getZ(j)); if (d < 0.003) peor = Math.max(peor, Math.abs(s[i] - s[j])); }
+    if (peor > 0.15) malos.push(`${p.id}: ${peor.toFixed(2)}`);
+  }
+  assert.deepEqual(malos, [], 'vasos o nervios con pesos que cambian dentro de su grosor: vuelve a exportar (tools/modelo-3d/ajustes.mjs)');
 });
 test('anatomía 3D: cada hipótesis con lugar se puede acertar tocando desde alguna vista y capa', () => {
   const mallas = {}; escena.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; mallas[o.name] = o; } });

@@ -16,6 +16,7 @@
 //      con una lámina por delante de la rótula hasta el ligamento rotuliano (1a, LAMINA).
 //   1b. Ligamento rotuliano: su borde de arriba, un corte plano y más ancho que el vértice de la rótula (paso 4 de
 //      exportar.py), se estira hasta la cara de abajo de la rótula (usuario, 2026-12-04).
+//   3. Vasos y nervios: pesos suavizados a lo largo del tubo (VASOS_SIGMA), para que cada corte gire entero.
 //   2. Músculos fuera del hueso (MUSCULOS_FUERA). Z-Anatomy dibuja el origen y la inserción de algunos músculos un
 //      poco metidos en el hueso; aislado el músculo, el hueso de fondo (translúcido) se pintaba encima, como manchas
 //      claras (gemelo lateral, usuario, 2026-12-04). Cada vértice dentro de un hueso, o a menos de FUERA_MM por fuera,
@@ -35,13 +36,17 @@ export const CORTES = { recto_femoral: -12, vasto_intermedio: -2, vasto_medial: 
 // vastos llegan con carne casi a la rótula (el medial, más) y siguen por sus bordes como expansiones.
 export const TENDON = { recto_femoral: 45, vasto_intermedio: 30, vasto_lateral: 20, vasto_medial: 5 };
 export const TENDON_ID = 'tendon_cuadricipital';
+// Unión músculo–tendón ondulada: ± mm alrededor de TENDON y lenguas por vuelta
+export const ZIGZAG = { mm: 8, dientes: 3 };
 // Lámina prerrotuliana (1a): mm por fuera de la cara anterior de la rótula y qué caras cuentan como anteriores
 export const LAMINA = { dentro: 0.6, fuera: 2, nz: 0.45 };
 // Tramo de arriba del ligamento rotuliano que se estira hasta la rótula (1b)
 export const LIGAMENTO_MM = 10;
+// Vasos y nervios (3): sigma, en mm, de la media de pesos a lo largo del tubo
+export const VASOS_SIGMA = 8;
 export const HUESOS = ['femur', 'tibia', 'perone', 'rotula'];
 
-export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lamina = true, ligamento = true, fuera = true } = {}) {
+export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lamina = true, ligamento = true, fuera = true, vasos = true } = {}) {
   await import(REPO + 'tests/dom-shim.mjs');
   const THREE = await import(REPO + 'lib/vendor/three/three.module.js');
   const { GLTFLoader } = await import(REPO + 'lib/vendor/three/addons/loaders/GLTFLoader.js');
@@ -86,13 +91,15 @@ export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lam
 
   // Corta una malla por el plano horizontal y = h: quedan los triángulos de un lado (`conservar`: 'arriba' o
   // 'abajo'), los vértices del otro lado que aún se usan se llevan al plano y el borde se tapa (volumen cerrado).
+  // `h` es una altura o una función (x, z) → altura: el corte entre músculo y tendón no es plano (zigzag).
   const cortar = (M0, h, conservar, id) => {
     const P = Float32Array.from(M0.at.POSITION), n = P.length / 3, arriba = conservar === 'arriba';
-    const fuera_ = i => arriba ? P[3 * i + 1] < h : P[3 * i + 1] > h;
+    const H = typeof h === 'function' ? i => h(P[3 * i], P[3 * i + 2]) : () => h;
+    const fuera_ = i => arriba ? P[3 * i + 1] < H(i) : P[3 * i + 1] > H(i);
     const nuevos = [];
     for (let t = 0; t < M0.idx.length; t += 3) { const tri = [M0.idx[t], M0.idx[t + 1], M0.idx[t + 2]]; if (!tri.every(fuera_)) nuevos.push(...tri); }
     const usados = new Set(nuevos); let subidos = 0;
-    for (const i of usados) if (fuera_(i)) { P[3 * i + 1] = h; subidos++; }
+    for (const i of usados) if (fuera_(i)) { P[3 * i + 1] = H(i); subidos++; }
     // Borde (aristas de un solo triángulo, uniendo vértices por posición) → lazos → tapa
     const clave = i => `${P[3 * i].toFixed(6)},${P[3 * i + 1].toFixed(6)},${P[3 * i + 2].toFixed(6)}`, rep = new Map(), canon = i => { const k = clave(i); if (!rep.has(k)) rep.set(k, i); return rep.get(k); };
     const aristas = new Map();
@@ -119,7 +126,8 @@ export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lam
       // con lazos que no son convexos del todo; cada triángulo, con la normal hacia fuera (−Y o +Y).
       const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cz = pts.reduce((a, q) => a + q[1], 0) / pts.length;
       let cerca = 0; pts.forEach((q, k) => { if (Math.hypot(q[0] - cx, q[1] - cz) < Math.hypot(pts[cerca][0] - cx, pts[cerca][1] - cz)) cerca = k; });
-      extra.POSITION.push(cx, h, cz); extra.NORMAL.push(0, ny, 0);
+      const cy = l.reduce((a, i) => a + P[3 * i + 1], 0) / l.length;
+      extra.POSITION.push(cx, cy, cz); extra.NORMAL.push(0, ny, 0);
       for (const k of ['JOINTS_0', 'WEIGHTS_0']) extra[k].push(...M0.at[k].slice(4 * l[cerca], 4 * l[cerca] + 4));
       const centro = base; base++;
       for (let k = 0; k < l.length; k++) { const a = k, c = (k + 1) % l.length;
@@ -143,7 +151,13 @@ export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lam
     informe[id] = { corte: +((h - yTop) * 1000).toFixed(1), ...info };
     const mmT = tendon?.[id];
     if (mmT === undefined) { guardar(id, M1); continue; }
-    const hT = yTop + mmT / 1000;
+    // Unión músculo–tendón en zigzag (usuario, 2026-12-04: «que no sea una línea cortante recta»): la altura del
+    // corte sube y baja ZIGZAG.mm alrededor del centro de la sección en una onda suave, con ZIGZAG.dientes lenguas por
+    // vuelta (un zigzag de picos salía dentado con esta malla).
+    const h0 = yTop + mmT / 1000, P1 = M1.at.POSITION;
+    let cx = 0, cz = 0, nc = 0; for (let i = 0; i < P1.length / 3; i++) if (Math.abs(P1[3 * i + 1] - h0) < 0.003) { cx += P1[3 * i]; cz += P1[3 * i + 2]; nc++; }
+    cx /= nc || 1; cz /= nc || 1;
+    const hT = (x, z) => h0 + ZIGZAG.mm / 1000 * Math.cos(Math.atan2(z - cz, x - cx) * ZIGZAG.dientes);
     const { M: musculo } = cortar(M1, hT, 'arriba', id), { M: trozo } = cortar(M1, hT, 'abajo', id);
     guardar(id, musculo); trozos.push(trozo);
     informe[id].tendonDesde = mmT;
@@ -273,6 +287,46 @@ export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lam
       }
       if (movidos) guardar(id, M);
       informe[id] = { ...(informe[id] || {}), dentroHueso: dentro, movidos, rescatados, maxMm: +maxmm.toFixed(1) };
+    }
+  }
+
+  // 3. Vasos y nervios con los pesos suavizados a lo largo del tubo (usuario, 2026-12-04: la arteria geniculada
+  // inferior lateral, a 122°, se abría como una cinta ancha). Donde un tubo fino cruza el eje de la flexión, sus
+  // pesos cambian en pocos milímetros, y los vértices de un mismo corte del tubo giraban ángulos distintos: el
+  // tubo se abría en abanico. Cada vértice toma la media gaussiana (VASOS_SIGMA) de los pesos de su pieza, así
+  // cada corte gira entero y el giro se reparte a lo largo de unos centímetros. Las piezas rígidas no se tocan.
+  if (vasos) {
+    const ids = MODELOS_3D.rodilla.piezas.filter(p => ['arteria', 'vena', 'nervio'].includes(p.tipo)).map(p => p.id);
+    const sg = VASOS_SIGMA / 1000, corte = 3 * sg;
+    for (const id of ids) {
+      const n0 = J.nodes.find(x => x.name === id && x.mesh !== undefined);
+      if (!n0 || n0.skin === undefined || n0.translation || n0.rotation || n0.scale || n0.matrix) continue;
+      const M = cargar(id), P = M.at.POSITION, Jt = M.at.JOINTS_0, Wt = M.at.WEIGHTS_0, n = P.length / 3;
+      const uno = Wt instanceof Float32Array ? 1 : Wt instanceof Uint16Array ? 65535 : 255;
+      // En la cadena fémur → intermedios → tibia (exportar.py, en_cadena): se promedian la fracción de tibia (s) y
+      // el peso de la rótula (r), no los pesos sueltos, que mezclarían fémur y tibia y hundirían el tubo hacia el eje.
+      const nombres = J.skins[n0.skin].joints.map(j => J.nodes[j].name.replace(/^seg_/, ''));
+      const FR = { femur: 0, medio_25: 0.25, medio_50: 0.5, medio_75: 0.75, tibia: 1 }, CAD = ['femur', 'medio_25', 'medio_50', 'medio_75', 'tibia'];
+      if (!CAD.every(c => nombres.includes(c)) || !nombres.includes('rotula')) throw new Error('vasos: la piel no tiene la cadena de huesos');
+      const sV = new Float64Array(n), rV = new Float64Array(n);
+      for (let i = 0; i < n; i++) { let r = 0, ft = 0, st = 0;
+        for (let c = 0; c < 4; c++) { const w = Wt[4 * i + c] / uno, nm = nombres[Jt[4 * i + c]]; if (nm === 'rotula') r += w; else if (nm in FR) { ft += w; st += w * FR[nm]; } }
+        rV[i] = r; sV[i] = ft > 0 ? st / ft : 0; }
+      const rej = new Map(), celda = i => [0, 1, 2].map(c => Math.floor(P[3 * i + c] / corte));
+      for (let i = 0; i < n; i++) { const k = celda(i).join(); if (!rej.has(k)) rej.set(k, []); rej.get(k).push(i); }
+      const J2 = new Jt.constructor(n * 4), W2 = new Wt.constructor(n * 4); let cambio = 0;
+      for (let i = 0; i < n; i++) {
+        let tot = 0, ss = 0, rr = 0; const c = celda(i);
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (const k of rej.get(`${c[0] + dx},${c[1] + dy},${c[2] + dz}`) || []) {
+          const d2 = (P[3 * i] - P[3 * k]) ** 2 + (P[3 * i + 1] - P[3 * k + 1]) ** 2 + (P[3 * i + 2] - P[3 * k + 2]) ** 2; if (d2 > corte * corte) continue;
+          const g = Math.exp(-d2 / (2 * sg * sg)); tot += g; ss += g * sV[k]; rr += g * rV[k]; }
+        const sN = ss / tot, rN = rr / tot; cambio = Math.max(cambio, Math.abs(sN - sV[i]));
+        const x = sN * 4, k = Math.min(Math.floor(x), 3), f = x - k, pesos = [[CAD[k], (1 - rN) * (1 - f)], [CAD[k + 1], (1 - rN) * f], ['rotula', rN]].filter(([, w]) => w > 1e-4);
+        let resto = uno;
+        pesos.forEach(([nm, w], q) => { const v = q === pesos.length - 1 ? resto : Math.round(w * uno); J2[4 * i + q] = nombres.indexOf(nm); W2[4 * i + q] = v; resto -= v; });
+      }
+      M.at.JOINTS_0 = J2; M.at.WEIGHTS_0 = W2; guardar(id, M);
+      informe[id] = { ...(informe[id] || {}), pesosSuavizados: n, cambioTibiaMax: +cambio.toFixed(2) };
     }
   }
 
