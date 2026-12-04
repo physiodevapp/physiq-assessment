@@ -168,8 +168,13 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   for (const m of conPiel) {
     const g = m.geometry, idx = g.attributes.skinIndex, pes = g.attributes.skinWeight, n = idx.count, t = new Float32Array(n);
     const f = m.skeleton.bones.map(b => b.name === 'seg_tibia' ? 1 : /^seg_medio_\d+$/.test(b.name) ? +b.name.slice(10) / 100 : 0);
-    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) t[i] += pes.getComponent(i, k) * f[idx.getComponent(i, k)];
+    // Lo que cuelga de la rótula (aRotula, su peso en seg_rotula) no se pliega: está delante, y a mucha flexión el
+    // plano del pliegue la cruza; aplastaba la lámina del tendón del cuádriceps y asomaban las bursas
+    // prerrotulianas, que van rígidas con la rótula (usuario, 2026-12-04).
+    const fr = m.skeleton.bones.map(b => b.name === 'seg_rotula' ? 1 : 0), ro = new Float32Array(n);
+    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { t[i] += pes.getComponent(i, k) * f[idx.getComponent(i, k)]; ro[i] += pes.getComponent(i, k) * fr[idx.getComponent(i, k)]; }
     g.setAttribute('aTibia', new THREE.BufferAttribute(t, 1));
+    g.setAttribute('aRotula', new THREE.BufferAttribute(ro, 1));
     if (!conFormas.includes(m)) continue;
     const arriba = new THREE.Vector3(0, 1, 0).addScaledVector(pivoteEje.e, -pivoteEje.e.y).normalize(), v = new THREE.Vector3(), tr = new Float32Array(n);
     for (let i = 0; i < n; i++) tr[i] = fraccionEnvolvente(v.fromBufferAttribute(g.attributes.position, i).sub(pivoteEje.p).dot(arriba) * 1000, M.envolventes[m.name]);
@@ -195,12 +200,12 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     mat.userData.uTramo = { value: 0 };
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, PLIEGUE, { uTramo: mat.userData.uTramo });
-      sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float aTibia;\nattribute float aTramo;\nuniform float uTramo;\nuniform float uPliegueActivo;\nuniform float uPliegueAncho;\nuniform vec4 uPliegue;\nuniform vec4 uPliegueAtras;\nvoid main() {')
+      sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float aTibia;\nattribute float aRotula;\nattribute float aTramo;\nuniform float uTramo;\nuniform float uPliegueActivo;\nuniform float uPliegueAncho;\nuniform vec4 uPliegue;\nuniform vec4 uPliegueAtras;\nvoid main() {')
         .replace('#include <skinning_vertex>', `#include <skinning_vertex>
   if (uPliegueActivo > 0.0) {
     vec3 wPl = (modelMatrix * vec4(transformed, 1.0)).xyz;
     float lado = 1.0 - 2.0 * mix(aTibia, aTramo, uTramo);
-    float kPl = uPliegueActivo * abs(lado) * smoothstep(-0.03, 0.0, dot(wPl, uPliegueAtras.xyz) - uPliegueAtras.w);
+    float kPl = uPliegueActivo * abs(lado) * (1.0 - aRotula) * smoothstep(-0.03, 0.0, dot(wPl, uPliegueAtras.xyz) - uPliegueAtras.w);
     if (kPl > 0.0) {
       float sPl = sign(lado), dPl = (dot(wPl, uPliegue.xyz) - uPliegue.w) * sPl, x = dPl / uPliegueAncho;
       float ePl = x >= 1.0 ? dPl : uPliegueAncho * exp(x - 1.0);

@@ -40,8 +40,9 @@ function glbPlano(buffer) {
   return { json, vista };
 }
 
-// Aristas de borde (usadas por un solo triángulo) de cada malla del .glb, uniendo vértices por posición.
-function bordesGLB(buffer) {
+// Aristas de borde (usadas por un solo triángulo) de cada malla del .glb, uniendo vértices por posición. Las mallas
+// de un mismo grupo (`grupos`: nombre → ids) se cuentan juntas, como un solo volumen.
+function bordesGLB(buffer, grupos = {}) {
   const { json, vista } = glbPlano(buffer);
   const leer = i => {
     const a = json.accessors[i], v = json.bufferViews[a.bufferView], dv = vista(a.bufferView), ini = a.byteOffset || 0;
@@ -49,22 +50,29 @@ function bordesGLB(buffer) {
     const fn = { 5126: 'getFloat32', 5125: 'getUint32', 5123: 'getUint16', 5121: 'getUint8' }[a.componentType];
     return Array.from({ length: a.count }, (_, n) => Array.from({ length: k }, (_, c) => dv[fn](ini + n * paso + c * tam, true)));
   };
-  const out = {};
+  const deGrupo = Object.fromEntries(Object.entries(grupos).flatMap(([g, ids]) => ids.map(id => [id, g])));
+  const acumulado = {};   // nombre (pieza o grupo) → { clave, aristas }
   for (const nodo of json.nodes.filter(n => n.mesh !== undefined)) {
-    let bordes = 0;
+    const nombre = deGrupo[nodo.name] || nodo.name, A = acumulado[nombre] ??= { clave: new Map(), aristas: new Map(), pos: [] };
     for (const p of json.meshes[nodo.mesh].primitives) {
       const pos = leer(p.attributes.POSITION), idx = leer(p.indices).map(x => x[0]);
-      const clave = new Map(), id = pos.map(q => { const c = q.map(x => x.toFixed(5)).join(); if (!clave.has(c)) clave.set(c, clave.size); return clave.get(c); });
-      const aristas = new Map();
+      const id = pos.map(q => { const c = q.map(x => x.toFixed(5)).join(); if (!A.clave.has(c)) { A.clave.set(c, A.clave.size); A.pos.push(q); } return A.clave.get(c); });
       for (let t = 0; t < idx.length; t += 3) {
         const [a, b, c] = [id[idx[t]], id[idx[t + 1]], id[idx[t + 2]]];
-        for (const [u, v] of [[a, b], [b, c], [c, a]]) { const e = u < v ? `${u},${v}` : `${v},${u}`; aristas.set(e, (aristas.get(e) || 0) + 1); }
+        for (const [u, v] of [[a, b], [b, c], [c, a]]) { const e = u < v ? `${u},${v}` : `${v},${u}`; A.aristas.set(e, (A.aristas.get(e) || 0) + 1); }
       }
-      for (const n of aristas.values()) if (n === 1) bordes++;
     }
-    out[nodo.name] = bordes;
   }
-  return out;
+  // En un grupo, el borde de una pieza tiene que encontrar el de otra a menos de 0,01 mm (la compresión de las
+  // posiciones, con pérdida, mueve cada copia del mismo vértice unas milésimas de mm).
+  const d = (A, i, j) => Math.hypot(A.pos[i][0] - A.pos[j][0], A.pos[i][1] - A.pos[j][1], A.pos[i][2] - A.pos[j][2]);
+  const sinPareja = (A, bordes) => { const libre = new Set(bordes.keys()); let quedan = 0;
+    for (const a of bordes.keys()) { if (!libre.has(a)) continue; libre.delete(a); const [u, v] = bordes[a];
+      const b = [...libre].find(k => { const [x, y] = bordes[k]; return Math.max(d(A, u, y), d(A, v, x)) < 1e-5 || Math.max(d(A, u, x), d(A, v, y)) < 1e-5; });
+      if (b === undefined) quedan++; else libre.delete(b); }
+    return quedan; };
+  return Object.fromEntries(Object.entries(acumulado).map(([k, A]) => { const bordes = [...A.aristas].filter(([, n]) => n === 1).map(([e]) => e.split(',').map(Number));
+    return [k, grupos[k] ? sinPareja(A, bordes) : bordes.length]; }));
 }
 
 test('anatomía 3D: las piezas son volúmenes cerrados (no se ven huecas), salvo la cápsula, las fascias y la piel', () => {
@@ -74,11 +82,23 @@ test('anatomía 3D: las piezas son volúmenes cerrados (no se ven huecas), salvo
   // triángulos (en Blender está cerrado); los tapa a la vista la cara interior pintada (entrena-3d.js).
   const LAMINAS = ['capsula', 'fascia_lata', 'fascia_crural', 'fascia_poplitea', 'cintilla_iliotibial', 'piel'];
   const TOLERADAS = { gemelo_medial: 6 };
-  const b = bordesGLB(bin(R.archivo));
+  // El cuádriceps y su tendón se cortan por la misma superficie ondulada sin tapa (tools/modelo-3d/ajustes.mjs,
+  // cortar(…, tapar = false)): cada cabeza y el tendón están abiertos por ella y cierran juntos, borde con borde.
+  const b = bordesGLB(bin(R.archivo), { cuadriceps: ['recto_femoral', 'vasto_intermedio', 'vasto_medial', 'vasto_lateral', 'tendon_cuadricipital'] });
   const abiertas = Object.entries(b).filter(([id, n]) => n > 0 && !LAMINAS.includes(id) && n > (TOLERADAS[id] || 0));
   assert.deepEqual(abiertas, [], 'piezas abiertas: vuelve a exportar con tools/modelo-3d/exportar.py');
   const py = leer('tools', 'modelo-3d', 'exportar.py');
   assert.ok(LAMINAS.every(id => py.includes(`'${id}'`)) && /LAMINAS = \{/.test(py), 'las mismas láminas que el script');
+});
+
+test('anatomía 3D: el pliegue del hueco poplíteo no aplasta lo que cuelga de la rótula', () => {
+  // A mucha flexión el plano del pliegue cruza la rótula: aplastaba la lámina del tendón del cuádriceps y asomaban
+  // las bursas prerrotulianas, rígidas con la rótula (usuario, 2026-12-04). entrena-3d.js da a cada vértice su peso
+  // en seg_rotula (aRotula) y el pliegue se multiplica por (1 − aRotula).
+  const v3 = leer('entrena-3d.js');
+  assert.match(v3, /setAttribute\('aRotula'/);
+  assert.match(v3, /attribute float aRotula;/);
+  assert.match(v3, /float kPl = uPliegueActivo \* abs\(lado\) \* \(1\.0 - aRotula\)/);
 });
 
 test('anatomía 3D: cada pieza con nombre, tipo, capa (1–8), sistema y, si la lleva, una clave de ESTRUCTURAS', () => {

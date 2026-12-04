@@ -82,24 +82,54 @@ export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lam
     for (const [k, i] of Object.entries(pr.attributes)) pr.attributes[k] = anadir(at[k], J.accessors[i], n);
     pr.indices = anadir(n > 65535 ? Uint32Array.from(idx) : Uint16Array.from(idx), { ...J.accessors[pr.indices], componentType: n > 65535 ? 5125 : 5123 }, idx.length);
   };
-  const informe = {};
+  const informe = {}, informeTapas = { orejas: 0, abanico: 0 };
 
   // Rótula en la escena (su borde superior, en Y de glTF)
   const rot = mallas.rotula; rot.updateMatrixWorld(true);
   const pR = rot.geometry.attributes.position; let yTop = -Infinity;
   for (let i = 0; i < pR.count; i++) yTop = Math.max(yTop, new THREE.Vector3().fromBufferAttribute(pR, i).applyMatrix4(rot.matrixWorld).y);
 
-  // Corta una malla por el plano horizontal y = h: quedan los triángulos de un lado (`conservar`: 'arriba' o
-  // 'abajo'), los vértices del otro lado que aún se usan se llevan al plano y el borde se tapa (volumen cerrado).
-  // `h` es una altura o una función (x, z) → altura: el corte entre músculo y tendón no es plano (zigzag).
-  const cortar = (M0, h, conservar, id) => {
-    const P = Float32Array.from(M0.at.POSITION), n = P.length / 3, arriba = conservar === 'arriba';
-    const H = typeof h === 'function' ? i => h(P[3 * i], P[3 * i + 2]) : () => h;
-    const fuera_ = i => arriba ? P[3 * i + 1] < H(i) : P[3 * i + 1] > H(i);
+  // Corta una malla por la superficie y = h: quedan las partes de un lado (`conservar`: 'arriba' o 'abajo') y el
+  // borde se tapa (volumen cerrado). `h` es una altura o una función (x, z) → altura: el corte entre músculo y
+  // tendón no es plano (zigzag). Cada triángulo que cruza el corte se parte justo en él (punto de cada arista
+  // buscado por bisección), así que los dos lados comparten el borde y ninguno guarda el trozo del otro. Antes
+  // se guardaba el triángulo entero en los dos lados, con sus vértices llevados al corte: músculo y tendón
+  // pintaban los mismos triángulos y se veían dientes blancos y rojos entremezclados (usuario, 2026-12-04).
+  const cortar = (M0, h, conservar, id, tapar = true) => {
+    const n0 = M0.at.POSITION.length / 3, arriba = conservar === 'arriba', claves = Object.keys(M0.at);
+    const comp = Object.fromEntries(claves.map(k => [k, M0.at[k].length / n0])), X = Object.fromEntries(claves.map(k => [k, Array.from(M0.at[k])]));
+    const Hxz = typeof h === 'function' ? h : () => h, PX = X.POSITION;
+    const g = i => (PX[3 * i + 1] - Hxz(PX[3 * i], PX[3 * i + 2])) * (arriba ? 1 : -1);   // ≥ 0: se queda
+    const posClave = i => `${PX[3 * i].toFixed(6)},${PX[3 * i + 1].toFixed(6)},${PX[3 * i + 2].toFixed(6)}`;
+    const enArista = new Map(); let subidos = 0;
+    const puntoCorte = (a0, b0) => {
+      const [a, b] = posClave(a0) < posClave(b0) ? [a0, b0] : [b0, a0], k = `${posClave(a)}|${posClave(b)}`;
+      if (enArista.has(k)) return enArista.get(k);
+      const en = (s, c) => PX[3 * a + c] + (PX[3 * b + c] - PX[3 * a + c]) * s, f = s => en(s, 1) - Hxz(en(s, 0), en(s, 2));
+      let lo = 0, hi = 1; const fa = f(0);
+      for (let it = 0; it < 40; it++) { const m = (lo + hi) / 2; if ((f(m) >= 0) === (fa >= 0)) lo = m; else hi = m; }
+      const s = (lo + hi) / 2, nuevo = X.POSITION.length / 3;
+      for (const k2 of claves) { const c = comp[k2];
+        if (k2 === 'JOINTS_0' || k2 === 'WEIGHTS_0') { const de = s < 0.5 ? a : b; for (let j = 0; j < c; j++) X[k2].push(X[k2][c * de + j]); continue; }
+        const v = []; for (let j = 0; j < c; j++) v.push(X[k2][c * a + j] + (X[k2][c * b + j] - X[k2][c * a + j]) * s);
+        if (k2 === 'POSITION') v[1] = Hxz(v[0], v[2]);
+        if (k2 === 'NORMAL') { const l = Math.hypot(...v) || 1; for (let j = 0; j < 3; j++) v[j] /= l; }
+        X[k2].push(...v); }
+      subidos++; enArista.set(k, nuevo); return nuevo;
+    };
     const nuevos = [];
-    for (let t = 0; t < M0.idx.length; t += 3) { const tri = [M0.idx[t], M0.idx[t + 1], M0.idx[t + 2]]; if (!tri.every(fuera_)) nuevos.push(...tri); }
-    const usados = new Set(nuevos); let subidos = 0;
-    for (const i of usados) if (fuera_(i)) { P[3 * i + 1] = H(i); subidos++; }
+    for (let t = 0; t < M0.idx.length; t += 3) {
+      const tri = [M0.idx[t], M0.idx[t + 1], M0.idx[t + 2]], dentro = tri.map(i => g(i) >= 0);
+      if (dentro.every(Boolean)) { nuevos.push(...tri); continue; }
+      if (!dentro.some(Boolean)) continue;
+      const poli = [];   // Sutherland–Hodgman sobre un triángulo: 3 o 4 vértices, en el mismo sentido
+      for (let k = 0; k < 3; k++) { const u = tri[k], w = tri[(k + 1) % 3];
+        if (dentro[k]) poli.push(u);
+        if (dentro[k] !== dentro[(k + 1) % 3]) poli.push(puntoCorte(u, w)); }
+      for (let k = 1; k + 1 < poli.length; k++) nuevos.push(poli[0], poli[k], poli[k + 1]);
+    }
+    const n = X.POSITION.length / 3, P = Float32Array.from(X.POSITION);
+    const A = Object.fromEntries(claves.map(k => [k, new M0.at[k].constructor(X[k])])); A.POSITION = P;
     // Borde (aristas de un solo triángulo, uniendo vértices por posición) → lazos → tapa
     const clave = i => `${P[3 * i].toFixed(6)},${P[3 * i + 1].toFixed(6)},${P[3 * i + 2].toFixed(6)}`, rep = new Map(), canon = i => { const k = clave(i); if (!rep.has(k)) rep.set(k, i); return rep.get(k); };
     const aristas = new Map();
@@ -117,30 +147,37 @@ export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lam
     }
     // Tapa: vértices nuevos (copia del borde, normal hacia fuera de la pieza), en abanico desde su centro
     const ny = arriba ? -1 : 1, extra = { POSITION: [], NORMAL: [], JOINTS_0: [], WEIGHTS_0: [] }; let base = n, tris = 0;
-    for (const l of lazos) {
+    for (const l of (tapar ? lazos : [])) {
       const pts = l.map(i => [P[3 * i], P[3 * i + 2]]);
       for (const i of l) { extra.POSITION.push(P[3 * i], P[3 * i + 1], P[3 * i + 2]); extra.NORMAL.push(0, ny, 0);
-        for (const k of ['JOINTS_0', 'WEIGHTS_0']) extra[k].push(...M0.at[k].slice(4 * i, 4 * i + 4)); }
+        for (const k of ['JOINTS_0', 'WEIGHTS_0']) extra[k].push(...A[k].slice(4 * i, 4 * i + 4)); }
       const idsL = l.map((_, k) => base + k); base += l.length;
-      // Abanico desde el centro del lazo (un vértice más, con los pesos del vértice del borde más cercano): no falla
-      // con lazos que no son convexos del todo; cada triángulo, con la normal hacia fuera (−Y o +Y).
+      // Tapa con los propios vértices del borde (triangulación por orejas en el plano XZ): un abanico desde el
+      // centro del lazo, en las expansiones finas que rodean la rótula, caía fuera de la lámina y dejaba solapas
+      // planas al aire (dientes blancos sobre el músculo; usuario, 2026-12-04). Si el lazo no se puede
+      // triangular así (se cruza en planta), abanico desde su centro, como antes.
+      const sig = (a, c, d) => (pts[c][0] - pts[a][0]) * (pts[d][1] - pts[a][1]) - (pts[c][1] - pts[a][1]) * (pts[d][0] - pts[a][0]);
+      let caras = THREE.ShapeUtils.triangulateShape(pts.map(q => new THREE.Vector2(q[0], q[1])), []);
+      if (caras.length !== l.length - 2) caras = null;
+      if (caras) { for (const [a, c, d] of caras) { nuevos.push(...((sig(a, c, d) > 0) === arriba ? [idsL[a], idsL[c], idsL[d]] : [idsL[a], idsL[d], idsL[c]])); tris++; } informeTapas.orejas++; continue; }
+      informeTapas.abanico++; (informeTapas.conAbanico ??= []).push(id);
       const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cz = pts.reduce((a, q) => a + q[1], 0) / pts.length;
       let cerca = 0; pts.forEach((q, k) => { if (Math.hypot(q[0] - cx, q[1] - cz) < Math.hypot(pts[cerca][0] - cx, pts[cerca][1] - cz)) cerca = k; });
       const cy = l.reduce((a, i) => a + P[3 * i + 1], 0) / l.length;
       extra.POSITION.push(cx, cy, cz); extra.NORMAL.push(0, ny, 0);
-      for (const k of ['JOINTS_0', 'WEIGHTS_0']) extra[k].push(...M0.at[k].slice(4 * l[cerca], 4 * l[cerca] + 4));
+      for (const k of ['JOINTS_0', 'WEIGHTS_0']) extra[k].push(...A[k].slice(4 * l[cerca], 4 * l[cerca] + 4));
       const centro = base; base++;
       for (let k = 0; k < l.length; k++) { const a = k, c = (k + 1) % l.length;
         const cr = (pts[a][0] - cx) * (pts[c][1] - cz) - (pts[a][1] - cz) * (pts[c][0] - cx);
         nuevos.push(...((cr > 0) === arriba ? [centro, idsL[a], idsL[c]] : [centro, idsL[c], idsL[a]])); tris++; }
     }
     // Compacta: solo los vértices usados
-    const fuente = { ...M0.at, POSITION: P }, mapa = new Int32Array(base).fill(-1), at = {}; let k2 = 0;
+    const fuente = A, mapa = new Int32Array(base).fill(-1), at = {}; let k2 = 0;
     for (const i of nuevos) if (mapa[i] < 0) mapa[i] = k2++;
     for (const [k, arr] of Object.entries(fuente)) { const nc = k === 'POSITION' || k === 'NORMAL' ? 3 : 4, todo = [...arr, ...(extra[k] || [])], out = new arr.constructor(k2 * nc);
       for (let i = 0; i < base; i++) if (mapa[i] >= 0) for (let c = 0; c < nc; c++) out[mapa[i] * nc + c] = todo[i * nc + c];
       at[k] = out; }
-    return { M: { pr: M0.pr, at, idx: nuevos.map(i => mapa[i]) }, info: { quitados: n - (k2 - (base - n)), subidos, lazos: lazos.length, tapa: tris } };
+    return { M: { pr: M0.pr, at, idx: nuevos.map(i => mapa[i]) }, info: { quitados: n0 - new Set(nuevos.filter(i => i < n0)).size, subidos, lazos: lazos.length, tapa: tris } };
   };
 
   // 1. Cortes: el cuádriceps, en la base de la rótula; y su tramo final, aparte, como tendón del cuádriceps
@@ -158,7 +195,7 @@ export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lam
     let cx = 0, cz = 0, nc = 0; for (let i = 0; i < P1.length / 3; i++) if (Math.abs(P1[3 * i + 1] - h0) < 0.003) { cx += P1[3 * i]; cz += P1[3 * i + 2]; nc++; }
     cx /= nc || 1; cz /= nc || 1;
     const hT = (x, z) => h0 + ZIGZAG.mm / 1000 * Math.cos(Math.atan2(z - cz, x - cx) * ZIGZAG.dientes);
-    const { M: musculo } = cortar(M1, hT, 'arriba', id), { M: trozo } = cortar(M1, hT, 'abajo', id);
+    const { M: musculo } = cortar(M1, hT, 'arriba', id, false), { M: trozo } = cortar(M1, hT, 'abajo', id, false);
     guardar(id, musculo); trozos.push(trozo);
     informe[id].tendonDesde = mmT;
   }
@@ -336,6 +373,7 @@ export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lam
   const cab = Buffer.alloc(12), cj = Buffer.alloc(8), cb = Buffer.alloc(8);
   cab.writeUInt32LE(0x46546C67, 0); cab.writeUInt32LE(2, 4); cab.writeUInt32LE(12 + 8 + js.length + 8 + largo, 8);
   cj.writeUInt32LE(js.length, 0); cj.writeUInt32LE(0x4E4F534A, 4); cb.writeUInt32LE(largo, 0); cb.writeUInt32LE(0x004E4942, 4);
+  informe.tapas = informeTapas;
   return { glb: Buffer.concat([cab, cj, js, cb, ...partes]), informe };
 }
 
