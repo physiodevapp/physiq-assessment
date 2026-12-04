@@ -793,8 +793,9 @@ def cadena(s, r):
         m = k == q; W[m, q] += ((1 - r) * (1 - f))[m]; W[m, q + 1] += ((1 - r) * f)[m]
     W[:, 5] += r; return W
 def pliegue_np(v, a_tib, t, activo):
-    # El de entrena-3d.js (PLIEGUE): solo detrás de la rodilla y desde 30°.
-    if t < 30: return v
+    # El de entrena-3d.js (PLIEGUE): solo detrás de la rodilla, desde 30° y entero desde 45° (entra suave).
+    if t <= 30: return v
+    rampa = min(1.0, (t - 30) / 15); activo = activo * rampa * rampa * (3 - 2 * rampa)
     R3 = np.array(giro(t).to_3x3()); muslo = np.array([0, 0, 1.0]); pierna = R3 @ np.array([0, 0, -1.0])
     e = np.array(_eje_ang[:]); p0 = np.array(pivote[:])
     at = muslo + pierna; at -= e * (at @ e); at /= np.linalg.norm(at)

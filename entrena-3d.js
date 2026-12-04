@@ -156,6 +156,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // en los 3 cm antes del eje) y desde 30° de flexión. Lo que mezcla muslo y pierna a partes iguales no se
   // mueve. (Antes se probó recortar las piezas con el plano, que dejaba huecos; llevarlas de golpe a él, que
   // dejaba láminas planas, y no pintar la cara de dentro, que no quitaba el ruido en una vista oblicua.)
+  const PLIEGUE_DESDE = 30, PLIEGUE_HASTA = 45;
   const PLIEGUE = { uPliegueActivo: { value: 0 }, uPliegue: { value: new THREE.Vector4() }, uPliegueAtras: { value: new THREE.Vector4() }, uPliegueAncho: { value: 0.005 } };
   // Cuánto lo mueve la tibia (0 muslo, 1 pierna): su peso en seg_tibia y la fracción de los huesos intermedios.
   // Un tendón con formas intermedias (tools/modelo-3d/envolventes.mjs) gira con la tibia lo que dice su tramo
@@ -184,10 +185,10 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       Object.assign(sh.uniforms, PLIEGUE);
       sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float aTibia;\nuniform float uPliegueActivo;\nuniform float uPliegueAncho;\nuniform vec4 uPliegue;\nuniform vec4 uPliegueAtras;\nvoid main() {')
         .replace('#include <skinning_vertex>', `#include <skinning_vertex>
-  if (uPliegueActivo > 0.5) {
+  if (uPliegueActivo > 0.0) {
     vec3 wPl = (modelMatrix * vec4(transformed, 1.0)).xyz;
     float lado = 1.0 - 2.0 * aTibia;
-    float kPl = abs(lado) * smoothstep(-0.03, 0.0, dot(wPl, uPliegueAtras.xyz) - uPliegueAtras.w);
+    float kPl = uPliegueActivo * abs(lado) * smoothstep(-0.03, 0.0, dot(wPl, uPliegueAtras.xyz) - uPliegueAtras.w);
     if (kPl > 0.0) {
       float sPl = sign(lado), dPl = (dot(wPl, uPliegue.xyz) - uPliegue.w) * sPl, x = dPl / uPliegueAncho;
       float ePl = x >= 1.0 ? dPl : uPliegueAncho * exp(x - 1.0);
@@ -203,7 +204,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   function ponerPliegue(gTibia) {
     const muslo = new THREE.Vector3(0, 1, 0), pierna = new THREE.Vector3(0, -1, 0).transformDirection(gTibia);
     const flexion = flexionDe(gTibia);
-    PLIEGUE.uPliegueActivo.value = flexion >= 30 ? 1 : 0;
+    // Entra poco a poco de 30° a 45° (usuario, 2026-12-04: encendido de golpe a 30°, lo de detrás de la rodilla
+    // saltaba hasta 19 mm en un grado); por debajo de 30° y desde 45°, como antes.
+    PLIEGUE.uPliegueActivo.value = THREE.MathUtils.smoothstep(flexion, PLIEGUE_DESDE, PLIEGUE_HASTA);
     if (!PLIEGUE.uPliegueActivo.value) return;
     const atras = muslo.clone().add(pierna); atras.addScaledVector(ejeRodilla, -atras.dot(ejeRodilla)).normalize();
     const n = new THREE.Vector3().crossVectors(ejeRodilla, atras).normalize(); if (n.dot(muslo) < 0) n.negate();
