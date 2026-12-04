@@ -36,6 +36,8 @@ export const HASTA = 70;
 // en todo el recorrido y sin el ajuste a las fascias y la piel (el doblez del piloto). El visor lo usa solo
 // mientras ese músculo está aislado (usuario, 2026-12-04: a partir de 80° volvía el codo de la piel lineal).
 export const ANGULOS_AISLADO = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140];
+// Los músculos que solo tienen juego aislado, cada 20° (el modelo pesa menos; medido en docs/entrena-3d.md).
+export const ANGULOS_AISLADO_SOLO = [20, 40, 60, 80, 100, 120, 140];
 // Tramo libre de cada tendón: en data/modelo3d.js (envolventes), que el visor lee también para saber cuánto
 // gira cada vértice con la tibia (lib/modelo3d.js, fraccionEnvolvente).
 const { MODELOS_3D } = await import(REPO + 'data/modelo3d.js');
@@ -156,8 +158,13 @@ export async function calcular(glbBuffer) {
       // queda sin forma (todo ceros, como la piel lineal) y el visor pasa de una a otra interpolando.
       return { angulo: a, dP, dN, vueltos: { lineal: vueltos(m, M, null, a), forma: vueltos(m, M, dP, a, fraccionTramo) } };
     };
-    for (const a of ANGULOS) formas.push(calcularForma(a, true));
-    const aislado = ANGULOS_AISLADO.map(a => ({ ...calcularForma(a, false), usa: true }));
+    if (!cfg.soloAislado) for (const a of ANGULOS) formas.push(calcularForma(a, true));   // soloAislado: sin juego «flexion»
+    const aislado = (cfg.soloAislado ? ANGULOS_AISLADO_SOLO : ANGULOS_AISLADO).map(a => ({ ...calcularForma(a, false), usa: true }));
+    // Los que solo tienen juego aislado (más gruesos o más largos que los isquiotibiales internos): formas desde
+    // 10° mientras no dejen más triángulos dados la vuelta que la piel lineal; desde el primer ángulo que empeora,
+    // vacías (el visor vuelve a la piel lineal interpolando en esos 10°).
+    if (cfg.soloAislado) { const k = aislado.findIndex(f => f.vueltos.forma > f.vueltos.lineal);
+      if (k >= 0) aislado.slice(k).forEach(f => { f.usa = false; f.dP.fill(0); f.dN.fill(0); }); }
     // Un solo tramo de ángulos con forma, seguido (para que al mover no se ponga y se quite varias veces): el que
     // más triángulos dados la vuelta ahorra en total frente a la piel lineal. Fuera de él, la forma se queda vacía
     // (como la piel lineal) y el visor pasa de una a otra en los 10° de al lado.
@@ -207,6 +214,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   writeFileSync(salida, escribir(b, r));
   for (const [id, x] of Object.entries(r)) {
     console.log(`${id}: ${x.formas.map(f => `${f.angulo}° ${f.vueltos.lineal}→${f.usa ? f.vueltos.forma : '(lineal)'}`).join(' · ')}`);
-    console.log(`  aislado: ${x.aislado.map(f => `${f.angulo}° ${f.vueltos.lineal}→${f.vueltos.forma}`).join(' · ')}`);
+    console.log(`  aislado: ${x.aislado.map(f => `${f.angulo}° ${f.vueltos.lineal}→${f.usa ? f.vueltos.forma : '(lineal)'}`).join(' · ')}`);
   }
 }

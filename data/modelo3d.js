@@ -219,6 +219,13 @@ export const MODELOS_3D = {
       semimembranoso: { desde: 20, hasta: -50 },
       semitendinoso: { desde: 20, hasta: -50 },
       biceps_corto: { desde: 100, hasta: -50 },
+      // Solo con el músculo aislado (soloAislado: sin juego «flexion», con todo a la vista siguen con la piel lineal;
+      // formas cada 20°, vacías desde el primer ángulo en que empeoran; docs/entrena-3d.md).
+      gracil: { desde: 60, hasta: -90, soloAislado: true },
+      sartorio: { desde: 60, hasta: -90, soloAislado: true },
+      gemelo_medial: { desde: 30, hasta: -160, soloAislado: true },
+      gemelo_lateral: { desde: 30, hasta: -160, soloAislado: true },
+      biceps_largo: { desde: 100, hasta: -50, soloAislado: true },
     },
     piezas: PIEZAS_RODILLA,
     zonas: ZONAS_RODILLA,

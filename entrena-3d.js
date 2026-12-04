@@ -164,7 +164,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // no vacías a ese ángulo (uTramo), así que donde el exportador dejó la piel lineal usa los pesos.
   const pivoteEje = (() => { const a = puntos.epicondilo_femoral_lateral, b = puntos.epicondilo_femoral_medial; return a && b ? { p: new THREE.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), e: new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize() } : null; })();
   const nombresFormas = m => Object.entries(m.morphTargetDictionary || {}).sort((a, b) => a[1] - b[1]).map(e => e[0]);
-  const conFormas = pivoteEje ? conPiel.filter(m => M.envolventes?.[m.name] && angulosFormas(nombresFormas(m)).length) : [];
+  const conFormas = pivoteEje ? conPiel.filter(m => M.envolventes?.[m.name] && (angulosFormas(nombresFormas(m)).length || angulosFormas(nombresFormas(m), 'aislado').length)) : [];
   for (const m of conPiel) {
     const g = m.geometry, idx = g.attributes.skinIndex, pes = g.attributes.skinWeight, n = idx.count, t = new Float32Array(n);
     const f = m.skeleton.bones.map(b => b.name === 'seg_tibia' ? 1 : /^seg_medio_\d+$/.test(b.name) ? +b.name.slice(10) / 100 : 0);

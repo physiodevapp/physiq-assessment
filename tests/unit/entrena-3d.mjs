@@ -176,9 +176,9 @@ test('anatomía 3D: la pieza elegida se pinta de un color que no es el de ningú
   for (const t of tejidos) { const [r2, g2, b2] = rgb(t); assert.ok(Math.hypot(r - r2, g - g2, b - b2) > 120, `demasiado parecido a ${t}`); }
 });
 
-test('anatomía 3D: modelo comprimido con meshopt (≤ 1,3 MB con las formas), decodificador copiado y licencias junto a los archivos', () => {
+test('anatomía 3D: modelo comprimido con meshopt (≤ 1,5 MB con las formas), decodificador copiado y licencias junto a los archivos', () => {
   const glbB = bin(R.archivo);
-  assert.ok(glbB.length <= 1.3e6, `el .glb pasa de 1,3 MB (${glbB.length})`);
+  assert.ok(glbB.length <= 1.5e6, `el .glb pasa de 1,5 MB (${glbB.length})`);
   // Comprimido con tools/modelo-3d/comprimir.mjs: meshopt, posiciones sin cuantizar (sin nodos de escala)
   const jg = glbPlano(glbB).json;
   assert.deepEqual([...jg.extensionsRequired].sort(), ['EXT_meshopt_compression', 'KHR_mesh_quantization']);
@@ -519,8 +519,8 @@ test('anatomía 3D: esqueleto con piel — rígidas colgadas de su hueso, el res
       for (let k = 0; k < a.count; k++) { let t = 0; for (let c = 0; c < 4; c++) t += dv.getUint8((a.byteOffset || 0) + k * paso + c); assert.equal(t, 255, `${p.id}: pesos del vértice ${k}`); }
     }
   }
-  // Presupuesto: comprimido con meshopt (3,49 → 0,83 MB); con las formas de 7 músculos, 1,18 MB.
-  assert.ok(b.length <= 1.3e6, `el .glb pasa de 1,3 MB (${b.length})`);
+  // Presupuesto: comprimido con meshopt (3,49 → 0,83 MB); con las formas de los 8 músculos, 1,41 MB.
+  assert.ok(b.length <= 1.5e6, `el .glb pasa de 1,5 MB (${b.length})`);
 });
 
 test('motor de movimiento: la rótula bascula en la flexión lo que mide Nha 2008 (desde su sitio a 0°)', () => {
@@ -609,13 +609,16 @@ test('anatomía 3D: formas intermedias — pesos por ángulo y fracción del tra
 test('anatomía 3D: formas intermedias — en el .glb solo las de los músculos con tramo, una por ángulo, y el visor las mezcla', () => {
   const { json: j } = glbPlano(bin(R.archivo));
   const ANG = [10, 20, 30, 40, 50, 60, 70, 80];
-  assert.deepEqual(Object.keys(R.envolventes).sort(), ['biceps_corto', 'semimembranoso', 'semitendinoso'], 'los que no dejan asomar nada nuevo hasta 70° (docs/entrena-3d.md)');
+  const conFlexion = Object.keys(R.envolventes).filter(k => !R.envolventes[k].soloAislado).sort();
+  assert.deepEqual(conFlexion, ['biceps_corto', 'semimembranoso', 'semitendinoso'], 'con todo a la vista, los que no dejan asomar nada nuevo hasta 70° (docs/entrena-3d.md)');
+  assert.deepEqual(Object.keys(R.envolventes).filter(k => R.envolventes[k].soloAislado).sort(), ['biceps_largo', 'gemelo_lateral', 'gemelo_medial', 'gracil', 'sartorio'], 'los demás que cruzan la rodilla, solo aislados');
   for (const n of j.nodes.filter(x => x.mesh !== undefined)) {
     const m = j.meshes[n.mesh], conFormas = m.primitives.some(p => p.targets);
     if (!R.envolventes[n.name]) { assert.ok(!conFormas, `${n.name}: formas sin tramo en data/modelo3d.js`); continue; }
-    const AIS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140];
-    assert.equal(m.primitives[0].targets.length, ANG.length + AIS.length, `${n.name}: una forma por ángulo y juego`);
-    assert.deepEqual(L.angulosFormas(m.extras.targetNames), ANG, `${n.name}: nombres flexion_<ángulo>`);
+    const solo = R.envolventes[n.name].soloAislado, flex = solo ? [] : ANG;
+    const AIS = solo ? [20, 40, 60, 80, 100, 120, 140] : [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140];
+    assert.equal(m.primitives[0].targets.length, flex.length + AIS.length, `${n.name}: una forma por ángulo y juego`);
+    assert.deepEqual(L.angulosFormas(m.extras.targetNames), flex, `${n.name}: nombres flexion_<ángulo> (ninguno si solo aislado)`);
     assert.deepEqual(L.angulosFormas(m.extras.targetNames, 'aislado'), AIS, `${n.name}: nombres aislado_<ángulo>, todo el recorrido`);
     assert.ok(m.primitives[0].targets.every(t => t.POSITION !== undefined && t.NORMAL !== undefined));
   }
