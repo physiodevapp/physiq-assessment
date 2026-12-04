@@ -22,7 +22,8 @@
 //      claras (gemelo lateral, usuario, 2026-12-04). Cada vértice dentro de un hueso, o a menos de FUERA_MM por fuera,
 //      se lleva a FUERA_MM por fuera, a lo largo de la normal del triángulo de hueso más cercano. En reposo.
 //   4. Gemelos fuera del menisco (GEMELOS): más peso de la tibia donde el menisco los atravesaría en la flexión,
-//      repartido como un campo (GEMELOS_SIGMA) por lo que tienen alrededor. Este paso sí cambia pesos.
+//      repartido como un campo (GEMELOS_SIGMA) por lo que tienen alrededor, frenado (otro campo, GEMELOS_SIGMA_FRENO)
+//      donde metería el fémur en lo que nace en él (plantar, origen de los gemelos). Este paso sí cambia pesos.
 //
 // Solo toca mallas con piel (sin transformación de nodo); salvo en 3 y 4, los pesos de cada vértice no cambian
 // (los de la tapa son los de su vértice del borde).
@@ -53,6 +54,8 @@ export const GEMELOS = { gemelo_medial: 'menisco_medial', gemelo_lateral: 'menis
 export const GEMELOS_ANGULOS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140];
 export const GEMELOS_SIGMA = 20;
 export const GEMELOS_MARGEN = 1;
+export const GEMELOS_SIGMA_FRENO = 13;
+export const TUBO_SIGMA = 5;
 
 export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lamina = true, ligamento = true, fuera = true, vasos = true, gemelos = GEMELOS } = {}) {
   await import(REPO + 'tests/dom-shim.mjs');
@@ -419,7 +422,7 @@ export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lam
       }
       M0.at.JOINTS_0 = J2; M0.at.WEIGHTS_0 = W2; guardar(id, M0); };
     // 4a. Cuánto más de tibia necesita cada vértice de cada gemelo
-    const fuentes = [];   // [x, y, z, subida]
+    const fuentes = [], necesita = {}, atraviesaMenisco = {};   // [x, y, z, subida]; por gemelo, la subida que necesita cada vértice
     for (const [id, idMen] of Object.entries(gemelos)) {
       const men = mallas[idMen]; if (!men) throw new Error(`gemelos: no está ${idMen}`);
       if (men.isSkinnedMesh || men.parent?.name !== 'seg_tibia') throw new Error(`gemelos: ${idMen} tenía que ir rígido con la tibia`);
@@ -438,8 +441,9 @@ export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lam
         necesitan++; let s = sV[i];
         while (s < 1 && atraviesa(i, s)) s = Math.min(1, s + 0.025);
         if (atraviesa(i, s)) { sinArreglo++; continue; }
-        fuentes.push([P[3 * i], P[3 * i + 1], P[3 * i + 2], s - sV[i]]);
+        fuentes.push([P[3 * i], P[3 * i + 1], P[3 * i + 2], s - sV[i]]); (necesita[id] ||= new Float64Array(n))[i] = s - sV[i];
       }
+      atraviesaMenisco[id] = atraviesa;
       informe[id] = { ...(informe[id] || {}), fueraDelMenisco: { necesitan, sinArreglo } };
     }
     // 4b. El aumento, como un campo en el espacio (la mayor subida de las fuentes con caída gaussiana, GEMELOS_SIGMA), a
@@ -452,14 +456,52 @@ export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lam
     // de golpe y el semimembranoso hacía el codo; con 20 mm la piel lineal ya reparte el doblez (a 60°, 31 triángulos
     // vueltos frente a 62 sin el campo), aunque sus formas de «flexion» dejan de mejorarla y quedan vacías.
     const sg = GEMELOS_SIGMA / 1000, campo = (x, y, z) => { let d = 0; for (const [a, b, c, u] of fuentes) { const d2 = (x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2; if (d2 < 9 * sg * sg) d = Math.max(d, u * Math.exp(-d2 / (2 * sg * sg))); } return d; };
+    // 4c. El campo nunca mete en el fémur lo que no estaba dentro (usuario, 2026-12-04: el fémur atravesaba el
+    // plantar y el origen del gemelo lateral, que nacen en él y con más tibia se iban con la pierna). Cada vértice
+    // tocado baja su subida hasta la mayor que no lo deja dentro del fémur a ningún ángulo al
+    // que antes estaba fuera.
+    const fem = mallas.femur; if (!fem || fem.isSkinnedMesh) throw new Error('gemelos: el fémur tenía que ir rígido');
+    const fg = fem.geometry.clone().applyMatrix4(fem.matrixWorld); fg.computeBoundingBox();
+    const femM = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); femM.updateMatrixWorld();
+    // Sin margen: el paso 3 deja lo que tocaba el hueso a FUERA_MM de él, y con holgura todo eso contaría como ya dentro
+    const fv = new THREE.Vector3();
+    const enFemur = q => { if (!fg.boundingBox.containsPoint(q)) return false; ray.set(q, dir); return ray.intersectObject(femM).length % 2 === 1; };
+    // Ángulos (bits) a los que el vértice queda dentro del fémur con fracción de tibia s
+    const cruzaFemur = (P, i, s, r) => poses.reduce((b, { M }, k) => b | (enFemur(fv.set(P[3 * i], P[3 * i + 1], P[3 * i + 2]).applyMatrix4(mezcla(M, s, r))) ? 1 << k : 0), 0);
+    const fCerca = fg.boundingBox.clone().expandByScalar(0.06);
+    // Lo que hay que frenar se reparte también como campo (GEMELOS_SIGMA_FRENO, el mayor freno de las fuentes con
+    // caída gaussiana, de todas las piezas): frenar vértice a vértice dejaba saltos de peso dentro del grosor de
+    // nervios y vasos y devolvía el codo al semimembranoso. En el vértice que lo necesita, el freno es al menos el suyo,
+    // y nunca deja a un vértice del gemelo por debajo de lo que necesita para librar el menisco (4a) ni lo devuelve a él.
+    const piezasCampo = [], frenos = [];
     if (fuentes.length) for (const p of MODELOS_3D.rodilla.piezas) {
       const n0 = J.nodes.find(x => x.name === p.id && x.mesh !== undefined);
       if (!n0 || n0.skin === undefined || n0.translation || n0.rotation || n0.scale || n0.matrix || ['hueso', 'ligamento'].includes(p.tipo) || p.id === 'geniculada_media') continue;   // los ligamentos (tubos en el movimiento) y lo de dentro de la cápsula, como en exportar.py 6c
-      const C = leerCadena(p.id), { P, n, sV, libre } = C, sN = Float64Array.from(sV); let tocados = 0, maxSubida = 0;
-      for (let i = 0; i < n; i++) { if (!libre[i]) continue; const d = campo(P[3 * i], P[3 * i + 1], P[3 * i + 2]); if (d > 1e-3) { sN[i] = Math.min(1, sV[i] + d); tocados++; maxSubida = Math.max(maxSubida, d); } }
+      const C = leerCadena(p.id), { P, n, sV, rV, libre } = C, d0V = new Float64Array(n); let frenados = 0;
+      for (let i = 0; i < n; i++) { if (!libre[i]) continue; let d = campo(P[3 * i], P[3 * i + 1], P[3 * i + 2]); if (d <= 1e-3) continue; d0V[i] = d;
+        if (fCerca.containsPoint(fv.set(P[3 * i], P[3 * i + 1], P[3 * i + 2]))) {   // ningún ángulo nuevo dentro del fémur
+          const antes = cruzaFemur(P, i, sV[i], rV[i]); while (d > 1e-3 && (cruzaFemur(P, i, Math.min(1, sV[i] + d), rV[i]) & ~antes)) d = Math.max(0, d - 0.025);
+          if (d < d0V[i]) { frenados++; frenos.push([P[3 * i], P[3 * i + 1], P[3 * i + 2], d0V[i] - d]); } } }
+      piezasCampo.push({ p, C, d0V, frenados });
+    }
+    const sf = GEMELOS_SIGMA_FRENO / 1000, freno = (x, y, z) => { let d = 0; for (const [a, b, c, u] of frenos) { const d2 = (x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2; if (d2 < 9 * sf * sf) d = Math.max(d, u * Math.exp(-d2 / (2 * sf * sf))); } return d; };
+    for (const { p, C, d0V, frenados } of piezasCampo) {
+      const { P, n, sV } = C, sN = Float64Array.from(sV); let tocados = 0, maxSubida = 0;
+      const nec = necesita[p.id], atr = atraviesaMenisco[p.id]; const dV = new Float64Array(n);
+      for (let i = 0; i < n; i++) { if (!d0V[i]) continue; let d = Math.max(d0V[i] - freno(P[3 * i], P[3 * i + 1], P[3 * i + 2]), nec?.[i] || 0);
+        if (atr) while (d < d0V[i] && atr(i, Math.min(1, sV[i] + d))) d = Math.min(d0V[i], d + 0.025);
+        dV[i] = Math.max(0, d); }
+      // En vasos y nervios, la subida se promedia en su grosor (TUBO_SIGMA), para que el tubo gire entero como en el paso 3
+      if (['arteria', 'vena', 'nervio'].includes(p.tipo)) { const st = TUBO_SIGMA / 1000, dS = new Float64Array(n);
+        for (let i = 0; i < n; i++) { if (!d0V[i]) continue; let sw = 0, sd = 0;
+          for (let j = 0; j < n; j++) { if (!d0V[j]) continue; const d2 = (P[3 * i] - P[3 * j]) ** 2 + (P[3 * i + 1] - P[3 * j + 1]) ** 2 + (P[3 * i + 2] - P[3 * j + 2]) ** 2; if (d2 > 9 * st * st) continue; const w = Math.exp(-d2 / (2 * st * st)); sw += w; sd += w * dV[j]; }
+          dS[i] = sd / sw; }
+        dV.set(dS); }
+      for (let i = 0; i < n; i++) { const d = dV[i]; if (d <= 1e-3) continue;
+        sN[i] = Math.min(1, sV[i] + d); tocados++; maxSubida = Math.max(maxSubida, d); }
       if (!tocados) continue;
       escribirCadena(p.id, C, sN);
-      informe[p.id] = { ...(informe[p.id] || {}), campoGemelos: { tocados, subidaMax: +maxSubida.toFixed(2) } };
+      informe[p.id] = { ...(informe[p.id] || {}), campoGemelos: { tocados, frenados, subidaMax: +maxSubida.toFixed(2) } };
     }
   }
 

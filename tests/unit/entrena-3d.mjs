@@ -363,6 +363,36 @@ test('anatomía 3D: el menisco no atraviesa los gemelos al flexionar (paso 4 de 
     assert.equal(malos, 0, `${id}: vértices que el ${idMen} atraviesa en la flexión`);
   }
 });
+test('anatomía 3D: el campo de los gemelos no mete el fémur en el plantar ni en los gemelos (paso 4c de ajustes.mjs)', () => {
+  // Usuario, 2026-12-04: con la opción B, el fémur atravesaba el plantar y el origen del gemelo lateral (nacen en él y,
+  // con más tibia, se iban con la pierna; a 20° ya eran 73 vértices del plantar). Hasta 100° quedan como mucho 5 por
+  // ángulo; al final del recorrido hay algunos que ya estaban sin el campo (Z-Anatomy, piel lineal).
+  const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
+  const flex = MOV0.rodilla.find(m => m.id === 'flexion');
+  const ea = PUNTOS.epicondilo_femoral_lateral, eb = PUNTOS.epicondilo_femoral_medial, piv = new THREE.Vector3((ea[0] + eb[0]) / 2, (ea[1] + eb[1]) / 2, (ea[2] + eb[2]) / 2);
+  const giros = gs => { const m = new THREE.Matrix4(); for (const g of gs || []) { if (g.desplazar) { m.premultiply(new THREE.Matrix4().makeTranslation(...g.desplazar)); continue; }
+    m.premultiply(new THREE.Matrix4().makeTranslation(...g.pivote).multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(...g.eje).normalize(), THREE.MathUtils.degToRad(g.grados))).multiply(new THREE.Matrix4().makeTranslation(-g.pivote[0], -g.pivote[1], -g.pivote[2]))); } return m; };
+  const frac = (q, f) => { const qq = new THREE.Quaternion().setFromRotationMatrix(q), d = piv.clone().applyMatrix4(q).sub(piv);
+    return new THREE.Matrix4().makeTranslation(piv.x + f * d.x, piv.y + f * d.y, piv.z + f * d.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().slerp(qq, f))).multiply(new THREE.Matrix4().makeTranslation(-piv.x, -piv.y, -piv.z)); };
+  const ray = new THREE.Raycaster(), dir = new THREE.Vector3(0.31, 0.93, 0.19).normalize();
+  const fem = mallas.femur, fg = fem.geometry.clone().applyMatrix4(fem.matrixWorld); fg.computeBoundingBox();
+  const fm = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); fm.updateMatrixWorld();
+  const dentro = v => { if (!fg.boundingBox.containsPoint(v)) return false; ray.set(v, dir); return ray.intersectObject(fm).length % 2 === 1; };
+  const malos = [];
+  for (const id of ['plantar', 'gemelo_lateral', 'gemelo_medial']) {
+    const gm = mallas[id], pos = gm.geometry.attributes.position, si = gm.geometry.attributes.skinIndex, sw = gm.geometry.attributes.skinWeight;
+    for (const a of [20, 40, 60, 80, 100]) {
+      const pose = MV0.poseHuesos(flex, a, PUNTOS, MOV0.rodilla), gT = giros(pose.tibia);
+      const M = { seg_femur: new THREE.Matrix4(), seg_tibia: gT, seg_rotula: giros(pose.rotula), seg_medio_25: frac(gT, .25), seg_medio_50: frac(gT, .5), seg_medio_75: frac(gT, .75) };
+      let n = 0;
+      for (let i = 0; i < pos.count; i++) { const B = new THREE.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c); if (w) { const mb = M[gm.skeleton.bones[si.getComponent(i, c)].name]; for (let e = 0; e < 16; e++) B.elements[e] += w * mb.elements[e]; } }
+        if (dentro(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(gm.matrixWorld).applyMatrix4(B))) n++; }
+      if (n > 5) malos.push(`${id} a ${a}°: ${n}`);
+    }
+  }
+  assert.deepEqual(malos, [], 'vértices dentro del fémur: vuelve a exportar (tools/modelo-3d/ajustes.mjs, paso 4c)');
+});
 test('anatomía 3D: el cuádriceps sigue en su tendón hasta la base de la rótula, el rotuliano sube hasta ella y nada se mete en el hueso (ajustes.mjs, paso 7a)', () => {
   // docs/entrena-3d.md, «Cuádriceps cortado en la rótula» y «Músculos fuera del hueso» (usuario, 2026-12-04).
   const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
