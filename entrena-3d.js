@@ -67,7 +67,7 @@ const ICONO = {
 const AYUDA_TACTIL = 'Un dedo: girar · Dos dedos: acercar y mover · Toca una estructura';
 const AYUDA_RATON = 'Arrastra: girar · Mayús o botón derecho + arrastra: mover · Rueda: acercar · Clic: elegir';
 // Teclado en ordenador (usuario, 2026-12-04): flechas giran, W A S D mueven, + y − acercan, 0 encuadra.
-const AYUDA_TECLAS = 'Teclas: flechas, girar · W A S D, mover · + y −, acercar · 0, encuadrar';
+const AYUDA_TECLAS = 'Teclas: flechas, girar · W A S D, mover · + y −, acercar · 0, encuadrar · H, ocultar la elegida · Mayús + H, mostrar la última';
 const TECLA_GIRO = Math.PI / 24, TECLA_PAN = 24, TECLA_ZOOM = 1.15;
 
 export function soporta3d() {
@@ -501,12 +501,20 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     indiceAct = pz && indice ? indice(pz.id) : null;
     return `<p class="v3-pop-tit">Relacionado · ${esc(pz ? pz.nombre : '')}</p>${indiceAct?.n ? indiceAct.html : '<p class="v3-pop-nota">Nada del árbol, los tests ni el cribado de la región nombra esta estructura.</p>'}`;
   };
+  // «N ocultas ▾»: las piezas ocultas a mano, la última primero, cada una con su ojo para volver a mostrarla
+  // (usuario, 2026-12-04). Tocar el nombre la muestra y la elige; se cierra al quedar ninguna.
+  menuHTML.ocultas = () => `<p class="v3-pop-tit">Ocultas (${E.ocultas.length})</p>${[...E.ocultas].reverse().map(id => {
+    const pz = pieza(M, id); if (!pz) return '';
+    return `<div class="v3-fila-c v3-fila-oculta"><button class="v3-fila" data-v3-pieza="${id}">${esc(pz.nombre)}</button><button class="v3-ojo" data-v3-mostrar="${id}" aria-pressed="false" aria-label="Mostrar ${esc(pz.nombre)}" title="Mostrar">${ICONO.ojoNo}</button></div>`;
+  }).join('')}
+    <button class="v3-op v3-op-todos" data-v3="mostrar-ocultas"><span>Mostrar todas</span></button>`;
   menuHTML.lista = () => `<p class="v3-pop-tit" id="v3ListaTit"></p>
     <input type="search" class="v3-buscar" id="v3Buscar" placeholder="Buscar estructura" aria-label="Buscar estructura" autocomplete="off">
     <div id="v3Lista"></div>`;
   const pintarMenu = () => {
     if (!menu) return;
     if (menu === 'indice' && !E.elegida) return cerrarMenu();
+    if (menu === 'ocultas' && (!E.ocultas.length || E.aislada)) return cerrarMenu();
     if (menu === 'lista' && pop.querySelector('#v3Lista')) return pintarLista();
     pop.innerHTML = menuHTML[menu]();
     if (menu === 'lista') pintarLista();
@@ -528,8 +536,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     }
     if (saliendo) ocultarPop();
     menu = k; pop.hidden = false; pop.dataset.menu = k; pintarMenu(); pintarPie();
-    const b = (raiz.querySelector(`.v3-herr [data-v3-menu="${k}"]`) || raiz.querySelector(`[data-v3-menu="${k}"]`)).getBoundingClientRect(), pr = pop.getBoundingClientRect();
-    pop.style.transformOrigin = `right ${Math.round(b.top + b.height / 2 - pr.top)}px`;
+    const bt = raiz.querySelector(`.v3-herr [data-v3-menu="${k}"]`) || raiz.querySelector(`[data-v3-menu="${k}"]`);
+    if (bt) { const b = bt.getBoundingClientRect(), pr = pop.getBoundingClientRect(); pop.style.transformOrigin = `right ${Math.round(Math.min(b.top + b.height / 2 - pr.top, pr.height))}px`; }
     pop.style.animation = 'none'; void pop.offsetWidth; pop.style.animation = '';
     raiz.querySelectorAll('[data-v3-menu]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.v3Menu === k)));
     // El buscador no se enfoca solo en pantalla táctil: abriría el teclado tapando el modelo.
@@ -569,6 +577,16 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t?.isContentEditable || t?.closest?.('[role="slider"], [role="menu"], dialog[open]')) return;
     if (document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])') && !raiz.contains(document.activeElement)) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    // H oculta la pieza elegida y Mayús + H muestra la última oculta (usuario, 2026-12-04), como «Ocultar» y
+    // «Mostrar última»; no en los juegos ni con una pieza aislada, donde esos botones tampoco están. «Mostrar
+    // todas» va en el menú de ocultas: Alt + H abre el menú Ayuda del navegador en Windows y Linux.
+    if (k === 'h') {
+      if (juego || E.aislada || VISTA) return;
+      if (e.shiftKey ? !E.ocultas.length : !E.elegida) return;
+      e.preventDefault();
+      if (e.shiftKey) mostrarUltima(E); else { ocultarPieza(E, E.elegida); E.elegida = null; E.natural = false; }
+      return pintar();
+    }
     const acciones = {
       ArrowLeft: () => controles.rotateLeft(TECLA_GIRO), ArrowRight: () => controles.rotateLeft(-TECLA_GIRO),
       ArrowUp: () => controles.rotateUp(TECLA_GIRO), ArrowDown: () => controles.rotateUp(-TECLA_GIRO),
@@ -699,7 +717,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       return;
     }
     el.classList.toggle('v3-pie-info', !pz && !conAyuda && !menu);
-    const oc = menu ? '' : ocultasHTML();
+    const oc = menu && menu !== 'ocultas' ? '' : ocultasHTML();
     if (oc) { el.innerHTML = `<div class="v3-pie-col">${oc}${pz ? fichaPiezaHTML(pz) : ''}</div>`; return; }
     if (!pz) el.innerHTML = menu ? ''
       : conAyuda ? `<p class="v3-ayuda"><span>${tactil ? AYUDA_TACTIL : AYUDA_RATON}</span><button class="v3-ayuda-x" data-v3="ocultar-ayuda" aria-label="Ocultar la ayuda de gestos" title="Ocultar (queda el botón ⓘ)">${ICONO.cerrar}</button></p>`
@@ -722,7 +740,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     : '<div class="v3-ficha-acc' + (fila ? ' v3-acc-fila' : '') + '"><button class="v3-ficha-btn" data-v3="aislar">Aislar</button><button class="v3-ficha-btn" data-v3="ocultar" title="Quitarla de la vista para ver lo de debajo">Ocultar</button></div>';
   // Las piezas ocultas a mano: cuántas, «Mostrar última» y «Mostrar todas» (también en la lista de Estructuras).
   const ocultasHTML = () => !E.ocultas.length || E.aislada ? '' : `<div class="v3-ocultas" role="group" aria-label="Piezas ocultas">
-    <span>${E.ocultas.length === 1 ? '1 oculta' : E.ocultas.length + ' ocultas'}</span>
+    <button class="v3-ficha-btn v3-ocultas-n" data-v3-menu="ocultas" aria-haspopup="true" aria-expanded="${menu === 'ocultas'}" title="Elegir cuáles volver a mostrar">${E.ocultas.length === 1 ? '1 oculta' : E.ocultas.length + ' ocultas'} ▾</button>
     <button class="v3-ficha-btn" data-v3="mostrar-ultima" title="Volver a mostrar ${esc(pieza(M, E.ocultas.at(-1))?.nombre || '')}">Mostrar última</button>
     ${E.ocultas.length > 1 ? '<button class="v3-ficha-btn" data-v3="mostrar-ocultas">Todas</button>' : ''}</div>`;
   function fichaPiezaHTML(pz) {
@@ -876,6 +894,13 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       if (E.ocultas.includes(id)) mostrarPieza(E, id); else { ocultarPieza(E, id); if (E.elegida === id) E.elegida = null; }
       pintar(); return pop.querySelector(`[data-v3-ojo="${id}"]`)?.focus({ preventScroll: true });
     }
+    if (d.v3Mostrar) {
+      const i = [...E.ocultas].reverse().indexOf(d.v3Mostrar);
+      mostrarPieza(E, d.v3Mostrar); pintar();
+      // El foco pasa a la fila que queda en su sitio (o a la anterior); sin ninguna, el menú ya se ha cerrado.
+      const ojos = pop.querySelectorAll('[data-v3-mostrar]');
+      return (ojos[Math.min(i, ojos.length - 1)] || canvas).focus({ preventScroll: true });
+    }
     if (d.v3Ver) return verIndice(d.v3Ver);
     if (d.v3Mov) return entrarMovimiento(+d.v3Mov).then(pintarMenu);
     const a = d.v3; if (!a) return;
@@ -909,7 +934,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (a === 'todo') { E.aislada = null; enfocar(centro); return pintar(); }
     if (a === 'ocultar') { ocultarPieza(E, E.elegida); E.elegida = null; E.natural = false; pintar(); return raiz.querySelector('[data-v3="mostrar-ultima"]')?.focus({ preventScroll: true }); }
     if (a === 'mostrar-ultima') { mostrarUltima(E); pintar(); return (raiz.querySelector('[data-v3="mostrar-ultima"]') || canvas).focus({ preventScroll: true }); }
-    if (a === 'mostrar-ocultas') { E.ocultas.length = 0; pintar(); return canvas.focus({ preventScroll: true }); }
+    if (a === 'mostrar-ocultas') { E.ocultas.length = 0; if (menu === 'ocultas') cerrarMenu(); pintar(); return canvas.focus({ preventScroll: true }); }
     if (a === 'soltar' && E.aislada && E.elegida && E.elegida !== E.aislada) { E.elegida = E.aislada; return pintar(); }
     if (a === 'soltar') { if (E.aislada) enfocar(centro); E.elegida = null; E.aislada = null; return pintar(); }
   };

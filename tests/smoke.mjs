@@ -7618,9 +7618,30 @@ async function checkEntrena3dTeclas(browser, errors) {
     await page.click('.v3-herr [data-v3="restablecer"]');
     const o4 = await estado();
     r.todas = o3.ocultas.length === 0 && o3.visibles === e0.visibles && o4.ocultas.length === 0 && !(await page.$('#v3Elegida .v3-ocultas'));
+    // Teclas H (oculta la elegida) y Mayús + H (muestra la última); «N ocultas ▾» abre el menú de las ocultas,
+    // la última primero, con un ojo por pieza y «Mostrar todas», que lo cierra.
+    const elegirPorLista = async (txt, id) => { await page.click('.v3-herr [data-v3-menu="lista"]'); await page.fill('#v3Buscar', txt); await page.click(`#v3Pop [data-v3-pieza="${id}"]`); await page.evaluate(() => document.activeElement?.blur()); };
+    await elegirPorLista('gastrocnemio', 'gemelo_medial'); await page.keyboard.press('h');
+    await elegirPorLista('gastrocnemio', 'gemelo_lateral'); await page.keyboard.press('h');
+    const h2 = (await estado()).ocultas.join();
+    await page.keyboard.press('Shift+H');
+    const h1 = (await estado()).ocultas.join();
+    await page.keyboard.press('h');
+    const hNada = (await estado()).ocultas.join();
+    await elegirPorLista('semimembranoso', 'semimembranoso'); await page.keyboard.press('h');
+    r.teclaH = h2 === 'gemelo_medial,gemelo_lateral' && h1 === 'gemelo_medial' && hNada === 'gemelo_medial' && (await estado()).ocultas.join() === 'gemelo_medial,semimembranoso';
+    if (!r.teclaH) r.teclaHDetalle = { h2, h1, hNada };
+    await page.click('#v3Elegida [data-v3-menu="ocultas"]');
+    const filas = await page.$$eval('#v3Pop [data-v3-mostrar]', bs => bs.map(b => b.dataset.v3Mostrar));
+    await page.click('#v3Pop [data-v3-mostrar="gemelo_medial"]');
+    const tras = await estado(), sigue = await page.$$eval('#v3Pop [data-v3-mostrar]', bs => bs.length);
+    await page.click('#v3Pop [data-v3="mostrar-ocultas"]');
+    await page.waitForFunction(() => document.querySelector('#v3Pop')?.hidden);
+    r.menuOcultas = filas.join() === 'semimembranoso,gemelo_medial' && tras.ocultas.join() === 'semimembranoso' && sigue === 1 && (await estado()).ocultas.length === 0;
+    if (!r.menuOcultas) r.menuOcultasDetalle = { filas, tras: tras.ocultas, sigue };
   } catch (e) { r.error = e.message; }
   await context.close();
-  r.ok = !r.error && ['ayuda', 'conMenu', 'girar', 'mover', 'zoom', 'encuadrar', 'escribir', 'deslizador', 'hueso', 'limiteMover', 'limiteZoom', 'ocultar', 'ojo', 'ultima', 'todas'].every(k => r[k]);
+  r.ok = !r.error && ['ayuda', 'conMenu', 'girar', 'mover', 'zoom', 'encuadrar', 'escribir', 'deslizador', 'hueso', 'limiteMover', 'limiteZoom', 'ocultar', 'ojo', 'ultima', 'todas', 'teclaH', 'menuOcultas'].every(k => r[k]);
   return r;
 }
 
@@ -9309,7 +9330,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d-teclas', titulo: 'Entrena: teclas del visor 3D, hueso opaco o translúcido, límites de la cámara y ocultar piezas (ordenador):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dTeclas(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} la ayuda de ratón dice «Mayús o botón derecho + arrastra: mover» y Vista lista las teclas; con un menú abierto no mueven nada; las flechas giran, W A S D mueven, + y − acercan y alejan, 0 vuelve al encuadre de entrada; escribiendo en la búsqueda no mueven; con el foco en el deslizador del movimiento, las flechas cambian el ángulo y no la cámara; en el movimiento el hueso es translúcido con solo huesos y ligamentos, opaco con los músculos a la vista, y «Hueso» lo cambia a mano; trasladando sin parar, el centro del giro no sale de la caja del modelo, y el zoom tiene tope al alejar y al acercar; «Ocultar» en la ficha quita la pieza y deja «1 oculta · Mostrar última»; en Estructuras la oculta sale tachada y el ojo oculta otra («2 ocultas»); «Mostrar última», «Todas» y Restablecer las vuelven a mostrar${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} la ayuda de ratón dice «Mayús o botón derecho + arrastra: mover» y Vista lista las teclas; con un menú abierto no mueven nada; las flechas giran, W A S D mueven, + y − acercan y alejan, 0 vuelve al encuadre de entrada; escribiendo en la búsqueda no mueven; con el foco en el deslizador del movimiento, las flechas cambian el ángulo y no la cámara; en el movimiento el hueso es translúcido con solo huesos y ligamentos, opaco con los músculos a la vista, y «Hueso» lo cambia a mano; trasladando sin parar, el centro del giro no sale de la caja del modelo, y el zoom tiene tope al alejar y al acercar; «Ocultar» en la ficha quita la pieza y deja «1 oculta · Mostrar última»; en Estructuras la oculta sale tachada y el ojo oculta otra («2 ocultas»); «Mostrar última», «Todas» y Restablecer las vuelven a mostrar; H oculta la elegida y Mayús + H muestra la última; «N ocultas ▾» abre la lista de ocultas (la última primero), su ojo muestra una y «Mostrar todas» las muestra y cierra el menú${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 
