@@ -12,7 +12,8 @@
 //      Se quitan los triángulos por debajo del plano horizontal de cada una, el borde se lleva al plano y se tapa
 //      con una tapa plana (la pieza sigue siendo un volumen cerrado). Lo que hay por debajo ya lo dibujan la rótula,
 //      el ligamento rotuliano (separado del recto femoral en el paso 4) y los retináculos.
-//      Su tramo final (TENDON) pasa a una pieza nueva, el tendón del cuádriceps (TENDON_ID), que Z-Anatomy no separa.
+//      Su tramo final (TENDON) pasa a una pieza nueva, el tendón del cuádriceps (TENDON_ID), que Z-Anatomy no separa,
+//      con una lámina por delante de la rótula hasta el ligamento rotuliano (1a, LAMINA).
 //   1b. Ligamento rotuliano: su borde de arriba, un corte plano y más ancho que el vértice de la rótula (paso 4 de
 //      exportar.py), se estira hasta la cara de abajo de la rótula (usuario, 2026-12-04).
 //   2. Músculos fuera del hueso (MUSCULOS_FUERA). Z-Anatomy dibuja el origen y la inserción de algunos músculos un
@@ -30,15 +31,17 @@ export const FUERA_MM = 0.5;
 // donde se insertan las cuatro cabezas (el tendón del cuádriceps); 2 mm por debajo, el extremo queda tocándola.
 export const CORTES = { recto_femoral: -12, vasto_intermedio: -2, vasto_medial: -38, vasto_lateral: -38 };
 // Tendón del cuádriceps (pieza nueva, TENDON_ID): lo de cada cabeza por debajo de esta altura, en mm por encima del
-// borde superior de la rótula. Aproximado sobre el modelo: el recto se estrecha a 21 × 10 mm entre 15 y 35 mm; los
+// borde superior de la rótula. Aproximado sobre el modelo: el recto se estrecha a 21 × 10 mm entre 15 y 40 mm; los
 // vastos llegan con carne casi a la rótula (el medial, más) y siguen por sus bordes como expansiones.
-export const TENDON = { recto_femoral: 35, vasto_intermedio: 30, vasto_lateral: 20, vasto_medial: 5 };
+export const TENDON = { recto_femoral: 45, vasto_intermedio: 30, vasto_lateral: 20, vasto_medial: 5 };
 export const TENDON_ID = 'tendon_cuadricipital';
+// Lámina prerrotuliana (1a): mm por fuera de la cara anterior de la rótula y qué caras cuentan como anteriores
+export const LAMINA = { dentro: 0.6, fuera: 2, nz: 0.45 };
 // Tramo de arriba del ligamento rotuliano que se estira hasta la rótula (1b)
 export const LIGAMENTO_MM = 10;
 export const HUESOS = ['femur', 'tibia', 'perone', 'rotula'];
 
-export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, ligamento = true, fuera = true } = {}) {
+export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lamina = true, ligamento = true, fuera = true } = {}) {
   await import(REPO + 'tests/dom-shim.mjs');
   const THREE = await import(REPO + 'lib/vendor/three/three.module.js');
   const { GLTFLoader } = await import(REPO + 'lib/vendor/three/addons/loaders/GLTFLoader.js');
@@ -144,6 +147,42 @@ export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lig
     const { M: musculo } = cortar(M1, hT, 'arriba', id), { M: trozo } = cortar(M1, hT, 'abajo', id);
     guardar(id, musculo); trozos.push(trozo);
     informe[id].tendonDesde = mmT;
+  }
+  // 1a. Lámina prerrotuliana: el tendón del cuádriceps sigue por delante de la rótula hasta el ligamento rotuliano
+  // (usuario, 2026-12-04, con un dibujo anatómico de referencia). Z-Anatomy no la dibuja (su recto femoral pasa por
+  // dentro de la rótula), así que se hace de la cara anterior de la rótula: sus triángulos que miran hacia delante
+  // (normal z > LAMINA.nz), copiados a LAMINA.dentro y LAMINA.fuera mm por fuera y cerrados por el borde (volumen
+  // cerrado). Cuelga entera del hueso de la rótula, así que se mueve con ella.
+  if (trozos.length && lamina) {
+    const g = rot.geometry, pos = g.attributes.position, ix = g.index, V = [];
+    for (let i = 0; i < pos.count; i++) V.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(rot.matrixWorld));
+    const clave = v => `${v.x.toFixed(6)},${v.y.toFixed(6)},${v.z.toFixed(6)}`, rep = new Map(), canon = i => { const k = clave(V[i]); if (!rep.has(k)) rep.set(k, i); return rep.get(k); };
+    const caras = [];
+    for (let f = 0; f < ix.count; f += 3) { const t = [canon(ix.getX(f)), canon(ix.getX(f + 1)), canon(ix.getX(f + 2))]; if (new Set(t).size < 3) continue;
+      const n = new THREE.Triangle(V[t[0]], V[t[1]], V[t[2]]).getNormal(new THREE.Vector3()); if (n.z > LAMINA.nz) caras.push(t); }
+    const normal = new Map();
+    for (const t of caras) { const n = new THREE.Triangle(V[t[0]], V[t[1]], V[t[2]]).getNormal(new THREE.Vector3()).multiplyScalar(new THREE.Triangle(V[t[0]], V[t[1]], V[t[2]]).getArea());
+      for (const i of t) normal.set(i, (normal.get(i) || new THREE.Vector3()).add(n)); }
+    const verts = [...normal.keys()], id = new Map(verts.map((v, k) => [v, k])), nV = verts.length;
+    const skin = J.skins[J.nodes.find(x => x.name === Object.keys(cortes)[0] && x.mesh !== undefined).skin], jr = skin.joints.findIndex(j => J.nodes[j].name === 'seg_rotula');
+    if (jr < 0) throw new Error('lámina: no hay hueso seg_rotula en la piel');
+    const C = trozos[0].at;
+    const pos2 = [], nor = [], idx2 = [];
+    for (const capa of [LAMINA.fuera, LAMINA.dentro]) for (const v of verts) { const n = normal.get(v).clone().normalize(); const p = V[v].clone().addScaledVector(n, capa / 1000);
+      pos2.push(p.x, p.y, p.z); const s = capa === LAMINA.fuera ? 1 : -1; nor.push(n.x * s, n.y * s, n.z * s); }
+    for (const [a, b, c] of caras) { idx2.push(id.get(a), id.get(b), id.get(c)); idx2.push(nV + id.get(a), nV + id.get(c), nV + id.get(b)); }
+    // Borde: aristas de una sola cara elegida → una pared entre las dos copias
+    const usos = new Map(); for (const t of caras) for (const [u, w] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]) { const k = u < w ? `${u},${w}` : `${w},${u}`; const e = usos.get(k); if (e) e.n++; else usos.set(k, { n: 1, u, w }); }
+    let paredes = 0;
+    for (const { n, u, w } of usos.values()) { if (n !== 1) continue;
+      const q = [id.get(w), id.get(u), nV + id.get(u), nV + id.get(w)].map(k => [pos2[3 * k], pos2[3 * k + 1], pos2[3 * k + 2]]);
+      const nn = new THREE.Triangle(new THREE.Vector3(...q[0]), new THREE.Vector3(...q[1]), new THREE.Vector3(...q[2])).getNormal(new THREE.Vector3());
+      const base = pos2.length / 3; for (const p of q) { pos2.push(...p); nor.push(nn.x, nn.y, nn.z); }
+      idx2.push(base, base + 1, base + 2, base, base + 2, base + 3); paredes++; }
+    const nT = pos2.length / 3, J0 = new C.JOINTS_0.constructor(nT * 4), W0 = new C.WEIGHTS_0.constructor(nT * 4), uno = C.WEIGHTS_0 instanceof Float32Array ? 1 : C.WEIGHTS_0 instanceof Uint16Array ? 65535 : 255;
+    for (let i = 0; i < nT; i++) { J0[4 * i] = jr; W0[4 * i] = uno; }
+    trozos.push({ at: { POSITION: Float32Array.from(pos2), NORMAL: Float32Array.from(nor), JOINTS_0: J0, WEIGHTS_0: W0 }, idx: idx2 });
+    informe.lamina = { caras: caras.length, paredes };
   }
   if (trozos.length) {
     // Una pieza nueva con los cuatro trozos (cada uno, un volumen cerrado), con piel como los músculos

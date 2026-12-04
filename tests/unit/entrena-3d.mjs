@@ -286,10 +286,14 @@ test('anatomía 3D: el cuádriceps sigue en su tendón hasta la base de la rótu
   }
   // El tendón del cuádriceps es una pieza del modelo y va del músculo a la base y los bordes de la rótula
   assert.ok(R.piezas.some(p => p.id === TENDON_ID && p.tipo === 'tendon'), `${TENDON_ID} en data/modelo3d.js`);
-  const [tMin, tMax] = rango(TENDON_ID);
-  assert.ok(Math.abs(tMin - Math.min(...Object.values(CORTES_AJUSTE))) < 1 && Math.abs(tMax - Math.max(...Object.values(TENDON_AJUSTE))) < 1, `tendón del cuádriceps de ${tMin.toFixed(1)} a ${tMax.toFixed(1)} mm`);
-  // El ligamento rotuliano ya no acaba en un corte plano bajo el vértice: sube por el polo inferior
+  // y, con la lámina prerrotuliana, baja por delante de la rótula hasta su vértice (donde empieza el rotuliano)
   let yBot = Infinity; for (let i = 0; i < rot.geometry.attributes.position.count; i++) yBot = Math.min(yBot, mundo(rot, i).y);
+  const [tMin, tMax] = rango(TENDON_ID), vertice = (yBot - yTop) * 1000;
+  assert.ok(tMin < vertice + 3 && Math.abs(tMax - Math.max(...Object.values(TENDON_AJUSTE))) < 1, `tendón del cuádriceps de ${tMin.toFixed(1)} a ${tMax.toFixed(1)} mm (vértice de la rótula a ${vertice.toFixed(1)})`);
+  // A media altura de la rótula, el tendón está por delante de ella
+  const zMax = (id, y0) => { const m = mallas[id]; let z = -Infinity; for (let i = 0; i < m.geometry.attributes.position.count; i++) { const v = mundo(m, i); if (Math.abs((v.y - yTop) * 1000 - y0) < 3) z = Math.max(z, v.z); } return z; };
+  const medio = vertice / 2;
+  assert.ok(zMax(TENDON_ID, medio) > zMax('rotula', medio) + 0.0005, 'la lámina prerrotuliana cubre la cara anterior de la rótula');
   const [, lMax] = rango('ligamento_rotuliano');
   assert.ok(lMax > (yBot - yTop) * 1000 + 5, `ligamento rotuliano: su borde de arriba a ${(lMax - (yBot - yTop) * 1000).toFixed(1)} mm del vértice de la rótula`);
   // Ningún vértice de músculo dentro de un hueso (paridad de un rayo, en reposo; sin el plano del recorte, que
