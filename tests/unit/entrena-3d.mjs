@@ -176,9 +176,9 @@ test('anatomía 3D: la pieza elegida se pinta de un color que no es el de ningú
   for (const t of tejidos) { const [r2, g2, b2] = rgb(t); assert.ok(Math.hypot(r - r2, g - g2, b - b2) > 120, `demasiado parecido a ${t}`); }
 });
 
-test('anatomía 3D: modelo comprimido con meshopt (≤ 1,2 MB), decodificador copiado y licencias junto a los archivos', () => {
+test('anatomía 3D: modelo comprimido con meshopt (≤ 1,3 MB con las formas), decodificador copiado y licencias junto a los archivos', () => {
   const glbB = bin(R.archivo);
-  assert.ok(glbB.length <= 1.2e6, `el .glb pasa de 1,2 MB (${glbB.length})`);
+  assert.ok(glbB.length <= 1.3e6, `el .glb pasa de 1,3 MB (${glbB.length})`);
   // Comprimido con tools/modelo-3d/comprimir.mjs: meshopt, posiciones sin cuantizar (sin nodos de escala)
   const jg = glbPlano(glbB).json;
   assert.deepEqual([...jg.extensionsRequired].sort(), ['EXT_meshopt_compression', 'KHR_mesh_quantization']);
@@ -519,8 +519,8 @@ test('anatomía 3D: esqueleto con piel — rígidas colgadas de su hueso, el res
       for (let k = 0; k < a.count; k++) { let t = 0; for (let c = 0; c < 4; c++) t += dv.getUint8((a.byteOffset || 0) + k * paso + c); assert.equal(t, 255, `${p.id}: pesos del vértice ${k}`); }
     }
   }
-  // Presupuesto: comprimido con meshopt (3,49 → 0,83 MB), con margen para las formas intermedias.
-  assert.ok(b.length <= 1.2e6, `el .glb pasa de 1,2 MB (${b.length})`);
+  // Presupuesto: comprimido con meshopt (3,49 → 0,83 MB); con las formas de 7 músculos, 1,18 MB.
+  assert.ok(b.length <= 1.3e6, `el .glb pasa de 1,3 MB (${b.length})`);
 });
 
 test('motor de movimiento: la rótula bascula en la flexión lo que mide Nha 2008 (desde su sitio a 0°)', () => {
@@ -605,10 +605,10 @@ test('anatomía 3D: formas intermedias — pesos por ángulo y fracción del tra
   assert.equal(L.fraccionEnvolvente(-15, env), 0.5); assert.ok(L.fraccionEnvolvente(0, env) < 0.5 && L.fraccionEnvolvente(0, env) > 0);
 });
 
-test('anatomía 3D: formas intermedias — en el .glb solo las del semimembranoso, una por ángulo, y el visor las mezcla', () => {
+test('anatomía 3D: formas intermedias — en el .glb solo las de los músculos con tramo, una por ángulo, y el visor las mezcla', () => {
   const { json: j } = glbPlano(bin(R.archivo));
-  const ANG = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140];
-  assert.deepEqual(Object.keys(R.envolventes), ['semimembranoso'], 'piloto: solo el semimembranoso (docs/entrena-3d.md)');
+  const ANG = [10, 20, 30, 40, 50, 60, 70, 80];
+  assert.deepEqual(Object.keys(R.envolventes).sort(), ['biceps_corto', 'semimembranoso', 'semitendinoso'], 'los que no dejan asomar nada nuevo hasta 70° (docs/entrena-3d.md)');
   for (const n of j.nodes.filter(x => x.mesh !== undefined)) {
     const m = j.meshes[n.mesh], conFormas = m.primitives.some(p => p.targets);
     if (!R.envolventes[n.name]) { assert.ok(!conFormas, `${n.name}: formas sin tramo en data/modelo3d.js`); continue; }
@@ -622,7 +622,7 @@ test('anatomía 3D: formas intermedias — en el .glb solo las del semimembranos
   assert.ok(py.includes("'envolventes.mjs'"), 'el exportador las calcula (paso 7b2)');
 });
 
-test('anatomía 3D: formas intermedias — el semimembranoso ya no hace el codo (triángulos vueltos a 23–90°)', () => {
+test('anatomía 3D: formas intermedias — el semimembranoso ya no hace el codo (triángulos vueltos a 23, 36 y 60°)', () => {
   // Mismas poses que el visor: piel lineal más la mezcla de formas; un triángulo está vuelto si su normal posada
   // apunta contra la de reposo girada lo que gira ese sitio con la tibia (docs/entrena-3d.md, «Tendones que se doblan»).
   const sm = (() => { let x; escena.traverse(o => { if (o.name === 'semimembranoso' && o.isSkinnedMesh) x = o; }); return x; })();
@@ -650,9 +650,10 @@ test('anatomía 3D: formas intermedias — el semimembranoso ya no hace el codo 
     }
     return n;
   };
-  const r = Object.fromEntries([23, 36, 90].map(a => [a, vueltos(a)]));
-  // Con la piel lineal eran 12 / 25 / 80 (medido 2026-12-04); con las formas, 0 / 1 / 4
-  assert.ok(r[23] <= 2 && r[36] <= 3 && r[90] <= 10, `triángulos vueltos: ${JSON.stringify(r)}`);
+  const r = Object.fromEntries([23, 36, 60].map(a => [a, vueltos(a)]));
+  // Con la piel lineal eran 12 / 25 / 56 (medido 2026-12-04). Con las formas (ajustadas a las fascias y a la
+  // piel, hasta 70°) 1 / 5 / 12
+  assert.ok(r[23] <= 3 && r[36] <= 8 && r[60] <= 20, `triángulos vueltos: ${JSON.stringify(r)}`);
   // Deja el esqueleto y las formas en reposo para los demás tests
   for (const b of sm.skeleton.bones) { b.matrix.copy(b.parent.matrixWorld).invert().multiply(b.userData.r); }
   sm.morphTargetInfluences.fill(0); escena.updateMatrixWorld(true); sm.skeleton.update();

@@ -159,35 +159,40 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const PLIEGUE_DESDE = 30, PLIEGUE_HASTA = 45;
   const PLIEGUE = { uPliegueActivo: { value: 0 }, uPliegue: { value: new THREE.Vector4() }, uPliegueAtras: { value: new THREE.Vector4() }, uPliegueAncho: { value: 0.005 } };
   // Cuánto lo mueve la tibia (0 muslo, 1 pierna): su peso en seg_tibia y la fracción de los huesos intermedios.
-  // Un tendón con formas intermedias (tools/modelo-3d/envolventes.mjs) gira con la tibia lo que dice su tramo
-  // libre (fraccionEnvolvente), no sus pesos.
+  // Un tendón con formas intermedias (tools/modelo-3d/envolventes.mjs), mientras su forma está puesta, gira lo que
+  // dice su tramo libre (aTramo, fraccionEnvolvente); el pliegue mezcla las dos según cuánto pesan sus formas
+  // no vacías a ese ángulo (uTramo), así que donde el exportador dejó la piel lineal usa los pesos.
   const pivoteEje = (() => { const a = puntos.epicondilo_femoral_lateral, b = puntos.epicondilo_femoral_medial; return a && b ? { p: new THREE.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), e: new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize() } : null; })();
   const nombresFormas = m => Object.entries(m.morphTargetDictionary || {}).sort((a, b) => a[1] - b[1]).map(e => e[0]);
-  const conFormas = conPiel.filter(m => M.envolventes?.[m.name] && angulosFormas(nombresFormas(m)).length);
+  const conFormas = pivoteEje ? conPiel.filter(m => M.envolventes?.[m.name] && angulosFormas(nombresFormas(m)).length) : [];
   for (const m of conPiel) {
     const g = m.geometry, idx = g.attributes.skinIndex, pes = g.attributes.skinWeight, n = idx.count, t = new Float32Array(n);
-    if (conFormas.includes(m) && pivoteEje) {
-      const arriba = new THREE.Vector3(0, 1, 0).addScaledVector(pivoteEje.e, -pivoteEje.e.y).normalize(), v = new THREE.Vector3();
-      for (let i = 0; i < n; i++) t[i] = fraccionEnvolvente(v.fromBufferAttribute(g.attributes.position, i).sub(pivoteEje.p).dot(arriba) * 1000, M.envolventes[m.name]);
-    } else {
-      const f = m.skeleton.bones.map(b => b.name === 'seg_tibia' ? 1 : /^seg_medio_\d+$/.test(b.name) ? +b.name.slice(10) / 100 : 0);
-      for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) t[i] += pes.getComponent(i, k) * f[idx.getComponent(i, k)];
-    }
+    const f = m.skeleton.bones.map(b => b.name === 'seg_tibia' ? 1 : /^seg_medio_\d+$/.test(b.name) ? +b.name.slice(10) / 100 : 0);
+    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) t[i] += pes.getComponent(i, k) * f[idx.getComponent(i, k)];
     g.setAttribute('aTibia', new THREE.BufferAttribute(t, 1));
+    if (!conFormas.includes(m)) continue;
+    const arriba = new THREE.Vector3(0, 1, 0).addScaledVector(pivoteEje.e, -pivoteEje.e.y).normalize(), v = new THREE.Vector3(), tr = new Float32Array(n);
+    for (let i = 0; i < n; i++) tr[i] = fraccionEnvolvente(v.fromBufferAttribute(g.attributes.position, i).sub(pivoteEje.p).dot(arriba) * 1000, M.envolventes[m.name]);
+    g.setAttribute('aTramo', new THREE.BufferAttribute(tr, 1));
+    m.userData.formasLlenas = (g.morphAttributes.position || []).map(a => a.array.some(x => x !== 0));
   }
   // Flexión de la pose (el ángulo entre la pierna y el muslo), para el pliegue y para las formas de los tendones.
   const flexionDe = gTibia => THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(-new THREE.Vector3(0, -1, 0).transformDirection(gTibia).y, -1, 1)));
   // Para las formas, el giro exacto alrededor del eje de flexión (la pierna proyectada en su plano).
   const giroFlexion = gTibia => { if (!pivoteEje) return flexionDe(gTibia); const e = pivoteEje.e, a = new THREE.Vector3(0, -1, 0).addScaledVector(e, e.y).normalize(), b = new THREE.Vector3(0, -1, 0).transformDirection(gTibia); b.addScaledVector(e, -b.dot(e)).normalize(); return THREE.MathUtils.radToDeg(Math.atan2(new THREE.Vector3().crossVectors(a, b).dot(e), a.dot(b))); };
-  const ponerFormas = grados => { for (const m of conFormas) pesosFormas(angulosFormas(nombresFormas(m)), grados).forEach((w, k) => { for (const x of [m, m.userData.dentro]) if (x?.morphTargetInfluences) x.morphTargetInfluences[k] = w; }); };
+  const ponerFormas = grados => { for (const m of conFormas) {
+    const w = pesosFormas(angulosFormas(nombresFormas(m)), grados), tramo = w.reduce((s, x, k) => s + (m.userData.formasLlenas[k] ? x : 0), 0);
+    for (const x of [m, m.userData.dentro]) { if (!x) continue; w.forEach((p, k) => { if (x.morphTargetInfluences) x.morphTargetInfluences[k] = p; }); if (x.material.userData.uTramo) x.material.userData.uTramo.value = tramo; }
+  } };
   const conPliegue = mat => {
+    mat.userData.uTramo = { value: 0 };
     mat.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, PLIEGUE);
-      sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float aTibia;\nuniform float uPliegueActivo;\nuniform float uPliegueAncho;\nuniform vec4 uPliegue;\nuniform vec4 uPliegueAtras;\nvoid main() {')
+      Object.assign(sh.uniforms, PLIEGUE, { uTramo: mat.userData.uTramo });
+      sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float aTibia;\nattribute float aTramo;\nuniform float uTramo;\nuniform float uPliegueActivo;\nuniform float uPliegueAncho;\nuniform vec4 uPliegue;\nuniform vec4 uPliegueAtras;\nvoid main() {')
         .replace('#include <skinning_vertex>', `#include <skinning_vertex>
   if (uPliegueActivo > 0.0) {
     vec3 wPl = (modelMatrix * vec4(transformed, 1.0)).xyz;
-    float lado = 1.0 - 2.0 * aTibia;
+    float lado = 1.0 - 2.0 * mix(aTibia, aTramo, uTramo);
     float kPl = uPliegueActivo * abs(lado) * smoothstep(-0.03, 0.0, dot(wPl, uPliegueAtras.xyz) - uPliegueAtras.w);
     if (kPl > 0.0) {
       float sPl = sign(lado), dPl = (dot(wPl, uPliegue.xyz) - uPliegue.w) * sPl, x = dPl / uPliegueAncho;

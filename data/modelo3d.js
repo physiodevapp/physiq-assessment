@@ -211,8 +211,15 @@ export const MODELOS_3D = {
     inserciones: 'modelos/rodilla-inserciones.json', // motor de movimiento (lib/movimiento3d.js)
     // Tendones con formas intermedias en la flexión (tools/modelo-3d/envolventes.mjs; docs/entrena-3d.md,
     // «Tendones que se doblan»): su tramo libre, en mm de altura respecto al eje de flexión, entre el final del
-    // vientre (con el fémur) y su apoyo en la tibia. Piloto: el semimembranoso.
-    envolventes: { semimembranoso: { desde: 20, hasta: -50 } },
+    // vientre (con el fémur) y su apoyo en la tibia, elegido por músculo midiendo (docs/entrena-3d.md). Solo los
+    // que no dejan asomar nada nuevo a través de la fascia hasta 70°, el tramo con formas (los demás músculos
+    // probados: el grácil, el sartorio y los gemelos asomaban por debajo de sus vecinos; la cabeza larga del
+    // bíceps no mejoraba a ningún ángulo).
+    envolventes: {
+      semimembranoso: { desde: 20, hasta: -50 },
+      semitendinoso: { desde: 20, hasta: -50 },
+      biceps_corto: { desde: 100, hasta: -50 },
+    },
     piezas: PIEZAS_RODILLA,
     zonas: ZONAS_RODILLA,
     vistas: VISTAS_RODILLA,

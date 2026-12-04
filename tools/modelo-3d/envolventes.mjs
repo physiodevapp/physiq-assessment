@@ -18,7 +18,8 @@
 //
 // Por cada ángulo de ANGULOS se guarda una forma: lo que hay que sumar al vértice en reposo para que, tras la
 // piel lineal del visor (mismas matrices: lib/movimiento3d.js y las de entrena-3d.js), quede en la línea
-// doblada. El visor mezcla las dos formas más cercanas según la flexión. Los pesos no cambian, así que en los
+// doblada, sin quedar más fuera de las fascias ni de la piel que con la piel lineal. Cada músculo usa formas
+// solo en un tramo seguido de ángulos, el que más triángulos dados la vuelta ahorra; fuera, la piel lineal. El visor mezcla las dos formas más cercanas según la flexión. Los pesos no cambian, así que en los
 // tests (Lachman, cajones, rotación) el músculo sigue a la tibia como antes, con la forma de su flexión base.
 // Las formas se llaman «flexion_<ángulo>» (extras.targetNames, que gltfpack conserva). Cuánto gira cada vértice
 // con la tibia (S(u)) no se guarda: lo calcula el visor con el mismo tramo (gltfpack quita los atributos propios).
@@ -26,7 +27,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
-export const ANGULOS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140];
+// Cada 10° y solo hasta 70°: a partir de ahí el pliegue del visor aplasta lo de detrás de la rodilla y las formas,
+// ajustadas solo a las fascias y a la piel, dejaban asomar músculos por debajo de sus vecinos (medido en
+// capturas, docs/entrena-3d.md). La forma de 80° se queda vacía: de 70 a 80° vuelve a la piel lineal.
+export const ANGULOS = [10, 20, 30, 40, 50, 60, 70, 80];
+export const HASTA = 70;
 // Tramo libre de cada tendón: en data/modelo3d.js (envolventes), que el visor lee también para saber cuánto
 // gira cada vértice con la tibia (lib/modelo3d.js, fraccionEnvolvente).
 const { MODELOS_3D } = await import(REPO + 'data/modelo3d.js');
@@ -65,6 +70,37 @@ export async function calcular(glbBuffer) {
   if (new THREE.Vector3(q90.x, q90.y, q90.z).normalize().dot(EJE) < 0.999) throw new Error('la flexión no gira alrededor del eje transepicondíleo');
   const rot2 = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
 
+  // Piel lineal de un vértice, y las cubiertas (fascias y piel) posadas a cada ángulo con su normal, para buscar
+  // el triángulo más cercano (rejilla de 1 cm, hasta 1,5 cm).
+  const matrizPiel = (mm, i, M) => { const si = mm.geometry.attributes.skinIndex, sw = mm.geometry.attributes.skinWeight, B = new THREE.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c); if (w) { const mb = M[mm.skeleton.bones[si.getComponent(i, c)].name]; for (let e = 0; e < 16; e++) B.elements[e] += w * mb.elements[e]; } }
+    return B; };
+  const BAJO_FASCIA = 0.0015, CUBIERTAS = ['fascia_crural', 'fascia_lata', 'fascia_poplitea', 'piel'], cacheCub = new Map();
+  const cubiertas = a => {
+    if (cacheCub.has(a)) return cacheCub.get(a);
+    // Triángulos posados de cada cubierta (rejilla de 1 cm por su centro); el más cercano da el punto y la normal.
+    const M = matrices(a), lista = CUBIERTAS.filter(id => mallas[id]?.isSkinnedMesh).map(id => {
+      const mm = mallas[id], p = mm.geometry.attributes.position, ix = mm.geometry.index, rej = new Map();
+      const P = Array.from({ length: p.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(mm.matrixWorld).applyMatrix4(matrizPiel(mm, i, M)));
+      for (let f = 0; f < ix.count; f += 3) { const t = new THREE.Triangle(P[ix.getX(f)], P[ix.getX(f + 1)], P[ix.getX(f + 2)]); if (t.getArea() < 1e-12) continue;
+        const c = t.getMidpoint(new THREE.Vector3()), k = [c.x, c.y, c.z].map(x => Math.floor(x / 0.01)).join(); if (!rej.has(k)) rej.set(k, []); rej.get(k).push(t); }
+      return { cerca(v) { let mejor = null, d0 = 0.015; const c = [v.x, v.y, v.z].map(x => Math.floor(x / 0.01)), q = new THREE.Vector3();
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (const t of rej.get([c[0] + dx, c[1] + dy, c[2] + dz].join()) || []) { t.closestPointToPoint(v, q); const d = q.distanceTo(v); if (d < d0) { d0 = d; mejor = { p: q.clone(), n: t.getNormal(new THREE.Vector3()) }; } }
+        return mejor; } };
+    });
+    cacheCub.set(a, lista); return lista;
+  };
+  // Triángulos dados la vuelta a un ángulo: la normal posada contra la de reposo girada lo que gira ese sitio con la
+  // tibia (de los pesos con la piel lineal; del tramo con la forma). Es la medida de docs/entrena-3d.md.
+  const vueltos = (mm, M, deltas, a, fraccion) => {
+    const p = mm.geometry.attributes.position, ix = mm.geometry.index, fr = fraccion || (() => { const si = mm.geometry.attributes.skinIndex, sw = mm.geometry.attributes.skinWeight, f = mm.skeleton.bones.map(b => b.name === 'seg_tibia' ? 1 : /^seg_medio_\d+$/.test(b.name) ? +b.name.slice(10) / 100 : 0), t = new Float32Array(p.count); for (let i = 0; i < p.count; i++) for (let c = 0; c < 4; c++) t[i] += sw.getComponent(i, c) * f[si.getComponent(i, c)]; return t; })();
+    const P = Array.from({ length: p.count }, (_, i) => { const v = new THREE.Vector3().fromBufferAttribute(p, i); if (deltas) v.add(new THREE.Vector3(deltas[3 * i], deltas[3 * i + 1], deltas[3 * i + 2])); return v.applyMatrix4(mm.matrixWorld).applyMatrix4(matrizPiel(mm, i, M)); });
+    let n = 0; const th = THREE.MathUtils.degToRad(a);
+    for (let f = 0; f < ix.count; f += 3) { const k = [ix.getX(f), ix.getX(f + 1), ix.getX(f + 2)], R = k.map(i => new THREE.Vector3().fromBufferAttribute(p, i));
+      const n0 = new THREE.Vector3().crossVectors(R[1].clone().sub(R[0]), R[2].clone().sub(R[0])); if (n0.lengthSq() < 1e-20) continue;
+      const n1 = new THREE.Vector3().crossVectors(P[k[1]].clone().sub(P[k[0]]), P[k[2]].clone().sub(P[k[0]]));
+      if (n1.dot(n0.normalize().applyAxisAngle(EJE, th * (fr[k[0]] + fr[k[1]] + fr[k[2]]) / 3)) < 0) n++; }
+    return n; };
   const resultado = {};
   for (const [id, cfg] of Object.entries(TENDONES)) {
     const m = mallas[id]; if (!m || !m.isSkinnedMesh) throw new Error(`${id}: no está o no lleva piel`);
@@ -82,18 +118,27 @@ export async function calcular(glbBuffer) {
       const fin = rot2(linea[tramos], th), res = [fin[0] - P[tramos][0], fin[1] - P[tramos][1]];
       return P.map((p, k) => [p[0] + res[0] * S(k / tramos), p[1] + res[1] * S(k / tramos)]); };
     const formas = [];
-    const inv = new THREE.Matrix4().copy(m.matrixWorld).invert();
+    const fraccionTramo = new Float32Array(n); for (let i = 0; i < n; i++) fraccionTramo[i] = S((yB - loc(i)[1]) / (yB - yI));
+    const inv = new THREE.Matrix4().copy(m.matrixWorld).invert(), lineal = new THREE.Vector3();
     for (const a of ANGULOS) {
       const M = matrices(a), th = -THREE.MathUtils.degToRad(a), L = doblada(th), dP = new Float32Array(3 * n), dN = new Float32Array(3 * n);
-      const si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight;
       for (let i = 0; i < n; i++) {
         const [z, y, k] = loc(i), u = (yB - y) / (yB - yI);
         if (u <= 0 || u >= 1) continue;   // vientre (con el fémur) y apoyo (con la tibia): como la piel lineal
         const g = th * S(u), C0 = enU(linea, u), C1 = enU(L, u), o = rot2([z - C0[0], y - C0[1]], g);
         const dest = PIVOTE.clone().addScaledVector(E2, C1[0] + o[0]).addScaledVector(E1, C1[1] + o[1]).addScaledVector(EJE, k);   // en la escena
         // Matriz de piel lineal de este vértice (bindMatrix = identidad y la malla en el origen: comprobado)
-        const B = new THREE.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-        for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c); if (w) { const mb = M[m.skeleton.bones[si.getComponent(i, c)].name]; for (let e = 0; e < 16; e++) B.elements[e] += w * mb.elements[e]; } }
+        const B = matrizPiel(m, i, M);
+        // Bajo las fascias y la piel: nunca más fuera de cada una que con la piel lineal, ni a menos de
+        // BAJO_FASCIA por dentro (como el paso 5c del exportador). Sin esto, el músculo doblado de otra forma
+        // que la fascia de encima asomaba a través de ella (manchas rojas: hasta 165 vértices a 23–36°).
+        lineal.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).applyMatrix4(B);
+        const limites = cubiertas(a).map(c => { const qL = c.cerca(lineal); return Math.max(qL ? lineal.clone().sub(qL.p).dot(qL.n) : -BAJO_FASCIA, -BAJO_FASCIA); });
+        for (let vuelta = 0; vuelta < 6; vuelta++) {   // al empujar, el triángulo más cercano puede cambiar: se repite
+          let movido = false;
+          cubiertas(a).forEach((c, k) => { const qD = c.cerca(dest); if (!qD) return; const dD = dest.clone().sub(qD.p).dot(qD.n); if (dD > limites[k] + 1e-5) { dest.addScaledVector(qD.n, limites[k] - dD - 1e-5); movido = true; } });
+          if (!movido) break;
+        }
         const Bi = B.clone().invert(), x = new THREE.Vector3().fromBufferAttribute(pos, i), d = dest.applyMatrix4(inv).applyMatrix4(Bi).sub(x);
         dP.set([d.x, d.y, d.z], 3 * i);
         // Normal: la de reposo girada g (−g alrededor de EJE), llevada atrás por la rotación de la mezcla
@@ -101,8 +146,16 @@ export async function calcular(glbBuffer) {
         const R = new THREE.Matrix3().setFromMatrix4(Bi), nb = nn.applyMatrix3(R).normalize().sub(nr);
         dN.set([nb.x, nb.y, nb.z], 3 * i);
       }
-      formas.push({ angulo: a, dP, dN });
+      // Por ángulo, solo si mejora: si la forma deja más triángulos dados la vuelta que la piel lineal, ese ángulo se
+      // queda sin forma (todo ceros, como la piel lineal) y el visor pasa de una a otra interpolando.
+      formas.push({ angulo: a, dP, dN, vueltos: { lineal: vueltos(m, M, null, a), forma: vueltos(m, M, dP, a, fraccionTramo) } });
     }
+    // Un solo tramo de ángulos con forma, seguido (para que al mover no se ponga y se quite varias veces): el que
+    // más triángulos dados la vuelta ahorra en total frente a la piel lineal. Fuera de él, la forma se queda vacía
+    // (como la piel lineal) y el visor pasa de una a otra en los 10° de al lado.
+    let mejor = { suma: 0, i: 0, j: -1 };
+    for (let i = 0; i < formas.length; i++) { let suma = 0; for (let j = i; j < formas.length && formas[j].angulo <= HASTA; j++) { suma += formas[j].vueltos.lineal - formas[j].vueltos.forma; if (suma > mejor.suma) mejor = { suma, i, j }; } }
+    formas.forEach((f, k) => { f.usa = k >= mejor.i && k <= mejor.j; if (!f.usa) { f.dP.fill(0); f.dN.fill(0); } });
     resultado[id] = { formas, linea: linea.map(p => p.map(x => +(x * 1000).toFixed(1))) };
   }
   return resultado;
@@ -143,5 +196,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!entrada || !salida) { console.error('Uso: node tools/modelo-3d/envolventes.mjs <entrada.glb> <salida.glb>'); process.exit(1); }
   const b = readFileSync(entrada), r = await calcular(new Uint8Array(b));
   writeFileSync(salida, escribir(b, r));
-  for (const [id, x] of Object.entries(r)) console.log(`${id}: ${x.formas.length} formas (${ANGULOS[0]}–${ANGULOS.at(-1)}°), línea media ${JSON.stringify(x.linea)}`);
+  for (const [id, x] of Object.entries(r)) console.log(`${id}: ${x.formas.map(f => `${f.angulo}° ${f.vueltos.lineal}→${f.usa ? f.vueltos.forma : '(lineal)'}`).join(' · ')}`);
 }
