@@ -13,7 +13,7 @@ import { OrbitControls } from './lib/vendor/three/addons/controls/OrbitControls.
 import { GLTFLoader } from './lib/vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './lib/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, OPACIDAD_3D as OPACIDAD } from './data/modelo3d.js';
-import { estadoInicial3d, capaEntrada, fraccionEnvolvente, pesosFormas, angulosFormas, juegosFormas, piezaVisible, piezaFondo, piezasVisibles, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
+import { estadoInicial3d, capaEntrada, fraccionEnvolvente, pesosFormas, angulosFormas, juegosFormas, piezaVisible, piezaFondo, piezasVisibles, piezaOcultaVisible, ocultarPieza, mostrarPieza, mostrarUltima, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
 import { enlacesAnatomia } from './lib/tests-4b.js';
 import { poseHuesos, ejeDesdePuntos, insercionesEnPose, alargamientos, colorAlargamiento, ESCALA_ALARGAMIENTO, DIRECCIONES, aplicarGiros } from './lib/movimiento3d.js';
 // El .glb va comprimido con meshopt (tools/modelo-3d/comprimir.mjs): el decodificador es el de three.js,
@@ -57,6 +57,8 @@ const ICONO = {
   encuadrar: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.5"/>'),
   restablecer: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
   cerrar: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+  ojo: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>'),
+  ojoNo: svg('<path d="M2 12s3.6-7 10-7c2 0 3.8.7 5.2 1.6M22 12s-3.6 7-10 7c-2 0-3.8-.7-5.2-1.6"/><path d="M3 3l18 18"/>'),
   marca: svg('<path d="m5 12 5 5 9-10"/>'),
   info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5h.01"/>'),
 };
@@ -261,6 +263,18 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   };
   // Girar con el ratón o el dedo deja de ser una vista fija.
   controles.addEventListener('start', () => { vistaActual = null; });
+  // Límites (usuario, 2026-12-04: «¿la traslación tiene límites?»): el centro del giro no sale de la caja del
+  // modelo (con un margen del 10 % de su radio), así que siempre queda algo del modelo en el centro de la
+  // pantalla; al acercar, no se entra en las piezas, y al alejar, el modelo no se queda en un punto.
+  const distEntrada = radio / Math.sin(THREE.MathUtils.degToRad(camara.fov / 2)) * 0.95;
+  controles.minDistance = radio * 0.12; controles.maxDistance = distEntrada * 2.5;
+  const cajaGiro = cajaModelo.clone().expandByScalar(radio * 0.1), dentroCaja = new THREE.Vector3();
+  controles.addEventListener('change', () => {
+    dentroCaja.copy(controles.target).clamp(cajaGiro.min, cajaGiro.max);
+    if (dentroCaja.equals(controles.target)) return;
+    const d = dentroCaja.clone().sub(controles.target);
+    controles.target.add(d); camara.position.add(d);
+  });
 
   // ---- Menús de la barra (Vista, Capas, Tejidos) ----
   // Vista se cierra al elegir; Capas y Tejidos se quedan abiertos mientras se ajustan. Se cierran
@@ -379,7 +393,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     for (const t of grupoMov.children) {
       if (!t.name.startsWith('tubo:')) continue;
       const lig = t.name.slice(5), el = E.elegida === lig, resaltado = el && !E.aislada && !E.natural;
-      t.visible = !E.aislada || E.aislada === lig;
+      t.visible = E.aislada ? E.aislada === lig : !E.ocultas.includes(lig);
       t.material.color.set(resaltado ? COLOR_ELEGIDA : t.userData.color);
       t.material.emissive.set(resaltado ? COLOR_ELEGIDA : 0x000000); t.material.emissiveIntensity = resaltado ? 0.35 : 0;
     }
@@ -660,7 +674,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       el.classList.remove('v3-pie-info');
       // La pieza elegida (con su estado si es un ligamento con tubo) encima del deslizador; la leyenda, una
       // fila de chips plegable sobre él (un chip por ligamento: color, nombre corto y estado; tocarlo lo elige).
-      el.innerHTML = `<div class="v3-mov-col">${pz ? fichaMovHTML(pz) : ''}<div class="v3-ficha v3-mov-pie"><label class="v3-mov-etq" for="v3MovRango">${esc(m.nombre)} · <b id="v3MovGrados">${textoValor()}</b> <span class="v3-mov-esq">esquema</span> <span class="v3-mov-esq">· arrastra ${m.mueve[0] === 'rotula' ? 'la rótula' : 'la tibia'}</span></label>
+      el.innerHTML = `<div class="v3-mov-col">${ocultasHTML()}${pz ? fichaMovHTML(pz) : ''}<div class="v3-ficha v3-mov-pie"><label class="v3-mov-etq" for="v3MovRango">${esc(m.nombre)} · <b id="v3MovGrados">${textoValor()}</b> <span class="v3-mov-esq">esquema</span> <span class="v3-mov-esq">· arrastra ${m.mueve[0] === 'rotula' ? 'la rótula' : 'la tibia'}</span></label>
         <button class="v3-ficha-btn" data-v3="leyenda" aria-expanded="${MOV.leyenda}" aria-controls="v3MovChips">Leyenda</button>
         <button class="v3-ficha-x" data-v3="salir-movimiento" aria-label="Salir del movimiento" title="Salir del movimiento">${ICONO.cerrar}</button>
         ${MOV.leyenda ? `<div class="v3-mov-chips" id="v3MovChips" role="group" aria-label="Leyenda">${chipsHTML()}${tiposHTML()}</div>` : ''}
@@ -681,6 +695,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       return;
     }
     el.classList.toggle('v3-pie-info', !pz && !conAyuda && !menu);
+    const oc = menu ? '' : ocultasHTML();
+    if (oc) { el.innerHTML = `<div class="v3-pie-col">${oc}${pz ? fichaPiezaHTML(pz) : ''}</div>`; return; }
     if (!pz) el.innerHTML = menu ? ''
       : conAyuda ? `<p class="v3-ayuda"><span>${tactil ? AYUDA_TACTIL : AYUDA_RATON}</span><button class="v3-ayuda-x" data-v3="ocultar-ayuda" aria-label="Ocultar la ayuda de gestos" title="Ocultar (queda el botón ⓘ)">${ICONO.cerrar}</button></p>`
       : `<button class="v3-info" data-v3="mostrar-ayuda" aria-label="Ver los gestos del visor" title="Ver los gestos">${ICONO.info}</button>`;
@@ -691,9 +707,18 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   function fichaMovHTML(pz) {
     const tubo = tubosIds().has(pz.id);
     return `<div class="v3-ficha v3-ficha-mov"><p class="v3-ficha-linea"><b title="${esc(pz.nombre)}">${esc(pz.corto || pz.nombre)}</b>${tubo ? ` <span id="v3EstadoLig">· ${esc(estadoLig(pz.id))}</span>` : ''}</p>
-      ${E.aislada ? '<button class="v3-ficha-btn" data-v3="todo">Mostrar todo</button>' : '<button class="v3-ficha-btn" data-v3="aislar">Aislar</button>'}
+      ${botonesFicha(true)}
       <button class="v3-ficha-x" data-v3="soltar" aria-label="Quitar selección" title="Quitar selección">${ICONO.cerrar}</button></div>`;
   }
+  // Aislar y Ocultar, uno encima del otro para que la ficha no crezca a lo ancho; aislada, solo «Mostrar todo».
+  // En el movimiento, en fila: su ficha es de una línea para no tapar el modelo.
+  const botonesFicha = (fila = false) => E.aislada ? '<button class="v3-ficha-btn" data-v3="todo">Mostrar todo</button>'
+    : '<div class="v3-ficha-acc' + (fila ? ' v3-acc-fila' : '') + '"><button class="v3-ficha-btn" data-v3="aislar">Aislar</button><button class="v3-ficha-btn" data-v3="ocultar" title="Quitarla de la vista para ver lo de debajo">Ocultar</button></div>';
+  // Las piezas ocultas a mano: cuántas, «Mostrar última» y «Mostrar todas» (también en la lista de Estructuras).
+  const ocultasHTML = () => !E.ocultas.length || E.aislada ? '' : `<div class="v3-ocultas" role="group" aria-label="Piezas ocultas">
+    <span>${E.ocultas.length === 1 ? '1 oculta' : E.ocultas.length + ' ocultas'}</span>
+    <button class="v3-ficha-btn" data-v3="mostrar-ultima" title="Volver a mostrar ${esc(pieza(M, E.ocultas.at(-1))?.nombre || '')}">Mostrar última</button>
+    ${E.ocultas.length > 1 ? '<button class="v3-ficha-btn" data-v3="mostrar-ocultas">Todas</button>' : ''}</div>`;
   function fichaPiezaHTML(pz) {
       const an = pz.anatomia ? enlacesAnatomia({ anatomia: [pz.anatomia] }) : [];
       const rel = indice ? indice(pz.id).n : 0;
@@ -705,7 +730,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         ${E.aislada ? '' : `<p class="v3-pista-ficha">${E.natural ? 'Toca fuera otra vez para soltarla' : 'Toca fuera para verla en su color'}</p>`}
         ${rel ? `<button class="v3-rel" data-v3-menu="indice" aria-haspopup="true" aria-expanded="${menu === 'indice'}">Relacionado (${rel}) ›</button>` : ''}
         ${an.map(e => `<p class="anat"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" title="Abrir en Kenhub${e.ingles ? ' (sin versión en español)' : ''}${e.nota ? ' · ' + esc(e.nota) : ''}">Anatomía en Kenhub${e.ingles ? ' <span class="anat-en">EN</span>' : ''} ↗</a></p>`).join('')}</div>
-        ${E.aislada ? '<button class="v3-ficha-btn" data-v3="todo">Mostrar todo</button>' : '<button class="v3-ficha-btn" data-v3="aislar">Aislar</button>'}
+        ${botonesFicha()}
         <button class="v3-ficha-x" data-v3="soltar" aria-label="Quitar selección" title="Quitar selección">${ICONO.cerrar}</button></div>`;
   }
 
@@ -716,13 +741,14 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const abiertos = new Set();
   function pintarLista() {
     const lista = pop.querySelector('#v3Lista'); if (!lista) return;
-    pop.querySelector('#v3ListaTit').textContent = `Estructuras a la vista (${piezasVisibles(M, E).length})`;
+    pop.querySelector('#v3ListaTit').textContent = `Estructuras a la vista (${piezasVisibles(M, E).length})${E.ocultas.length && !E.aislada ? ` · ${E.ocultas.length} oculta${E.ocultas.length > 1 ? 's' : ''}` : ''}`;
     const q = pop.querySelector('#v3Buscar').value;
     const grupos = gruposLista(M, E, SISTEMAS_3D, q);
     const el = pieza(M, E.elegida || '');
     lista.innerHTML = grupos.length ? grupos.map(g => `<details class="v3-grupo" data-v3-grupo="${g.id}" ${q.trim() || abiertos.has(g.id) || (el && el.sistema === g.id) ? 'open' : ''}>
       <summary>${esc(g.nombre)} <span class="v3-n">${g.piezas.length}</span></summary>
-      <div class="v3-filas">${g.piezas.map(p => `<button class="v3-fila" data-v3-pieza="${p.id}" aria-pressed="${E.elegida === p.id}">${esc(p.nombre)}</button>`).join('')}</div></details>`).join('')
+      <div class="v3-filas">${g.piezas.map(p => { const o = piezaOcultaVisible(p, E);
+        return `<div class="v3-fila-c${o ? ' v3-fila-oculta' : ''}"><button class="v3-fila" data-v3-pieza="${p.id}" aria-pressed="${E.elegida === p.id}">${esc(p.nombre)}</button>${E.aislada ? '' : `<button class="v3-ojo" data-v3-ojo="${p.id}" aria-pressed="${!o}" aria-label="${o ? 'Mostrar' : 'Ocultar'} ${esc(p.nombre)}" title="${o ? 'Mostrar' : 'Ocultar'}">${o ? ICONO.ojoNo : ICONO.ojo}</button>`}</div>`; }).join('')}</div></details>`).join('')
       : '<p class="v3-pista">Ninguna estructura a la vista con ese nombre.</p>';
   }
   // Solo cuenta lo que abre o cierra el usuario (clic o Intro en el título): los grupos que se
@@ -791,11 +817,11 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (!PIEL) return;
     pielTocada = true; pielAuto = false;
     if (pielVisible()) { Object.assign(E, { capa: capaSinPiel && capaSinPiel > PIEL.capa ? capaSinPiel : ENTRADA, soloCapa: false }); if (E.elegida === PIEL.id) E.elegida = null; if (E.aislada === PIEL.id) E.aislada = null; }
-    else { capaSinPiel = E.capa; Object.assign(E, { capa: PIEL.capa, soloCapa: false, aislada: null }); }
+    else { capaSinPiel = E.capa; Object.assign(E, { capa: PIEL.capa, soloCapa: false, aislada: null }); mostrarPieza(E, PIEL.id); }
     sinElegidaOculta(); pintar();
   }
   const restablecer = () => {
-    Object.assign(E, { capa: ENTRADA, soloCapa: false, elegida: null, aislada: null, natural: false });
+    Object.assign(E, { capa: ENTRADA, soloCapa: false, elegida: null, aislada: null, natural: false }); E.ocultas.length = 0;
     SISTEMAS_3D.forEach(s => E.sistemas.add(s.id));
     ponerVista('anterior'); pintar();
   };
@@ -808,7 +834,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   };
   function asegurarVisible(id) {
     const p = pieza(M, id); if (!p || piezaVisible(p, E)) return;
-    E.aislada = null; E.sistemas.add(p.sistema);
+    E.aislada = null; E.sistemas.add(p.sistema); mostrarPieza(E, id);
     if (!piezaVisible(p, E)) { E.soloCapa = false; E.capa = Math.min(E.capa, p.capa); }
   }
   // Tocar fuera del modelo (usuario, 2026-11): lo resaltado (la pieza elegida en magenta, o los lugares en
@@ -826,7 +852,13 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (d.v3Vista) { ponerVista(d.v3Vista); return cerrarMenu({ foco: true }); }
     if (d.v3Sis) { E.sistemas.has(d.v3Sis) ? E.sistemas.delete(d.v3Sis) : E.sistemas.add(d.v3Sis); sinElegidaOculta(); return pintar(); }
     if (d.v3Capa) { E.capa = +d.v3Capa; sinElegidaOculta(); return pintar(); }
-    if (d.v3Pieza) { cerrarMenu(); return elegir(E.elegida === d.v3Pieza ? null : d.v3Pieza); }
+    // Una pieza oculta de la lista: se vuelve a mostrar al elegirla.
+    if (d.v3Pieza) { cerrarMenu(); if (E.ocultas.includes(d.v3Pieza) && !E.aislada) mostrarPieza(E, d.v3Pieza); return elegir(E.elegida === d.v3Pieza ? null : d.v3Pieza); }
+    if (d.v3Ojo) {
+      const id = d.v3Ojo;
+      if (E.ocultas.includes(id)) mostrarPieza(E, id); else { ocultarPieza(E, id); if (E.elegida === id) E.elegida = null; }
+      pintar(); return pop.querySelector(`[data-v3-ojo="${id}"]`)?.focus({ preventScroll: true });
+    }
     if (d.v3Ver) return verIndice(d.v3Ver);
     if (d.v3Mov) return entrarMovimiento(+d.v3Mov).then(pintarMenu);
     const a = d.v3; if (!a) return;
@@ -858,6 +890,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       return pintar();
     }
     if (a === 'todo') { E.aislada = null; enfocar(centro); return pintar(); }
+    if (a === 'ocultar') { ocultarPieza(E, E.elegida); E.elegida = null; E.natural = false; pintar(); return raiz.querySelector('[data-v3="mostrar-ultima"]')?.focus({ preventScroll: true }); }
+    if (a === 'mostrar-ultima') { mostrarUltima(E); pintar(); return (raiz.querySelector('[data-v3="mostrar-ultima"]') || canvas).focus({ preventScroll: true }); }
+    if (a === 'mostrar-ocultas') { E.ocultas.length = 0; pintar(); return canvas.focus({ preventScroll: true }); }
     if (a === 'soltar') { if (E.aislada) enfocar(centro); E.elegida = null; E.aislada = null; return pintar(); }
   };
   raiz.addEventListener('click', alClic);
@@ -1084,7 +1119,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Vector3(...v).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], movimiento: MOV ? { id: MOV.mov.id, angulo: MOV.angulo, flecha: !!grupoMov.getObjectByName('flecha'), tubos: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => ({ id: t.name.slice(5), visible: t.visible, centro: t.position.toArray(), color: '#' + t.material.color.getHexString(), largo: +t.scale.y.toFixed(5) })), alargamiento: MOV.alargamiento, resaltados: resaltados().filter(id => mallas[id]?.visible).map(id => '#' + mallas[id].material.color.getHexString()), leyenda: MOV.leyenda, chips: [...raiz.querySelectorAll('button.v3-chip')].map(c => c.textContent.trim()), tipos: [...raiz.querySelectorAll('.v3-chip-tipo')].map(c => c.textContent.trim()) } : null, visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length, camara: camara.position.toArray().map(v => +v.toFixed(4)), huesoOpaco: MOV ? huesoOpaco() : null, opacidadFemur: mallas.femur ? +mallas.femur.material.opacity.toFixed(2) : null });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], movimiento: MOV ? { id: MOV.mov.id, angulo: MOV.angulo, flecha: !!grupoMov.getObjectByName('flecha'), tubos: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => ({ id: t.name.slice(5), visible: t.visible, centro: t.position.toArray(), color: '#' + t.material.color.getHexString(), largo: +t.scale.y.toFixed(5) })), alargamiento: MOV.alargamiento, resaltados: resaltados().filter(id => mallas[id]?.visible).map(id => '#' + mallas[id].material.color.getHexString()), leyenda: MOV.leyenda, chips: [...raiz.querySelectorAll('button.v3-chip')].map(c => c.textContent.trim()), tipos: [...raiz.querySelectorAll('.v3-chip-tipo')].map(c => c.textContent.trim()) } : null, visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length, camara: camara.position.toArray().map(v => +v.toFixed(4)), huesoOpaco: MOV ? huesoOpaco() : null, ocultas: [...E.ocultas], opacidadFemur: mallas.femur ? +mallas.femur.material.opacity.toFixed(2) : null });
 
   ajustar(); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();

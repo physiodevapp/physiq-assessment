@@ -192,6 +192,35 @@ test('anatomía 3D: la lista de estructuras va agrupada por sistema y se puede b
   assert.ok(!L.gruposLista(R, E, SISTEMAS_3D).some(x => x.id === 'hueso'));
 });
 
+test('anatomía 3D: ocultar piezas a mano (se suma a capas y tejidos, la lista las conserva, «Mostrar última»)', () => {
+  // Usuario, 2026-12-04: retirar estructuras concretas para ver lo de debajo y si un tejido se mete en otro.
+  const E = L.estadoInicial3d(R);
+  assert.deepEqual(E.ocultas, [], 'al entrar, ninguna oculta');
+  const antes = L.piezasVisibles(R, E).length;
+  L.ocultarPieza(E, 'gemelo_medial'); L.ocultarPieza(E, 'semimembranoso'); L.ocultarPieza(E, 'gemelo_medial');
+  assert.deepEqual(E.ocultas, ['gemelo_medial', 'semimembranoso'], 'en orden y sin repetir');
+  const vis = L.piezasVisibles(R, E).map(p => p.id);
+  assert.ok(!vis.includes('gemelo_medial') && !vis.includes('semimembranoso') && vis.length === antes - 2);
+  // La lista de Estructuras las sigue teniendo (para volver a mostrarlas), marcadas como ocultas
+  const lista = L.gruposLista(R, E, SISTEMAS_3D).flatMap(g => g.piezas.map(p => p.id));
+  assert.ok(lista.includes('gemelo_medial') && lista.length === antes);
+  assert.ok(L.piezaOcultaVisible(R.piezas.find(p => p.id === 'gemelo_medial'), E));
+  // Con su tejido apagado, una oculta tampoco sale en la lista (no se vería sin ocultarla)
+  E.sistemas.delete('musculo');
+  assert.ok(!L.gruposLista(R, E, SISTEMAS_3D).flatMap(g => g.piezas.map(p => p.id)).includes('gemelo_medial'));
+  E.sistemas.add('musculo');
+  // Un hueso oculto no queda de fondo; una pieza aislada se ve aunque esté oculta
+  L.ocultarPieza(E, 'femur'); E.soloCapa = true; E.capa = 3;
+  assert.ok(!L.piezaFondo(R.piezas.find(p => p.id === 'femur'), E));
+  E.soloCapa = false; E.capa = L.capaEntrada(R);
+  E.aislada = 'gemelo_medial';
+  assert.deepEqual(L.piezasVisibles(R, E).map(p => p.id), ['gemelo_medial']);
+  E.aislada = null;
+  assert.equal(L.mostrarUltima(E), 'femur');
+  L.mostrarPieza(E, 'gemelo_medial');
+  assert.deepEqual(E.ocultas, ['semimembranoso']);
+});
+
 test('anatomía 3D: la pieza elegida se pinta de un color que no es el de ningún tejido', () => {
   const js = leer('entrena-3d.js');
   const elegida = js.match(/COLOR_ELEGIDA = (0x[0-9a-f]{6})/i)[1].toLowerCase();

@@ -7567,12 +7567,59 @@ async function checkEntrena3dTeclas(browser, errors) {
     await page.click('.v3-mov-pie [data-v3="hueso"]');
     const m3 = await estado();
     const pulsado = await page.getAttribute('.v3-mov-pie [data-v3="hueso"]', 'aria-pressed');
-    r.hueso = m0.huesoOpaco === false && m0.opacidadFemur < 1 && m2.huesoOpaco === true && m2.opacidadFemur === 1
+    r.hueso2 = m0.huesoOpaco === false && m0.opacidadFemur < 1 && m2.huesoOpaco === true && m2.opacidadFemur === 1
       && m3.huesoOpaco === false && m3.opacidadFemur < 1 && pulsado === 'false';
+    r.hueso = r.hueso2; delete r.hueso2;
     if (!r.hueso) r.huesoDetalle = [m0, m2, m3].map(e => [e.huesoOpaco, e.opacidadFemur, e.sistemas]);
+    await page.click('.v3-mov-pie [data-v3="salir-movimiento"]'); await page.waitForTimeout(150);
+    // Límites: por mucho que se traslade, el centro del giro no sale de la caja del modelo; zoom con tope
+    await page.evaluate(() => document.activeElement?.blur());
+    const t0 = (await estado()).objetivo;
+    for (let i = 0; i < 80; i++) await page.keyboard.press('d');
+    for (let i = 0; i < 80; i++) await page.keyboard.press('w');
+    const t1 = (await estado()).objetivo;
+    for (let i = 0; i < 80; i++) await page.keyboard.press('d');
+    const t2 = (await estado()).objetivo;
+    r.limiteMover = JSON.stringify(t1) !== JSON.stringify(t0) && Math.hypot(...t2.map((v, k) => v - t1[k])) < 0.002;
+    await page.keyboard.press('0');
+    const d0 = (await estado()).distancia;
+    for (let i = 0; i < 60; i++) await page.keyboard.press('-');
+    const dLejos = (await estado()).distancia;
+    for (let i = 0; i < 120; i++) await page.keyboard.press('+');
+    const dCerca = (await estado()).distancia;
+    r.limiteZoom = dLejos > d0 && dLejos <= d0 * 2.6 && dCerca > 0 && dCerca < d0 / 5 && dCerca >= d0 * 0.03;
+    if (!r.limiteMover || !r.limiteZoom) r.limitesDetalle = { t0, t1, t2, d0, dLejos, dCerca };
+    await page.keyboard.press('0');
+    // Ocultar: desde la ficha, «1 oculta · Mostrar última», el ojo de Estructuras y «Todas»; Restablecer las muestra
+    await page.click('.v3-herr [data-v3-menu="lista"]');
+    await page.fill('#v3Buscar', 'gastrocnemio');
+    await page.click('#v3Pop [data-v3-pieza="gemelo_medial"]');
+    await page.click('#v3Elegida [data-v3="ocultar"]');
+    const o1 = await estado();
+    const linea = await page.textContent('#v3Elegida .v3-ocultas');
+    r.ocultar = o1.ocultas.join() === 'gemelo_medial' && o1.elegida === null && /1 oculta/.test(linea) && o1.visibles === e0.visibles - 1;
+    await page.click('.v3-herr [data-v3-menu="lista"]');
+    await page.fill('#v3Buscar', 'gastrocnemio');
+    const tachada = await page.$eval('#v3Pop [data-v3-pieza="gemelo_medial"]', b => b.closest('.v3-fila-c').classList.contains('v3-fila-oculta'));
+    await page.click('#v3Pop [data-v3-ojo="gemelo_lateral"]');
+    const o2 = await estado();
+    const titulo = await page.textContent('#v3ListaTit');
+    await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement?.blur());
+    r.ojo = tachada && o2.ocultas.join() === 'gemelo_medial,gemelo_lateral' && /2 ocultas/.test(titulo);
+    await page.click('#v3Elegida [data-v3="mostrar-ultima"]');
+    r.ultima = (await estado()).ocultas.join() === 'gemelo_medial';
+    await page.click('.v3-herr [data-v3-menu="lista"]'); await page.fill('#v3Buscar', 'gastrocnemio');
+    await page.click('#v3Pop [data-v3-ojo="gemelo_lateral"]'); await page.keyboard.press('Escape');
+    await page.click('#v3Elegida [data-v3="mostrar-ocultas"]');
+    const o3 = await estado();
+    await page.click('.v3-herr [data-v3-menu="lista"]'); await page.fill('#v3Buscar', 'gastrocnemio');
+    await page.click('#v3Pop [data-v3-ojo="gemelo_medial"]'); await page.keyboard.press('Escape');
+    await page.click('.v3-herr [data-v3="restablecer"]');
+    const o4 = await estado();
+    r.todas = o3.ocultas.length === 0 && o3.visibles === e0.visibles && o4.ocultas.length === 0 && !(await page.$('#v3Elegida .v3-ocultas'));
   } catch (e) { r.error = e.message; }
   await context.close();
-  r.ok = !r.error && ['ayuda', 'conMenu', 'girar', 'mover', 'zoom', 'encuadrar', 'escribir', 'deslizador', 'hueso'].every(k => r[k]);
+  r.ok = !r.error && ['ayuda', 'conMenu', 'girar', 'mover', 'zoom', 'encuadrar', 'escribir', 'deslizador', 'hueso', 'limiteMover', 'limiteZoom', 'ocultar', 'ojo', 'ultima', 'todas'].every(k => r[k]);
   return r;
 }
 
@@ -9228,9 +9275,9 @@ const SECCIONES = [
     return r.ok;
   } },
 
-  { id: 'entrena-3d-teclas', titulo: 'Entrena: teclas del visor 3D y hueso opaco o translúcido en el movimiento (ordenador):', run: async ({ browser, errors }) => {
+  { id: 'entrena-3d-teclas', titulo: 'Entrena: teclas del visor 3D, hueso opaco o translúcido, límites de la cámara y ocultar piezas (ordenador):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dTeclas(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} la ayuda de ratón dice «Mayús o botón derecho + arrastra: mover» y Vista lista las teclas; con un menú abierto no mueven nada; las flechas giran, W A S D mueven, + y − acercan y alejan, 0 vuelve al encuadre de entrada; escribiendo en la búsqueda no mueven; con el foco en el deslizador del movimiento, las flechas cambian el ángulo y no la cámara; en el movimiento el hueso es translúcido con solo huesos y ligamentos, opaco con los músculos a la vista, y «Hueso» lo cambia a mano${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} la ayuda de ratón dice «Mayús o botón derecho + arrastra: mover» y Vista lista las teclas; con un menú abierto no mueven nada; las flechas giran, W A S D mueven, + y − acercan y alejan, 0 vuelve al encuadre de entrada; escribiendo en la búsqueda no mueven; con el foco en el deslizador del movimiento, las flechas cambian el ángulo y no la cámara; en el movimiento el hueso es translúcido con solo huesos y ligamentos, opaco con los músculos a la vista, y «Hueso» lo cambia a mano; trasladando sin parar, el centro del giro no sale de la caja del modelo, y el zoom tiene tope al alejar y al acercar; «Ocultar» en la ficha quita la pieza y deja «1 oculta · Mostrar última»; en Estructuras la oculta sale tachada y el ojo oculta otra («2 ocultas»); «Mostrar última», «Todas» y Restablecer las vuelven a mostrar${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 
