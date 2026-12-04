@@ -473,35 +473,55 @@ export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lam
     // caída gaussiana, de todas las piezas): frenar vértice a vértice dejaba saltos de peso dentro del grosor de
     // nervios y vasos y devolvía el codo al semimembranoso. En el vértice que lo necesita, el freno es al menos el suyo,
     // y nunca deja a un vértice del gemelo por debajo de lo que necesita para librar el menisco (4a) ni lo devuelve a él.
+    // Desde 2026-12-04 (usuario: «parte del plantar queda por dentro del hueso»), el freno también quita peso de
+    // tibia que ya traía el vértice: se busca, de la fracción de tibia que tendría (la suya más el campo) hacia el
+    // fémur puro, la mayor con la que no entra en el fémur a ningún ángulo de GEMELOS_ANGULOS (en reposo, con
+    // fémur puro, está donde lo deja el paso 3); así el plantar, el gemelo lateral y el semimembranoso dejan de
+    // colarse en el cóndilo al final de la flexión, con o sin el campo.
     const piezasCampo = [], frenos = [];
     if (fuentes.length) for (const p of MODELOS_3D.rodilla.piezas) {
       const n0 = J.nodes.find(x => x.name === p.id && x.mesh !== undefined);
-      if (!n0 || n0.skin === undefined || n0.translation || n0.rotation || n0.scale || n0.matrix || ['hueso', 'ligamento'].includes(p.tipo) || p.id === 'geniculada_media') continue;   // los ligamentos (tubos en el movimiento) y lo de dentro de la cápsula, como en exportar.py 6c
+      if (!n0 || n0.skin === undefined || n0.translation || n0.rotation || n0.scale || n0.matrix || ['hueso', 'ligamento'].includes(p.tipo) || p.id === 'geniculada_media') continue;   // los ligamentos (tubos en el movimiento) y lo de dentro de la cápsula
       const C = leerCadena(p.id), { P, n, sV, rV, libre } = C, d0V = new Float64Array(n); let frenados = 0;
-      for (let i = 0; i < n; i++) { if (!libre[i]) continue; let d = campo(P[3 * i], P[3 * i + 1], P[3 * i + 2]); if (d <= 1e-3) continue; d0V[i] = d;
-        if (fCerca.containsPoint(fv.set(P[3 * i], P[3 * i + 1], P[3 * i + 2]))) {   // ningún ángulo nuevo dentro del fémur
-          const antes = cruzaFemur(P, i, sV[i], rV[i]); while (d > 1e-3 && (cruzaFemur(P, i, Math.min(1, sV[i] + d), rV[i]) & ~antes)) d = Math.max(0, d - 0.025);
-          if (d < d0V[i]) { frenados++; frenos.push([P[3 * i], P[3 * i + 1], P[3 * i + 2], d0V[i] - d]); } } }
+      for (let i = 0; i < n; i++) { if (!libre[i]) continue; const d0 = campo(P[3 * i], P[3 * i + 1], P[3 * i + 2]); d0V[i] = d0 > 1e-3 ? d0 : 0;
+        const meta = Math.min(1, sV[i] + d0V[i]);
+        if (meta <= 1e-3 || !fCerca.containsPoint(fv.set(P[3 * i], P[3 * i + 1], P[3 * i + 2]))) continue;
+        const antes = cruzaFemur(P, i, 0, rV[i]); if (!(cruzaFemur(P, i, meta, rV[i]) & ~antes)) continue;   // ningún ángulo nuevo dentro del fémur
+        let t = meta; while (t > 1e-3 && (cruzaFemur(P, i, t, rV[i]) & ~antes)) t = Math.max(0, t - 0.025);
+        frenados++; frenos.push([P[3 * i], P[3 * i + 1], P[3 * i + 2], meta - t]); }
       piezasCampo.push({ p, C, d0V, frenados });
     }
     const sf = GEMELOS_SIGMA_FRENO / 1000, freno = (x, y, z) => { let d = 0; for (const [a, b, c, u] of frenos) { const d2 = (x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2; if (d2 < 9 * sf * sf) d = Math.max(d, u * Math.exp(-d2 / (2 * sf * sf))); } return d; };
     for (const { p, C, d0V, frenados } of piezasCampo) {
-      const { P, n, sV } = C, sN = Float64Array.from(sV); let tocados = 0, maxSubida = 0;
+      const { P, n, sV, libre } = C, sN = Float64Array.from(sV); let tocados = 0, maxSubida = 0, maxBajada = 0;
       const nec = necesita[p.id], atr = atraviesaMenisco[p.id]; const dV = new Float64Array(n);
-      for (let i = 0; i < n; i++) { if (!d0V[i]) continue; let d = Math.max(d0V[i] - freno(P[3 * i], P[3 * i + 1], P[3 * i + 2]), nec?.[i] || 0);
-        if (atr) while (d < d0V[i] && atr(i, Math.min(1, sV[i] + d))) d = Math.min(d0V[i], d + 0.025);
-        dV[i] = Math.max(0, d); }
-      // En vasos y nervios, la subida se promedia en su grosor (TUBO_SIGMA), para que el tubo gire entero como en el paso 3
+      for (let i = 0; i < n; i++) { if (!libre[i]) continue; const f = freno(P[3 * i], P[3 * i + 1], P[3 * i + 2]); if (!d0V[i] && f <= 1e-3) continue;
+        let d = Math.max(d0V[i] - f, nec?.[i] || 0, -sV[i]);
+        if (atr) while (d < d0V[i] && atr(i, Math.min(1, Math.max(0, sV[i] + d)))) d = Math.min(d0V[i], d + 0.025);
+        dV[i] = d; }
+      // En vasos y nervios, el cambio se promedia en su grosor (TUBO_SIGMA), para que el tubo gire entero como en el paso 3
       if (['arteria', 'vena', 'nervio'].includes(p.tipo)) { const st = TUBO_SIGMA / 1000, dS = new Float64Array(n);
-        for (let i = 0; i < n; i++) { if (!d0V[i]) continue; let sw = 0, sd = 0;
-          for (let j = 0; j < n; j++) { if (!d0V[j]) continue; const d2 = (P[3 * i] - P[3 * j]) ** 2 + (P[3 * i + 1] - P[3 * j + 1]) ** 2 + (P[3 * i + 2] - P[3 * j + 2]) ** 2; if (d2 > 9 * st * st) continue; const w = Math.exp(-d2 / (2 * st * st)); sw += w; sd += w * dV[j]; }
-          dS[i] = sd / sw; }
+        for (let i = 0; i < n; i++) { if (!libre[i]) continue; let sw = 0, sd = 0;
+          for (let j = 0; j < n; j++) { if (!libre[j]) continue; const d2 = (P[3 * i] - P[3 * j]) ** 2 + (P[3 * i + 1] - P[3 * j + 1]) ** 2 + (P[3 * i + 2] - P[3 * j + 2]) ** 2; if (d2 > 9 * st * st) continue; const w = Math.exp(-d2 / (2 * st * st)); sw += w; sd += w * dV[j]; }
+          dS[i] = sw ? sd / sw : 0; }
         dV.set(dS); }
-      for (let i = 0; i < n; i++) { const d = dV[i]; if (d <= 1e-3) continue;
-        sN[i] = Math.min(1, sV[i] + d); tocados++; maxSubida = Math.max(maxSubida, d); }
-      if (!tocados) continue;
+      for (let i = 0; i < n; i++) { const d = dV[i]; if (Math.abs(d) <= 1e-3) continue;
+        sN[i] = Math.min(1, Math.max(0, sV[i] + d)); tocados++; maxSubida = Math.max(maxSubida, d); maxBajada = Math.max(maxBajada, -d); }
+      // Comprobación final (fuera de vasos y nervios, que giran enteros): el cruce con el fémur no crece de forma
+      // ordenada con el peso, y repartir la bajada metía en el cóndilo a vecinos que no entraban; a esos se les
+      // busca la fracción más cercana a la que les tocaba con la que no entran (ni en el menisco, en los gemelos).
+      let corregidos = 0;
+      if (!['arteria', 'vena', 'nervio'].includes(p.tipo)) for (let i = 0; i < n; i++) {
+        if (!libre[i] || sN[i] <= 1e-3 || !fCerca.containsPoint(fv.set(P[3 * i], P[3 * i + 1], P[3 * i + 2]))) continue;
+        const rr = C.rV[i], antes = cruzaFemur(P, i, 0, rr), mal = t => (cruzaFemur(P, i, t, rr) & ~antes) || (atr && atr(i, t));
+        if (!mal(sN[i])) continue;
+        let mejor = null;
+        for (let k = 1; k <= 40 && mejor === null; k++) for (const t of [sN[i] - 0.025 * k, sN[i] + 0.025 * k]) if (t >= 0 && t <= 1 && !mal(t)) { mejor = t; break; }
+        if (mejor !== null) { sN[i] = mejor; corregidos++; if (Math.abs(sN[i] - sV[i]) > 1e-3 && !dV[i]) tocados++; }
+      }
+      if (!tocados && !corregidos) continue;
       escribirCadena(p.id, C, sN);
-      informe[p.id] = { ...(informe[p.id] || {}), campoGemelos: { tocados, frenados, subidaMax: +maxSubida.toFixed(2) } };
+      informe[p.id] = { ...(informe[p.id] || {}), campoGemelos: { tocados, frenados, corregidos, subidaMax: +maxSubida.toFixed(2), bajadaMax: +maxBajada.toFixed(2) } };
     }
   }
 

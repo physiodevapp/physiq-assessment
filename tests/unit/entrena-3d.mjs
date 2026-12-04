@@ -363,10 +363,11 @@ test('anatomía 3D: el menisco no atraviesa los gemelos al flexionar (paso 4 de 
     assert.equal(malos, 0, `${id}: vértices que el ${idMen} atraviesa en la flexión`);
   }
 });
-test('anatomía 3D: el campo de los gemelos no mete el fémur en el plantar ni en los gemelos (paso 4c de ajustes.mjs)', () => {
+test('anatomía 3D: el fémur no se cuela en el plantar, los gemelos ni el semimembranoso al flexionar (paso 4c de ajustes.mjs)', () => {
   // Usuario, 2026-12-04: con la opción B, el fémur atravesaba el plantar y el origen del gemelo lateral (nacen en él y,
-  // con más tibia, se iban con la pierna; a 20° ya eran 73 vértices del plantar). Hasta 100° quedan como mucho 5 por
-  // ángulo; al final del recorrido hay algunos que ya estaban sin el campo (Z-Anatomy, piel lineal).
+  // con más tibia, se iban con la pierna; a 20° ya eran 73 vértices del plantar); y el plantar, el gemelo lateral y el
+  // semimembranoso se colaban en el cóndilo al final de la flexión ya sin el campo (Z-Anatomy, piel lineal). Como mucho
+  // 5 por ángulo hasta 140° en el plantar y el semimembranoso, y hasta 120° en los gemelos (a 140° les quedan unos 15–20).
   const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
   const flex = MOV0.rodilla.find(m => m.id === 'flexion');
   const ea = PUNTOS.epicondilo_femoral_lateral, eb = PUNTOS.epicondilo_femoral_medial, piv = new THREE.Vector3((ea[0] + eb[0]) / 2, (ea[1] + eb[1]) / 2, (ea[2] + eb[2]) / 2);
@@ -379,9 +380,10 @@ test('anatomía 3D: el campo de los gemelos no mete el fémur en el plantar ni e
   const fm = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); fm.updateMatrixWorld();
   const dentro = v => { if (!fg.boundingBox.containsPoint(v)) return false; ray.set(v, dir); return ray.intersectObject(fm).length % 2 === 1; };
   const malos = [];
-  for (const id of ['plantar', 'gemelo_lateral', 'gemelo_medial']) {
+  const ANG = { plantar: [20, 40, 60, 80, 100, 120, 140], semimembranoso: [20, 40, 60, 80, 100, 120, 140], gemelo_lateral: [20, 40, 60, 80, 100, 120], gemelo_medial: [20, 40, 60, 80, 100, 120] };
+  for (const [id, angulos] of Object.entries(ANG)) {
     const gm = mallas[id], pos = gm.geometry.attributes.position, si = gm.geometry.attributes.skinIndex, sw = gm.geometry.attributes.skinWeight;
-    for (const a of [20, 40, 60, 80, 100]) {
+    for (const a of angulos) {
       const pose = MV0.poseHuesos(flex, a, PUNTOS, MOV0.rodilla), gT = giros(pose.tibia);
       const M = { seg_femur: new THREE.Matrix4(), seg_tibia: gT, seg_rotula: giros(pose.rotula), seg_medio_25: frac(gT, .25), seg_medio_50: frac(gT, .5), seg_medio_75: frac(gT, .75) };
       let n = 0;
