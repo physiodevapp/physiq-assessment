@@ -40,6 +40,9 @@ const COLOR_ELEGIDA = 0xff2bd6;
 const COLOR_LUGAR = { pregunta: COLOR_ELEGIDA, correcto: 0x22c55e };
 const COLOR_MARCA = { puesta: COLOR_ELEGIDA, bien: 0x22c55e, mal: 0xff3b30 };
 const OPACIDAD_HUESO_MOV = 0.4;     // huesos en el movimiento: se ven los ligamentos por dentro
+// Con partes blandas a la vista, el hueso translúcido se veía por los huecos entre músculos como una mancha que
+// confundía (usuario, 2026-12-04): entonces va opaco. El botón «Hueso» del movimiento lo cambia a mano.
+const TIPOS_BLANDOS = ['piel', 'fascia', 'musculo', 'tendon', 'nervio', 'arteria', 'vena'];
 const DOBLE_TOQUE_MS = 350;          // dos toques en este tiempo = centrar ahí
 const TOQUE_PX = 8;                  // un toque que se mueve más es un giro, no una elección
 
@@ -60,7 +63,10 @@ const ICONO = {
 // Con ratón, sus gestos; con dedo, los táctiles (dos dedos ya mueven: no hace falta botón «Mover»,
 // decisión del usuario, 2026-11; con ratón mueve el botón derecho).
 const AYUDA_TACTIL = 'Un dedo: girar · Dos dedos: acercar y mover · Toca una estructura';
-const AYUDA_RATON = 'Arrastra: girar · Botón derecho: mover · Rueda: acercar · Clic: elegir';
+const AYUDA_RATON = 'Arrastra: girar · Mayús o botón derecho + arrastra: mover · Rueda: acercar · Clic: elegir';
+// Teclado en ordenador (usuario, 2026-12-04): flechas giran, W A S D mueven, + y − acercan, 0 encuadra.
+const AYUDA_TECLAS = 'Teclas: flechas, girar · W A S D, mover · + y −, acercar · 0, encuadrar';
+const TECLA_GIRO = Math.PI / 24, TECLA_PAN = 24, TECLA_ZOOM = 1.15;
 
 export function soporta3d() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
@@ -262,7 +268,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   let menu = null, arrastre = null;
   const menuHTML = {
     vista: () => `<p class="v3-pop-tit">Vista</p>${M.vistas.map(v => `<button class="v3-op" data-v3-vista="${v.id}" aria-pressed="${vistaActual === v.id}">${ICONO.marca}<span>${esc(v.nombre)}</span></button>`).join('')}
-      <p class="v3-pop-nota v3-gestos">${tactil ? AYUDA_TACTIL : AYUDA_RATON}. Doble toque: centrar el giro ahí.</p>`,
+      <p class="v3-pop-nota v3-gestos">${tactil ? AYUDA_TACTIL : AYUDA_RATON}. Doble toque: centrar el giro ahí.</p>${tactil ? '' : `<p class="v3-pop-nota v3-gestos" data-v3-teclas>${AYUDA_TECLAS}.</p>`}`,
     capas: () => `<p class="v3-pop-tit">Capas</p>
       <div class="v3-modo-capa" role="group" aria-label="Qué se ve">
         <button class="v3-modo-btn" data-v3="hacia-dentro" aria-pressed="${!E.soloCapa}">Hacia dentro</button>
@@ -537,6 +543,31 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   };
   document.addEventListener('pointerdown', fuera, true);
   document.addEventListener('keydown', tecla, true);
+  // Teclas para mover la cámara (usuario, 2026-12-04): solo con el visor en pantalla, sin menú abierto, y nunca
+  // mientras se escribe (búsqueda de Estructuras) ni con el foco en un deslizador o un botón de opciones, donde
+  // las flechas ya hacen otra cosa (el ángulo del movimiento, el carril de capas). Sin Ctrl, Cmd ni Alt, para no
+  // tapar los atajos del navegador.
+  const teclaCamara = e => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || menu || !raiz.isConnected || !caja.offsetParent) return;
+    const t = e.target, tag = t?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t?.isContentEditable || t?.closest?.('[role="slider"], [role="menu"], dialog[open]')) return;
+    if (document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])') && !raiz.contains(document.activeElement)) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const acciones = {
+      ArrowLeft: () => controles.rotateLeft(TECLA_GIRO), ArrowRight: () => controles.rotateLeft(-TECLA_GIRO),
+      ArrowUp: () => controles.rotateUp(TECLA_GIRO), ArrowDown: () => controles.rotateUp(-TECLA_GIRO),
+      a: () => controles.pan(TECLA_PAN, 0), d: () => controles.pan(-TECLA_PAN, 0),
+      w: () => controles.pan(0, TECLA_PAN), s: () => controles.pan(0, -TECLA_PAN),
+      // En OrbitControls, «dollyOut» acerca la cámara (reduce la distancia) y «dollyIn» la aleja.
+      '+': () => controles.dollyOut(TECLA_ZOOM), '=': () => controles.dollyOut(TECLA_ZOOM),
+      '-': () => controles.dollyIn(TECLA_ZOOM), '_': () => controles.dollyIn(TECLA_ZOOM),
+      '0': () => ponerVista('anterior'),
+    };
+    const f = acciones[k]; if (!f) return;
+    e.preventDefault(); f();
+    if (k !== '0') { controles.update(); render(); }
+  };
+  if (!tactil) document.addEventListener('keydown', teclaCamara);
 
   // Visibilidad, resaltado y paneles: todo sale de E.
   // Lugar resaltado (modos con puntos): sus piezas se ven siempre, en su color, y lo demás queda
@@ -573,7 +604,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         m.visible = !tubo && !ocultos(MOV.mov).includes(p.id) && (fondo || resalte || piezaVisible(p, E)); m.userData.fondo = fondo;
         const el = E.elegida === p.id, resaltada = (el && !E.aislada || resalte) && !E.natural, apagada = E.elegida && !el && !E.aislada && !hueso && !resalte;
         m.material.color.set(resaltada ? COLOR_ELEGIDA : b.color); m.material.emissive.set(resaltada ? COLOR_ELEGIDA : 0x000000); m.material.emissiveIntensity = resaltada ? 0.35 : 0;
-        const op = fondo ? OPACIDAD_FONDO : hueso ? (el && E.aislada ? 1 : OPACIDAD_HUESO_MOV) : apagada ? Math.min(b.opacidad, 0.18) : resalte ? Math.max(b.opacidad, 0.85) : b.opacidad;
+        const op = fondo ? OPACIDAD_FONDO : hueso ? (el && E.aislada ? 1 : huesoOpaco() ? 1 : OPACIDAD_HUESO_MOV) : apagada ? Math.min(b.opacidad, 0.18) : resalte ? Math.max(b.opacidad, 0.85) : b.opacidad;
         opacidad(m, op);
         if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorCorte(resaltada ? COLOR_ELEGIDA : b.color)); }
         continue;
@@ -633,7 +664,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         <button class="v3-ficha-btn" data-v3="leyenda" aria-expanded="${MOV.leyenda}" aria-controls="v3MovChips">Leyenda</button>
         <button class="v3-ficha-x" data-v3="salir-movimiento" aria-label="Salir del movimiento" title="Salir del movimiento">${ICONO.cerrar}</button>
         ${MOV.leyenda ? `<div class="v3-mov-chips" id="v3MovChips" role="group" aria-label="Leyenda">${chipsHTML()}${tiposHTML()}</div>` : ''}
-        <div class="v3-mov-fila"><button class="v3-ficha-btn" data-v3="piel" aria-pressed="${pielVisible()}" title="${pielVisible() ? 'Quitar la piel' : 'Ver la piel'}">Piel</button>
+        <div class="v3-mov-fila"><button class="v3-ficha-btn" data-v3="piel" aria-pressed="${pielVisible()}" title="${pielVisible() ? 'Quitar la piel' : 'Ver la piel'}">Piel</button><button class="v3-ficha-btn" data-v3="hueso" aria-pressed="${huesoOpaco()}" title="${huesoOpaco() ? 'Hueso opaco: tócalo para verlo translúcido' : 'Hueso translúcido: tócalo para verlo opaco'}">Hueso</button>
         <input type="range" class="v3-mov-rango" id="v3MovRango" min="${m.rango[0]}" max="${m.rango[1]}" step="${esTest() ? 0.5 : 1}" value="${MOV.angulo}" aria-valuetext="${textoValor(true)}"${m.marcas ? ' list="v3MovMarcas"' : ''}></div>
         ${m.marcas ? `<datalist id="v3MovMarcas">${m.marcas.map(x => `<option value="${x.valor}"></option>`).join('')}</datalist>` : ''}</div></div>`;
       return;
@@ -751,6 +782,11 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (quiere && !pielVisible() && E.capa <= 3) { capaSinPiel = E.capa; E.capa = PIEL.capa; pielAuto = true; return true; }
     return false;
   }
+  // Hueso en el movimiento: opaco con partes blandas a la vista (y nada aislado), translúcido con solo huesos y
+  // ligamentos; «Hueso» lo fija a mano hasta salir del movimiento.
+  const blandosVisibles = () => !E.aislada && M.piezas.some(p => TIPOS_BLANDOS.includes(p.tipo) && piezaVisible(p, E));
+  const huesoOpaco = () => !!MOV && (MOV.hueso ?? blandosVisibles());
+  function alternarHueso() { if (!MOV) return; MOV.hueso = !huesoOpaco(); pintar(); }
   function alternarPiel() {
     if (!PIEL) return;
     pielTocada = true; pielAuto = false;
@@ -803,6 +839,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (a === 'restablecer') { cerrarMenu(); salirVista(); salirMovimiento(); return restablecer(); }
     if (a === 'salir-movimiento') { cerrarMenu({ foco: true }); return salirMovimiento(); }
     if (a === 'piel') { alternarPiel(); return raiz.querySelector('[data-v3="piel"]')?.focus({ preventScroll: true }); }
+    if (a === 'hueso') { alternarHueso(); return raiz.querySelector('[data-v3="hueso"]')?.focus({ preventScroll: true }); }
     if (a === 'leyenda') { if (!MOV) return; MOV.leyenda = !MOV.leyenda; pintarPie(); return raiz.querySelector('[data-v3="leyenda"]')?.focus({ preventScroll: true }); }
     if (a === 'volver-indice') return volverIndice();
     if (a === 'ver-enlace') { const c = VISTA?.clave; salirVista(); return c && verEnlace?.(c); }
@@ -1047,7 +1084,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Vector3(...v).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], movimiento: MOV ? { id: MOV.mov.id, angulo: MOV.angulo, flecha: !!grupoMov.getObjectByName('flecha'), tubos: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => ({ id: t.name.slice(5), visible: t.visible, centro: t.position.toArray(), color: '#' + t.material.color.getHexString(), largo: +t.scale.y.toFixed(5) })), alargamiento: MOV.alargamiento, resaltados: resaltados().filter(id => mallas[id]?.visible).map(id => '#' + mallas[id].material.color.getHexString()), leyenda: MOV.leyenda, chips: [...raiz.querySelectorAll('button.v3-chip')].map(c => c.textContent.trim()), tipos: [...raiz.querySelectorAll('.v3-chip-tipo')].map(c => c.textContent.trim()) } : null, visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn')].map(b => b.dataset.v3Menu || b.dataset.v3), sistemas: [...E.sistemas], movimiento: MOV ? { id: MOV.mov.id, angulo: MOV.angulo, flecha: !!grupoMov.getObjectByName('flecha'), tubos: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => ({ id: t.name.slice(5), visible: t.visible, centro: t.position.toArray(), color: '#' + t.material.color.getHexString(), largo: +t.scale.y.toFixed(5) })), alargamiento: MOV.alargamiento, resaltados: resaltados().filter(id => mallas[id]?.visible).map(id => '#' + mallas[id].material.color.getHexString()), leyenda: MOV.leyenda, chips: [...raiz.querySelectorAll('button.v3-chip')].map(c => c.textContent.trim()), tipos: [...raiz.querySelectorAll('.v3-chip-tipo')].map(c => c.textContent.trim()) } : null, visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length, camara: camara.position.toArray().map(v => +v.toFixed(4)), huesoOpaco: MOV ? huesoOpaco() : null, opacidadFemur: mallas.femur ? +mallas.femur.material.opacity.toFixed(2) : null });
 
   ajustar(); ponerVista('anterior'); pintar();
   caja.querySelector('.visor-cargando').remove();
@@ -1101,7 +1138,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       cancelAnimationFrame(animTest);
       if (VISTA) { VISTA = null; historial?.soltar(cerrarVista); }
       clearTimeout(saliendo); ro.disconnect(); controles.dispose(); raiz.removeEventListener('click', alClic);
-      document.removeEventListener('pointerdown', fuera, true); document.removeEventListener('keydown', tecla, true);
+      document.removeEventListener('pointerdown', fuera, true); document.removeEventListener('keydown', tecla, true); document.removeEventListener('keydown', teclaCamara);
       canvas.removeEventListener('pointerdown', abajo); canvas.removeEventListener('pointerup', arriba);
       caja.removeEventListener('pointerdown', cogerHueso, true); window.removeEventListener('pointermove', moverHueso); window.removeEventListener('pointerup', soltarHueso); window.removeEventListener('pointercancel', soltarHueso);
       gltf.scene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });

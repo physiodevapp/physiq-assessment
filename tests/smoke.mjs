@@ -7512,6 +7512,70 @@ async function checkEntrena3dInicio(browser, errors) {
 
 // Movimiento (bloques 0.3 y 0.4 de docs/entrena-3d.md): la flexión de rodilla con los ligamentos del color de
 // la fuente y el test de Lachman, a 320 px con letra grande.
+async function checkEntrena3dTeclas(browser, errors) {
+  // Ordenador (sin pantalla táctil): las teclas mueven la cámara y el botón «Hueso» del movimiento (usuario, 2026-12-04)
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  page.on('pageerror', err => errors.push(`pageerror (entrena-3d-teclas): ${err.message}`));
+  page.on('console', msg => { if (msg.type() === 'error' && !KNOWN_NOISE.some(n => msg.text().includes(n))) errors.push(`console (entrena-3d-teclas): ${msg.text()}`); });
+  const r = {};
+  try {
+    const estado = () => page.evaluate(() => document.querySelector('.visor-3d').estado());
+    const tecla = async k => { await page.keyboard.press(k); await page.waitForTimeout(60); };
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+    await page.click('[data-modo="anat3d"]');
+    await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+    await page.evaluate(() => document.activeElement?.blur());
+    const e0 = await estado();
+    // La ayuda de ratón dice cómo mover con Mayús, y las teclas están al pie de Vista
+    r.ayuda = /Mayús o botón derecho/.test(await page.textContent('.visor-3d'));
+    await page.click('.v3-herr [data-v3-menu="vista"]'); await page.waitForSelector('#v3Pop:not([hidden])');
+    r.ayuda = r.ayuda && /W A S D, mover/.test(await page.textContent('#v3Pop'));
+    // Con un menú abierto, las teclas no mueven nada
+    await tecla('ArrowLeft');
+    r.conMenu = JSON.stringify((await estado()).camara) === JSON.stringify(e0.camara);
+    await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement?.blur());
+    await tecla('ArrowLeft');
+    const e1 = await estado();
+    r.girar = JSON.stringify(e1.camara) !== JSON.stringify(e0.camara) && JSON.stringify(e1.objetivo) === JSON.stringify(e0.objetivo);
+    await tecla('d');
+    const e2 = await estado();
+    r.mover = JSON.stringify(e2.objetivo) !== JSON.stringify(e1.objetivo);
+    await tecla('+');
+    const e3 = await estado();
+    await tecla('-'); await tecla('-');
+    const e4 = await estado();
+    r.zoom = e3.distancia < e2.distancia && e4.distancia > e3.distancia;
+    await tecla('0');
+    const e5 = await estado();
+    r.encuadrar = JSON.stringify(e5.camara) === JSON.stringify(e0.camara) && JSON.stringify(e5.objetivo) === JSON.stringify(e0.objetivo);
+    // Escribiendo en la búsqueda de Estructuras, una «d» se escribe y no mueve
+    await page.click('.v3-herr [data-v3-menu="lista"]');
+    const busca = await page.waitForSelector('#v3Pop:not([hidden]) input');
+    await busca.type('d');
+    r.escribir = (await busca.inputValue()) === 'd' && JSON.stringify((await estado()).objetivo) === JSON.stringify(e5.objetivo);
+    await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement?.blur());
+    // Movimiento: solo huesos y ligamentos → hueso translúcido; con músculos a la vista → opaco; «Hueso» lo cambia
+    await page.click('.v3-herr [data-v3-menu="movimiento"]');
+    await page.waitForSelector('.v3-mov-pie #v3MovRango');
+    const m0 = await estado();
+    await page.focus('#v3MovRango'); await tecla('ArrowRight');
+    const m1 = await estado();
+    r.deslizador = m1.movimiento.angulo !== m0.movimiento.angulo && JSON.stringify(m1.camara) === JSON.stringify(m0.camara);
+    await page.click('.v3-herr [data-v3-menu="tejidos"]'); await page.click('[data-v3="tejidos-todos"]'); await page.keyboard.press('Escape');
+    const m2 = await estado();
+    await page.click('.v3-mov-pie [data-v3="hueso"]');
+    const m3 = await estado();
+    const pulsado = await page.getAttribute('.v3-mov-pie [data-v3="hueso"]', 'aria-pressed');
+    r.hueso = m0.huesoOpaco === false && m0.opacidadFemur < 1 && m2.huesoOpaco === true && m2.opacidadFemur === 1
+      && m3.huesoOpaco === false && m3.opacidadFemur < 1 && pulsado === 'false';
+    if (!r.hueso) r.huesoDetalle = [m0, m2, m3].map(e => [e.huesoOpaco, e.opacidadFemur, e.sistemas]);
+  } catch (e) { r.error = e.message; }
+  await context.close();
+  r.ok = !r.error && ['ayuda', 'conMenu', 'girar', 'mover', 'zoom', 'encuadrar', 'escribir', 'deslizador', 'hueso'].every(k => r[k]);
+  return r;
+}
+
 async function checkEntrena3dMovimiento(browser, errors) {
   const context = await browser.newContext({ viewport: { width: 320, height: 720 }, hasTouch: true, isMobile: true });
   await context.addInitScript(() => { try { localStorage.setItem('physiq-assessment-letra', 'grande'); } catch {} });
@@ -9161,6 +9225,12 @@ const SECCIONES = [
   { id: 'entrena-3d-inicio', titulo: 'Entrena: inicio en 3D de rodilla (disposición alternativa, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dInicio(browser, errors);
     console.log(`  ${r.ok ? '✓' : '✗'} por defecto, el inicio de siempre con «Probar el inicio en 3D» en la sección 3D; elegido, el visor llena la pantalla bajo la cabecera y la hoja de modos asoma abajo con la región, sin «Explorar en 3D» (el inicio ya lo es); tocar el asa la sube a media y otra vez a completa (hasta la cabecera), con una sola entrada en el historial; nada se sale a 320 px con letra grande; Atrás la baja sin salir del inicio, tocar el modelo también, y arrastrar el asa la sube; un modo que no es 3D suelta el visor y Atrás vuelve al inicio en 3D; se recuerda al recargar y «Volver al inicio clásico» lo deja como siempre; en lumbar (sin modelo), el inicio de siempre y sin interruptor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    return r.ok;
+  } },
+
+  { id: 'entrena-3d-teclas', titulo: 'Entrena: teclas del visor 3D y hueso opaco o translúcido en el movimiento (ordenador):', run: async ({ browser, errors }) => {
+    const r = await checkEntrena3dTeclas(browser, errors);
+    console.log(`  ${r.ok ? '✓' : '✗'} la ayuda de ratón dice «Mayús o botón derecho + arrastra: mover» y Vista lista las teclas; con un menú abierto no mueven nada; las flechas giran, W A S D mueven, + y − acercan y alejan, 0 vuelve al encuadre de entrada; escribiendo en la búsqueda no mueven; con el foco en el deslizador del movimiento, las flechas cambian el ángulo y no la cámara; en el movimiento el hueso es translúcido con solo huesos y ligamentos, opaco con los músculos a la vista, y «Hueso» lo cambia a mano${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 
