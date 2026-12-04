@@ -21,13 +21,30 @@ test('anatomía 3D: cada malla del .glb es una pieza de data/modelo3d.js, y al r
   assert.deepEqual([...mallas].sort(), [...ids].sort());
 });
 
-// Aristas de borde (usadas por un solo triángulo) de cada malla del .glb, uniendo vértices por posición.
-function bordesGLB(buffer) {
+// El .glb va comprimido con meshopt (tools/modelo-3d/comprimir.mjs). Para leer sus bytes a mano, cada
+// bloque (bufferView) se descomprime con el mismo decodificador que usa el visor.
+const { MeshoptDecoder } = await import('../../lib/vendor/three/addons/libs/meshopt_decoder.module.js');
+await MeshoptDecoder.ready;
+function glbPlano(buffer) {
   const dv = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
   const largo = dv.getUint32(12, true), json = JSON.parse(new TextDecoder().decode(buffer.subarray(20, 20 + largo)));
-  const bin = 20 + largo + 8;
+  const bin = buffer.subarray(20 + largo + 8, 20 + largo + 8 + dv.getUint32(20 + largo, true));
+  const vistas = json.bufferViews.map(v => {
+    const c = v.extensions && v.extensions.EXT_meshopt_compression;
+    if (!c) return bin.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength);
+    const out = new Uint8Array(c.count * c.byteStride);
+    MeshoptDecoder.decodeGltfBuffer(out, c.count, c.byteStride, bin.subarray(c.byteOffset || 0, (c.byteOffset || 0) + c.byteLength), c.mode, c.filter);
+    return out;
+  });
+  const vista = i => new DataView(vistas[i].buffer, vistas[i].byteOffset, vistas[i].byteLength);
+  return { json, vista };
+}
+
+// Aristas de borde (usadas por un solo triángulo) de cada malla del .glb, uniendo vértices por posición.
+function bordesGLB(buffer) {
+  const { json, vista } = glbPlano(buffer);
   const leer = i => {
-    const a = json.accessors[i], v = json.bufferViews[a.bufferView], ini = bin + (v.byteOffset || 0) + (a.byteOffset || 0);
+    const a = json.accessors[i], v = json.bufferViews[a.bufferView], dv = vista(a.bufferView), ini = a.byteOffset || 0;
     const k = a.type === 'VEC3' ? 3 : 1, tam = { 5126: 4, 5125: 4, 5123: 2, 5121: 1 }[a.componentType], paso = v.byteStride || tam * k;
     const fn = { 5126: 'getFloat32', 5125: 'getUint32', 5123: 'getUint16', 5121: 'getUint8' }[a.componentType];
     return Array.from({ length: a.count }, (_, n) => Array.from({ length: k }, (_, c) => dv[fn](ini + n * paso + c * tam, true)));
@@ -159,8 +176,22 @@ test('anatomía 3D: la pieza elegida se pinta de un color que no es el de ningú
   for (const t of tejidos) { const [r2, g2, b2] = rgb(t); assert.ok(Math.hypot(r - r2, g - g2, b - b2) > 120, `demasiado parecido a ${t}`); }
 });
 
-test('anatomía 3D: presupuesto de peso (3,5 MB con la piel) y licencias junto a los archivos', () => {
-  assert.ok(bin(R.archivo).length <= 3.5e6, 'el .glb pasa de 3,5 MB');
+test('anatomía 3D: modelo comprimido con meshopt (≤ 1,2 MB), decodificador copiado y licencias junto a los archivos', () => {
+  const glbB = bin(R.archivo);
+  assert.ok(glbB.length <= 1.2e6, `el .glb pasa de 1,2 MB (${glbB.length})`);
+  // Comprimido con tools/modelo-3d/comprimir.mjs: meshopt, posiciones sin cuantizar (sin nodos de escala)
+  const jg = glbPlano(glbB).json;
+  assert.deepEqual([...jg.extensionsRequired].sort(), ['EXT_meshopt_compression', 'KHR_mesh_quantization']);
+  for (const m of jg.meshes) for (const pr of m.primitives) assert.equal(jg.accessors[pr.attributes.POSITION].componentType, 5126, 'posiciones en float');
+  const v3 = leer('entrena-3d.js');
+  assert.match(v3, /import \{ MeshoptDecoder \} from '\.\/lib\/vendor\/three\/addons\/libs\/meshopt_decoder\.module\.js'/);
+  assert.match(v3, /setMeshoptDecoder\(MeshoptDecoder\)/);
+  const dec = leer('lib', 'vendor', 'three', 'addons', 'libs', 'meshopt_decoder.module.js');
+  assert.match(dec, /distributed under the terms of MIT License/);
+  assert.ok(!/fetch\(|https?:/.test(dec), 'el decodificador no pide nada a la red');
+  const pyE = leer('tools', 'modelo-3d', 'exportar.py');
+  assert.ok(pyE.includes("'comprimir.mjs'") && pyE.includes('pesos_8bits(sin_comprimir)'), 'el exportador comprime (paso 7c)');
+  assert.match(leer('tools', 'modelo-3d', 'comprimir.mjs'), /gltfpack@\d+\.\d+\.\d+/);
   const lic = leer('modelos', 'LICENCIA.txt');
   for (const t of ['CC BY-SA 4.0', 'Z-Anatomy', 'BodyParts3D', 'CC BY-SA 2.1', 'Qué se ha cambiado']) assert.ok(lic.includes(t), t);
   assert.ok(R.credito.includes('Z-Anatomy') && R.credito.includes('BodyParts3D'), 'crédito visible en el modo');
@@ -239,7 +270,7 @@ const THREE = await import('../../lib/vendor/three/three.module.js');
 const { GLTFLoader } = await import('../../lib/vendor/three/addons/loaders/GLTFLoader.js');
 const { OPACIDAD_3D } = await import('../../data/modelo3d.js');
 const glb = readFileSync(raiz + R.archivo);
-const escena = (await new Promise((ok, ko) => new GLTFLoader().parse(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '', ok, ko))).scene;
+const escena = (await new Promise((ok, ko) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '', ok, ko))).scene;
 escena.updateMatrixWorld(true);
 test('anatomía 3D: cada hipótesis con lugar se puede acertar tocando desde alguna vista y capa', () => {
   const mallas = {}; escena.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; mallas[o.name] = o; } });
@@ -464,8 +495,7 @@ test('motor de movimiento: deslizamiento lateral de la rótula — solo la rótu
 
 // ---------- Esqueleto con piel virtual (bloque 0.4b de docs/entrena-3d.md) ----------
 test('anatomía 3D: esqueleto con piel — rígidas colgadas de su hueso, el resto con pesos de 8 bits que suman 1', () => {
-  const b = bin(R.archivo), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  const lj = dv.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + lj))), b0 = 20 + lj + 8;
+  const b = bin(R.archivo), { json: j, vista } = glbPlano(b);
   const nodo = n => j.nodes.find(x => x.name === n);
   assert.deepEqual(j.skins.length, 1);
   assert.deepEqual(j.skins[0].joints.map(i => j.nodes[i].name).sort(), ['seg_femur', 'seg_medio_25', 'seg_medio_50', 'seg_medio_75', 'seg_rotula', 'seg_tibia']);
@@ -484,13 +514,13 @@ test('anatomía 3D: esqueleto con piel — rígidas colgadas de su hueso, el res
     if (todas.has(p.id)) { assert.ok(n.skin === undefined, `${p.id}: rígida con piel`); continue; }
     assert.ok(n.skin === 0, `${p.id}: cruza la rodilla y no lleva piel`);
     for (const pr of j.meshes[n.mesh].primitives) {
-      const a = j.accessors[pr.attributes.WEIGHTS_0], v = j.bufferViews[a.bufferView];
+      const a = j.accessors[pr.attributes.WEIGHTS_0], v = j.bufferViews[a.bufferView], dv = vista(a.bufferView), paso = v.byteStride || 4;
       assert.ok(a.componentType === 5121 && a.normalized, `${p.id}: pesos en 8 bits normalizados`);
-      for (let k = 0; k < a.count; k++) { let t = 0; for (let c = 0; c < 4; c++) t += dv.getUint8(b0 + v.byteOffset + k * 4 + c); assert.equal(t, 255, `${p.id}: pesos del vértice ${k}`); }
+      for (let k = 0; k < a.count; k++) { let t = 0; for (let c = 0; c < 4; c++) t += dv.getUint8((a.byteOffset || 0) + k * paso + c); assert.equal(t, 255, `${p.id}: pesos del vértice ${k}`); }
     }
   }
-  // Presupuesto: la piel cabe en el 0.6 del plan (≤ 4 MB por región); aquí, con margen, 3,5 MB.
-  assert.ok(b.length <= 3.5e6, `el .glb pasa de 3,5 MB (${b.length})`);
+  // Presupuesto: comprimido con meshopt (3,49 → 0,83 MB), con margen para las formas intermedias.
+  assert.ok(b.length <= 1.2e6, `el .glb pasa de 1,2 MB (${b.length})`);
 });
 
 test('motor de movimiento: la rótula bascula en la flexión lo que mide Nha 2008 (desde su sitio a 0°)', () => {
@@ -558,4 +588,72 @@ test('motor de movimiento: rotación de la tibia — la externa lleva la tuberos
     const g = MV.poseHuesos(m, 0, PUNTOS, lista).tibia, f = MV.poseHuesos(lista[0], m.base.angulo, PUNTOS, lista).tibia;
     assert.ok(MV.distancia(MV.aplicarGiros(t, g), MV.aplicarGiros(t, f)) < 1e-9, `${id}: en la flexión base`);
   }
+});
+
+// ---- Tendones que se doblan: formas intermedias (piloto: semimembranoso; tools/modelo-3d/envolventes.mjs) ----
+test('anatomía 3D: formas intermedias — pesos por ángulo y fracción del tramo libre', () => {
+  const A = [10, 20, 30, 140];
+  assert.deepEqual(L.pesosFormas(A, 0), [0, 0, 0, 0]);
+  assert.deepEqual(L.pesosFormas(A, 5), [0.5, 0, 0, 0], 'entre 0° (sin forma) y la primera');
+  assert.deepEqual(L.pesosFormas(A, 25), [0, 0.5, 0.5, 0]);
+  assert.deepEqual(L.pesosFormas(A, 30), [0, 0, 1, 0]);
+  assert.deepEqual(L.pesosFormas(A, 150), [0, 0, 0, 1], 'más allá de la última, la última');
+  assert.deepEqual(L.angulosFormas(['flexion_10', 'flexion_20']), [10, 20]);
+  assert.deepEqual(L.angulosFormas(['otra']), []);
+  const env = { desde: 20, hasta: -50 };
+  assert.equal(L.fraccionEnvolvente(30, env), 0); assert.equal(L.fraccionEnvolvente(-60, env), 1);
+  assert.equal(L.fraccionEnvolvente(-15, env), 0.5); assert.ok(L.fraccionEnvolvente(0, env) < 0.5 && L.fraccionEnvolvente(0, env) > 0);
+});
+
+test('anatomía 3D: formas intermedias — en el .glb solo las del semimembranoso, una por ángulo, y el visor las mezcla', () => {
+  const { json: j } = glbPlano(bin(R.archivo));
+  const ANG = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140];
+  assert.deepEqual(Object.keys(R.envolventes), ['semimembranoso'], 'piloto: solo el semimembranoso (docs/entrena-3d.md)');
+  for (const n of j.nodes.filter(x => x.mesh !== undefined)) {
+    const m = j.meshes[n.mesh], conFormas = m.primitives.some(p => p.targets);
+    if (!R.envolventes[n.name]) { assert.ok(!conFormas, `${n.name}: formas sin tramo en data/modelo3d.js`); continue; }
+    assert.equal(m.primitives[0].targets.length, ANG.length, `${n.name}: una forma por ángulo`);
+    assert.deepEqual(L.angulosFormas(m.extras.targetNames), ANG, `${n.name}: nombres flexion_<ángulo>`);
+    assert.ok(m.primitives[0].targets.every(t => t.POSITION !== undefined && t.NORMAL !== undefined));
+  }
+  const v3 = leer('entrena-3d.js'), py = leer('tools', 'modelo-3d', 'exportar.py');
+  assert.match(v3, /ponerFormas\(giroFlexion\(gTibia\)\)/, 'el visor pone las formas con la flexión de la pose');
+  assert.match(v3, /ponerFormas\(0\)/, 'y las quita al salir del movimiento');
+  assert.ok(py.includes("'envolventes.mjs'"), 'el exportador las calcula (paso 7b2)');
+});
+
+test('anatomía 3D: formas intermedias — el semimembranoso ya no hace el codo (triángulos vueltos a 23–90°)', () => {
+  // Mismas poses que el visor: piel lineal más la mezcla de formas; un triángulo está vuelto si su normal posada
+  // apunta contra la de reposo girada lo que gira ese sitio con la tibia (docs/entrena-3d.md, «Tendones que se doblan»).
+  const sm = (() => { let x; escena.traverse(o => { if (o.name === 'semimembranoso' && o.isSkinnedMesh) x = o; }); return x; })();
+  const g = sm.geometry, pos = g.attributes.position, ix = g.index, ang = L.angulosFormas(Object.entries(sm.morphTargetDictionary).sort((a, b) => a[1] - b[1]).map(e => e[0]));
+  const ea = PUNTOS.epicondilo_femoral_lateral, eb = PUNTOS.epicondilo_femoral_medial, piv = new THREE.Vector3((ea[0] + eb[0]) / 2, (ea[1] + eb[1]) / 2, (ea[2] + eb[2]) / 2);
+  const eje = new THREE.Vector3(eb[0] - ea[0], eb[1] - ea[1], eb[2] - ea[2]).normalize(), arriba = new THREE.Vector3(0, 1, 0).addScaledVector(eje, -eje.y).normalize();
+  const fr = Array.from({ length: pos.count }, (_, i) => L.fraccionEnvolvente(new THREE.Vector3().fromBufferAttribute(pos, i).sub(piv).dot(arriba) * 1000, R.envolventes.semimembranoso));
+  const flex = MOVIMIENTOS_3D.rodilla.find(m => m.id === 'flexion');
+  const vueltos = a => {
+    const gT = MV.poseHuesos(flex, a, PUNTOS, MOVIMIENTOS_3D.rodilla).tibia, q = new THREE.Matrix4();
+    for (const gi of gT) { const t = new THREE.Matrix4().makeTranslation(...gi.pivote), r = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(...gi.eje).normalize(), THREE.MathUtils.degToRad(gi.grados)); q.premultiply(t.multiply(r).multiply(new THREE.Matrix4().makeTranslation(-gi.pivote[0], -gi.pivote[1], -gi.pivote[2]))); }
+    for (const b of sm.skeleton.bones) { b.matrixAutoUpdate = false; b.userData.r ??= b.matrixWorld.clone(); }
+    const qq = new THREE.Quaternion().setFromRotationMatrix(q), d = piv.clone().applyMatrix4(q).sub(piv);
+    const frac = f => new THREE.Matrix4().makeTranslation(piv.x + f * d.x, piv.y + f * d.y, piv.z + f * d.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().slerp(qq, f))).multiply(new THREE.Matrix4().makeTranslation(-piv.x, -piv.y, -piv.z));
+    for (const b of sm.skeleton.bones) { const M = b.name === 'seg_tibia' ? q : /^seg_medio_\d+$/.test(b.name) ? frac(+b.name.slice(10) / 100) : new THREE.Matrix4(); b.matrix.copy(b.parent.matrixWorld).invert().multiply(M).multiply(b.userData.r); }
+    escena.updateMatrixWorld(true); sm.skeleton.update();
+    sm.morphTargetInfluences.splice(0, ang.length, ...L.pesosFormas(ang, a));
+    const P = Array.from({ length: pos.count }, (_, i) => sm.getVertexPosition(i, new THREE.Vector3()));
+    let n = 0;
+    for (let f = 0; f < ix.count; f += 3) {
+      const id = [ix.getX(f), ix.getX(f + 1), ix.getX(f + 2)], Rr = id.map(i => new THREE.Vector3().fromBufferAttribute(pos, i));
+      const n0 = new THREE.Vector3().crossVectors(Rr[1].clone().sub(Rr[0]), Rr[2].clone().sub(Rr[0])); if (n0.lengthSq() < 1e-20) continue;
+      const n1 = new THREE.Vector3().crossVectors(P[id[1]].clone().sub(P[id[0]]), P[id[2]].clone().sub(P[id[0]]));
+      if (n1.dot(n0.normalize().applyAxisAngle(eje, THREE.MathUtils.degToRad(a) * (fr[id[0]] + fr[id[1]] + fr[id[2]]) / 3)) < 0) n++;
+    }
+    return n;
+  };
+  const r = Object.fromEntries([23, 36, 90].map(a => [a, vueltos(a)]));
+  // Con la piel lineal eran 12 / 25 / 80 (medido 2026-12-04); con las formas, 0 / 1 / 4
+  assert.ok(r[23] <= 2 && r[36] <= 3 && r[90] <= 10, `triángulos vueltos: ${JSON.stringify(r)}`);
+  // Deja el esqueleto y las formas en reposo para los demás tests
+  for (const b of sm.skeleton.bones) { b.matrix.copy(b.parent.matrixWorld).invert().multiply(b.userData.r); }
+  sm.morphTargetInfluences.fill(0); escena.updateMatrixWorld(true); sm.skeleton.update();
 });

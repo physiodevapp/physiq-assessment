@@ -7579,6 +7579,14 @@ async function checkEntrena3dMovimiento(browser, errors) {
         && (await page.$eval('#v3MovRango', el => +el.value)) === Math.round(a2) && cam0 > 0 && vista0.length > 0;
       if (!r.arrastre) r.arrastreDetalle = { a0, a1, a2, aF: eF.movimiento.angulo };
     } else { r.arrastre = false; r.arrastreDetalle = { pTib, pFem }; }
+    // Tendón con formas intermedias (piloto: semimembranoso; tools/modelo-3d/envolventes.mjs): a 30° pesa solo la
+    // forma de 30°, a 25° mitad la de 20° y mitad la de 30°, y al salir ninguna
+    const formas = () => page.evaluate(() => document.querySelector('.visor-3d').formas());
+    await poner(30); await page.waitForTimeout(100); const f30 = (await formas()).semimembranoso || [];
+    await poner(25); await page.waitForTimeout(100); const f25 = (await formas()).semimembranoso || [];
+    r.formas = f30.length === 14 && Math.abs(f30[2] - 1) < 1e-4 && Math.abs(f30.reduce((a, b) => a + b, 0) - 1) < 1e-6
+      && Math.abs(f25[1] - 0.5) < 1e-4 && Math.abs(f25[2] - 0.5) < 1e-4 && Object.keys(await formas()).join() === 'semimembranoso';
+    if (!r.formas) r.formasDetalle = { f30, f25 };
     await poner(90); await page.waitForTimeout(100);
     // Todo se mueve (piel virtual): con Tejidos se añaden los músculos; el ligamento rotuliano (con piel) se
     // mueve con la flexión y el aductor mayor (rígido del fémur) no; la rótula bascula (Nha 2008)
@@ -7682,6 +7690,7 @@ async function checkEntrena3dMovimiento(browser, errors) {
     // Salir lo deja todo como estaba; Restablecer también sale
     await page.click('.v3-mov-pie [data-v3="salir-movimiento"]'); await page.waitForTimeout(200);
     const e4 = await estado();
+    r.formas = r.formas && (await formas()).semimembranoso.every(w => w === 0);
     r.salir = e4.movimiento === null && e4.visibles === e0.visibles && e4.sistemas.length === e0.sistemas.length && !(await page.$('#v3MovRango'));
     await page.click('.v3-herr [data-v3-menu="movimiento"]'); await page.waitForSelector('#v3MovRango');
     await page.click('[data-v3="restablecer"]'); await page.waitForTimeout(200);
@@ -7692,7 +7701,7 @@ async function checkEntrena3dMovimiento(browser, errors) {
     r.soloExplorar = !(await page.$('[data-v3-menu="movimiento"]'));
   } catch (e) { r.error = e.message; }
   await context.close();
-  r.ok = !r.error && ['entrar', 'colores', 'chips', 'leyenda', 'leyendaCierra', 'arrastre', 'piel', 'pielAuto', 'botonPiel', 'tocarTubo', 'aislar', 'lachman', 'cajon', 'cabe', 'salir', 'restablecer', 'soloExplorar'].every(k => r[k] === true);
+  r.ok = !r.error && ['entrar', 'colores', 'chips', 'leyenda', 'leyendaCierra', 'arrastre', 'piel', 'pielAuto', 'botonPiel', 'tocarTubo', 'aislar', 'lachman', 'cajon', 'cabe', 'formas', 'salir', 'restablecer', 'soloExplorar'].every(k => r[k] === true);
   return r;
 }
 
@@ -9144,7 +9153,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d-movimiento', titulo: 'Entrena: movimiento en el visor 3D (flexión de rodilla y Lachman, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dMovimiento(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} el botón Movimiento entra en la flexión sin abrir el menú, con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda es una fila de chips plegable sobre el deslizador (color, nombre corto y estado de cada ligamento); el menú de la barra dice «esquema», cada ligamento, la porción anterior de los colaterales, la piel virtual y las fuentes, y el mismo botón lo cierra; arrastrar la tibia con el dedo flexiona en los dos sentidos y arrastrar el fémur no cambia el ángulo; con Tejidos se añaden los músculos y lo que cruza se mueve con la piel (el ligamento rotuliano sí, el aductor mayor no) y la rótula bascula (Nha 2008); tocar el tubo del LCM lo elige con su estado en una ficha de una línea (el pie no tapa más del 45 % del visor) y «Aislar» lo deja solo con los huesos de fondo mientras el deslizador sigue; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; el cajón posterior a 90° lleva la tibia 12 mm atrás con el LCP en magenta (marcas de Briese 2025 y Wilebski 2026) y el deslizamiento lateral de la rótula pinta el retináculo medial en magenta, con «Se estira» y el freno en el menú; tras los ligamentos, la leyenda nombra los tejidos a la vista «sin tensión medida»; el botón «Piel», junto al deslizador, enciende la piel (capa 1, apagada al entrar), que se mueve con la flexión, y la vuelve a apagar; cabe a 320 px con letra grande; salir y Restablecer lo dejan todo como estaba; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} el botón Movimiento entra en la flexión sin abrir el menú, con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda es una fila de chips plegable sobre el deslizador (color, nombre corto y estado de cada ligamento); el menú de la barra dice «esquema», cada ligamento, la porción anterior de los colaterales, la piel virtual y las fuentes, y el mismo botón lo cierra; arrastrar la tibia con el dedo flexiona en los dos sentidos y arrastrar el fémur no cambia el ángulo; con Tejidos se añaden los músculos y lo que cruza se mueve con la piel (el ligamento rotuliano sí, el aductor mayor no) y la rótula bascula (Nha 2008); tocar el tubo del LCM lo elige con su estado en una ficha de una línea (el pie no tapa más del 45 % del visor) y «Aislar» lo deja solo con los huesos de fondo mientras el deslizador sigue; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; el cajón posterior a 90° lleva la tibia 12 mm atrás con el LCP en magenta (marcas de Briese 2025 y Wilebski 2026) y el deslizamiento lateral de la rótula pinta el retináculo medial en magenta, con «Se estira» y el freno en el menú; tras los ligamentos, la leyenda nombra los tejidos a la vista «sin tensión medida»; el botón «Piel», junto al deslizador, enciende la piel (capa 1, apagada al entrar), que se mueve con la flexión, y la vuelve a apagar; cabe a 320 px con letra grande; el semimembranoso mezcla sus formas intermedias según la flexión (a 25°, mitad la de 20° y mitad la de 30°) y al salir ninguna; salir y Restablecer lo dejan todo como estaba; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

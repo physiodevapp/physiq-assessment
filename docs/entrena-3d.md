@@ -95,9 +95,10 @@ venv/bin/python tools/modelo-3d/exportar.py <Startup.blend> <carpeta del repo>
    (cápsula, fascias, bursas) siguen con las dos caras iguales. El corte muestra un color por
    estructura, no su interior (cortical y esponjosa, fascículos): el modelo original no lo trae.
 6. Escribe `modelos/rodilla.glb` y `modelos/rodilla-puntos.json` (15 etiquetas de Z-Anatomy y el
-   centro de la inserción del ligamento rotuliano en la rótula).
+   centro de la inserción del ligamento rotuliano en la rótula). El `.glb` sale comprimido con
+   meshopt (paso 7c; ver «Modelo comprimido», abajo).
 
-Resultado: **87 piezas, 156 767 triángulos, 3,49 MB** con el esqueleto y la piel (85 de Z-Anatomy, la plica medial y la piel dibujadas por PhysiQ, ver abajo; antes de la piel, 86 piezas y 3,32 MB; antes de la plica, 85 piezas, 148 378 triángulos, 2,74 MB) (2,27 MB con gzip; 12 piezas añadidas en la revisión anatómica). Rodilla derecha (decisión 4),
+Resultado: **87 piezas, 156 767 triángulos, 3,49 MB** con el esqueleto y la piel (85 de Z-Anatomy, la plica medial y la piel dibujadas por PhysiQ, ver abajo; antes de la piel, 86 piezas y 3,32 MB; antes de la plica, 85 piezas, 148 378 triángulos, 2,74 MB) (2,27 MB con gzip; 12 piezas añadidas en la revisión anatómica). **Comprimido con meshopt (2026-12-04): 0,83 MB** (ver «Modelo comprimido»). Rodilla derecha (decisión 4),
 en extensión.
 
 ### Datos
@@ -175,6 +176,46 @@ sinovial sobre la grasa de Hoffa) y su forma (cinta, repisa) y medidas son las d
 contrastarla con una fuente** (una revisión con figuras o la clasificación de Sakakibara de los tipos de
 plica) cuando el usuario la aporte, y ajustar el exportador si no cuadra. Contraste hecho el 2026-11-28 (abajo). Tejido propio, `sinovial` (salmón claro, `0xe9b3a0`), capa 5, sistema
 articular. El `lugar` de ro17 es solo esta pieza.
+
+
+### Modelo comprimido (meshopt, 2026-12-04; aprobado por el usuario)
+
+Antes de la segunda región y de las formas intermedias de los tendones (ver «Tendones que se doblan»), el
+`.glb` se comprime con la compresión estándar de glTF **EXT_meshopt_compression** (+ KHR_mesh_quantization
+para las normales): **3,49 → 0,83 MB (−76 %; 0,62 MB con gzip)**.
+
+- **Herramienta:** `gltfpack` 1.3.0 (meshoptimizer, MIT) por `npx`, con versión fija y sin dependencias en el
+  repo: `tools/modelo-3d/comprimir.mjs <entrada> <salida>`, que el exportador llama al final (paso 7c; antes
+  escribe el `.glb` sin comprimir en una carpeta temporal). Se niega a comprimir un archivo ya comprimido.
+  Opciones: `-cc` (compresión fuerte), `-vpf` (posiciones en coma flotante: la cuantización por defecto
+  ahorraba 40 KB más, pero metía las mallas en nodos nuevos con escala y perdía sus nombres), `-kn -km -ke`
+  (nodos con nombre, materiales, extras). Sin simplificar ni fundir mallas.
+- **Decodificador:** el de three.js 0.186.1 (`lib/vendor/three/addons/libs/meshopt_decoder.module.js`,
+  meshoptimizer 1.1, MIT, 29 KB, con el wasm dentro: sin red), copiado sin cambios y registrado en
+  `entrena-3d.js` (`cargador()`: `GLTFLoader().setMeshoptDecoder(MeshoptDecoder)`). Se despliega con la
+  carpeta `lib/vendor/three` que ya copiaba `deploy-to-hub.yml`. La copia para claude.ai
+  (`tools/artefacto-entrena.py`) usa el mismo `cargador()`.
+- **Qué cambia en el modelo (medido decodificando con el cargador del visor, vértice a vértice contra el
+  anterior):** las mismas 87 mallas, la misma jerarquía (rígidas colgadas de su hueso) y el mismo esqueleto;
+  los mismos triángulos en cada pieza; posiciones a 0,011 mm como mucho (filtro exponencial de meshopt);
+  pesos de la piel idénticos; normales en 8 bits (1,2° como mucho). La plica medial pierde 141 vértices
+  repetidos (gltfpack los une), sin cambiar ningún triángulo.
+- **Aciertos de los modos con puntos:** la matriz entera de la prueba de rayos (cada hipótesis con `lugar`,
+  cada punto de muestra, cada estado de capas y cada vista fija; los puntos de muestra tomados del modelo
+  anterior). Apuntando al centro de un triángulo junto a cada vértice de muestra (lo que hace un dedo), cambia
+  1 rayo de 5 496 (uno de ro6); centroides de pieza y zonas, 0 de 600. Apuntando exactamente a los vértices
+  cambiaban 132 de 4 896, en los dos sentidos: un rayo que pasa justo por un vértice cae en una arista entre
+  triángulos y lo decide una diferencia de 0,01 mm (caso degenerado, no del dedo). Toda hipótesis se sigue
+  pudiendo acertar (test unitario).
+- **Capturas** a 0°, 92° y 140° de flexión, en las cuatro vistas, solo huesos y con músculos (y piel
+  automática): iguales a la vista; los píxeles distintos (1 % con huesos, 3–4 % con músculos) cambian casi
+  todos 8/255 o menos (sombreado de las normales en 8 bits); más de 8/255, entre el 0,003 y el 0,05 %.
+- **Tests:** los que leen bytes del `.glb` a mano (piezas cerradas, pesos de 8 bits) descomprimen cada
+  bloque con el mismo decodificador (`glbPlano()` en `tests/unit/entrena-3d.mjs`); los de three.js
+  (rayos, rótula contra el fémur) cargan con el decodificador; los nombres de mallas se leen del JSON, que
+  no se comprime. Presupuesto del unitario: 1,2 MB (antes 3,5 MB), con margen para las formas
+  intermedias. Test nuevo: el `.glb` exige meshopt, sus posiciones son float, el visor registra el
+  decodificador, este no pide nada a la red y el exportador comprime.
 
 ### Contraste con imágenes y fuentes (2026-11-28)
 
@@ -444,7 +485,8 @@ ni el prompt de la IA. Lo usarán los modos con puntos (paso 5).
   2,1 MB (unos 420 KB con gzip, que GitHub Pages aplica a los `.js`). Único cambio: la importación
   `'three'` de los addons pasa a ruta relativa, para no necesitar un import map.
 - Modelo: 2,74 MB y 148 378 triángulos, dentro del presupuesto (decisión 9; test unitario: ≤ 3 MB).
-  Sin Draco ni meshopt: no hizo falta.
+  Sin Draco ni meshopt entonces: no hizo falta. Con la piel y el esqueleto llegó a 3,49 MB y se comprimió
+  con meshopt (2026-12-04, «Modelo comprimido», abajo): 0,83 MB.
 - Densidad de píxeles limitada a 2.
 - `sw.js` no cambia: ya guarda cada archivo propio al usarlo (red primero, caché si no hay red), así
   que el modelo se guarda la primera vez que se abre el modo, no al instalar.
@@ -1144,7 +1186,13 @@ A unos 90° y más, en el hueco poplíteo lo de detrás del muslo y lo de detrá
 - **Límites honestos**: queda esa rendija pequeña en el pliegue medial a 120–140°; al quitar la piel con Capas, a 120–140° siguen las vetas rojas de la capa 2 junto al bíceps (no se tocó); la piel es un esquema (sin pliegues de la piel real, sin grosor de grasa medido) y, como todo lo de piel virtual, no conserva volumen. Por los extremos del recorte se sigue viendo el interior, como antes.
 - **Piel automática en el movimiento (2026-12-03, recomendación aceptada por el usuario; pendiente de su revisión en el móvil).** El usuario vio, a 95° y sin piel, el pliegue de detrás de la rodilla abierto (esquirlas rojas, el cóndilo y los vasos poplíteos). Es la cara medial: la cabeza medial del gemelo cruza la fascia crural al doblar (triángulos vueltos a 92°: gemelo medial 4,7 % del área en `main` y 4,4 % en esta rama; crural 3,8 % → 1,3 %), que la opción 1 no tocó (su sector es posterolateral). Con la piel queda cerrado. Primero se encendía sola al pasar de 80°; el usuario prefirió que no cambiara a mitad del arrastre (y el semimembranoso ya se dobla de golpe a 23°, ver abajo), así que ahora, en cualquier movimiento, la piel se pone en todo el recorrido (`ajustarPiel()` en `entrena-3d.js`, en `pintar()`) cuando hay tejidos blandos a la vista (Ligamentos y cápsula, Músculos o Nervios y vasos) desde la capa 2 o 3, sin «Solo esta» ni pieza aislada, y se quita, a la capa en que se estaba, cuando dejan de verse (también al aislar una pieza; vuelve al «Mostrar todo»). Con solo huesos y ligamentos (como entra el movimiento), o mirando desde la capa 4 hacia dentro, no se pone. Si se toca «Piel», o Capas cambia de capa mientras está puesta, deja de hacerlo hasta salir del movimiento. Smoke `entrena-3d-movimiento` (`pielAuto`).
 - **Límite: el doblez brusco del semimembranoso (2026-12-03, aceptado por el usuario como límite).** Aislado a 23–36° su tendón hace un codo y se aplasta detrás de la rodilla. Su tendón pasa a menos de 1 cm del cóndilo femoral medial y enseguida de la tibia, donde se inserta; lo pegado a un hueso va con él (`ANCLA_MM`), así que su peso de tibia pasa de 0 a 1 en unos 10 mm (de 2 a 3,2 cm por debajo del eje) y toda la curva se concentra ahí. Lo mismo, en menor grado, en otras piezas que tocan los dos huesos (ligamento colateral lateral, ligamento rotuliano, cápsula, poplíteo). Probado y descartado: suavizar el peso de tibia sobre la superficie de cada pieza (laplaciano, 40 vueltas, fijo solo lo que está a menos de 2 mm del hueso): en todas las piezas, los triángulos vueltos subieron un 50 % (bíceps, gemelos, cintilla); solo en el semimembranoso (150 vueltas), el codo apenas cambió (el tendón toca hueso a los dos lados) y sus triángulos vueltos pasaron de 82 a 201 a 92°. Con tejidos blandos en el movimiento la piel lo tapa. Arreglo de verdad, si se hace: ver «Tendones que se doblan: trayectoria con envolventes» (propuesta).
-- **Tendones que se doblan: trayectoria con envolventes (propuesta, 2026-12-03; sin decidir).** Lo más realista que cabe en el visor sin simular tejidos: cada músculo que cruza la rodilla sigue una trayectoria (origen, puntos de paso, inserción) que se enrolla sobre superficies sencillas puestas en los cóndilos (cilindros o elipsoides), como hacen los modelos musculoesqueléticos (OpenSim; Rajagopal 2016 ya se usó en el bloque 0.5 y es MIT: comprobar qué trayectorias y envolventes trae para isquiotibiales, gemelos y cuádriceps). Para cada ángulo se calcula esa trayectoria y la malla del músculo se dobla a lo largo de ella (cada vértice guarda su posición a lo largo del eje del músculo y su desplazamiento respecto a él), así que el codo queda donde el tendón se apoya en el hueso y con su radio, sin aplastarse. Se calcularía en el exportador a unos pocos ángulos y se guardaría como formas intermedias (morph targets) que el visor mezcla con el ángulo; aumentan el `.glb`, así que va con la compresión del punto «reducir el modelo». Riesgo: lo que está encima (fascia, otros músculos) sigue con su piel virtual y podría cruzarse con el músculo que se dobla distinto: probar primero solo con el semimembranoso y medirlo (triángulos vueltos, capturas a 23°, 36°, 90° y 140°) antes de ampliarlo a semitendinoso, grácil, sartorio, bíceps y gemelos. Descartados como arreglo de este doblez: la piel de cuaterniones duales (conserva el volumen al doblar, pero no mueve el sitio del codo) y una simulación de tejidos blandos precalculada (la más realista, pero cara de ajustar y de mantener al volver a exportar).
+- **Tendones que se doblan: trayectoria con envolventes (propuesta 2026-12-03; piloto hecho en el semimembranoso 2026-12-04, aprobado por el usuario; pendiente de su revisión en el móvil).**
+  - **Qué trae Rajagopal 2016** (`Rajagopal2016.osim`, opensim-models, MIT): el semimembranoso, el semitendinoso y el grácil van de la pelvis a la tibia por un cilindro sobre los cóndilos fijado a la tibia (`SM_at_condyles` r = 35,2 mm, `ST_at_condyles` 42,5, `GR_at_condyles` 36, eje casi mediolateral, 2 cm por debajo del centro de la rodilla); los gemelos, por un cilindro en los cóndilos del fémur (r = 25) y otro en la pierna (r = 55); la cabeza corta del bíceps, por un cilindro junto al gemelo; la cabeza larga y el sartorio, sin envolvente (puntos de paso). Son líneas de acción de una dimensión sobre los huesos de Rajagopal: no se copian, como pasó con la rótula (bloque 0.5).
+  - **Cómo se calcula** (`tools/modelo-3d/envolventes.mjs`, paso 7b2 del exportador, sobre el `.glb` sin comprimir): el tramo libre del tendón, de `desde` a `hasta` (mm de altura respecto al eje transepicondíleo, en el plano de la flexión; `envolventes` en `data/modelo3d.js`: semimembranoso 20 → −50), tiene una línea media de reposo (centroides cada 5 mm). Al flexionar θ, cada tramo de esa línea gira θ·S(u) (u = 0 arriba, con el fémur; 1 abajo, con la tibia; S suave) y el resto hasta donde la tibia lleva el extremo se reparte con S(u): es el doblez de menor curvatura para ese ángulo, como el de un tendón apoyado en una polea, y acaba exactamente en la tibia. Cada vértice guarda su nivel u (por altura) y su desplazamiento respecto a la línea, que gira con ella; lo de arriba de `desde` sigue con el fémur y lo de abajo de `hasta`, con la tibia (igual que la piel lineal).
+  - **Formas intermedias:** una cada 10° de 10 a 140° (14), cada una con lo que hay que sumar a cada vértice en reposo para que, tras la piel lineal del visor (las mismas matrices), quede en la línea doblada; posición y normal. Se llaman `flexion_<ángulo>` (gltfpack conserva los nombres, no los atributos propios). El visor (`ponerFormas()` en `posarMovimiento()`) mezcla las dos más cercanas según el giro exacto alrededor del eje (`giroFlexion()`; `pesosFormas()` en `lib/modelo3d.js`) y las quita al salir del movimiento. Los pesos de la piel no cambian: en el Lachman, los cajones y la rotación el músculo sigue a la tibia como antes, con la forma de su flexión base. El pliegue del visor, para este tendón, usa cuánto gira cada vértice según su tramo (`fraccionEnvolvente()`), no sus pesos.
+  - **Peso:** +80 KB con el modelo comprimido (0,83 → 0,91 MB).
+  - **Medido** (mismas poses que el visor, sin el pliegue; triángulos vueltos = normal posada contra la de reposo girada lo que gira ese sitio): piel lineal → formas, 23° 12 → 0, 36° 25 → 1, 60° 56 → 2, 90° 80 → 4, 120° 94 → 89, **140° 98 → 151**. Vértices del semimembranoso por fuera de la fascia crural, la fascia lata o la piel: iguales (±9 a cualquier ángulo). Con otros tramos (de 0 a 30 mm arriba, de −40 a −50 abajo) 120–140° siguen entre 89 y 178: doblar 140° en unos 7 cm es el límite geométrico, y ahí el pliegue del visor aplasta lo de detrás de la rodilla. Capturas (aislado, con músculos y fascia sin piel, y con piel; vistas medial y posterior; 23, 36, 90 y 140°): aislado, el codo de 23° y 36° desaparece y a 90° el doblez es continuo; a 140° sigue atravesando los huesos (translúcidos), como antes; con músculos y fascia, y con piel, nada nuevo a la vista.
+  - **Siguiente paso, si el usuario lo aprueba tras verlo en el móvil:** semitendinoso, grácil, sartorio, bíceps y gemelos, de uno en uno o por parejas que se tocan, midiendo lo mismo (estimado, con los 8: +0,45 MB).
 - Probado y descartado por el camino: sin ajuste (pesos de debajo solo suavizados), que dejaba la rendija medial mucho más abierta y el cóndilo tibial asomando; el ajuste sin coste con los vecinos (picos en la silueta anterior); un pliegue del visor más estrecho para la piel (apenas cambiaba) y más resolución (4 veces más vértices: lo mismo).
 
 #### Arrastrar el hueso (usuario, 2026-12)

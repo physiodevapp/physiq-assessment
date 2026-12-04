@@ -11,7 +11,7 @@
 # <carpeta> y `file_path` = <carpeta>/entrena.html). Dos cambios solo en la copia, porque claude.ai no
 # sirve .glb ni deja leer datos «data:»:
 #   1. El modelo va como texto en base64 (modelos/rodilla-glb.txt) y data/modelo3d.js apunta a él.
-#   2. entrena-3d.js lo descarga como texto y se lo pasa a GLTFLoader.parse() en vez de loadAsync().
+#   2. entrena-3d.js lo descarga como texto y se lo pasa a GLTFLoader.parse() (con el decodificador meshopt) en vez de loadAsync().
 # El repositorio no cambia. Si una de las dos sustituciones deja de encontrar su texto, el script falla:
 # revisa la línea en entrena-3d.js o data/modelo3d.js y actualiza el script.
 # ============================================================
@@ -47,10 +47,10 @@ for f in sorted(modulos(['entrena.js', 'entrena-3d.js']) | set(EXTRA)):
 with open(os.path.join(SALIDA, 'modelos', 'rodilla-glb.txt'), 'w') as t:
     t.write(base64.b64encode(open(os.path.join(REPO, 'modelos', 'rodilla.glb'), 'rb').read()).decode())
 sustituir(os.path.join(SALIDA, 'data', 'modelo3d.js'), 'modelos/rodilla.glb', 'modelos/rodilla-glb.txt')
-sustituir(os.path.join(SALIDA, 'entrena-3d.js'), 'new GLTFLoader().loadAsync(M.archivo)',
+sustituir(os.path.join(SALIDA, 'entrena-3d.js'), 'cargador().loadAsync(M.archivo)',
           "fetch(M.archivo).then(r => { if (!r.ok) throw new Error('modelo ' + r.status); return r.text(); })"
           ".then(t => { const b = Uint8Array.from(atob(t.trim()), c => c.charCodeAt(0)); "
-          "return new Promise((ok, ko) => new GLTFLoader().parse(b.buffer, '', ok, ko)); })")
+          "return new Promise((ok, ko) => cargador().parse(b.buffer, '', ok, ko)); })")
 mapa = {}
 for raiz, _, archivos in os.walk(SALIDA):
     for a in archivos:

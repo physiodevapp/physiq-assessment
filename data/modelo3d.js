@@ -209,6 +209,10 @@ export const MODELOS_3D = {
     capaEntrada: 2, // la piel (capa 1) apagada al entrar
     puntos: 'modelos/rodilla-puntos.json',
     inserciones: 'modelos/rodilla-inserciones.json', // motor de movimiento (lib/movimiento3d.js)
+    // Tendones con formas intermedias en la flexión (tools/modelo-3d/envolventes.mjs; docs/entrena-3d.md,
+    // «Tendones que se doblan»): su tramo libre, en mm de altura respecto al eje de flexión, entre el final del
+    // vientre (con el fémur) y su apoyo en la tibia. Piloto: el semimembranoso.
+    envolventes: { semimembranoso: { desde: 20, hasta: -50 } },
     piezas: PIEZAS_RODILLA,
     zonas: ZONAS_RODILLA,
     vistas: VISTAS_RODILLA,

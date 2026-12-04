@@ -5,6 +5,7 @@
 #
 #   python -m venv venv && venv/bin/pip install bpy==5.2.5
 #   venv/bin/python tools/modelo-3d/exportar.py <Startup.blend> <carpeta del repo>
+#   (el paso 7c necesita además node y npx en el PATH)
 #
 # Startup.blend sale de Z-Anatomy.zip, en
 # https://github.com/Z-Anatomy/Models-of-human-anatomy (CC BY-SA 4.0,
@@ -56,6 +57,9 @@
 #   6d. Pesos de la piel: los de lo que tiene debajo, suavizados, y ajustados para que en la flexión no asome
 #      nada de lo que cubre (ver el paso).
 #   7b. Escribe los pesos en 8 bits (UNSIGNED_BYTE normalizado) en vez de float.
+#   7b2. Formas intermedias (morph targets) de los tendones que se doblan: piloto, el semimembranoso
+#      (tools/modelo-3d/envolventes.mjs).
+#   7c. Comprime el .glb con meshopt (tools/modelo-3d/comprimir.mjs; necesita node y npx).
 #   7. Escribe además modelos/rodilla-puntos.json: la posición de los
 #      puntos de referencia de PUNTOS (el extremo que toca la estructura de
 #      la línea de cada etiqueta «.j» de Z-Anatomy),
@@ -865,7 +869,9 @@ for o in creados.values(): o.select_set(True)
 arm.select_set(True)
 salida = os.path.join(REPO, 'modelos', 'rodilla.glb')
 os.makedirs(os.path.dirname(salida), exist_ok=True)
-bpy.ops.export_scene.gltf(filepath=salida, export_format='GLB', use_selection=True,
+import tempfile
+sin_comprimir = os.path.join(tempfile.mkdtemp(), 'rodilla-sin-comprimir.glb')   # 7c lo comprime en `salida`
+bpy.ops.export_scene.gltf(filepath=sin_comprimir, export_format='GLB', use_selection=True,
                           export_apply=True, export_materials='NONE', export_texcoords=False,
                           export_normals=True, export_yup=True, export_draco_mesh_compression_enable=False)
 # 7b. Pesos en 8 bits: el exportador de glTF los escribe como float (16 bytes por vértice); glTF admite
@@ -903,7 +909,16 @@ def pesos_8bits(ruta):
     with open(ruta, 'wb') as f:
         f.write(struct.pack('<III', 0x46546C67, 2, total)); f.write(struct.pack('<II', len(js), 0x4E4F534A)); f.write(js)
         f.write(struct.pack('<II', len(nuevo), 0x004E4942)); f.write(nuevo)
-pesos_8bits(salida)
+pesos_8bits(sin_comprimir)
+# 7c. Compresión meshopt (EXT_meshopt_compression, posiciones sin cuantizar, normales en 8 bits):
+# 3,49 → 0,83 MB sin cambiar mallas, nombres ni pesos (docs/entrena-3d.md, «Modelo comprimido»).
+# Necesita node y npx (gltfpack con versión fija, en tools/modelo-3d/comprimir.mjs).
+import subprocess
+# 7b2. Formas intermedias de los tendones que se doblan (piloto: semimembranoso; tools/modelo-3d/envolventes.mjs,
+# docs/entrena-3d.md, «Tendones que se doblan»), sobre el .glb sin comprimir.
+con_formas = os.path.join(os.path.dirname(sin_comprimir), 'rodilla-con-formas.glb')
+subprocess.run(['node', os.path.join(REPO, 'tools', 'modelo-3d', 'envolventes.mjs'), sin_comprimir, con_formas], check=True)
+subprocess.run(['node', os.path.join(REPO, 'tools', 'modelo-3d', 'comprimir.mjs'), con_formas, salida], check=True)
 json.dump(puntos, open(os.path.join(REPO, 'modelos', 'rodilla-puntos.json'), 'w'), indent=1)
 json.dump(inserciones, open(os.path.join(REPO, 'modelos', 'rodilla-inserciones.json'), 'w'), indent=1)
 tot = sum(len(o.data.polygons) for o in creados.values())

@@ -11,10 +11,14 @@
 import * as THREE from './lib/vendor/three/three.module.js';
 import { OrbitControls } from './lib/vendor/three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from './lib/vendor/three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from './lib/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, OPACIDAD_3D as OPACIDAD } from './data/modelo3d.js';
-import { estadoInicial3d, capaEntrada, piezaVisible, piezaFondo, piezasVisibles, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
+import { estadoInicial3d, capaEntrada, fraccionEnvolvente, pesosFormas, angulosFormas, piezaVisible, piezaFondo, piezasVisibles, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
 import { enlacesAnatomia } from './lib/tests-4b.js';
 import { poseHuesos, ejeDesdePuntos, insercionesEnPose, alargamientos, colorAlargamiento, ESCALA_ALARGAMIENTO, DIRECCIONES, aplicarGiros } from './lib/movimiento3d.js';
+// El .glb va comprimido con meshopt (tools/modelo-3d/comprimir.mjs): el decodificador es el de three.js,
+// copiado sin cambios, sin red (wasm dentro del propio archivo).
+const cargador = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 // Colores fijos por tipo de tejido (iguales en los dos temas: el fondo es el de la página).
 // La piel (dibujada por PhysiQ, 2026-12): un tono de piel neutro, más oscuro y cálido que la fascia y el
@@ -109,7 +113,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const controles = new OrbitControls(camara, canvas);
   controles.enableDamping = false; controles.rotateSpeed = 0.8; controles.screenSpacePanning = true;
 
-  const [gltf, puntos] = await Promise.all([new GLTFLoader().loadAsync(M.archivo),
+  const [gltf, puntos] = await Promise.all([cargador().loadAsync(M.archivo),
     fetch(M.puntos).then(r => { if (!r.ok) throw new Error('puntos ' + r.status); return r.json(); })]);
   const mallas = {};
   gltf.scene.traverse(o => {
@@ -154,12 +158,27 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // dejaba láminas planas, y no pintar la cara de dentro, que no quitaba el ruido en una vista oblicua.)
   const PLIEGUE = { uPliegueActivo: { value: 0 }, uPliegue: { value: new THREE.Vector4() }, uPliegueAtras: { value: new THREE.Vector4() }, uPliegueAncho: { value: 0.005 } };
   // Cuánto lo mueve la tibia (0 muslo, 1 pierna): su peso en seg_tibia y la fracción de los huesos intermedios.
+  // Un tendón con formas intermedias (tools/modelo-3d/envolventes.mjs) gira con la tibia lo que dice su tramo
+  // libre (fraccionEnvolvente), no sus pesos.
+  const pivoteEje = (() => { const a = puntos.epicondilo_femoral_lateral, b = puntos.epicondilo_femoral_medial; return a && b ? { p: new THREE.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), e: new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize() } : null; })();
+  const nombresFormas = m => Object.entries(m.morphTargetDictionary || {}).sort((a, b) => a[1] - b[1]).map(e => e[0]);
+  const conFormas = conPiel.filter(m => M.envolventes?.[m.name] && angulosFormas(nombresFormas(m)).length);
   for (const m of conPiel) {
     const g = m.geometry, idx = g.attributes.skinIndex, pes = g.attributes.skinWeight, n = idx.count, t = new Float32Array(n);
-    const f = m.skeleton.bones.map(b => b.name === 'seg_tibia' ? 1 : /^seg_medio_\d+$/.test(b.name) ? +b.name.slice(10) / 100 : 0);
-    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) t[i] += pes.getComponent(i, k) * f[idx.getComponent(i, k)];
+    if (conFormas.includes(m) && pivoteEje) {
+      const arriba = new THREE.Vector3(0, 1, 0).addScaledVector(pivoteEje.e, -pivoteEje.e.y).normalize(), v = new THREE.Vector3();
+      for (let i = 0; i < n; i++) t[i] = fraccionEnvolvente(v.fromBufferAttribute(g.attributes.position, i).sub(pivoteEje.p).dot(arriba) * 1000, M.envolventes[m.name]);
+    } else {
+      const f = m.skeleton.bones.map(b => b.name === 'seg_tibia' ? 1 : /^seg_medio_\d+$/.test(b.name) ? +b.name.slice(10) / 100 : 0);
+      for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) t[i] += pes.getComponent(i, k) * f[idx.getComponent(i, k)];
+    }
     g.setAttribute('aTibia', new THREE.BufferAttribute(t, 1));
   }
+  // Flexión de la pose (el ángulo entre la pierna y el muslo), para el pliegue y para las formas de los tendones.
+  const flexionDe = gTibia => THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(-new THREE.Vector3(0, -1, 0).transformDirection(gTibia).y, -1, 1)));
+  // Para las formas, el giro exacto alrededor del eje de flexión (la pierna proyectada en su plano).
+  const giroFlexion = gTibia => { if (!pivoteEje) return flexionDe(gTibia); const e = pivoteEje.e, a = new THREE.Vector3(0, -1, 0).addScaledVector(e, e.y).normalize(), b = new THREE.Vector3(0, -1, 0).transformDirection(gTibia); b.addScaledVector(e, -b.dot(e)).normalize(); return THREE.MathUtils.radToDeg(Math.atan2(new THREE.Vector3().crossVectors(a, b).dot(e), a.dot(b))); };
+  const ponerFormas = grados => { for (const m of conFormas) pesosFormas(angulosFormas(nombresFormas(m)), grados).forEach((w, k) => { for (const x of [m, m.userData.dentro]) if (x?.morphTargetInfluences) x.morphTargetInfluences[k] = w; }); };
   const conPliegue = mat => {
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, PLIEGUE);
@@ -183,7 +202,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const ejeRodilla = (() => { const a = puntos.epicondilo_femoral_lateral, b = puntos.epicondilo_femoral_medial; return a && b ? new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize() : new THREE.Vector3(1, 0, 0); })();
   function ponerPliegue(gTibia) {
     const muslo = new THREE.Vector3(0, 1, 0), pierna = new THREE.Vector3(0, -1, 0).transformDirection(gTibia);
-    const flexion = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(-pierna.y, -1, 1)));
+    const flexion = flexionDe(gTibia);
     PLIEGUE.uPliegueActivo.value = flexion >= 30 ? 1 : 0;
     if (!PLIEGUE.uPliegueActivo.value) return;
     const atras = muslo.clone().add(pierna); atras.addScaledVector(ejeRodilla, -atras.dot(ejeRodilla)).normalize();
@@ -293,6 +312,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     }
     gltf.scene.updateMatrixWorld(true);
     for (const m of conPiel) { m.boundingSphere = null; m.boundingBox = null; }
+    ponerFormas(giroFlexion(gTibia));
     ponerPliegue(gTibia);
     vaciar(grupoMov);
     // El color: en un giro, cuánto se alarga cada ligamento según la fuente; en un test, la estructura que
@@ -379,7 +399,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   }
   function salirMovimiento() {
     if (!MOV) return;
-    MOV = null; vaciar(grupoMov); PLIEGUE.uPliegueActivo.value = 0;
+    MOV = null; vaciar(grupoMov); PLIEGUE.uPliegueActivo.value = 0; ponerFormas(0);
     for (const b of Object.values(ESQ)) { b.matrix.copy(b.userData.reposo); b.matrix.decompose(b.position, b.quaternion, b.scale); b.matrixAutoUpdate = true; }
     gltf.scene.updateMatrixWorld(true);
     for (const m of conPiel) { m.boundingSphere = null; m.boundingBox = null; }
@@ -988,6 +1008,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // del esqueleto, en el sistema del modelo.
   caja.vertice = (id, i) => { const m = mallas[id]; m.updateMatrixWorld(true); m.skeleton?.update(); return m.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(m.matrixWorld).toArray().map(v => +v.toFixed(5)); };
   caja.piel = () => conPiel.map(m => m.name);
+  caja.formas = () => Object.fromEntries(conFormas.map(m => [m.name, [...m.morphTargetInfluences]]));
   // Para las pruebas: el vértice más bajo y el más alto de una pieza en reposo (índices).
   caja.extremos = id => { const p = mallas[id].geometry.attributes.position; let lo = 0, hi = 0; for (let i = 1; i < p.count; i++) { if (p.getY(i) < p.getY(lo)) lo = i; if (p.getY(i) > p.getY(hi)) hi = i; } return [lo, hi]; };
   // ¿Qué test es?: el test en marcha, si se ve su carga y el color de cada tubo (para las pruebas).
