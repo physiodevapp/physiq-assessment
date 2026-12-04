@@ -32,6 +32,10 @@ const REPO = fileURLToPath(new URL('../../', import.meta.url));
 // capturas, docs/entrena-3d.md). La forma de 80° se queda vacía: de 70 a 80° vuelve a la piel lineal.
 export const ANGULOS = [10, 20, 30, 40, 50, 60, 70, 80];
 export const HASTA = 70;
+// Con el músculo aislado no hay nada encima por lo que asomar: un segundo juego de formas, «aislado_<ángulo>»,
+// en todo el recorrido y sin el ajuste a las fascias y la piel (el doblez del piloto). El visor lo usa solo
+// mientras ese músculo está aislado (usuario, 2026-12-04: a partir de 80° volvía el codo de la piel lineal).
+export const ANGULOS_AISLADO = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140];
 // Tramo libre de cada tendón: en data/modelo3d.js (envolventes), que el visor lee también para saber cuánto
 // gira cada vértice con la tibia (lib/modelo3d.js, fraccionEnvolvente).
 const { MODELOS_3D } = await import(REPO + 'data/modelo3d.js');
@@ -120,7 +124,7 @@ export async function calcular(glbBuffer) {
     const formas = [];
     const fraccionTramo = new Float32Array(n); for (let i = 0; i < n; i++) fraccionTramo[i] = S((yB - loc(i)[1]) / (yB - yI));
     const inv = new THREE.Matrix4().copy(m.matrixWorld).invert(), lineal = new THREE.Vector3();
-    for (const a of ANGULOS) {
+    const calcularForma = (a, cubrir) => {
       const M = matrices(a), th = -THREE.MathUtils.degToRad(a), L = doblada(th), dP = new Float32Array(3 * n), dN = new Float32Array(3 * n);
       for (let i = 0; i < n; i++) {
         const [z, y, k] = loc(i), u = (yB - y) / (yB - yI);
@@ -132,12 +136,14 @@ export async function calcular(glbBuffer) {
         // Bajo las fascias y la piel: nunca más fuera de cada una que con la piel lineal, ni a menos de
         // BAJO_FASCIA por dentro (como el paso 5c del exportador). Sin esto, el músculo doblado de otra forma
         // que la fascia de encima asomaba a través de ella (manchas rojas: hasta 165 vértices a 23–36°).
-        lineal.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).applyMatrix4(B);
-        const limites = cubiertas(a).map(c => { const qL = c.cerca(lineal); return Math.max(qL ? lineal.clone().sub(qL.p).dot(qL.n) : -BAJO_FASCIA, -BAJO_FASCIA); });
-        for (let vuelta = 0; vuelta < 6; vuelta++) {   // al empujar, el triángulo más cercano puede cambiar: se repite
-          let movido = false;
-          cubiertas(a).forEach((c, k) => { const qD = c.cerca(dest); if (!qD) return; const dD = dest.clone().sub(qD.p).dot(qD.n); if (dD > limites[k] + 1e-5) { dest.addScaledVector(qD.n, limites[k] - dD - 1e-5); movido = true; } });
-          if (!movido) break;
+        if (cubrir) {
+          lineal.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).applyMatrix4(B);
+          const limites = cubiertas(a).map(c => { const qL = c.cerca(lineal); return Math.max(qL ? lineal.clone().sub(qL.p).dot(qL.n) : -BAJO_FASCIA, -BAJO_FASCIA); });
+          for (let vuelta = 0; vuelta < 6; vuelta++) {   // al empujar, el triángulo más cercano puede cambiar: se repite
+            let movido = false;
+            cubiertas(a).forEach((c, k) => { const qD = c.cerca(dest); if (!qD) return; const dD = dest.clone().sub(qD.p).dot(qD.n); if (dD > limites[k] + 1e-5) { dest.addScaledVector(qD.n, limites[k] - dD - 1e-5); movido = true; } });
+            if (!movido) break;
+          }
         }
         const Bi = B.clone().invert(), x = new THREE.Vector3().fromBufferAttribute(pos, i), d = dest.applyMatrix4(inv).applyMatrix4(Bi).sub(x);
         dP.set([d.x, d.y, d.z], 3 * i);
@@ -148,15 +154,17 @@ export async function calcular(glbBuffer) {
       }
       // Por ángulo, solo si mejora: si la forma deja más triángulos dados la vuelta que la piel lineal, ese ángulo se
       // queda sin forma (todo ceros, como la piel lineal) y el visor pasa de una a otra interpolando.
-      formas.push({ angulo: a, dP, dN, vueltos: { lineal: vueltos(m, M, null, a), forma: vueltos(m, M, dP, a, fraccionTramo) } });
-    }
+      return { angulo: a, dP, dN, vueltos: { lineal: vueltos(m, M, null, a), forma: vueltos(m, M, dP, a, fraccionTramo) } };
+    };
+    for (const a of ANGULOS) formas.push(calcularForma(a, true));
+    const aislado = ANGULOS_AISLADO.map(a => ({ ...calcularForma(a, false), usa: true }));
     // Un solo tramo de ángulos con forma, seguido (para que al mover no se ponga y se quite varias veces): el que
     // más triángulos dados la vuelta ahorra en total frente a la piel lineal. Fuera de él, la forma se queda vacía
     // (como la piel lineal) y el visor pasa de una a otra en los 10° de al lado.
     let mejor = { suma: 0, i: 0, j: -1 };
     for (let i = 0; i < formas.length; i++) { let suma = 0; for (let j = i; j < formas.length && formas[j].angulo <= HASTA; j++) { suma += formas[j].vueltos.lineal - formas[j].vueltos.forma; if (suma > mejor.suma) mejor = { suma, i, j }; } }
     formas.forEach((f, k) => { f.usa = k >= mejor.i && k <= mejor.j; if (!f.usa) { f.dP.fill(0); f.dN.fill(0); } });
-    resultado[id] = { formas, linea: linea.map(p => p.map(x => +(x * 1000).toFixed(1))) };
+    resultado[id] = { formas, aislado, linea: linea.map(p => p.map(x => +(x * 1000).toFixed(1))) };
   }
   return resultado;
 }
@@ -178,9 +186,10 @@ export function escribir(glbBuffer, resultado) {
     const nodo = j.nodes.find(x => x.name === id), malla = j.meshes[nodo.mesh];
     if (malla.primitives.length !== 1) throw new Error(`${id}: más de una primitiva`);
     const pr = malla.primitives[0];
-    pr.targets = r.formas.map(f => ({ POSITION: anadir(f.dP, 'VEC3'), NORMAL: anadir(f.dN, 'VEC3') }));
-    malla.weights = r.formas.map(() => 0);
-    malla.extras = { ...(malla.extras || {}), targetNames: r.formas.map(f => `flexion_${f.angulo}`) };
+    const todas = [...r.formas.map(f => [`flexion_${f.angulo}`, f]), ...(r.aislado || []).map(f => [`aislado_${f.angulo}`, f])];
+    pr.targets = todas.map(([, f]) => ({ POSITION: anadir(f.dP, 'VEC3'), NORMAL: anadir(f.dN, 'VEC3') }));
+    malla.weights = todas.map(() => 0);
+    malla.extras = { ...(malla.extras || {}), targetNames: todas.map(([nombre]) => nombre) };
   }
   while (largo % 4) { partes.push(Buffer.alloc(1)); largo++; }
   j.buffers[0].byteLength = largo;
@@ -196,5 +205,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!entrada || !salida) { console.error('Uso: node tools/modelo-3d/envolventes.mjs <entrada.glb> <salida.glb>'); process.exit(1); }
   const b = readFileSync(entrada), r = await calcular(new Uint8Array(b));
   writeFileSync(salida, escribir(b, r));
-  for (const [id, x] of Object.entries(r)) console.log(`${id}: ${x.formas.map(f => `${f.angulo}° ${f.vueltos.lineal}→${f.usa ? f.vueltos.forma : '(lineal)'}`).join(' · ')}`);
+  for (const [id, x] of Object.entries(r)) {
+    console.log(`${id}: ${x.formas.map(f => `${f.angulo}° ${f.vueltos.lineal}→${f.usa ? f.vueltos.forma : '(lineal)'}`).join(' · ')}`);
+    console.log(`  aislado: ${x.aislado.map(f => `${f.angulo}° ${f.vueltos.lineal}→${f.vueltos.forma}`).join(' · ')}`);
+  }
 }

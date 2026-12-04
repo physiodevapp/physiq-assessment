@@ -13,7 +13,7 @@ import { OrbitControls } from './lib/vendor/three/addons/controls/OrbitControls.
 import { GLTFLoader } from './lib/vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './lib/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, OPACIDAD_3D as OPACIDAD } from './data/modelo3d.js';
-import { estadoInicial3d, capaEntrada, fraccionEnvolvente, pesosFormas, angulosFormas, piezaVisible, piezaFondo, piezasVisibles, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
+import { estadoInicial3d, capaEntrada, fraccionEnvolvente, pesosFormas, angulosFormas, juegosFormas, piezaVisible, piezaFondo, piezasVisibles, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
 import { enlacesAnatomia } from './lib/tests-4b.js';
 import { poseHuesos, ejeDesdePuntos, insercionesEnPose, alargamientos, colorAlargamiento, ESCALA_ALARGAMIENTO, DIRECCIONES, aplicarGiros } from './lib/movimiento3d.js';
 // El .glb va comprimido con meshopt (tools/modelo-3d/comprimir.mjs): el decodificador es el de three.js,
@@ -180,8 +180,15 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const flexionDe = gTibia => THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(-new THREE.Vector3(0, -1, 0).transformDirection(gTibia).y, -1, 1)));
   // Para las formas, el giro exacto alrededor del eje de flexión (la pierna proyectada en su plano).
   const giroFlexion = gTibia => { if (!pivoteEje) return flexionDe(gTibia); const e = pivoteEje.e, a = new THREE.Vector3(0, -1, 0).addScaledVector(e, e.y).normalize(), b = new THREE.Vector3(0, -1, 0).transformDirection(gTibia); b.addScaledVector(e, -b.dot(e)).normalize(); return THREE.MathUtils.radToDeg(Math.atan2(new THREE.Vector3().crossVectors(a, b).dot(e), a.dot(b))); };
-  const ponerFormas = grados => { for (const m of conFormas) {
-    const w = pesosFormas(angulosFormas(nombresFormas(m)), grados), tramo = w.reduce((s, x, k) => s + (m.userData.formasLlenas[k] ? x : 0), 0);
+  // Dos juegos de formas por músculo (envolventes.mjs): «flexion», con todo a la vista (hasta 70°, ajustado a las
+  // fascias y la piel), y «aislado», en todo el recorrido, que solo se usa mientras ese músculo está aislado (con
+  // nada encima no hay por dónde asomar). Cambia al aislar o al mostrar todo, nunca a mitad del movimiento.
+  let giroActual = 0;
+  const ponerFormas = (grados = giroActual) => { giroActual = grados; for (const m of conFormas) {
+    const juegos = juegosFormas(nombresFormas(m)), juego = E.aislada === m.name && juegos.aislado.length ? juegos.aislado : juegos.flexion;
+    const w = new Array(m.morphTargetInfluences.length).fill(0);
+    pesosFormas(juego.map(f => f.angulo), grados).forEach((p, i) => { w[juego[i].k] = p; });
+    const tramo = w.reduce((s, x, k) => s + (m.userData.formasLlenas[k] ? x : 0), 0);
     for (const x of [m, m.userData.dentro]) { if (!x) continue; w.forEach((p, k) => { if (x.morphTargetInfluences) x.morphTargetInfluences[k] = p; }); if (x.material.userData.uTramo) x.material.userData.uTramo.value = tramo; }
   } };
   const conPliegue = mat => {
@@ -544,7 +551,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (m.material.transparent !== t) { m.material.transparent = t; m.material.needsUpdate = true; }
   };
   function pintar() {
-    if (MOV) ajustarPiel();
+    if (MOV) { ajustarPiel(); ponerFormas(); }
     const tubos = tubosIds();
     if (MOV) pintarTubos();
     for (const p of M.piezas) {

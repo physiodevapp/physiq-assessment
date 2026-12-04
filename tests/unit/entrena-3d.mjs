@@ -600,6 +600,7 @@ test('anatomía 3D: formas intermedias — pesos por ángulo y fracción del tra
   assert.deepEqual(L.pesosFormas(A, 150), [0, 0, 0, 1], 'más allá de la última, la última');
   assert.deepEqual(L.angulosFormas(['flexion_10', 'flexion_20']), [10, 20]);
   assert.deepEqual(L.angulosFormas(['otra']), []);
+  assert.deepEqual(L.juegosFormas(['flexion_10', 'aislado_10', 'aislado_20']), { flexion: [{ angulo: 10, k: 0 }], aislado: [{ angulo: 10, k: 1 }, { angulo: 20, k: 2 }] });
   const env = { desde: 20, hasta: -50 };
   assert.equal(L.fraccionEnvolvente(30, env), 0); assert.equal(L.fraccionEnvolvente(-60, env), 1);
   assert.equal(L.fraccionEnvolvente(-15, env), 0.5); assert.ok(L.fraccionEnvolvente(0, env) < 0.5 && L.fraccionEnvolvente(0, env) > 0);
@@ -612,8 +613,10 @@ test('anatomía 3D: formas intermedias — en el .glb solo las de los músculos 
   for (const n of j.nodes.filter(x => x.mesh !== undefined)) {
     const m = j.meshes[n.mesh], conFormas = m.primitives.some(p => p.targets);
     if (!R.envolventes[n.name]) { assert.ok(!conFormas, `${n.name}: formas sin tramo en data/modelo3d.js`); continue; }
-    assert.equal(m.primitives[0].targets.length, ANG.length, `${n.name}: una forma por ángulo`);
+    const AIS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140];
+    assert.equal(m.primitives[0].targets.length, ANG.length + AIS.length, `${n.name}: una forma por ángulo y juego`);
     assert.deepEqual(L.angulosFormas(m.extras.targetNames), ANG, `${n.name}: nombres flexion_<ángulo>`);
+    assert.deepEqual(L.angulosFormas(m.extras.targetNames, 'aislado'), AIS, `${n.name}: nombres aislado_<ángulo>, todo el recorrido`);
     assert.ok(m.primitives[0].targets.every(t => t.POSITION !== undefined && t.NORMAL !== undefined));
   }
   const v3 = leer('entrena-3d.js'), py = leer('tools', 'modelo-3d', 'exportar.py');
