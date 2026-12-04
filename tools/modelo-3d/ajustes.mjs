@@ -25,7 +25,7 @@ const REPO = new URL('../../', import.meta.url).pathname;
 export const FUERA_MM = 0.5;
 // Altura del corte, en mm por encima del borde superior de la rótula (negativo: por debajo). La base de la rótula es
 // donde se insertan las cuatro cabezas (el tendón del cuádriceps); 2 mm por debajo, el extremo queda tocándola.
-export const CORTES = { recto_femoral: -2, vasto_intermedio: -2, vasto_medial: -2, vasto_lateral: -2 };
+export const CORTES = { recto_femoral: -12, vasto_intermedio: -2, vasto_medial: -8, vasto_lateral: -8 };
 export const HUESOS = ['femur', 'tibia', 'perone', 'rotula'];
 
 export async function ajustar(glbBuffer, { cortes = CORTES, fuera = true } = {}) {
@@ -85,10 +85,17 @@ export async function ajustar(glbBuffer, { cortes = CORTES, fuera = true } = {})
     const aristas = new Map();
     for (let t = 0; t < nuevos.length; t += 3) for (const [u, v] of [[nuevos[t], nuevos[t + 1]], [nuevos[t + 1], nuevos[t + 2]], [nuevos[t + 2], nuevos[t]]]) {
       const a = canon(u), c = canon(v); if (a === c) continue; const k = a < c ? `${a},${c}` : `${c},${a}`; const e = aristas.get(k); if (e) e.n++; else aristas.set(k, { n: 1, de: a, a: c }); }
-    const sig = new Map(); for (const e of aristas.values()) if (e.n === 1) sig.set(e.de, e.a);
-    const lazos = []; const vistos = new Set();
-    for (const ini of sig.keys()) { if (vistos.has(ini)) continue; const l = []; let v = ini; while (v !== undefined && !vistos.has(v)) { vistos.add(v); l.push(v); v = sig.get(v); } if (v === ini && l.length >= 3) lazos.push(l); }
-    // Tapa: vértices nuevos (copia del borde, normal hacia abajo), triangulada por orejas en el plano XZ
+    // Lazos del borde, sin fiarse del sentido de cada arista (se recorren por vecinos)
+    const vec = new Map(); for (const e of aristas.values()) if (e.n === 1) for (const [u, w] of [[e.de, e.a], [e.a, e.de]]) { if (!vec.has(u)) vec.set(u, []); vec.get(u).push(w); }
+    // Por aristas sin usar (un vértice del borde puede tener cuatro vecinas, donde la sección se estrecha)
+    const usadas = new Set(), ar = (u, w) => u < w ? `${u},${w}` : `${w},${u}`, lazos = [];
+    for (const ini of vec.keys()) for (const pri of vec.get(ini)) {
+      if (usadas.has(ar(ini, pri))) continue;
+      const l = [ini]; usadas.add(ar(ini, pri)); let v = pri;
+      while (v !== ini) { l.push(v); const nx = vec.get(v).find(w => !usadas.has(ar(v, w))); if (nx === undefined) throw new Error(`${id}: un borde del corte no se cierra`); usadas.add(ar(v, nx)); v = nx; }
+      if (l.length >= 3) lazos.push(l);
+    }
+    // Tapa: vértices nuevos (copia del borde, normal hacia abajo), en abanico desde su centro
     const extra = { POSITION: [], NORMAL: [], JOINTS_0: [], WEIGHTS_0: [] }; let base = n, tris = 0;
     for (const l of lazos) {
       // Orientación: el borde de un triángulo que queda va en su sentido; la tapa mira hacia abajo (−Y).
@@ -97,21 +104,16 @@ export async function ajustar(glbBuffer, { cortes = CORTES, fuera = true } = {})
       for (const i of l) { extra.POSITION.push(P[3 * i], P[3 * i + 1], P[3 * i + 2]); extra.NORMAL.push(0, -1, 0);
         for (const k of ['JOINTS_0', 'WEIGHTS_0']) extra[k].push(...M.at[k].slice(4 * i, 4 * i + 4)); }
       const idsL = l.map((_, k) => base + k); base += l.length;
-      const orden = idsL.map((v, k) => ({ v, p: pts[k] })), ccw = area > 0;
-      const cruz = (o, a, c) => (a[0] - o[0]) * (c[1] - o[1]) - (a[1] - o[1]) * (c[0] - o[0]);
-      const dentro = (p, a, bb, c) => { const d1 = cruz(a, bb, p), d2 = cruz(bb, c, p), d3 = cruz(c, a, p); return ccw ? d1 > 0 && d2 > 0 && d3 > 0 : d1 < 0 && d2 < 0 && d3 < 0; };
-      let guard = 0;
-      while (orden.length > 3 && guard++ < 10000) {
-        let hecho = false;
-        for (let k = 0; k < orden.length; k++) {
-          const a = orden[(k + orden.length - 1) % orden.length], c0 = orden[k], c = orden[(k + 1) % orden.length], cz = cruz(a.p, c0.p, c.p);
-          if (ccw ? cz <= 0 : cz >= 0) continue;
-          if (orden.some(o => o !== a && o !== c0 && o !== c && dentro(o.p, a.p, c0.p, c.p))) continue;
-          nuevos.push(...(ccw ? [a.v, c0.v, c.v] : [a.v, c.v, c0.v])); tris++; orden.splice(k, 1); hecho = true; break;
-        }
-        if (!hecho) { orden.splice(0, 1); }   // lazo raro: se salta un vértice antes que colgarse
-      }
-      if (orden.length === 3) { const [a, c0, c] = orden; nuevos.push(...(ccw ? [a.v, c0.v, c.v] : [a.v, c.v, c0.v])); tris++; }
+      // Abanico desde el centro del lazo (un vértice más, con los pesos del vértice del borde más cercano): no falla
+      // con lazos que no son convexos del todo; cada triángulo, con la normal hacia abajo (−Y).
+      const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cz = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+      let cerca = 0; pts.forEach((q, k) => { if (Math.hypot(q[0] - cx, q[1] - cz) < Math.hypot(pts[cerca][0] - cx, pts[cerca][1] - cz)) cerca = k; });
+      extra.POSITION.push(cx, h, cz); extra.NORMAL.push(0, -1, 0);
+      for (const k of ['JOINTS_0', 'WEIGHTS_0']) extra[k].push(...M.at[k].slice(4 * l[cerca], 4 * l[cerca] + 4));
+      const centro = base; base++;
+      for (let k = 0; k < l.length; k++) { const a = k, c = (k + 1) % l.length;
+        const cr = (pts[a][0] - cx) * (pts[c][1] - cz) - (pts[a][1] - cz) * (pts[c][0] - cx);
+        nuevos.push(...(cr > 0 ? [centro, idsL[a], idsL[c]] : [centro, idsL[c], idsL[a]])); tris++; }
     }
     // Compacta: solo los vértices usados
     const mapa = new Int32Array(base).fill(-1), at = {}; let k2 = 0;

@@ -280,7 +280,8 @@ test('anatomía 3D: el cuádriceps termina en la base de la rótula y los múscu
   const rot = mallas.rotula; let yTop = -Infinity; for (let i = 0; i < rot.geometry.attributes.position.count; i++) yTop = Math.max(yTop, mundo(rot, i).y);
   for (const id of ['recto_femoral', 'vasto_intermedio', 'vasto_medial', 'vasto_lateral']) {
     const m = mallas[id]; let yMin = Infinity; for (let i = 0; i < m.geometry.attributes.position.count; i++) yMin = Math.min(yMin, mundo(m, i).y);
-    assert.ok(Math.abs((yMin - yTop) * 1000 - CORTES_AJUSTE[id]) < 0.1, `${id}: su extremo a ${((yMin - yTop) * 1000).toFixed(1)} mm del borde superior de la rótula`);
+    assert.ok(Math.abs((yMin - yTop) * 1000 - CORTES_AJUSTE[id]) < 1,   // ±1 mm: sacar la tapa de la rótula la mueve un poco
+       `${id}: su extremo a ${((yMin - yTop) * 1000).toFixed(1)} mm del borde superior de la rótula`);
   }
   // Ningún vértice de músculo dentro de un hueso (paridad de un rayo, en reposo; sin el plano del recorte, que
   // corta músculo y hueso a la vez, ni lo que queda a menos de FUERA_MM de la superficie: es el roce que el paso deja)
