@@ -163,7 +163,13 @@ test('anatomía 3D: capas y sistemas (lib/modelo3d.js)', () => {
   assert.ok(R.piezas.every(p => !(L.piezaFondo(p, S) && L.piezaVisible(p, S))), 'una pieza de fondo no cuenta como visible');
   S.capa = 8; assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'en la capa de los huesos no hay fondo');
   S.capa = 5; S.sistemas.delete('hueso'); assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'sin huesos en Tejidos, sin fondo');
-  S.sistemas.add('hueso'); S.aislada = 'lca'; assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'aislando, sin fondo');
+  // Aislando, siempre los demás huesos de fondo (también con los huesos apagados en Tejidos), nunca la pieza aislada
+  const huesos = R.piezas.filter(p => p.tipo === 'hueso').map(p => p.id).sort();
+  S.aislada = 'lca'; assert.deepEqual(R.piezas.filter(p => L.piezaFondo(p, S)).map(p => p.id).sort(), huesos, 'aislando, los huesos de fondo');
+  S.sistemas.add('hueso'); S.soloCapa = false; assert.deepEqual(R.piezas.filter(p => L.piezaFondo(p, S)).map(p => p.id).sort(), huesos);
+  S.aislada = 'tibia'; assert.deepEqual(R.piezas.filter(p => L.piezaFondo(p, S)).map(p => p.id).sort(), huesos.filter(id => id !== 'tibia'), 'un hueso aislado no es su propio fondo');
+  assert.ok(R.piezas.every(p => !(L.piezaFondo(p, S) && L.piezaVisible(p, S))));
+  S.aislada = null;
   assert.ok(!R.piezas.some(p => L.piezaFondo(p, L.estadoInicial3d(R))), 'hacia dentro, sin fondo');
   // Aislar: solo esa pieza, aunque su capa o su sistema estén quitados
   const G = L.estadoInicial3d(R); G.capa = 8; G.aislada = 'lca';
