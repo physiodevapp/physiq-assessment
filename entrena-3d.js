@@ -435,7 +435,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       Object.assign(E, { capa: ENTRADA, soloCapa: false, sistemas: new Set(['hueso', 'piel']), aislada: null, natural: false });
       if (E.elegida && pieza(M, E.elegida)?.tipo !== 'hueso') E.elegida = null;
     }
-    MOV = { i, mov, angulo: mov.referencia, leyenda: MOV ? MOV.leyenda : true };
+    MOV = { i, mov, angulo: mov.referencia, leyenda: MOV ? MOV.leyenda : false };   // leyenda plegada al entrar (usuario, 2026-12-04)
     pielAuto = false; pielTocada = false;
     posarMovimiento(); enfocar(new THREE.Vector3(...ejeDesdePuntos(puntos, baseDe(mov).eje).pivote)); pintar();
   }
