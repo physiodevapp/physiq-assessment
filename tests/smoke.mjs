@@ -7556,6 +7556,7 @@ async function checkEntrena3dTeclas(browser, errors) {
     r.escribir = (await busca.inputValue()) === 'd' && JSON.stringify((await estado()).objetivo) === JSON.stringify(e5.objetivo);
     await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement?.blur());
     // Movimiento: solo huesos y ligamentos → hueso translúcido; con músculos a la vista → opaco; «Hueso» lo cambia
+    await page.evaluate(() => document.querySelector('.visor-3d').preparar({ sistemas: ['hueso', 'piel'] }));
     await page.click('.v3-herr [data-v3-menu="movimiento"]');
     await page.waitForSelector('.v3-mov-pie #v3MovRango');
     const m0 = await estado();
@@ -7637,7 +7638,18 @@ async function checkEntrena3dMovimiento(browser, errors) {
     await page.click('[data-modo="anat3d"]');
     await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
     const e0 = await estado();
-    // El botón entra en la flexión sin abrir el menú: deslizador abajo, solo huesos y tubos
+    // El movimiento respeta lo que se ve (usuario, 2026-12-04): con todo a la vista entra con todo, el hueso opaco y
+    // sin encender la piel sola; al salir sigue igual
+    await page.click('.v3-herr [data-v3-menu="movimiento"]');
+    await page.waitForSelector('.v3-mov-pie #v3MovRango');
+    const eR = await estado(), pielR = await page.$eval('.v3-mov-pie [data-v3="piel"]', b => b.getAttribute('aria-pressed'));
+    await page.click('.v3-mov-pie [data-v3="salir-movimiento"]'); await page.waitForTimeout(150);
+    const eX = await estado();
+    r.respeta = eR.visibles === e0.visibles - eR.movimiento.tubos.length && eR.capa === e0.capa && eR.sistemas.join() === e0.sistemas.join() && eR.huesoOpaco === true && pielR === 'false'
+      && eX.visibles === e0.visibles && eX.sistemas.join() === e0.sistemas.join() && !eX.movimiento;
+    if (!r.respeta) r.respetaDetalle = { v: [e0.visibles, eR.visibles, eX.visibles], capa: [e0.capa, eR.capa], sis: [e0.sistemas, eR.sistemas], hueso: eR.huesoOpaco, pielR };
+    // Con solo huesos (Tejidos): el botón entra en la flexión sin abrir el menú, deslizador abajo, huesos y tubos
+    await page.evaluate(() => document.querySelector('.visor-3d').preparar({ sistemas: ['hueso', 'piel'] }));
     await page.click('.v3-herr [data-v3-menu="movimiento"]');
     await page.waitForSelector('.v3-mov-pie #v3MovRango');
     const e1 = await estado();
@@ -7718,14 +7730,13 @@ async function checkEntrena3dMovimiento(browser, errors) {
     const conMusculos = await estado();
     const vtx = id => page.evaluate(id => document.querySelector('.visor-3d').vertice(id, 0), id);
     const [lr90, ad90, ro90] = [await vtx('ligamento_rotuliano'), await vtx('aductor_mayor'), await vtx('rotula')];
-    // Piel automática (usuario, 2026-12-03): con músculos a la vista se pone en todo el recorrido (sin ella, el
-    // pliegue poplíteo se abre y el semimembranoso se dobla de golpe) y no cambia al mover; se quita al quitar los músculos
+    // La piel ya no se enciende sola con músculos a la vista (usuario, 2026-12-04): solo con su botón
     const pielAuto90 = await page.$eval('.v3-mov-pie [data-v3="piel"]', b => b.getAttribute('aria-pressed'));
     await poner(0); await page.waitForTimeout(100);
     const [lr0, ad0, ro0] = [await vtx('ligamento_rotuliano'), await vtx('aductor_mayor'), await vtx('rotula')];
     const ePA = await estado();
-    r.pielAuto = conMusculos.capa === 1 && pielAuto90 === 'true' && ePA.capa === 1
-      && (await page.$eval('.v3-mov-pie [data-v3="piel"]', b => b.getAttribute('aria-pressed'))) === 'true';
+    r.pielAuto = conMusculos.capa === 2 && pielAuto90 === 'false' && ePA.capa === 2
+      && (await page.$eval('.v3-mov-pie [data-v3="piel"]', b => b.getAttribute('aria-pressed'))) === 'false';
     const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     r.piel = conMusculos.visibles > e2.visibles && conMusculos.movimiento.tipos.includes('Músculo') && d(lr0, lr90) > 0.01 && d(ad0, ad90) < 1e-6 && d(ro0, ro90) > 0.005
       && (await page.evaluate(() => document.querySelector('.visor-3d').piel().length)) > 40;
@@ -7779,6 +7790,7 @@ async function checkEntrena3dMovimiento(browser, errors) {
       const h0 = await pulsadoH();
       await page.click('.v3-mov-pie [data-v3="hueso"]'); await page.waitForTimeout(150);
       const eH = await estado(), h1 = await pulsadoH();
+      const pielAislada = await page.$eval('.v3-mov-pie [data-v3="piel"]', b => b.disabled);
       const pf = await page.evaluate(() => document.querySelector('.visor-3d').proyectar('femur'));
       await page.touchscreen.tap(pf.x, pf.y); await page.waitForTimeout(250);
       const eF = await estado(), fichaF = await page.$$eval('#v3Elegida [data-v3]', bs => bs.map(b => b.dataset.v3).join());
@@ -7786,7 +7798,7 @@ async function checkEntrena3dMovimiento(browser, errors) {
       const eS = await estado();
       await page.click('.v3-mov-pie [data-v3="hueso"]'); await page.waitForTimeout(150);
       const eH2 = await estado();
-      r.huesoFondo = h0 === 'false' && eA.opacidadFemur < 0.2 && h1 === 'true' && eH.fondo === 0 && eH.opacidadFemur === 1
+      r.huesoFondo = pielAislada && h0 === 'false' && eA.opacidadFemur < 0.2 && h1 === 'true' && eH.fondo === 0 && eH.opacidadFemur === 1
         && eF.elegida === 'femur' && eF.aislada === eT.elegida && /aislar/.test(fichaF) && /todo/.test(fichaF)
         && eS.elegida === eT.elegida && eS.aislada === eT.elegida && eH2.fondo >= 3 && eH2.opacidadFemur < 0.2;
       if (!r.huesoFondo) r.huesoFondoDetalle = { h0, opA: eA.opacidadFemur, h1, fondo: eH.fondo, op: eH.opacidadFemur, elegida: eF.elegida, aislada: eF.aislada, fichaF, vuelta: [eS.elegida, eS.aislada], fin: [eH2.fondo, eH2.opacidadFemur] };
@@ -7828,11 +7840,11 @@ async function checkEntrena3dMovimiento(browser, errors) {
     // Cabe a 320 px con letra grande
     // (la fila de chips se desliza en horizontal: cuenta la fila, no lo que queda a su derecha)
     r.cabe = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.v3-mov-pie *')].filter(el => !el.closest('.v3-mov-chips')).every(el => { const q = el.getBoundingClientRect(); return !q.width || q.right <= innerWidth + 0.5; }));
-    // Salir lo deja todo como estaba; Restablecer también sale
+    // Salir deja lo que se veía; Restablecer también sale
     await page.click('.v3-mov-pie [data-v3="salir-movimiento"]'); await page.waitForTimeout(200);
     const e4 = await estado();
     r.formas = r.formas && Object.values(await formas()).every(f => f.every(w => w === 0));
-    r.salir = e4.movimiento === null && e4.visibles === e0.visibles && e4.sistemas.length === e0.sistemas.length && !(await page.$('#v3MovRango'));
+    r.salir = e4.movimiento === null && e4.sistemas.join() === e1.sistemas.join() && !(await page.$('#v3MovRango'));   // sale con lo que se veía dentro
     await page.click('.v3-herr [data-v3-menu="movimiento"]'); await page.waitForSelector('#v3MovRango');
     await page.click('[data-v3="restablecer"]'); await page.waitForTimeout(200);
     r.restablecer = (await estado()).movimiento === null;
@@ -7842,7 +7854,7 @@ async function checkEntrena3dMovimiento(browser, errors) {
     r.soloExplorar = !(await page.$('[data-v3-menu="movimiento"]'));
   } catch (e) { r.error = e.message; }
   await context.close();
-  r.ok = !r.error && ['entrar', 'colores', 'chips', 'leyenda', 'leyendaCierra', 'arrastre', 'piel', 'pielAuto', 'botonPiel', 'tocarTubo', 'aislar', 'huesoFondo', 'lachman', 'cajon', 'cabe', 'formas', 'salir', 'restablecer', 'soloExplorar'].every(k => r[k] === true);
+  r.ok = !r.error && ['entrar', 'colores', 'chips', 'leyenda', 'leyendaCierra', 'arrastre', 'piel', 'pielAuto', 'botonPiel', 'tocarTubo', 'aislar', 'huesoFondo', 'respeta', 'lachman', 'cajon', 'cabe', 'formas', 'salir', 'restablecer', 'soloExplorar'].every(k => r[k] === true);
   return r;
 }
 
@@ -9300,7 +9312,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d-movimiento', titulo: 'Entrena: movimiento en el visor 3D (flexión de rodilla y Lachman, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dMovimiento(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} el botón Movimiento entra en la flexión sin abrir el menú, con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda es una fila de chips plegable sobre el deslizador (color, nombre corto y estado de cada ligamento); el menú de la barra dice «esquema», cada ligamento, la porción anterior de los colaterales, la piel virtual y las fuentes, y el mismo botón lo cierra; arrastrar la tibia con el dedo flexiona en los dos sentidos y arrastrar el fémur no cambia el ángulo; con Tejidos se añaden los músculos y lo que cruza se mueve con la piel (el ligamento rotuliano sí, el aductor mayor no) y la rótula bascula (Nha 2008); tocar el tubo del LCM lo elige con su estado en una ficha de una línea (el pie no tapa más del 45 % del visor) y «Aislar» lo deja solo con los huesos de fondo mientras el deslizador sigue; con algo aislado, «Hueso» vuelve opacos los huesos de fondo, el fémur se puede tocar sin salir del aislamiento (su ficha con «Aislar» y «Mostrar todo»), ✕ vuelve a la pieza aislada y otro «Hueso» los deja transparentes; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; el cajón posterior a 90° lleva la tibia 12 mm atrás con el LCP en magenta (marcas de Briese 2025 y Wilebski 2026) y el deslizamiento lateral de la rótula pinta el retináculo medial en magenta, con «Se estira» y el freno en el menú; tras los ligamentos, la leyenda nombra los tejidos a la vista «sin tensión medida»; el botón «Piel», junto al deslizador, enciende la piel (capa 1, apagada al entrar), que se mueve con la flexión, y la vuelve a apagar; cabe a 320 px con letra grande; los tres músculos con formas intermedias las mezclan según la flexión (a 25°, mitad la de 20° y mitad la de 30°), aislados usan su juego de todo el recorrido, los que solo tienen juego aislado (el grácil…) no usan ninguna con todo a la vista, y al salir ninguna; salir y Restablecer lo dejan todo como estaba; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} el movimiento respeta lo que se veía (con todo a la vista entra con todo, el hueso opaco y sin piel, y al salir sigue igual); con solo huesos, el botón Movimiento entra en la flexión sin abrir el menú, con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda es una fila de chips plegable sobre el deslizador (color, nombre corto y estado de cada ligamento); el menú de la barra dice «esquema», cada ligamento, la porción anterior de los colaterales, la piel virtual y las fuentes, y el mismo botón lo cierra; arrastrar la tibia con el dedo flexiona en los dos sentidos y arrastrar el fémur no cambia el ángulo; con Tejidos se añaden los músculos y lo que cruza se mueve con la piel (el ligamento rotuliano sí, el aductor mayor no) y la rótula bascula (Nha 2008); tocar el tubo del LCM lo elige con su estado en una ficha de una línea (el pie no tapa más del 45 % del visor) y «Aislar» lo deja solo con los huesos de fondo mientras el deslizador sigue; con algo aislado, «Piel» no se aplica y «Hueso» vuelve opacos los huesos de fondo, el fémur se puede tocar sin salir del aislamiento (su ficha con «Aislar» y «Mostrar todo»), ✕ vuelve a la pieza aislada y otro «Hueso» los deja transparentes; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; el cajón posterior a 90° lleva la tibia 12 mm atrás con el LCP en magenta (marcas de Briese 2025 y Wilebski 2026) y el deslizamiento lateral de la rótula pinta el retináculo medial en magenta, con «Se estira» y el freno en el menú; tras los ligamentos, la leyenda nombra los tejidos a la vista «sin tensión medida»; el botón «Piel», junto al deslizador, enciende la piel (capa 1, apagada al entrar), que se mueve con la flexión, y la vuelve a apagar; cabe a 320 px con letra grande; los tres músculos con formas intermedias las mezclan según la flexión (a 25°, mitad la de 20° y mitad la de 30°), aislados usan su juego de todo el recorrido, los que solo tienen juego aislado (el grácil…) no usan ninguna con todo a la vista, y al salir ninguna; salir deja lo que se veía y Restablecer lo deja todo como al entrar; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

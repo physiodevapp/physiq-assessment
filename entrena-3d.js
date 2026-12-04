@@ -420,15 +420,17 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     for (const el of raiz.querySelectorAll('[data-chip-txt]')) el.textContent = estadoLig(el.dataset.chipTxt);
     const est = raiz.querySelector('#v3EstadoLig'); if (est && E.elegida) est.textContent = '· ' + estadoLig(E.elegida);
   }
-  async function entrarMovimiento(i = 0) {
+  async function entrarMovimiento(i = 0, { soloEsqueleto = false } = {}) {
     if (!INSERCIONES) {
       INSERCIONES = await fetch(M.inserciones).then(r => { if (!r.ok) throw new Error('inserciones ' + r.status); return r.json(); });
     }
     if (VISTA) salirVista();
     if (LUGAR) quitarLugares();
     const mov = movimientos[i];
-    // Lo que se veía antes se guarda y vuelve al salir; dentro, por defecto solo los huesos (y los tubos).
-    if (!MOV) {
+    // El movimiento respeta lo que se estaba viendo: capas, tejidos, ocultas y pieza aislada (usuario,
+    // 2026-12-04; antes entraba siempre con solo huesos y ligamentos). Solo ¿Qué test es? entra con el esqueleto,
+    // y eso vuelve al salir.
+    if (!MOV && soloEsqueleto) {
       ANTES = { capa: E.capa, soloCapa: E.soloCapa, sistemas: new Set(E.sistemas), elegida: E.elegida, aislada: E.aislada, natural: E.natural };
       Object.assign(E, { capa: ENTRADA, soloCapa: false, sistemas: new Set(['hueso', 'piel']), aislada: null, natural: false });
       if (E.elegida && pieza(M, E.elegida)?.tipo !== 'hueso') E.elegida = null;
@@ -680,7 +682,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         <button class="v3-ficha-btn" data-v3="leyenda" aria-expanded="${MOV.leyenda}" aria-controls="v3MovChips">Leyenda</button>
         <button class="v3-ficha-x" data-v3="salir-movimiento" aria-label="Salir del movimiento" title="Salir del movimiento">${ICONO.cerrar}</button>
         ${MOV.leyenda ? `<div class="v3-mov-chips" id="v3MovChips" role="group" aria-label="Leyenda">${chipsHTML()}${tiposHTML()}</div>` : ''}
-        <div class="v3-mov-fila"><button class="v3-ficha-btn" data-v3="piel" aria-pressed="${pielVisible()}" title="${pielVisible() ? 'Quitar la piel' : 'Ver la piel'}">Piel</button><button class="v3-ficha-btn" data-v3="hueso" aria-pressed="${huesoPulsado()}" title="${huesoPulsado() ? 'Hueso opaco: tócalo para verlo translúcido' : 'Hueso translúcido: tócalo para verlo opaco'}">Hueso</button>
+        <div class="v3-mov-fila"><button class="v3-ficha-btn" data-v3="piel" aria-pressed="${pielVisible()}"${E.aislada ? ' disabled' : ''} title="${E.aislada ? 'Con una pieza aislada no se aplica: «Mostrar todo» para volver' : pielVisible() ? 'Quitar la piel' : 'Ver la piel'}">Piel</button><button class="v3-ficha-btn" data-v3="hueso" aria-pressed="${huesoPulsado()}" title="${huesoPulsado() ? 'Hueso opaco: tócalo para verlo translúcido' : 'Hueso translúcido: tócalo para verlo opaco'}">Hueso</button>
         <input type="range" class="v3-mov-rango" id="v3MovRango" min="${m.rango[0]}" max="${m.rango[1]}" step="${esTest() ? 0.5 : 1}" value="${MOV.angulo}" aria-valuetext="${textoValor(true)}"${m.marcas ? ' list="v3MovMarcas"' : ''}></div>
         ${m.marcas ? `<datalist id="v3MovMarcas">${m.marcas.map(x => `<option value="${x.valor}"></option>`).join('')}</datalist>` : ''}</div></div>`;
       return;
@@ -798,8 +800,10 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // (nunca a mitad de un arrastre) y se quita si dejan de verse. Con solo huesos y ligamentos, no. Si se toca
   // «Piel», o se quita la piel desde Capas, deja de hacerlo hasta salir del movimiento.
   let pielAuto = false, pielTocada = false;
+  // Desactivada (usuario, 2026-12-04): el movimiento ya respeta los tejidos que se ven, y la piel solo con su botón.
+  const PIEL_AUTOMATICA = false;
   function ajustarPiel() {
-    if (!PIEL || !MOV || pielTocada) return false;
+    if (!PIEL || !MOV || pielTocada || !PIEL_AUTOMATICA) return false;
     const quiere = ['articular', 'musculo', 'neurovascular'].some(s => E.sistemas.has(s)) && !E.soloCapa && !E.aislada;
     if (pielAuto) {
       // Capas la ha quitado (otra capa o «Solo esta»): manda quien la quitó.
@@ -825,7 +829,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // Si se vuelve a transparente con un hueso de fondo elegido, la ficha vuelve a la pieza aislada.
   function alternarHueso() { if (!MOV) return; MOV.hueso = !huesoPulsado(); if (!huesoFondoOpaco() && E.aislada && E.elegida !== E.aislada) E.elegida = E.aislada; pintar(); }
   function alternarPiel() {
-    if (!PIEL) return;
+    if (!PIEL || E.aislada) return;   // con una pieza aislada no se aplica, como Capas y Tejidos
     pielTocada = true; pielAuto = false;
     if (pielVisible()) { Object.assign(E, { capa: capaSinPiel && capaSinPiel > PIEL.capa ? capaSinPiel : ENTRADA, soloCapa: false }); if (E.elegida === PIEL.id) E.elegida = null; if (E.aislada === PIEL.id) E.aislada = null; }
     else { capaSinPiel = E.capa; Object.assign(E, { capa: PIEL.capa, soloCapa: false, aislada: null }); mostrarPieza(E, PIEL.id); }
@@ -1129,7 +1133,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   };
   caja.estadoTest = () => MOV ? { id: MOV.mov.id, oculto: !!MOV.oculto, angulo: MOV.angulo, colores: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => '#' + t.material.color.getHexString()) } : null;
   // Para las pruebas: poner capa, «Solo esta» y una vista fija sin pasar por los menús.
-  caja.preparar = ({ capa = ENTRADA, soloCapa = false, vista = 'anterior' } = {}) => { Object.assign(E, { capa, soloCapa }); ponerVista(vista); pintar(); };
+  caja.preparar = ({ capa = ENTRADA, soloCapa = false, vista = 'anterior', sistemas = null } = {}) => { Object.assign(E, { capa, soloCapa }); if (sistemas) E.sistemas = new Set(sistemas); ponerVista(vista); pintar(); };
   caja.proyectarPunto = v => {
     const c = new THREE.Vector3(...v).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
@@ -1163,7 +1167,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     async test(id) {
       this.pararTest();
       const i = movimientos.findIndex(m => m.id === id); if (i < 0) return;
-      await entrarMovimiento(i);
+      await entrarMovimiento(i, { soloEsqueleto: true });
       MOV.oculto = true;
       // De lado se ven las traslaciones hacia delante y atrás; de frente, las aperturas, el deslizamiento y las rotaciones.
       ponerVista(['anterior', 'posterior'].includes(MOV.mov.direccion) ? 'lateral' : 'anterior');
