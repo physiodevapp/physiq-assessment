@@ -163,7 +163,9 @@ export async function calcular(glbBuffer) {
     // Los que solo tienen juego aislado (más gruesos o más largos que los isquiotibiales internos): formas desde
     // 10° mientras no dejen más triángulos dados la vuelta que la piel lineal; desde el primer ángulo que empeora,
     // vacías (el visor vuelve a la piel lineal interpolando en esos 10°).
-    if (cfg.soloAislado) { const k = aislado.findIndex(f => f.vueltos.forma > f.vueltos.lineal);
+    // Con 2 triángulos de margen: con la piel lineal ya casi sin vueltos a 20° (gemelo medial tras el paso 4 de
+    // ajustes.mjs, 0 → 2), un solo triángulo de más dejaba vacías todas sus formas.
+    if (cfg.soloAislado) { const k = aislado.findIndex(f => f.vueltos.forma > f.vueltos.lineal + 2);
       if (k >= 0) aislado.slice(k).forEach(f => { f.usa = false; f.dP.fill(0); f.dN.fill(0); }); }
     // Un solo tramo de ángulos con forma, seguido (para que al mover no se ponga y se quite varias veces): el que
     // más triángulos dados la vuelta ahorra en total frente a la piel lineal. Fuera de él, la forma se queda vacía

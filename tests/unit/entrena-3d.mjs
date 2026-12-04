@@ -299,6 +299,41 @@ const { CORTES: CORTES_AJUSTE, TENDON: TENDON_AJUSTE, TENDON_ID, ZIGZAG, FUERA_M
 const glb = readFileSync(raiz + R.archivo);
 const escena = (await new Promise((ok, ko) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '', ok, ko))).scene;
 escena.updateMatrixWorld(true);
+const MV0 = await import('../../lib/movimiento3d.js'), { MOVIMIENTOS_3D: MOV0 } = await import('../../data/movimientos3d.js');
+const { GEMELOS, GEMELOS_ANGULOS } = await import('../../tools/modelo-3d/ajustes.mjs');
+test('anatomía 3D: el menisco no atraviesa los gemelos al flexionar (paso 4 de tools/modelo-3d/ajustes.mjs)', () => {
+  // Usuario, 2026-12-04: el gemelo medial «se incrusta con el menisco» a partir de cierta flexión. Con las poses del
+  // visor (piel lineal, cadena fémur → intermedios → tibia), ningún vértice del gemelo que en reposo está fuera del
+  // menisco de su lado entra en él a 10–140°. Lo que ya se solapa en reposo (Z-Anatomy) no cuenta.
+  const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
+  const flex = MOV0.rodilla.find(m => m.id === 'flexion');
+  const ea = PUNTOS.epicondilo_femoral_lateral, eb = PUNTOS.epicondilo_femoral_medial, piv = new THREE.Vector3((ea[0] + eb[0]) / 2, (ea[1] + eb[1]) / 2, (ea[2] + eb[2]) / 2);
+  const giros = gs => { const m = new THREE.Matrix4(); for (const g of gs || []) { if (g.desplazar) { m.premultiply(new THREE.Matrix4().makeTranslation(...g.desplazar)); continue; }
+    m.premultiply(new THREE.Matrix4().makeTranslation(...g.pivote).multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(...g.eje).normalize(), THREE.MathUtils.degToRad(g.grados))).multiply(new THREE.Matrix4().makeTranslation(-g.pivote[0], -g.pivote[1], -g.pivote[2]))); } return m; };
+  const frac = (q, f) => { const qq = new THREE.Quaternion().setFromRotationMatrix(q), d = piv.clone().applyMatrix4(q).sub(piv);
+    return new THREE.Matrix4().makeTranslation(piv.x + f * d.x, piv.y + f * d.y, piv.z + f * d.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().slerp(qq, f))).multiply(new THREE.Matrix4().makeTranslation(-piv.x, -piv.y, -piv.z)); };
+  const ray = new THREE.Raycaster(), dir = new THREE.Vector3(0.31, 0.93, 0.19).normalize();
+  assert.deepEqual(Object.keys(GEMELOS).sort(), ['gemelo_lateral', 'gemelo_medial']);
+  for (const [id, idMen] of Object.entries(GEMELOS)) {
+    const gm = mallas[id], men = mallas[idMen];
+    assert.ok(gm.isSkinnedMesh && !men.isSkinnedMesh && men.parent.name === 'seg_tibia', `${id}: con piel; ${idMen}: rígido con la tibia`);
+    const mg = men.geometry.clone().applyMatrix4(men.matrixWorld); mg.computeBoundingBox();
+    const mm = new THREE.Mesh(mg, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); mm.updateMatrixWorld();
+    const dentro = v => { if (!mg.boundingBox.containsPoint(v)) return false; ray.set(v, dir); return ray.intersectObject(mm).length % 2 === 1; };
+    const pos = gm.geometry.attributes.position, si = gm.geometry.attributes.skinIndex, sw = gm.geometry.attributes.skinWeight, n = pos.count;
+    const reposo = Array.from({ length: n }, (_, i) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(gm.matrixWorld));
+    const cerca = mg.boundingBox.clone().expandByScalar(0.03), fuera = reposo.map((v, i) => cerca.containsPoint(v) && !dentro(v) ? i : -1).filter(i => i >= 0);
+    let malos = 0;
+    for (const a of GEMELOS_ANGULOS) {
+      const gT = giros(MV0.poseHuesos(flex, a, PUNTOS, MOV0.rodilla).tibia), inv = gT.clone().invert();
+      const M = { seg_femur: new THREE.Matrix4(), seg_tibia: gT, seg_rotula: giros(MV0.poseHuesos(flex, a, PUNTOS, MOV0.rodilla).rotula), seg_medio_25: frac(gT, .25), seg_medio_50: frac(gT, .5), seg_medio_75: frac(gT, .75) };
+      for (const i of fuera) { const B = new THREE.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c); if (w) { const mb = M[gm.skeleton.bones[si.getComponent(i, c)].name]; for (let e = 0; e < 16; e++) B.elements[e] += w * mb.elements[e]; } }
+        if (dentro(reposo[i].clone().applyMatrix4(B).applyMatrix4(inv))) malos++; }
+    }
+    assert.equal(malos, 0, `${id}: vértices que el ${idMen} atraviesa en la flexión`);
+  }
+});
 test('anatomía 3D: el cuádriceps sigue en su tendón hasta la base de la rótula, el rotuliano sube hasta ella y nada se mete en el hueso (ajustes.mjs, paso 7a)', () => {
   // docs/entrena-3d.md, «Cuádriceps cortado en la rótula» y «Músculos fuera del hueso» (usuario, 2026-12-04).
   const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
@@ -710,7 +745,7 @@ test('anatomía 3D: formas intermedias — en el .glb solo las de los músculos 
   assert.ok(py.includes("'envolventes.mjs'"), 'el exportador las calcula (paso 7b2)');
 });
 
-test('anatomía 3D: formas intermedias — el semimembranoso ya no hace el codo (triángulos vueltos a 23, 36 y 60°)', () => {
+test('anatomía 3D: el semimembranoso no hace el codo (triángulos vueltos a 23, 36 y 60°)', () => {
   // Mismas poses que el visor: piel lineal más la mezcla de formas; un triángulo está vuelto si su normal posada
   // apunta contra la de reposo girada lo que gira ese sitio con la tibia (docs/entrena-3d.md, «Tendones que se doblan»).
   const sm = (() => { let x; escena.traverse(o => { if (o.name === 'semimembranoso' && o.isSkinnedMesh) x = o; }); return x; })();
@@ -739,9 +774,11 @@ test('anatomía 3D: formas intermedias — el semimembranoso ya no hace el codo 
     return n;
   };
   const r = Object.fromEntries([23, 36, 60].map(a => [a, vueltos(a)]));
-  // Con la piel lineal eran 12 / 25 / 56 (medido 2026-12-04). Con las formas (ajustadas a las fascias y a la
-  // piel, hasta 70°) 1 / 5 / 12
-  assert.ok(r[23] <= 3 && r[36] <= 8 && r[60] <= 20, `triángulos vueltos: ${JSON.stringify(r)}`);
+  // Con la piel lineal de Z-Anatomy eran 12 / 25 / 56 (medido 2026-12-04); con las formas (ajustadas a las fascias
+  // y a la piel, hasta 70°), 1 / 5 / 12. Desde el paso 4 de ajustes.mjs (gemelos fuera del menisco, opción B del
+  // usuario, 2026-12-04) el campo de pesos de la tibia también le llega y la piel lineal ya reparte el doblez:
+  // 8 / 19 / 33, y las formas de «flexion» no la mejoran (quedan vacías). Límite: que no vuelva el codo (56).
+  assert.ok(r[23] <= 10 && r[36] <= 22 && r[60] <= 35, `triángulos vueltos: ${JSON.stringify(r)}`);
   // Deja el esqueleto y las formas en reposo para los demás tests
   for (const b of sm.skeleton.bones) { b.matrix.copy(b.parent.matrixWorld).invert().multiply(b.userData.r); }
   sm.morphTargetInfluences.fill(0); escena.updateMatrixWorld(true); sm.skeleton.update();
