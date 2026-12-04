@@ -615,10 +615,12 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         // Lo que un test resalta sin ser un tubo (`resaltar`: el retináculo medial en el deslizamiento de la
         // rótula) se ve siempre en magenta, salvo con otra pieza aislada o con los colores reales.
         const resalte = resaltados().includes(p.id) && (!E.aislada || E.aislada === p.id);
-        m.visible = !tubo && !ocultos(MOV.mov).includes(p.id) && (fondo || resalte || piezaVisible(p, E)); m.userData.fondo = fondo;
-        const el = E.elegida === p.id, resaltada = (el && !E.aislada || resalte) && !E.natural, apagada = E.elegida && !el && !E.aislada && !hueso && !resalte;
+        // Con «Hueso» pulsado, los huesos de fondo también opacos y se pueden tocar (usuario, 2026-12-04).
+        const fondoOpaco = fondo && huesoFondoOpaco();
+        m.visible = !tubo && !ocultos(MOV.mov).includes(p.id) && (fondo || resalte || piezaVisible(p, E)); m.userData.fondo = fondo && !fondoOpaco;
+        const el = E.elegida === p.id, resaltada = (el && (!E.aislada || E.aislada !== p.id) || resalte) && !E.natural, apagada = E.elegida && !el && !E.aislada && !hueso && !resalte;
         m.material.color.set(resaltada ? COLOR_ELEGIDA : b.color); m.material.emissive.set(resaltada ? COLOR_ELEGIDA : 0x000000); m.material.emissiveIntensity = resaltada ? 0.35 : 0;
-        const op = fondo ? OPACIDAD_FONDO : hueso ? (el && E.aislada ? 1 : huesoOpaco() ? 1 : OPACIDAD_HUESO_MOV) : apagada ? Math.min(b.opacidad, 0.18) : resalte ? Math.max(b.opacidad, 0.85) : b.opacidad;
+        const op = fondo ? (fondoOpaco ? 1 : OPACIDAD_FONDO) : hueso ? (el && E.aislada ? 1 : huesoOpaco() ? 1 : OPACIDAD_HUESO_MOV) : apagada ? Math.min(b.opacidad, 0.18) : resalte ? Math.max(b.opacidad, 0.85) : b.opacidad;
         opacidad(m, op);
         if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorCorte(resaltada ? COLOR_ELEGIDA : b.color)); }
         continue;
@@ -678,7 +680,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         <button class="v3-ficha-btn" data-v3="leyenda" aria-expanded="${MOV.leyenda}" aria-controls="v3MovChips">Leyenda</button>
         <button class="v3-ficha-x" data-v3="salir-movimiento" aria-label="Salir del movimiento" title="Salir del movimiento">${ICONO.cerrar}</button>
         ${MOV.leyenda ? `<div class="v3-mov-chips" id="v3MovChips" role="group" aria-label="Leyenda">${chipsHTML()}${tiposHTML()}</div>` : ''}
-        <div class="v3-mov-fila"><button class="v3-ficha-btn" data-v3="piel" aria-pressed="${pielVisible()}" title="${pielVisible() ? 'Quitar la piel' : 'Ver la piel'}">Piel</button><button class="v3-ficha-btn" data-v3="hueso" aria-pressed="${huesoOpaco()}" title="${huesoOpaco() ? 'Hueso opaco: tócalo para verlo translúcido' : 'Hueso translúcido: tócalo para verlo opaco'}">Hueso</button>
+        <div class="v3-mov-fila"><button class="v3-ficha-btn" data-v3="piel" aria-pressed="${pielVisible()}" title="${pielVisible() ? 'Quitar la piel' : 'Ver la piel'}">Piel</button><button class="v3-ficha-btn" data-v3="hueso" aria-pressed="${huesoPulsado()}" title="${huesoPulsado() ? 'Hueso opaco: tócalo para verlo translúcido' : 'Hueso translúcido: tócalo para verlo opaco'}">Hueso</button>
         <input type="range" class="v3-mov-rango" id="v3MovRango" min="${m.rango[0]}" max="${m.rango[1]}" step="${esTest() ? 0.5 : 1}" value="${MOV.angulo}" aria-valuetext="${textoValor(true)}"${m.marcas ? ' list="v3MovMarcas"' : ''}></div>
         ${m.marcas ? `<datalist id="v3MovMarcas">${m.marcas.map(x => `<option value="${x.valor}"></option>`).join('')}</datalist>` : ''}</div></div>`;
       return;
@@ -712,7 +714,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   }
   // Aislar y Ocultar, uno encima del otro para que la ficha no crezca a lo ancho; aislada, solo «Mostrar todo».
   // En el movimiento, en fila: su ficha es de una línea para no tapar el modelo.
-  const botonesFicha = (fila = false) => E.aislada ? '<button class="v3-ficha-btn" data-v3="todo">Mostrar todo</button>'
+  const botonesFicha = (fila = false) => E.aislada && E.elegida && E.elegida !== E.aislada
+    ? '<div class="v3-ficha-acc' + (fila ? ' v3-acc-fila' : '') + '"><button class="v3-ficha-btn" data-v3="aislar">Aislar</button><button class="v3-ficha-btn" data-v3="todo">Mostrar todo</button></div>'
+    : E.aislada ? '<button class="v3-ficha-btn" data-v3="todo">Mostrar todo</button>'
     : '<div class="v3-ficha-acc' + (fila ? ' v3-acc-fila' : '') + '"><button class="v3-ficha-btn" data-v3="aislar">Aislar</button><button class="v3-ficha-btn" data-v3="ocultar" title="Quitarla de la vista para ver lo de debajo">Ocultar</button></div>';
   // Las piezas ocultas a mano: cuántas, «Mostrar última» y «Mostrar todas» (también en la lista de Estructuras).
   const ocultasHTML = () => !E.ocultas.length || E.aislada ? '' : `<div class="v3-ocultas" role="group" aria-label="Piezas ocultas">
@@ -812,7 +816,14 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // ligamentos; «Hueso» lo fija a mano hasta salir del movimiento.
   const blandosVisibles = () => !E.aislada && M.piezas.some(p => TIPOS_BLANDOS.includes(p.tipo) && piezaVisible(p, E));
   const huesoOpaco = () => !!MOV && (MOV.hueso ?? blandosVisibles());
-  function alternarHueso() { if (!MOV) return; MOV.hueso = !huesoOpaco(); pintar(); }
+  // Con algo aislado (o «Solo esta» capa) hay huesos de fondo: el botón decide entonces si se ven opacos y se
+  // pueden tocar, y por defecto siguen transparentes y sin responder al toque (usuario, 2026-12-04).
+  const huesoFondoOpaco = () => !!MOV && MOV.hueso === true;
+  const hayHuesoFondo = () => !!MOV && M.piezas.some(p => p.tipo === 'hueso' && ((!!E.aislada && E.aislada !== p.id) || piezaFondo(p, E)));
+  const huesoPulsado = () => hayHuesoFondo() ? huesoFondoOpaco() : huesoOpaco();
+  const huesoDeFondoTocable = id => !!E.aislada && id !== E.aislada && huesoFondoOpaco() && pieza(M, id)?.tipo === 'hueso';
+  // Si se vuelve a transparente con un hueso de fondo elegido, la ficha vuelve a la pieza aislada.
+  function alternarHueso() { if (!MOV) return; MOV.hueso = !huesoPulsado(); if (!huesoFondoOpaco() && E.aislada && E.elegida !== E.aislada) E.elegida = E.aislada; pintar(); }
   function alternarPiel() {
     if (!PIEL) return;
     pielTocada = true; pielAuto = false;
@@ -830,7 +841,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // Tocar otra pieza mientras se ve una tarjeta: un solo nivel, la vuelta desaparece y la pieza se ve
     // aunque las capas o los tejidos la ocultaran.
     if (VISTA && id) { salirVista(); asegurarVisible(id); }
-    E.elegida = id; E.natural = false; if (E.aislada && id !== E.aislada) E.aislada = null; pintar();
+    // Un hueso de fondo opaco se elige sin salir del aislamiento; al soltarlo vuelve la pieza aislada.
+    if (E.aislada && !id && huesoDeFondoTocable(E.elegida)) id = E.aislada;
+    E.elegida = id; E.natural = false; if (E.aislada && id !== E.aislada && !huesoDeFondoTocable(id)) E.aislada = null; pintar();
   };
   function asegurarVisible(id) {
     const p = pieza(M, id); if (!p || piezaVisible(p, E)) return;
@@ -893,6 +906,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (a === 'ocultar') { ocultarPieza(E, E.elegida); E.elegida = null; E.natural = false; pintar(); return raiz.querySelector('[data-v3="mostrar-ultima"]')?.focus({ preventScroll: true }); }
     if (a === 'mostrar-ultima') { mostrarUltima(E); pintar(); return (raiz.querySelector('[data-v3="mostrar-ultima"]') || canvas).focus({ preventScroll: true }); }
     if (a === 'mostrar-ocultas') { E.ocultas.length = 0; pintar(); return canvas.focus({ preventScroll: true }); }
+    if (a === 'soltar' && E.aislada && E.elegida && E.elegida !== E.aislada) { E.elegida = E.aislada; return pintar(); }
     if (a === 'soltar') { if (E.aislada) enfocar(centro); E.elegida = null; E.aislada = null; return pintar(); }
   };
   raiz.addEventListener('click', alClic);
@@ -929,7 +943,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     let hueso = null;
     for (const h of ray.intersectObjects([...vis, ...prox], false)) {
       if (h.object.name.startsWith('toque:')) return h;
-      if (pieza(M, h.object.name)?.tipo === 'hueso') { hueso = hueso || h; continue; }
+      // Un hueso opaco delante tapa lo de detrás: se elige él (los translúcidos dejan pasar el toque).
+      if (pieza(M, h.object.name)?.tipo === 'hueso') { if (!hueso && h.object.material.opacity >= 1) return h; hueso = hueso || h; continue; }
       return h;
     }
     return hueso;
