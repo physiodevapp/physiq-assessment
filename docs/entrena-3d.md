@@ -1546,3 +1546,23 @@ cabecera (el crédito queda a la vista, como pide la licencia) y abre una ventan
 `entrena.js`; `.velo-centro`, `.dialogo-centro`) con el mismo margen a los dos lados, el modelo velado y
 desenfocado detrás, y ✕, el velo, Escape o Atrás para cerrarla; el foco vuelve al botón. Smoke
 `entrena-3d-inicio`: centrada y simétrica, con el enlace a la licencia, y cada forma de cerrarla.
+
+### El pliegue ya no mete los vasos hondos en la tibia (2026-12-05)
+
+El usuario vio que desde 120° la tibia atravesaba la arteria poplítea y, un poco después, la vena. Los tests de la
+tibia (paso 4e) cuentan vértices dentro del hueso con la piel lineal y daban 0: lo que los metía era el pliegue del
+hueco poplíteo, que el visor aplica en el sombreador y empuja hacia la pierna lo que pesa en la tibia. Medido por
+aristas (cada arista de un tubo que corta la tibia), con el pliegue: arteria poplítea desde 115°, vena desde 120°,
+nervio tibial desde 120°, peroneo común desde 125–130° y safena menor desde 130°; sin el pliegue, ninguno. Contra la
+piel plegada, sin el pliegue la safena menor sale de la piel desde 110° (con él no hasta 130°), y a 140° los hondos
+la cortan en los dos casos (el peroneo común algo más sin pliegue). Así que solo los cuatro hondos quedan fuera del
+pliegue (`TUBOS_SIN_PLIEGUE`, `entrena-3d.js`, que les pone `aRotula = 1`); la safena menor sigue plegándose y queda
+pendiente su paso por la tibia a 130–140°. Test unitario que fija la lista.
+
+### Arrastrar la tibia con una pieza aislada y tecla I (2026-12-05)
+
+Con una pieza aislada, los huesos de fondo no se eligen al tocarlos, y eso también impedía arrastrar la tibia (solo
+iba el deslizador). `cogerHueso` ahora los tiene en cuenta: arrastrarlos no es elegirlos (smoke
+`entrena-3d-movimiento`, comprobado que falla sin el cambio). Y la tecla I hace lo de «Aislar» y, con una pieza ya
+aislada, «Mostrar todo» (en las etiquetas de los dos botones y en la lista de teclas de Vista; smoke
+`entrena-3d-teclas`).

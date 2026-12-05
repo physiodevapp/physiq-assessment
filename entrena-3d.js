@@ -71,7 +71,7 @@ const ICONO = {
 const AYUDA_TACTIL = 'Un dedo: girar · Dos dedos: acercar y mover · Toca una estructura';
 const AYUDA_RATON = 'Arrastra: girar · Mayús o botón derecho + arrastra: mover · Rueda: acercar · Clic: elegir';
 // Teclado en ordenador (usuario, 2026-12-04): flechas giran, W A S D mueven, + y − acercan, 0 encuadra.
-const AYUDA_TECLAS = 'Teclas: flechas, girar · W A S D, mover · + y −, acercar · 0, encuadrar · H, ocultar la elegida · Mayús + H, mostrar la última';
+const AYUDA_TECLAS = 'Teclas: flechas, girar · W A S D, mover · + y −, acercar · 0, encuadrar · H, ocultar la elegida · Mayús + H, mostrar la última · I, aislar la elegida o mostrar todo';
 const TECLA_GIRO = Math.PI / 24, TECLA_PAN = 24, TECLA_ZOOM = 1.15;
 
 export function soporta3d() {
@@ -200,7 +200,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // en los 3 cm antes del eje) y desde 30° de flexión. Lo que mezcla muslo y pierna a partes iguales no se
   // mueve. (Antes se probó recortar las piezas con el plano, que dejaba huecos; llevarlas de golpe a él, que
   // dejaba láminas planas, y no pintar la cara de dentro, que no quitaba el ruido en una vista oblicua.)
-  const PLIEGUE_DESDE = 30, PLIEGUE_HASTA = 45;
+  const PLIEGUE_DESDE = 30, PLIEGUE_HASTA = 45, TUBOS_SIN_PLIEGUE = new Set(['arteria_poplitea', 'vena_poplitea', 'nervio_tibial', 'nervio_peroneo_comun']);
   const PLIEGUE = { uPliegueActivo: { value: 0 }, uPliegue: { value: new THREE.Vector4() }, uPliegueAtras: { value: new THREE.Vector4() }, uPliegueAncho: { value: 0.005 } };
   // Cuánto lo mueve la tibia (0 muslo, 1 pierna): su peso en seg_tibia y la fracción de los huesos intermedios.
   // Un tendón con formas intermedias (tools/modelo-3d/envolventes.mjs), mientras su forma está puesta, gira lo que
@@ -217,6 +217,12 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // prerrotulianas, que van rígidas con la rótula (usuario, 2026-12-04).
     const fr = m.skeleton.bones.map(b => b.name === 'seg_rotula' ? 1 : 0), ro = new Float32Array(n);
     for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { t[i] += pes.getComponent(i, k) * f[idx.getComponent(i, k)]; ro[i] += pes.getComponent(i, k) * fr[idx.getComponent(i, k)]; }
+    // Los vasos y nervios hondos del hueco poplíteo tampoco se pliegan: sus pesos ya los dejan fuera de la tibia en
+    // toda la flexión (ajustes.mjs, paso 4e), y el pliegue, que los empujaba hacia la pierna por el plano del hueco,
+    // metía en la tibia la arteria poplítea desde unos 115°, la vena desde 120° y los nervios tibial y peroneo
+    // común desde 120–130° (usuario, 2026-12-05). Los superficiales siguen plegándose: sin pliegue, la safena
+    // menor sale de la piel desde 110° (medido con las aristas de cada tubo contra la piel plegada).
+    if (TUBOS_SIN_PLIEGUE.has(m.name)) ro.fill(1);
     g.setAttribute('aTibia', new THREE.BufferAttribute(t, 1));
     g.setAttribute('aRotula', new THREE.BufferAttribute(ro, 1));
     if (!conFormas.includes(m)) continue;
@@ -663,6 +669,13 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       if (e.shiftKey) mostrarUltima(E); else { ocultarPieza(E, E.elegida); E.elegida = null; E.natural = false; }
       return pintar();
     }
+    // I hace lo que el botón «Aislar» de la ficha y, con una pieza ya aislada, «Mostrar todo» (usuario, 2026-12-05).
+    if (k === 'i' && !e.shiftKey) {
+      if (juego || VISTA) return;
+      const b = raiz.querySelector('[data-v3="aislar"]') || (E.aislada && raiz.querySelector('[data-v3="todo"]'));
+      if (!b) return;
+      e.preventDefault(); b.click(); return;
+    }
     const acciones = {
       ArrowLeft: () => controles.rotateLeft(TECLA_GIRO), ArrowRight: () => controles.rotateLeft(-TECLA_GIRO),
       ArrowUp: () => controles.rotateUp(TECLA_GIRO), ArrowDown: () => controles.rotateUp(-TECLA_GIRO),
@@ -845,9 +858,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // Aislar y Ocultar en una fila bajo el nombre (CSS); aislada, solo «Mostrar todo».
   // En el movimiento, en fila: su ficha es de una línea para no tapar el modelo.
   const botonesFicha = (fila = false) => E.aislada && E.elegida && E.elegida !== E.aislada
-    ? '<div class="v3-ficha-acc' + (fila ? ' v3-acc-fila' : '') + '"><button class="v3-ficha-btn" data-v3="aislar">Aislar</button><button class="v3-ficha-btn" data-v3="todo">Mostrar todo</button></div>'
-    : E.aislada ? '<button class="v3-ficha-btn" data-v3="todo">Mostrar todo</button>'
-    : '<div class="v3-ficha-acc' + (fila ? ' v3-acc-fila' : '') + '"><button class="v3-ficha-btn" data-v3="aislar">Aislar</button><button class="v3-ficha-btn" data-v3="ocultar" title="Quitarla de la vista para ver lo de debajo (tecla H)">Ocultar</button></div>';
+    ? '<div class="v3-ficha-acc' + (fila ? ' v3-acc-fila' : '') + '"><button class="v3-ficha-btn" data-v3="aislar" title="Ver solo esta pieza (tecla I)">Aislar</button><button class="v3-ficha-btn" data-v3="todo" title="Volver a ver todo (tecla I)">Mostrar todo</button></div>'
+    : E.aislada ? '<button class="v3-ficha-btn" data-v3="todo" title="Volver a ver todo (tecla I)">Mostrar todo</button>'
+    : '<div class="v3-ficha-acc' + (fila ? ' v3-acc-fila' : '') + '"><button class="v3-ficha-btn" data-v3="aislar" title="Ver solo esta pieza (tecla I)">Aislar</button><button class="v3-ficha-btn" data-v3="ocultar" title="Quitarla de la vista para ver lo de debajo (tecla H)">Ocultar</button></div>';
   // Las piezas ocultas a mano: cuántas, «Mostrar última» y «Mostrar todas» (también en la lista de Estructuras).
   const ocultasHTML = () => !E.ocultas.length || E.aislada ? '' : `<div class="v3-ocultas" role="group" aria-label="Piezas ocultas">
     <button class="v3-ficha-btn v3-ocultas-n" data-v3-menu="ocultas" aria-haspopup="true" aria-expanded="${menu === 'ocultas'}" title="Elegir cuáles volver a mostrar">${E.ocultas.length === 1 ? '1 oculta' : E.ocultas.length + ' ocultas'} ▾</button>
@@ -1151,7 +1164,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const r = canvas.getBoundingClientRect();
     ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ptr, camara);
-    const vis = Object.values(mallas).filter(m => m.visible && !m.userData.fondo && m.material.opacity > 0.2);
+    // Con una pieza aislada, los huesos de fondo no se eligen al tocarlos, pero sí se arrastran: mover la tibia
+    // no es elegirla (usuario, 2026-12-05: aislado el sartorio, la tibia solo se movía con el deslizador).
+    const vis = Object.values(mallas).filter(m => m.visible && (m.userData.fondo || m.material.opacity > 0.2));
     for (const m of vis) if (m.isSkinnedMesh && !m.boundingSphere) { m.skeleton.update(); m.computeBoundingSphere(); }
     // El primer impacto en un hueso que se mueve, atravesando lo translúcido que haya delante (con el hueso
     // translúcido, lo que se ve a través también se coge; usuario, 2026-12-05); lo opaco lo para.

@@ -1007,3 +1007,15 @@ test('anatomía 3D: la grasa del hueco poplíteo (dibujada sin cifra) va detrás
   assert(p && p.capa === 5 && p.tipo === 'grasa' && /dibujada por PhysiQ/.test(p.nombre) && /Sin cifra/.test(p.nota), 'datos de la pieza');
   assert(MODELOS_3D.rodilla.claves.fosa_poplitea.piezas.includes('grasa_poplitea'), 'la fosa poplítea enseña su grasa');
 });
+
+test('anatomía 3D: los vasos y nervios hondos del hueco poplíteo no se pliegan en el visor (el pliegue los metía en la tibia desde 115–130°)', () => {
+  const src = leer('entrena-3d.js'), m = src.match(/TUBOS_SIN_PLIEGUE = new Set\(\[([^\]]*)\]\)/);
+  assert(m, 'falta TUBOS_SIN_PLIEGUE en entrena-3d.js');
+  const ids = [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
+  // Medido con las aristas de cada tubo contra la tibia, con y sin el pliegue del sombreador (usuario, 2026-12-05);
+  // la safena menor sigue plegándose: sin pliegue sale de la piel desde 110°.
+  assert(ids.join() === 'arteria_poplitea,vena_poplitea,nervio_tibial,nervio_peroneo_comun', 'lista cambiada: ' + ids.join());
+  const piezas = new Set(MODELOS_3D.rodilla.piezas.map(p => p.id));
+  for (const id of ids) assert(piezas.has(id), 'no es pieza del modelo: ' + id);
+  assert(/if \(TUBOS_SIN_PLIEGUE\.has\(m\.name\)\) ro\.fill\(1\)/.test(src), 'los tubos de la lista deben quedar fuera del pliegue (aRotula = 1)');
+});

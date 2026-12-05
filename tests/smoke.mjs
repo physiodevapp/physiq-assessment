@@ -7674,6 +7674,16 @@ async function checkEntrena3dTeclas(browser, errors) {
     await page.waitForFunction(() => document.querySelector('#v3Pop')?.hidden);
     r.menuOcultas = filas.join() === 'semimembranoso,gemelo_medial' && tras.ocultas.join() === 'semimembranoso' && sigue === 1 && (await estado()).ocultas.length === 0;
     if (!r.menuOcultas) r.menuOcultasDetalle = { filas, tras: tras.ocultas, sigue };
+    // Tecla I: aísla la elegida y, aislada, vuelve a mostrar todo (usuario, 2026-12-05); sin nada elegido no hace nada.
+    await elegirPorLista('semimembranoso', 'semimembranoso'); await page.keyboard.press('i');
+    const i1 = (await estado()).aislada;
+    await page.keyboard.press('i');
+    const i2 = (await estado()).aislada;
+    await page.click('[data-v3="soltar"]').catch(() => {}); await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press('i');
+    const i3 = (await estado()).aislada;
+    r.teclaI = i1 === 'semimembranoso' && !i2 && !i3;
+    if (!r.teclaI) r.teclaIDetalle = { i1, i2, i3 };
     // Contador de fotogramas (bloque 0.6): sin ?fps=1 no hay ninguno; con él, al girar dice «N fps · … ms». Sin «.html»:
     // `npx serve` redirige entrena.html a /entrena y pierde la búsqueda
     const sinFps = !(await page.$('.v3-fps'));
@@ -7686,7 +7696,7 @@ async function checkEntrena3dTeclas(browser, errors) {
     r.fps = sinFps && /\d+ fps · [\d.]+ ms/.test(await page.$eval('.v3-fps', el => el.textContent).catch(() => ''));
   } catch (e) { r.error = e.message; }
   await context.close();
-  r.ok = !r.error && ['ayuda', 'conMenu', 'girar', 'mover', 'zoom', 'encuadrar', 'escribir', 'deslizador', 'hueso', 'limiteMover', 'limiteZoom', 'ocultar', 'ojo', 'ultima', 'todas', 'teclaH', 'menuOcultas', 'fps'].every(k => r[k]);
+  r.ok = !r.error && ['ayuda', 'conMenu', 'girar', 'mover', 'zoom', 'encuadrar', 'escribir', 'deslizador', 'hueso', 'limiteMover', 'limiteZoom', 'ocultar', 'ojo', 'ultima', 'todas', 'teclaH', 'menuOcultas', 'teclaI', 'fps'].every(k => r[k]);
   return r;
 }
 
@@ -8117,6 +8127,14 @@ async function checkEntrena3dMovimiento(browser, errors) {
       r.aislar = eA.aislada === eT.elegida && eA.movimiento.tubos.filter(t => t.visible).map(t => t.id).join() === eT.elegida && eA.fondo >= 3 && eA.visibles === 0
         && eA.movimiento.angulo === 30 && eA.movimiento.tubos.find(t => t.id === eT.elegida).largo !== largo0;
       if (!r.aislar) r.aislarDetalle = { aislada: eA.aislada, fondo: eA.fondo, visibles: eA.visibles };
+      // Aislada una pieza, la tibia de fondo no se elige pero sí se arrastra (usuario, 2026-12-05)
+      const pt0 = await page.evaluate(() => document.querySelector('.visor-3d').proyectar('tibia'));
+      const ag0 = (await estado()).movimiento.angulo;
+      await arrastrar(pt0, 0, -60);
+      const eAg = await estado();
+      r.aislar = r.aislar && eAg.movimiento.angulo !== ag0 && eAg.aislada === eT.elegida;
+      if (!r.aislar) r.aislarDetalle = { ...(r.aislarDetalle || {}), arrastre: [ag0, eAg.movimiento.angulo, eAg.aislada] };
+      await poner(30); await page.waitForTimeout(150);
       // «Hueso» con algo aislado (usuario, 2026-12-04): los huesos de fondo pasan a opacos y se pueden tocar
       // sin salir del aislamiento; ✕ en su ficha vuelve a la pieza aislada y otro «Hueso» los deja como antes
       const pulsadoH = () => page.getAttribute('.v3-mov-pie [data-v3="hueso"]', 'aria-pressed');
