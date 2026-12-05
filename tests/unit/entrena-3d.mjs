@@ -942,3 +942,13 @@ test('tests de la 4b con movimiento (paso 9): cada mov3d es un test de data/movi
   const lach = Object.values(D.hyp).flatMap(x => x.tests).find(x => x.n === 'Test de Lachman');
   assert(lach && lach.m3.join() === 'lachman', 'datosRegion lleva m3');
 });
+
+test('banderas rojas en 3D (paso 10): las preguntas de rodilla que piden derivar con sitio en el modelo, sin las transversales', () => {
+  const B = I.banderasRegion(MODELOS_3D.rodilla, SYSTEMIC_SCREENING.rodilla);
+  assert(B.map(x => x.id).join() === 'r_v2,r_v4,r1,r_i3,ro_t2,ro_t3,ro_t4', `lista: ${B.map(x => x.id)}`);
+  for (const x of B) {
+    assert(x.texto && (x.urgencia || x.derivacion) && x.piezas.length, `${x.id}: sin texto, mensaje o piezas`);
+    assert(x.piezas.every(id => MODELOS_3D.rodilla.piezas.some(p => p.id === id)), `${x.id}: pieza que no está en el modelo`);
+  }
+  assert(!B.some(x => /^(pq|hm|ds|les|ma|op|em|ac|pk|on)_/.test(x.id) || x.id === 'sx_sincope'), 'ninguna de un sistema transversal ni sin sitio');
+});

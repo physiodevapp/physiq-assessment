@@ -9,7 +9,7 @@ import { VERSION_SHA, textoVersion, esVersionNueva } from './lib/version.js';
 import { datosRegion, columnasPasos, segundosLectura, mulberry32, semilla, codigoResultado as codigoRes, leerCodigo as leerCod } from './lib/entrena.js';
 import { MODELOS_3D, COLORES_LUGARES } from './data/modelo3d.js';
 import { aciertaToque, zonaDetras, mismoLugar, lugarTexto, pieza as pieza3d } from './lib/modelo3d.js';
-import { indiceEstructura, vistaIndice } from './lib/indice3d.js';
+import { indiceEstructura, vistaIndice, banderasRegion } from './lib/indice3d.js';
 import { MOVIMIENTOS_3D } from './data/movimientos3d.js';
 import { DESTINOS_IA, destinoIA, guardarDestinoIA, promptPregunta, TIPOS_PREGUNTA, TIPO_PREGUNTA_DEFECTO, MAX_TEXTO_IA, urlIA, NOTA_CUENTAS,
   iaParrafoHTML, attrIA, atributosIA, ctxArbol, ctxTest, initAmpliarIA } from './ampliar-ia.js';
@@ -330,6 +330,7 @@ function pintarInicio() {
         + fichaHTML('donde3d', 'diana', 'i-hyp', '¿Dónde está?', rec(P.mejor.donde3d), 'Sale una hipótesis: toca en la rodilla dónde está.', { que: 'Nombre → sitio' })
         + fichaHTML('quesale3d', 'lupa', 'i-hyp', '¿Qué sale aquí?', rec(P.mejor.quesale3d), 'Se resalta un sitio de la rodilla: elige su hipótesis entre las vecinas del árbol.', { que: 'Sitio → nombre' })
         + fichaHTML('arbol3d', 'paso', 'i-ok', 'Del árbol al cuerpo', rec(P.mejor.arbol3d), 'Un paso del árbol: ubica en la rodilla todas sus hipótesis.', { que: 'Paso → sus sitios' })
+        + (banderas3d().length ? fichaHTML('banderas3d', 'semaforo', 'i-der', 'Banderas rojas en 3D', 'sin puntos', 'Las preguntas de cribado que piden derivar, con su sitio en la rodilla.') : '')
         + (testsMov3d().length >= 4 ? fichaHTML('quetest3d', 'lupa', 'i-q', '¿Qué test es?', rec(P.mejor.quetest3d), 'La rodilla hace el movimiento de un test: elige cuál es.', { que: 'Movimiento → test' }) : '') : '';
   const bloque3d = `<section class="grupo"><h2>Anatomía 3D · piloto</h2><div class="mosaico">
       ${con3d ? fichaHTML('anat3d', 'cubo', 'i-q', 'Explorar en 3D', 'sin puntos', 'Gira la rodilla, quita capas y toca cada estructura para ver qué es.') + fichas3d
@@ -2148,6 +2149,50 @@ function irRecorrer(i) {
   window.scrollTo({ top: 0, behavior: movimiento() });
 }
 
+// Banderas rojas en 3D (paso 10 de docs/entrena-3d.md; sin puntos): una a una, las preguntas de cribado de la
+// región que piden derivar y tienen sitio en el modelo (`banderasRegion()`), ese sitio en rojo y quieto, con la
+// pregunta y su mensaje. ‹ › entre ellas. Nada nuevo: es el cribado de la fase 2 y sus claves de anatomía.
+const COLOR_BANDERA = '#ef4444';
+const banderas3d = () => MODELOS_3D[REG.id] ? banderasRegion(MODELOS_3D[REG.id], SYSTEMIC_SCREENING[REG.id]) : [];
+let B3 = null;
+function empezarBanderas3d(i0 = 0) {
+  cerrar3d(); pararReloj(); J = null; window.scrollTo(0, 0);
+  const gen = _visor3dGen, lista = banderas3d(); if (!lista.length) return;
+  B3 = { i: Math.min(Math.max(0, i0 | 0), lista.length - 1), lista };
+  vista(`${barra({ salir: 'Inicio', centro: `<span class="progreso">Banderas rojas · ${esc(REG.min)}</span>` })}
+    <div class="r3-fijo"><div class="r3-nav" id="b3Nav"></div>
+      <div id="anat3d" class="j3 r3"><div class="visor-3d"><p class="visor-cargando" role="status">Cargando el modelo…</p></div></div></div>
+    <div class="r3-cuerpo" id="b3Cuerpo"></div>`);
+  const b = document.querySelector('.barra-juego'); if (b) document.documentElement.style.setProperty('--barra-alto', b.offsetHeight + 'px');
+  pintarBanderas3d();
+  import('./entrena-3d.js').then(m => {
+    const raiz = document.getElementById('anat3d');
+    if (gen !== _visor3dGen || !raiz) return;
+    return m.montarVisor(raiz, REG.id, { ayuda: false, ...OPCIONES_INDICE_3D }).then(v => {
+      if (gen !== _visor3dGen) return v.destruir();
+      _visor3d = v;
+      const cr = raiz.querySelector('.v3-credito'), cuerpo = document.getElementById('b3Cuerpo'); if (cr && cuerpo) cuerpo.after(cr);
+      pintarBanderas3d({ vista: true });
+    });
+  }).catch(err => { if (gen === _visor3dGen) error3d(err); });
+}
+function pintarBanderas3d({ vista = false } = {}) {
+  const { i, lista } = B3, x = lista[i], M3 = MODELOS_3D[REG.id];
+  const sitio = x.piezas.map(id => pieza3d(M3, id)?.nombre || id).join(', ');
+  document.getElementById('b3Nav').innerHTML = `<button class="btn r3-flecha" data-b3p="-1" ${i === 0 ? 'disabled' : ''} aria-label="Pregunta anterior">‹</button>
+    <p class="r3-tit"><b>${esc(x.sistema)}</b><small>${i + 1} de ${lista.length}</small></p>
+    <button class="btn r3-flecha" data-b3p="1" ${i === lista.length - 1 ? 'disabled' : ''} aria-label="Pregunta siguiente">›</button>`;
+  document.getElementById('b3Cuerpo').innerHTML = `<p class="r3-q">${esc(x.texto)}</p>
+    <p class="b3-msg ${x.urgencia ? 'b3-urg' : 'b3-der'}"><b>${x.urgencia ? 'Derivación urgente' : 'Derivación médica'}:</b> ${esc(x.urgencia || x.derivacion)}</p>
+    <p class="progreso">En rojo: ${esc(sitio)}. Quieto, sin animación: es dónde mirar, no cómo se produce.</p>`;
+  if (_visor3d) _visor3d.lugares([{ piezas: x.piezas, zonas: [], color: COLOR_BANDERA, etiqueta: sitio }], { vista });
+}
+function irBanderas3d(i) {
+  if (!B3 || i < 0 || i >= B3.lista.length) return;
+  B3.i = i; pintarBanderas3d({ vista: true });
+  window.scrollTo({ top: 0, behavior: movimiento() });
+}
+
 /* ---------- Eventos ---------- */
 const MODOS = {
   diario: () => empezarRapido('diario', { semilla: 'diario-' + REG.id + '-' + hoyStr() }),
@@ -2155,7 +2200,7 @@ const MODOS = {
   desliza: empezarDesliza, enpaso: empezarEnPaso, completa: empezarCompleta,
   dequien: () => empezarRapido('dequien'), mezcla: () => empezarRapido('mezcla'), diariomix: () => empezarRapido('diariomix', { semilla: 'diariomix-' + hoyStr() }), positivo: () => empezarRapido('positivo'), pesa: () => empezarRapido('pesa'), bateria: empezarBateria, caso: empezarCaso, detective: empezarDetective,
   error: empezarError, ordena: empezarOrdena, parejas: empezarParejas, hoja: pintarNiveles, duelo: () => pintarDuelo(), turnos: pintarTurnosInicio, anat3d: empezarAnat3d,
-  recorrer3d: () => empezarRecorrer3d(), donde3d: () => empezar3d('donde3d'), quesale3d: () => empezar3d('quesale3d'), quetest3d: () => empezar3d('quetest3d'), arbol3d: () => empezar3d('arbol3d')
+  recorrer3d: () => empezarRecorrer3d(), banderas3d: () => empezarBanderas3d(), donde3d: () => empezar3d('donde3d'), quesale3d: () => empezar3d('quesale3d'), quetest3d: () => empezar3d('quetest3d'), arbol3d: () => empezar3d('arbol3d')
 };
 $app.addEventListener('click', e => {
   audio();
@@ -2187,6 +2232,7 @@ $app.addEventListener('click', e => {
   if (d.q3) return responder3d(+d.q3);
   if (d.repaso3d) return abrirRepaso3d(+d.repaso3d);
   if (d.r3p) return irRecorrer(R3.i + +d.r3p);
+  if (d.b3p) return irBanderas3d(B3.i + +d.b3p);
   if (d.r3ir) return irRecorrer(PASOS.findIndex(x => x.id === d.r3ir));
   if (d.r3o) { const k = +d.r3o; R3.sel = R3.sel?.op === k ? null : { op: k }; return pintarRecorrer(); }
   if (d.r3h) { R3.sel = R3.sel?.hip === d.r3h ? null : { hip: d.r3h }; return pintarRecorrer(); }

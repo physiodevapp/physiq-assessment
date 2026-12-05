@@ -7839,9 +7839,20 @@ async function checkEntrena3dTests(browser, errors) {
     r.dial = d1 === 'rotacion_30' && d2 === 'rotacion_90' && (await page.textContent('#t3Num')) === '2 de 2';
     await page.tap('.repaso3d [data-t3="cerrar"]'); await page.waitForTimeout(200);
     r.dial = r.dial && !(await page.$('.repaso3d'));
+    // Banderas rojas en 3D (paso 10): siete preguntas de cribado con su sitio en rojo, ‹ › entre ellas
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+    await page.tap('[data-modo="banderas3d"]');
+    await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+    const b1 = await page.evaluate(() => ({ lugar: document.querySelector('.visor-3d').estado().lugar, tit: document.querySelector('.r3-tit').textContent, msg: document.querySelector('.b3-msg').textContent }));
+    for (let k = 0; k < 4; k++) { await page.tap('[data-b3p="1"]'); await page.waitForTimeout(150); }
+    const b5 = await page.evaluate(() => ({ lugar: document.querySelector('.visor-3d').estado().lugar, tit: document.querySelector('.r3-tit').textContent }));
+    r.banderas = /1 de 7/.test(b1.tit) && b1.lugar?.includes('vena_poplitea') && /TVP/.test(b1.msg) && /5 de 7/.test(b5.tit) && b5.lugar?.includes('tendon_cuadricipital');
+    if (!r.banderas) r.banderasDetalle = { b1, b5 };
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#lumbar', { waitUntil: 'networkidle' });
+    r.banderas = r.banderas && !(await page.$('[data-modo="banderas3d"]'));
   } catch (e) { r.error = e.message; }
   await context.close();
-  r.ok = !r.error && ['lumbar', 'botones', 'lachman', 'final', 'cierra', 'dial'].every(k => r[k] === true);
+  r.ok = !r.error && ['lumbar', 'botones', 'lachman', 'final', 'cierra', 'dial', 'banderas'].every(k => r[k] === true);
   return r;
 }
 
@@ -9570,9 +9581,9 @@ const SECCIONES = [
     return r.ok;
   } },
 
-  { id: 'entrena-3d-tests', titulo: 'Entrena: tests de la 4b con su movimiento en 3D (paso 9, 390 px):', run: async ({ browser, errors }) => {
+  { id: 'entrena-3d-tests', titulo: 'Entrena: tests de la 4b con su movimiento y banderas rojas en 3D (pasos 9 y 10, 390 px):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dTests(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} en la hoja de Confirmación de rodilla, los tests con movimiento (Lachman, cajones, valgo, varo, dial, movilidad rotuliana) llevan «Ver el movimiento en 3D» y en lumbar ninguno; el Lachman se abre a pantalla completa con su nombre, el LCA en magenta, hace dos idas y vueltas y se queda en 13 mm con el deslizador; el dial tiene ‹ › entre 30° y 90°; Escape lo cierra y el foco vuelve al botón${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} en la hoja de Confirmación de rodilla, los tests con movimiento (Lachman, cajones, valgo, varo, dial, movilidad rotuliana) llevan «Ver el movimiento en 3D» y en lumbar ninguno; el Lachman se abre a pantalla completa con su nombre, el LCA en magenta, hace dos idas y vueltas y se queda en 13 mm con el deslizador; el dial tiene ‹ › entre 30° y 90°; Escape lo cierra y el foco vuelve al botón; «Banderas rojas en 3D» recorre las siete preguntas de cribado de rodilla que piden derivar con su sitio en rojo (TVP en las venas, aparato extensor…), y en lumbar no sale${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

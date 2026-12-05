@@ -1331,7 +1331,7 @@ Lo que queda para dar rodilla por terminada, por sesiones y en este orden; al ac
 | R1 | Menús, leyenda e índice por plano (punto 7) | Hecho | Esta sesión |
 | R2 | 0.6: contador de fotogramas con `?fps=1` (la medida en un móvil real la hace el usuario) | **Hecho** (bloque 0.6, arriba) | Esta sesión |
 | R3 | Paso 9: tests de la 4b con movimiento | **Hecho (2026-12-05, pendiente de revisión del usuario).** `mov3d: ['<id>']` en 7 tests de `data/rodilla.js`: Lachman → `lachman`; cajón anterior → `cajon_anterior`; valgo a 30° (LCM) → `valgo_30`; cajón posterior → `cajon_posterior`; varo a 30° (LLE) → `varo_30`; test del dial → `rotacion_30` y `rotacion_90`; movilidad rotuliana excesiva → `glide_rotula`. Ninguna cifra nueva: el movimiento, su rango y lo que carga son los de `data/movimientos3d.js`, ya revisados. En Entrena, «▶ Ver el movimiento en 3D» en la hoja de Confirmación en texto y al corregir los modos 4b (`verMov3dHTML()`), que abre el visor a pantalla completa (`abrirTest3d()`): el test con su nombre y lo que carga en magenta, dos idas y vueltas y quieto al final con el deslizador (`test(id, { oculto: false, veces: 2 })`); tocar el deslizador para la animación; con dos movimientos, ‹ ›. Sin animar: McMurray, Thessaly, pivot shift, sag posterior, test activo del cuádriceps, cajón posterolateral (no hay movimiento con fuente en el visor). Unit «tests de la 4b con movimiento», smoke `entrena-3d-tests` | Esta sesión |
-| R4 | Paso 10: banderas rojas quietas | Preguntas de cribado de rodilla con un sitio (`lugar3d`: piezas y zonas), en «Relacionado» y en un «Ver en el modelo» sin animación | Fuentes ya en el razonamiento de cada pregunta; esta sesión |
+| R4 | Paso 10: banderas rojas quietas | **Hecho (2026-12-05, pendiente de revisión del usuario).** Sin campo nuevo (`lugar3d` no hizo falta): las claves `anatomia` de las preguntas de cribado, ya revisadas en la Fase K, dan su sitio. `banderasRegion()` (`lib/indice3d.js`) toma las preguntas de los sistemas propios de la región con `urgencia` o `derivacion` y piezas en el modelo: en rodilla, 7 (TVP, isquemia arterial, artritis séptica, bursitis séptica, aparato extensor, luxación de rodilla con lesión de la poplítea, lesión del peroneo con la poplítea). Modo sin puntos «Banderas rojas en 3D» (`banderas3d`, `entrena.js`): una a una, con ‹ ›, el sitio en rojo y quieto, la pregunta y su mensaje («Derivación urgente» o «Derivación médica»). Nada de los sistemas transversales (condiciones especiales, sin sitio en la rodilla). Unit «banderas rojas en 3D», smoke `entrena-3d-tests` | Esta sesión |
 | R5 | 0.8: variantes 3D de ¿De quién es?, Detective inverso y el repaso de Caso | Según la propuesta del 0.8 (arriba) | Esta sesión |
 | R6 | Grasa del hueco poplíteo (punto 6) | Fuentes con un agente de búsqueda (PubMed / Europe PMC); con cifras, pieza en el exportador (Blender); sin cifras, anotar y no dibujar | Agente para las fuentes; Blender en esta sesión |
 | R7 | Cierre: documentación, Fase R, smoke completo de Entrena | — | Esta sesión |
@@ -1409,7 +1409,9 @@ Lo de rodilla que ya está hecho se marca así en la tabla de la Fase R.
    `data/movimientos3d.js`; «Cierre de rodilla», R3). Los de palpación, fuerza o gesto testigo no se animan. **Revisión del
    usuario.**
 10. **Banderas rojas en 3D quietas**: preguntas de cribado de la región con un sitio (qué estructura
-    o zona resaltar y qué comprime). Tentativo: `lugar3d` en la pregunta. Sin animación.
+    o zona resaltar y qué comprime). En rodilla bastaron las claves `anatomia` de cada pregunta
+    (`banderasRegion()`, modo «Banderas rojas en 3D»; «Cierre de rodilla», R4); `lugar3d` solo si una
+    región necesita una zona que ninguna clave da. Sin animación.
     **Revisión del usuario.**
 11. **Pruebas**: unitarias (claves, inserciones, rangos con fuente, rayos) y smoke `entrena-3d-<región>`
     (carga, cabe a 320 px con letra grande, mover cada deslizador, Atrás).
