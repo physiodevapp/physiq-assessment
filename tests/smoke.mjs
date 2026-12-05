@@ -7802,6 +7802,49 @@ async function checkEntrena3dPanel(browser, errors) {
   return r;
 }
 
+async function checkEntrena3dTests(browser, errors) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  page.on('pageerror', err => errors.push(`pageerror (entrena-3d-tests): ${err.message}`));
+  page.on('console', msg => { if (msg.type() === 'error' && !KNOWN_NOISE.some(n => msg.text().includes(n))) errors.push(`console (entrena-3d-tests): ${msg.text()}`); });
+  const r = {};
+  try {
+    const hoja = async region => {
+      await page.goto(BASE_URL.replace(/\/$/, '') + `/entrena.html#${region}`, { waitUntil: 'networkidle' });
+      await page.click('[data-hoja="confirmacion"]'); await page.click('[data-hv-modo="texto"]');
+      return page.$$eval('[data-ver3d]', bs => bs.map(b => b.dataset.ver3d));
+    };
+    r.lumbar = (await hoja('lumbar')).length === 0;
+    const ids = await hoja('rodilla');
+    r.botones = ids.length === 7 && ['lachman', 'cajon_anterior', 'cajon_posterior', 'valgo_30', 'varo_30', 'rotacion_30,rotacion_90', 'glide_rotula'].every(x => ids.includes(x));
+    if (!r.botones) r.botonesDetalle = ids;
+    const abrir = async id => {
+      await page.evaluate(id => { const b = document.querySelector(`[data-ver3d="${id}"]`); b.closest('details').open = true; b.scrollIntoView({ block: 'center' }); }, id);
+      await page.tap(`[data-ver3d="${id}"]`);
+      await page.waitForSelector('.repaso3d .visor-3d[data-listo="1"]', { timeout: 60000 });
+    };
+    const est = () => page.evaluate(() => document.querySelector('.repaso3d .visor-3d').estadoTest());
+    await abrir('lachman');
+    const t1 = await est();
+    r.lachman = t1?.id === 'lachman' && t1.oculto === false && t1.colores.includes('#ff2bd6') && /Test de Lachman/.test(await page.textContent('.repaso3d-hip'))
+      && !!(await page.$('.repaso3d #v3MovRango'));
+    await page.waitForFunction(() => document.querySelector('.repaso3d .visor-3d').estadoTest()?.angulo === 13, null, { timeout: 8000 }).catch(() => {});
+    r.final = (await est())?.angulo === 13;
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    r.cierra = !(await page.$('.repaso3d')) && await page.evaluate(() => document.activeElement?.dataset?.ver3d === 'lachman');
+    await abrir('rotacion_30,rotacion_90');
+    const d1 = (await est())?.id;
+    await page.tap('.repaso3d [data-t3="sig"]'); await page.waitForTimeout(400);
+    const d2 = (await est())?.id;
+    r.dial = d1 === 'rotacion_30' && d2 === 'rotacion_90' && (await page.textContent('#t3Num')) === '2 de 2';
+    await page.tap('.repaso3d [data-t3="cerrar"]'); await page.waitForTimeout(200);
+    r.dial = r.dial && !(await page.$('.repaso3d'));
+  } catch (e) { r.error = e.message; }
+  await context.close();
+  r.ok = !r.error && ['lumbar', 'botones', 'lachman', 'final', 'cierra', 'dial'].every(k => r[k] === true);
+  return r;
+}
+
 async function checkEntrena3dMovimiento(browser, errors) {
   const context = await browser.newContext({ viewport: { width: 320, height: 720 }, hasTouch: true, isMobile: true });
   await context.addInitScript(() => { try { localStorage.setItem('physiq-assessment-letra', 'grande'); } catch {} });
@@ -9524,6 +9567,12 @@ const SECCIONES = [
   { id: 'entrena-3d-juego', titulo: 'Entrena: modos con puntos de la anatomía 3D (¿Dónde está?, ¿Qué sale aquí?, Del árbol al cuerpo):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dJuego(browser, errors);
     console.log(`  ${r.ok ? '✓' : '✗'} los tres modos en la sección 3D de rodilla y en ninguna otra región, cada uno con su línea de qué hace («Nombre → sitio»…); ¿Dónde está? sin «Estructuras», con Comprobar solo tras poner la marca; acertar pone la marca en verde, suma puntos y pasa sola a la siguiente pregunta, que empieza con el modelo como al entrar; fallar la pone en roja, enseña el lugar en verde y qué se tocó, y quita una vida; corrigiendo, tocar fuera del modelo lo enseña en su color real y otro toque lo vuelve a resaltar; con tres fallos termina y guarda el récord, y cada fallo del repaso abre el visor con su lugar en verde (‹ › entre fallos; Escape y Atrás vuelven al resultado); Recorre el árbol pinta cada hipótesis del paso en su color, una respuesta deja las suyas y una hipótesis la suya, tocar fuera las enseña en su color real, al tocar una pieza su ficha dice de qué hipótesis es, ‹ › y «sigue en el paso» cambian de paso, y «valorar en la región Cadera» lleva a Entrena en cadera; a 320 px, con letra normal y grande, el número del paso va a la izquierda con el título y «k de n» a su derecha; ¿Qué sale aquí? resalta el lugar sin dejar tocar y da cuatro hipótesis distintas, ninguna con el mismo lugar; ¿Qué test es? mueve la rodilla con un test sin nombre y en gris, da cuatro tests distintos, y acertar pinta en magenta lo que carga; con «Esperar para mirar el modelo» en Ajustes, un acierto no pasa solo y Siguiente pasa; Del árbol al cuerpo dice el paso y «1 de n», sin vidas; Atrás vuelve al inicio y suelta el visor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    return r.ok;
+  } },
+
+  { id: 'entrena-3d-tests', titulo: 'Entrena: tests de la 4b con su movimiento en 3D (paso 9, 390 px):', run: async ({ browser, errors }) => {
+    const r = await checkEntrena3dTests(browser, errors);
+    console.log(`  ${r.ok ? '✓' : '✗'} en la hoja de Confirmación de rodilla, los tests con movimiento (Lachman, cajones, valgo, varo, dial, movilidad rotuliana) llevan «Ver el movimiento en 3D» y en lumbar ninguno; el Lachman se abre a pantalla completa con su nombre, el LCA en magenta, hace dos idas y vueltas y se queda en 13 mm con el deslizador; el dial tiene ‹ › entre 30° y 90°; Escape lo cierra y el foco vuelve al botón${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

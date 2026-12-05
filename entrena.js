@@ -507,15 +507,21 @@ function enunciadoHTML(q) {
   return `<p class="enunciado">¿Qué pregunta el paso <span class="mono">${s.num}</span>?</p>`;
 }
 function explicacionHTML(q) {
-  if (q.tipo === 'positivo') return explicacionBase(q) + anatomiaHTML(q.t.x);
+  if (q.tipo === 'positivo') return explicacionBase(q) + anatomiaHTML(q.t.x) + verMov3dHTML(q.t.x);
   const at = q.t.hid ? atributosIA(ctxTest(REG.id, q.t.x.n, HIP[q.t.hid].name)) : ctxPasoAttr(q.t.s);
-  return `<span ${at}>${explicacionBase(q)}</span>${q.t.x ? anatomiaHTML(q.t.x) : ''}`;
+  return `<span ${at}>${explicacionBase(q)}</span>${q.t.x ? anatomiaHTML(q.t.x) + verMov3dHTML(q.t.x) : ''}`;
 }
 // «Anatomía» del test: los enlaces a Kenhub de la app (enlacesAnatomia, data/anatomia.js), en una
 // pestaña nueva; el artículo en español si lo hay, si no el inglés marcado «EN». Nunca un iframe.
 function anatomiaHTML(x) {
   if (!x?.an?.length) return '';
   return `<p class="anat ia-excluir"><span class="anat-etq">Anatomía</span> ${x.an.map(e => `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" title="Abrir en Kenhub${e.ingles ? ' (sin versión en español)' : ''}${e.nota ? ' · ' + esc(e.nota) : ''}">${esc(e.nombre)}${e.ingles ? ' <span class="anat-en">EN</span>' : ''} ↗</a>`).join('<span class="anat-sep"> · </span>')}</p>`;
+}
+// Paso 9 de docs/entrena-3d.md: un test de la 4b que es uno de los movimientos del visor (`mov3d` en
+// data/<región>.js) se puede ver en 3D, con su nombre y lo que carga. Solo en regiones con modelo.
+function verMov3dHTML(x) {
+  if (!x?.m3?.length || !MODELOS_3D[REG.id]) return '';
+  return `<p class="ver3d ia-excluir"><button class="btn btn-ver3d" data-ver3d="${esc(x.m3.join(','))}" data-ver3d-n="${esc(x.n)}">▶ Ver el movimiento en 3D</button></p>`;
 }
 function explicacionBase(q) {
   const s = q.t.s, o = q.t.o;
@@ -1425,7 +1431,7 @@ function hipHTML(id) {
     ${sale.length ? `<p class="sale-en">Sale en el ${sale.join(' y en el ')}</p>` : ''}
     ${cls.map(c => `<p class="sale-en"><b>${esc(c.n)}:</b> LR+ ${esc(c.lp)} con ${c.up} o más positivos; LR− ${esc(c.ln)} con ${c.un} o menos, solo si se hicieron todos.</p>`).join('')}
     <div>${h.tests.map((x, i) => `<details class="test-det" id="test-${id}-${i}" ${atributosIA(ctxTest(REG.id, x.n, h.name))}><summary><span>${esc(x.n)}</span><span class="cat ia-excluir ${x.c === 'hallazgo' || x.c === 'pronostico' ? '' : 'cat-puntua'}">${CATS[x.c]}</span>${x.lp || x.ln ? `<span class="mono progreso ia-excluir">${[x.lp && 'LR+ ' + x.lp, x.ln && 'LR− ' + x.ln].filter(Boolean).join(' · ')}</span>` : ''}</summary>
-      <p>${esc(x.crit)}${iaParrafoHTML()}</p><p class="progreso ia-excluir">${esc(x.p)}</p>${anatomiaHTML(x)}</details>`).join('')}</div></section>`;
+      <p>${esc(x.crit)}${iaParrafoHTML()}</p><p class="progreso ia-excluir">${esc(x.p)}</p>${anatomiaHTML(x)}${verMov3dHTML(x)}</details>`).join('')}</div></section>`;
 }
 function pintarListaHoja() {
   const q = normal(HV.q.trim()), lista = document.getElementById('hojaLista'); if (!lista) return;
@@ -2036,6 +2042,55 @@ function abrirRepaso3d(i0) {
     .then(v => { if (!vivo) return v.destruir(); visor = v; pintar(); })
     .catch(err => { const r = capa.querySelector('#r3Visor'); if (vivo && r) r.innerHTML = `<p class="aviso aviso-mal">No se ha podido cargar el modelo 3D: ${esc(err && err.message || err)}</p>`; });
 }
+
+// «Ver el movimiento en 3D» de un test (paso 9): el visor a pantalla completa hace el test dos veces, con su
+// nombre y lo que carga en magenta, y se queda al final del recorrido con el deslizador para seguir a mano.
+// Con dos movimientos (test del dial: 30° y 90°), ‹ › cambia de uno a otro. Escape o Atrás lo cierran.
+function abrirTest3d(ids, nombre) {
+  const movs = MOVIMIENTOS_3D[REG.id] || [], lista = ids.filter(id => movs.some(m => m.id === id));
+  if (!lista.length || !MODELOS_3D[REG.id]) return;
+  const origen = document.activeElement;
+  const capa = document.createElement('div');
+  capa.className = 'repaso3d'; capa.setAttribute('role', 'dialog'); capa.setAttribute('aria-modal', 'true'); capa.setAttribute('aria-label', `${nombre} en 3D`);
+  capa.innerHTML = `<div class="repaso3d-cab"><button class="salir" data-t3="cerrar">‹ Volver</button><span class="progreso" id="t3Num"></span>
+      <span class="repaso3d-nav"${lista.length > 1 ? '' : ' hidden'}><button class="btn r3-flecha" data-t3="ant" aria-label="Movimiento anterior">‹</button><button class="btn r3-flecha" data-t3="sig" aria-label="Movimiento siguiente">›</button></span></div>
+    <div class="repaso3d-hip" id="t3Txt"></div>
+    <div class="repaso3d-visor" id="t3Visor"><div class="visor-3d"><p class="visor-cargando" role="status">Cargando el modelo…</p></div></div>`;
+  let k = 0, visor = null, vivo = true;
+  const pintar = () => {
+    const m = movs.find(x => x.id === lista[k]);
+    capa.querySelector('#t3Num').textContent = lista.length > 1 ? `${k + 1} de ${lista.length}` : '';
+    capa.querySelector('[data-t3="ant"]').disabled = k === 0; capa.querySelector('[data-t3="sig"]').disabled = k === lista.length - 1;
+    capa.querySelector('#t3Txt').innerHTML = `<p><b>${esc(nombre)}</b></p><p class="progreso">${m.nombre === nombre ? '' : `En el modelo: ${esc(m.nombre)}. `}Esquema del movimiento, no la técnica: se aprende con vídeo de personas.</p>`;
+    visor?.test(m.id, { oculto: false, veces: 2 });
+  };
+  const tecla = e => {
+    if (e.key === 'Escape') cerrar();
+    else if (e.key === 'ArrowLeft' && k > 0 && !e.target.closest?.('input')) { k--; pintar(); }
+    else if (e.key === 'ArrowRight' && k < lista.length - 1 && !e.target.closest?.('input')) { k++; pintar(); }
+  };
+  const cerrar = (o = {}) => {
+    if (!vivo) return; vivo = false;
+    try { visor?.destruir(); } catch (e) {}
+    capa.remove(); soltarCapa(cerrar, o); document.removeEventListener('keydown', tecla);
+    origen?.focus?.({ preventScroll: true });
+  };
+  capa.addEventListener('click', e => {
+    const b = e.target.closest('[data-t3]'); if (!b || b.disabled) return;
+    if (b.dataset.t3 === 'cerrar') return cerrar();
+    k = Math.max(0, Math.min(lista.length - 1, k + (b.dataset.t3 === 'sig' ? 1 : -1))); pintar();
+  });
+  document.body.appendChild(capa); abrirCapa(cerrar); document.addEventListener('keydown', tecla);
+  pintar(); capa.querySelector('[data-t3="cerrar"]').focus({ preventScroll: true });
+  import('./entrena-3d.js').then(m => m.montarVisor(capa.querySelector('#t3Visor'), REG.id, { ayuda: false, movimientos: movs }))
+    .then(v => { if (!vivo) return v.destruir(); visor = v; pintar(); })
+    .catch(err => { const r = capa.querySelector('#t3Visor'); if (vivo && r) r.innerHTML = `<p class="aviso aviso-mal">No se ha podido cargar el modelo 3D: ${esc(err && err.message || err)}</p>`; });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-ver3d]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  abrirTest3d(b.dataset.ver3d.split(','), b.dataset.ver3dN || '');
+}, true);
 
 // Recorre el árbol en 3D (usuario, 2026-11): sin puntos. Paso a paso con ‹ ›, en el orden de la hoja; al
 // entrar en un paso se ven a la vez los lugares de todas sus hipótesis, cada una en su color; tocar una

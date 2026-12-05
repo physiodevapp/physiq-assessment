@@ -1330,7 +1330,7 @@ Lo que queda para dar rodilla por terminada, por sesiones y en este orden; al ac
 |---|---|---|---|
 | R1 | Menús, leyenda e índice por plano (punto 7) | Hecho | Esta sesión |
 | R2 | 0.6: contador de fotogramas con `?fps=1` (la medida en un móvil real la hace el usuario) | **Hecho** (bloque 0.6, arriba) | Esta sesión |
-| R3 | Paso 9: tests de la 4b con movimiento | Cada test de `data/rodilla.js` que es uno de los movimientos de `data/movimientos3d.js` lo enlaza (`mov3d`), y Entrena ofrece «Ver en 3D» en la hoja de Confirmación y al corregir los modos 4b; los de palpación, fuerza o compresión sin fuente de movimiento no se animan | Esta sesión |
+| R3 | Paso 9: tests de la 4b con movimiento | **Hecho (2026-12-05, pendiente de revisión del usuario).** `mov3d: ['<id>']` en 7 tests de `data/rodilla.js`: Lachman → `lachman`; cajón anterior → `cajon_anterior`; valgo a 30° (LCM) → `valgo_30`; cajón posterior → `cajon_posterior`; varo a 30° (LLE) → `varo_30`; test del dial → `rotacion_30` y `rotacion_90`; movilidad rotuliana excesiva → `glide_rotula`. Ninguna cifra nueva: el movimiento, su rango y lo que carga son los de `data/movimientos3d.js`, ya revisados. En Entrena, «▶ Ver el movimiento en 3D» en la hoja de Confirmación en texto y al corregir los modos 4b (`verMov3dHTML()`), que abre el visor a pantalla completa (`abrirTest3d()`): el test con su nombre y lo que carga en magenta, dos idas y vueltas y quieto al final con el deslizador (`test(id, { oculto: false, veces: 2 })`); tocar el deslizador para la animación; con dos movimientos, ‹ ›. Sin animar: McMurray, Thessaly, pivot shift, sag posterior, test activo del cuádriceps, cajón posterolateral (no hay movimiento con fuente en el visor). Unit «tests de la 4b con movimiento», smoke `entrena-3d-tests` | Esta sesión |
 | R4 | Paso 10: banderas rojas quietas | Preguntas de cribado de rodilla con un sitio (`lugar3d`: piezas y zonas), en «Relacionado» y en un «Ver en el modelo» sin animación | Fuentes ya en el razonamiento de cada pregunta; esta sesión |
 | R5 | 0.8: variantes 3D de ¿De quién es?, Detective inverso y el repaso de Caso | Según la propuesta del 0.8 (arriba) | Esta sesión |
 | R6 | Grasa del hueco poplíteo (punto 6) | Fuentes con un agente de búsqueda (PubMed / Europe PMC); con cifras, pieza en el exportador (Blender); sin cifras, anotar y no dibujar | Agente para las fuentes; Blender en esta sesión |
@@ -1405,8 +1405,8 @@ Lo de rodilla que ya está hecho se marca así en la tabla de la Fase R.
    **Revisión del usuario.**
 9. **Tests de la 4b con movimiento**: solo los que son un movimiento o una carga reconocible
    (traslación, estrés en varo o valgo, rotación, compresión). Para cada uno: movimiento, posición
-   de partida, estructura que carga y fuente. Tentativo: un campo `carga3d` en el test o en
-   `data/modelo3d.js`. Los de palpación, fuerza o gesto testigo no se animan. **Revisión del
+   de partida, estructura que carga y fuente. Hecho en rodilla con `mov3d` en el test (ids de
+   `data/movimientos3d.js`; «Cierre de rodilla», R3). Los de palpación, fuerza o gesto testigo no se animan. **Revisión del
    usuario.**
 10. **Banderas rojas en 3D quietas**: preguntas de cribado de la región con un sitio (qué estructura
     o zona resaltar y qué comprime). Tentativo: `lugar3d` en la pregunta. Sin animación.

@@ -926,3 +926,19 @@ test('anatomía 3D: la grasa subcutánea gira con la piel (mismo peso de tibia e
   assert.equal(distintos, 0, `${distintos} vértices de la grasa con otro peso que su piel`);
   assert.match(leer('tools', 'modelo-3d', 'exportar.py'), /GRASA_GROSOR_MM = \{'medial': \(0, 21\.4\), 'detras': \(90, 13\.0\), 'lateral': \(180, 17\.2\), 'delante': \(270, 4\.6\)\}/);
 });
+
+test('tests de la 4b con movimiento (paso 9): cada mov3d es un test de data/movimientos3d.js de su región, y la lista está fijada', () => {
+  const vistos = [];
+  for (const h of Object.values(HYPOTHESES)) h.tests.forEach(t => {
+    if (t.mov3d === undefined) return;
+    assert(Array.isArray(t.mov3d) && t.mov3d.length, `${h.id} «${t.name}»: mov3d vacío`);
+    for (const id of t.mov3d) {
+      const m = (MOVIMIENTOS_3D[h.region] || []).find(x => x.id === id);
+      assert(m && m.tipo, `${h.id} «${t.name}»: ${id} no es un test con movimiento de ${h.region}`);
+      vistos.push(`${h.id}:${id}`);
+    }
+  });
+  assert(vistos.length === 8 && ['lachman', 'cajon_anterior', 'valgo_30', 'cajon_posterior', 'varo_30', 'rotacion_30', 'rotacion_90', 'glide_rotula'].every(id => vistos.some(v => v.endsWith(':' + id))), `lista: ${vistos}`);
+  const lach = Object.values(D.hyp).flatMap(x => x.tests).find(x => x.n === 'Test de Lachman');
+  assert(lach && lach.m3.join() === 'lachman', 'datosRegion lleva m3');
+});

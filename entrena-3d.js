@@ -537,6 +537,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   });
   // El valor del movimiento, desde el deslizador o arrastrando el hueso que se mueve.
   function ponerValor(v) {
+    if (animTest) { cancelAnimationFrame(animTest); animTest = 0; }   // tocarlo a mano para la animación de «Ver en 3D»
     MOV.angulo = v; posarMovimiento();
     raiz.querySelector('#v3MovGrados').textContent = textoValor();
     const rango = raiz.querySelector('#v3MovRango');
@@ -1301,19 +1302,25 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // ¿Qué test es? (Entrena): el visor hace el movimiento de un test sin decir su nombre ni lo que carga
     // (todo en gris; la flecha sí, es el movimiento), de ida y vuelta mientras dura la pregunta. Con
     // movimiento reducido se queda quieto al final del recorrido. `revelar()` pinta lo que carga.
-    async test(id) {
+    // Con `{ oculto: false, veces: n }` (Ver en 3D, desde un test de la 4b) enseña su nombre y lo que carga, hace
+    // n idas y vueltas y se queda al final del recorrido con el deslizador para seguir a mano.
+    async test(id, { oculto = true, veces = 0 } = {}) {
       this.pararTest();
       const i = movimientos.findIndex(m => m.id === id); if (i < 0) return;
       await entrarMovimiento(i, { soloEsqueleto: true });
-      MOV.oculto = true;
+      MOV.oculto = oculto;
       // De lado se ven las traslaciones hacia delante y atrás; de frente, las aperturas, el deslizamiento y las rotaciones.
       ponerVista(['anterior', 'posterior'].includes(MOV.mov.direccion) ? 'lateral' : 'anterior');
       const m = MOV.mov, desde = m.tipo === 'rotacion' ? m.rango[0] : m.referencia, hasta = m.rango[1];
       const poner = v => { MOV.angulo = v; posarMovimiento(); render(); };
-      if (sinMovimiento()) return poner(hasta);
+      const fin = () => { poner(hasta); if (!oculto) pintar(); };
+      if (!oculto) pintar();
+      if (sinMovimiento()) return fin();
       const t0 = performance.now(), PERIODO = 2400; let ultimo = 0;
       const paso = t => {
         if (!MOV || MOV.mov !== m) return;
+        // Tras n idas y vueltas, al final del recorrido (en la mitad de un periodo, f = 1)
+        if (veces && t - t0 >= (veces - 0.5) * PERIODO) { animTest = 0; return fin(); }
         animTest = requestAnimationFrame(paso);
         if (t - ultimo < 45) return; ultimo = t;
         const f = (1 - Math.cos(((t - t0) % PERIODO) / PERIODO * 2 * Math.PI)) / 2;
