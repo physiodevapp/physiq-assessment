@@ -24,6 +24,7 @@
 //   4. Gemelos fuera del menisco (GEMELOS): más peso de la tibia donde el menisco los atravesaría en la flexión,
 //      repartido como un campo (GEMELOS_SIGMA) por lo que tienen alrededor, frenado (otro campo, GEMELOS_SIGMA_FRENO)
 //      donde metería el fémur en lo que nace en él (plantar, origen de los gemelos). Este paso sí cambia pesos.
+//   4d. El tejido subcutáneo toma, nudo a nudo, la fracción de tibia de la piel (el campo los separaba).
 //
 // Solo toca mallas con piel (sin transformación de nodo); salvo en 3 y 4, los pesos de cada vértice no cambian
 // (los de la tapa son los de su vértice del borde).
@@ -56,6 +57,8 @@ export const GEMELOS_SIGMA = 20;
 export const GEMELOS_MARGEN = 1;
 export const GEMELOS_SIGMA_FRENO = 13;
 export const TUBO_SIGMA = 5;
+// Tejido subcutáneo (exportar.py, 5e'): sigue a la piel nudo a nudo (4d)
+export const GRASA_ID = 'grasa_subcutanea';
 
 export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lamina = true, ligamento = true, fuera = true, vasos = true, gemelos = GEMELOS } = {}) {
   await import(REPO + 'tests/dom-shim.mjs');
@@ -522,6 +525,35 @@ export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lam
       if (!tocados && !corregidos) continue;
       escribirCadena(p.id, C, sN);
       informe[p.id] = { ...(informe[p.id] || {}), campoGemelos: { tocados, frenados, corregidos, subidaMax: +maxSubida.toFixed(2), bajadaMax: +maxBajada.toFixed(2) } };
+    }
+    // 4d. El tejido subcutáneo (exportar.py, 5e') gira con la piel: cada vértice de la grasa, de dentro o de fuera,
+    // toma la fracción de tibia del vértice de la piel de su mismo nudo de la rejilla (el campo, que va por posición,
+    // los separaba: la grasa asomaba por la piel en la cara lateral a 90–140°, 2026-12-05). El nudo: mismo anillo
+    // (misma altura) y la recta de la piel a la grasa de fuera (1 mm, PIEL_SOBRE_GRASA_MM) que pasa más cerca.
+    if (J.nodes.some(x => x.name === GRASA_ID && x.mesh !== undefined)) {
+      const Cp = leerCadena('piel'), Cg = leerCadena(GRASA_ID), Pp = Cp.P, Pg = Cg.P;
+      const anillos = new Map(), clave = y => Math.round(y * 1e5);
+      for (let j = 0; j < Cp.n; j++) { const k = clave(Pp[3 * j + 1]); if (!anillos.has(k)) anillos.set(k, []); anillos.get(k).push(j); }
+      // Dirección de cada vértice de la piel hacia dentro: hacia el vértice de la grasa más cercano de su anillo
+      const porAnilloG = new Map();
+      for (let i = 0; i < Cg.n; i++) { const k = clave(Pg[3 * i + 1]); if (!porAnilloG.has(k)) porAnilloG.set(k, []); porAnilloG.get(k).push(i); }
+      const dirP = new Float64Array(Cp.n * 3);
+      for (const [k, js] of anillos) for (const j of js) { let best = Infinity, bi = -1;
+        for (const i of porAnilloG.get(k) || []) { const d = Math.hypot(Pg[3 * i] - Pp[3 * j], Pg[3 * i + 2] - Pp[3 * j + 2]); if (d < best) { best = d; bi = i; } }
+        if (bi < 0) throw new Error('grasa: un anillo de la piel sin grasa');
+        const dx = Pg[3 * bi] - Pp[3 * j], dz = Pg[3 * bi + 2] - Pp[3 * j + 2], l = Math.hypot(dx, dz) || 1; dirP[3 * j] = dx / l; dirP[3 * j + 2] = dz / l; }
+      const sN = Float64Array.from(Cg.sV); let cambiados = 0, maxDif = 0;
+      for (let i = 0; i < Cg.n; i++) { const js = anillos.get(clave(Pg[3 * i + 1])); if (!js) throw new Error('grasa: un vértice fuera de los anillos de la piel');
+        let best = Infinity, bj = -1;
+        for (const j of js) { const ax = Pg[3 * i] - Pp[3 * j], az = Pg[3 * i + 2] - Pp[3 * j + 2], t = ax * dirP[3 * j] + az * dirP[3 * j + 2];
+          // Hacia dentro y no más que la grasa (≤ 40 mm): la misma recta vuelve a pasar por el otro lado de la pierna
+          if (t < -1e-4 || t > 0.04) continue;
+          const d = Math.hypot(ax - t * dirP[3 * j], az - t * dirP[3 * j + 2]); if (d < best) { best = d; bj = j; } }
+        if (bj < 0) throw new Error('grasa: un vértice sin nudo de la piel');
+        maxDif = Math.max(maxDif, Math.abs(Cp.sV[bj] - Cg.sV[i]));
+        if (Math.abs(Cp.sV[bj] - Cg.sV[i]) > 1e-6) { sN[i] = Cp.sV[bj]; cambiados++; } }
+      if (cambiados) escribirCadena(GRASA_ID, Cg, sN);
+      informe[GRASA_ID] = { comoLaPiel: { cambiados, maxDif: +maxDif.toFixed(2) } };
     }
   }
 

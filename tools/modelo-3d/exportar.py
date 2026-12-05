@@ -404,6 +404,17 @@ print(f'Plica: {len(mp.polygons)} triángulos, {bordes(mp)} aristas de borde')
 import numpy as np
 PIEL_LADOS, PIEL_PASO_MM = 56, 4.5
 PIEL_HOLGURA_MM, PIEL_SUELO_MM, PIEL_DILATAR, PIEL_SUAVIZAR = 4.0, 3.0, 2, 100
+# Tejido subcutáneo (decisión del usuario, 2026-12-05; docs/entrena-3d.md, «Espacio entre la piel y las capas de
+# debajo»): grosor en mm por dirección de la rejilla (ángulo en grados: 0 medial, 90 detrás, 180 lateral, 270
+# delante). Delante y medial, Kızılgöz 2023 (RM, sin condromalacia: prerrotuliana 4,6; medial, junto a la cara
+# posterior del cóndilo femoral medial, 21,4); lateral, 21,4 × 29,9 / 37,1 (la proporción lateral/medial de Rust
+# 2026, epicóndilos, que mide una población de más grosor); detrás, la media de las dos de Kızılgöz: sin cifra propia.
+GRASA_GROSOR_MM = {'medial': (0, 21.4), 'detras': (90, 13.0), 'lateral': (180, 17.2), 'delante': (270, 4.6)}
+GRASA_DENTRO_MM, PIEL_SOBRE_GRASA_MM = 1.0, 1.0
+# Lo que va dentro de la grasa y no cuenta para su cara interna: las venas y el nervio subcutáneos y las bursas
+# subcutáneas.
+SUBCUTANEAS = {'vena_safena_mayor', 'vena_safena_menor', 'rama_infrarrotuliana', 'bursa_prerrotuliana_subcutanea',
+               'bursa_infrarrotuliana_subcutanea', 'bursa_tuberosidad'}
 def lap_rejilla(X):
     # Media de los cuatro vecinos en la rejilla (anillos × columnas, que dan la vuelta); en los anillos de los
     # extremos, de los tres que tienen.
@@ -411,10 +422,39 @@ def lap_rejilla(X):
     Y[1:-1] = (X[:-2] + X[2:] + izq[1:-1] + der[1:-1]) / 4
     Y[0] = (X[1] + izq[0] + der[0]) / 3; Y[-1] = (X[-2] + izq[-1] + der[-1]) / 3
     return Y
+# Lo más externo por nudo de la rejilla (radio desde el centro del anillo): un rayo desde fuera hacia el centro y,
+# como los rayos pueden pasar entre dos ramas finas, la proyección de cada vértice sobre los cuatro nudos que lo rodean.
+def radio_externo(ids):
+    bmt = bmesh.new()
+    for id_ in ids: bmt.from_mesh(creados[id_].data)
+    arbol = BVHTree.FromBMesh(bmt); bmt.free()
+    vs = np.array([v.co[:] for id_ in ids for v in creados[id_].data.vertices])
+    r = np.full((PIEL_ANILLOS, PIEL_LADOS), np.nan)
+    for k, z in enumerate(zs):
+        zc = min(max(z, Z_MIN + 0.0015), Z_MAX - 0.0015)
+        for a in range(PIEL_LADOS):
+            d = dirs[a]
+            loc, _, _, dist = arbol.ray_cast(Vector((cen[k, 0] + d[0] * LEJOS, cen[k, 1] + d[1] * LEJOS, zc)), Vector((-d[0], -d[1], 0)), LEJOS)
+            if loc is not None: r[k, a] = LEJOS - dist
+    for _ in range(50):
+        m = np.isnan(r)
+        if not m.any(): break
+        r[m] = np.nanmean(np.stack([np.roll(r, 1, 1), np.roll(r, -1, 1)]), 0)[m]
+    kv = np.clip((vs[:, 2] - Z_MIN) / (zs[1] - zs[0]), 0, PIEL_ANILLOS - 1)
+    k0 = np.floor(kv).astype(int); k1 = np.minimum(k0 + 1, PIEL_ANILLOS - 1)
+    rel = vs[:, :2] - np.c_[np.interp(vs[:, 2], zs, cen[:, 0]), np.interp(vs[:, 2], zs, cen[:, 1])]
+    av = (np.arctan2(rel[:, 1], rel[:, 0]) % (2 * math.pi)) / (2 * math.pi / PIEL_LADOS)
+    a0 = np.floor(av).astype(int) % PIEL_LADOS; a1 = (a0 + 1) % PIEL_LADOS
+    for kk in (k0, k1):
+        for aa in (a0, a1): np.maximum.at(r, (kk, aa), (rel * dirs[aa]).sum(1))
+    return r
+def suelo_de(r, mas_mm):
+    s = r.copy()
+    for _ in range(PIEL_DILATAR):
+        s = np.maximum.reduce([s, np.roll(s, 1, 1), np.roll(s, -1, 1), np.r_[s[:1], s[:-1]], np.r_[s[1:], s[-1:]]])
+    for _ in range(PIEL_DILATAR): s = lap_rejilla(s)
+    return np.maximum(s + mas_mm / 1000, r + 0.001)
 todo_v = np.array([v.co[:] for o in creados.values() for v in o.data.vertices])
-bmt = bmesh.new()
-for o in creados.values(): bmt.from_mesh(o.data)
-arbol_todo = BVHTree.FromBMesh(bmt); bmt.free()
 PIEL_ANILLOS = int(round((Z_MAX - Z_MIN) * 1000 / PIEL_PASO_MM)) + 1
 zs = np.linspace(Z_MIN, Z_MAX, PIEL_ANILLOS)
 # Centro de cada anillo: el centroide (x, y) de lo que hay a ±6 mm, suavizado a lo largo del miembro.
@@ -422,56 +462,90 @@ cen = np.array([todo_v[np.abs(todo_v[:, 2] - z) < 0.006][:, :2].mean(0) for z in
 for _ in range(20): cen[1:-1] = (cen[:-2] + 2 * cen[1:-1] + cen[2:]) / 4
 ang = np.arange(PIEL_LADOS) * 2 * math.pi / PIEL_LADOS
 dirs = np.c_[np.cos(ang), np.sin(ang)]
-rh = np.full((PIEL_ANILLOS, PIEL_LADOS), np.nan)
 LEJOS = 0.25
-for k, z in enumerate(zs):
-    zc = min(max(z, Z_MIN + 0.0015), Z_MAX - 0.0015)
-    for a in range(PIEL_LADOS):
-        d = dirs[a]
-        loc, _, _, dist = arbol_todo.ray_cast(Vector((cen[k, 0] + d[0] * LEJOS, cen[k, 1] + d[1] * LEJOS, zc)), Vector((-d[0], -d[1], 0)), LEJOS)
-        if loc is not None: rh[k, a] = LEJOS - dist
-for _ in range(50):
-    m = np.isnan(rh)
-    if not m.any(): break
-    rh[m] = np.nanmean(np.stack([np.roll(rh, 1, 1), np.roll(rh, -1, 1)]), 0)[m]
-kv = np.clip((todo_v[:, 2] - Z_MIN) / (zs[1] - zs[0]), 0, PIEL_ANILLOS - 1)
-k0 = np.floor(kv).astype(int); k1 = np.minimum(k0 + 1, PIEL_ANILLOS - 1)
-rel = todo_v[:, :2] - np.c_[np.interp(todo_v[:, 2], zs, cen[:, 0]), np.interp(todo_v[:, 2], zs, cen[:, 1])]
-av = (np.arctan2(rel[:, 1], rel[:, 0]) % (2 * math.pi)) / (2 * math.pi / PIEL_LADOS)
-a0 = np.floor(av).astype(int) % PIEL_LADOS; a1 = (a0 + 1) % PIEL_LADOS
-for kk in (k0, k1):
-    for aa in (a0, a1): np.maximum.at(rh, (kk, aa), (rel * dirs[aa]).sum(1))
-suelo = rh.copy()
-for _ in range(PIEL_DILATAR):
-    suelo = np.maximum.reduce([suelo, np.roll(suelo, 1, 1), np.roll(suelo, -1, 1), np.r_[suelo[:1], suelo[:-1]], np.r_[suelo[1:], suelo[-1:]]])
-for _ in range(PIEL_DILATAR): suelo = lap_rejilla(suelo)
-suelo = np.maximum(suelo + PIEL_SUELO_MM / 1000, rh + 0.001)
-radio = rh + PIEL_HOLGURA_MM / 1000
-for _ in range(PIEL_SUAVIZAR): radio = np.maximum(lap_rejilla(radio), suelo)
+rh = radio_externo(list(creados))                                   # todo, también lo que va dentro de la grasa
+rh_prof = radio_externo([i for i in creados if i not in SUBCUTANEAS]) # bajo la grasa: la fascia y lo que asoma de ella
+# Orientación de la rejilla, comprobada con la rótula (delante) y el epicóndilo medial no hace falta: rodilla
+# derecha, medial = +X de Blender, delante = −Y. La rótula tiene que caer cerca de 270°.
+_cr = np.array([v.co[:] for v in creados['rotula'].data.vertices]).mean(0)
+_kr = int(np.argmin(np.abs(zs - _cr[2]))); _ar = math.degrees(math.atan2(_cr[1] - cen[_kr, 1], _cr[0] - cen[_kr, 0])) % 360
+assert abs(_ar - 270) < 35, f'la rótula sale a {_ar:.0f}°, no delante'
+# Grosor de la grasa por dirección (mm): ángulos de la rejilla (0 medial, 90 detrás, 180 lateral, 270 delante) y
+# entre ellos una curva periódica suave (coseno entre cada dos). Sin cifras por altura: igual en todo el recorte.
+def grosor_grasa(a_deg):
+    nudos = sorted((ang_, mm) for ang_, mm in GRASA_GROSOR_MM.values())
+    nudos = nudos + [(nudos[0][0] + 360, nudos[0][1])]
+    a = a_deg % 360
+    if a < nudos[0][0]: a += 360
+    for (a0_, m0), (a1_, m1) in zip(nudos, nudos[1:]):
+        if a0_ <= a <= a1_:
+            t = (a - a0_) / (a1_ - a0_); t = (1 - math.cos(math.pi * t)) / 2
+            return m0 + (m1 - m0) * t
+    return nudos[0][1]
+G = np.array([grosor_grasa(math.degrees(x)) for x in ang]) / 1000          # (PIEL_LADOS,)
+# Cara interna de la grasa: GRASA_DENTRO_MM por fuera de lo de debajo, suavizada sin bajar de su suelo.
+suelo_in = suelo_de(rh_prof, GRASA_DENTRO_MM)
+r_in = rh_prof + GRASA_DENTRO_MM / 1000
+for _ in range(PIEL_SUAVIZAR): r_in = np.maximum(lap_rejilla(r_in), suelo_in)
+# Cara externa: la interna más el grosor de su dirección, suavizada sin bajar de él ni de PIEL_SUELO_MM por fuera de
+# todo (así las venas y la rama infrarrotuliana quedan dentro de la grasa).
+suelo_out = np.maximum(suelo_de(rh, PIEL_SUELO_MM), r_in + G[None, :])
+r_out = r_in + G[None, :]
+for _ in range(PIEL_SUAVIZAR): r_out = np.maximum(lap_rejilla(r_out), suelo_out)
+radio = r_out + PIEL_SOBRE_GRASA_MM / 1000                          # la piel
+def anillos(R):
+    return np.stack([np.c_[cen[k, 0] + dirs[:, 0] * R[k], cen[k, 1] + dirs[:, 1] * R[k], np.full(PIEL_LADOS, zs[k])] for k in range(PIEL_ANILLOS)])
+def tubo(bm, P, fuera=True):
+    vv = [[bm.verts.new(tuple(P[k, a])) for a in range(PIEL_LADOS)] for k in range(PIEL_ANILLOS)]
+    for k in range(PIEL_ANILLOS - 1):
+        for a in range(PIEL_LADOS):
+            b = (a + 1) % PIEL_LADOS   # (k, a) → (k, a+1) → (k+1, a+1): con el ángulo creciente hacia +Y, la normal mira fuera
+            t1, t2 = (vv[k][a], vv[k][b], vv[k + 1][b]), (vv[k][a], vv[k + 1][b], vv[k + 1][a])
+            for t in (t1, t2):
+                f = bm.faces.new(t if fuera else t[::-1]); f.smooth = True
+    return vv
 bmp = bmesh.new()
-vp = [[bmp.verts.new((cen[k, 0] + dirs[a, 0] * radio[k, a], cen[k, 1] + dirs[a, 1] * radio[k, a], zs[k])) for a in range(PIEL_LADOS)] for k in range(PIEL_ANILLOS)]
-for k in range(PIEL_ANILLOS - 1):
-    for a in range(PIEL_LADOS):
-        b = (a + 1) % PIEL_LADOS   # (k, a) → (k, a+1) → (k+1, a+1): con el ángulo creciente hacia +Y, la normal mira fuera
-        bmp.faces.new((vp[k][a], vp[k][b], vp[k + 1][b])); bmp.faces.new((vp[k][a], vp[k + 1][b], vp[k + 1][a]))
-for f in bmp.faces: f.smooth = True              # sombreado suave: sin facetas ni vértices partidos en el .glb
+tubo(bmp, anillos(radio))
 bmp.normal_update()
 fuera_ok = sum((f.normal.dot(Vector((f.calc_center_median().x - cen[0, 0], f.calc_center_median().y - cen[0, 1], 0))) > 0) for f in bmp.faces[:200])
 assert fuera_ok > 150, 'la piel mira hacia dentro'
 mpi = bpy.data.meshes.new('piel'); bmp.to_mesh(mpi); bmp.free()
 opi = bpy.data.objects.new('piel', mpi); nueva.objects.link(opi)
-# Comprobación: en reposo, ningún vértice de otra pieza por fuera de la piel (entre los dos cortes).
+# 5e'. Tejido subcutáneo (grasa y fascia superficial), dibujado por PhysiQ (decisión del usuario, 2026-12-05): un
+# volumen cerrado entre r_in y r_out sobre la misma rejilla (vértices: primero los nudos de dentro, luego los de
+# fuera, en el orden de la piel, para que 6d les dé el peso de su nudo), con una tapa en anillo arriba y abajo: al
+# cortar se ve grasa, no el hueco de aire entre la piel y la fascia.
+bmg = bmesh.new()
+v_in = tubo(bmg, anillos(r_in), fuera=False)
+v_out = tubo(bmg, anillos(r_out), fuera=True)
+for k, haciaArriba in ((0, False), (PIEL_ANILLOS - 1, True)):
+    for a in range(PIEL_LADOS):
+        b = (a + 1) % PIEL_LADOS
+        q = (v_in[k][a], v_in[k][b], v_out[k][b], v_out[k][a])
+        f = bmg.faces.new(q if haciaArriba else q[::-1]); f.smooth = False
+bmesh.ops.triangulate(bmg, faces=[f for f in bmg.faces if len(f.verts) == 4])
+bmg.normal_update()
+mg = bpy.data.meshes.new('grasa_subcutanea'); bmg.to_mesh(mg); bmg.free()
+og = bpy.data.objects.new('grasa_subcutanea', mg); nueva.objects.link(og)
+assert bordes(mg) == 0, 'la grasa no es un volumen cerrado'
+# Comprobación: en reposo, ningún vértice de otra pieza por fuera de la grasa (ni, por tanto, de la piel) entre los
+# dos cortes.
 bmc = bmesh.new(); bmc.from_mesh(mpi); arbol_piel = BVHTree.FromBMesh(bmc); bmc.free()
 asoman = 0
 for o in creados.values():
     for v in o.data.vertices:
         if not (Z_MIN + 0.002 < v.co.z < Z_MAX - 0.002): continue
         loc, nor, _, _ = arbol_piel.find_nearest(v.co)
-        if loc is not None and (v.co - loc).dot(nor) > 0.0002: asoman += 1
-assert asoman == 0, f'{asoman} vértices por fuera de la piel en reposo'
+        if loc is not None and (v.co - loc).dot(nor) > -PIEL_SOBRE_GRASA_MM / 1000 + 0.0002: asoman += 1
+assert asoman == 0, f'{asoman} vértices por fuera de la grasa en reposo'
 creados['piel'] = opi
-print(f'Piel: {len(mpi.polygons)} triángulos ({PIEL_ANILLOS} anillos × {PIEL_LADOS}), holgura media '
-      f'{(radio - rh).mean() * 1000:.1f} mm (mín. {(radio - rh).min() * 1000:.1f}), en reposo no asoma nada')
+creados['grasa_subcutanea'] = og
+_g = r_out - r_in
+print(f'Grasa: {len(mg.polygons)} triángulos, grosor medio {_g.mean() * 1000:.1f} mm (mín. {_g.min() * 1000:.1f}, máx. '
+      f'{_g.max() * 1000:.1f}); por dirección: ' + ', '.join(f'{n} {_g[:, int(round(a_ / 360 * PIEL_LADOS)) % PIEL_LADOS].mean() * 1000:.1f}'
+      for n, (a_, _) in GRASA_GROSOR_MM.items()))
+print(f'Piel: {len(mpi.polygons)} triángulos ({PIEL_ANILLOS} anillos × {PIEL_LADOS}), {PIEL_SOBRE_GRASA_MM} mm por fuera '
+      f'de la grasa; en reposo no asoma nada')
 
 # 6. Centrar
 bb = [rot.matrix_world @ Vector(c) for c in rot.bound_box]
@@ -663,6 +737,7 @@ def peso_angular(co):
          * _suave((ANGULAR_ALTURA_MM[1] - abs(rel.dot(_arriba_ang)) * 1000) / (ANGULAR_ALTURA_MM[1] - ANGULAR_ALTURA_MM[0])))
     return k, min(1.0, max(0.0, (-phi - ANGULAR_PHI[0]) / (ANGULAR_PHI[1] - ANGULAR_PHI[0])))
 from mathutils.kdtree import KDTree
+DIBUJADAS_6D = {'piel', 'grasa_subcutanea'}   # pesos en 6d, por nudo de la rejilla
 celdas = {}
 def sumar_celda(co, w):
     k = tuple(int(c * 1000 // VOXEL_MM) for c in co)
@@ -671,7 +746,7 @@ def sumar_celda(co, w):
     for s_, x in w.items(): c[2][s_] += x
 crudos = {}
 for id_, o in creados.items():
-    if id_ == 'piel': continue                   # la piel lleva sus pesos aparte (6d) y no cambia los de nadie
+    if id_ in DIBUJADAS_6D: continue             # la piel y la grasa llevan sus pesos aparte (6d) y no cambian los de nadie
     s = rigida.get(id_)
     for v in o.data.vertices:
         w = {x: float(x == s) for x in SEGMENTOS} if s else pesos_vertice(v.co)
@@ -694,7 +769,7 @@ PEGADOS = []                                     # peso de su hueso en lo que es
 ANGULARES = []                                   # k de los vértices que toca el campo angular (revisión)
 DEBAJO = {}                                      # pesos (fémur, tibia, rótula) de cada vértice, para la piel (6d)
 for id_, o in sorted(creados.items()):
-    if id_ == 'piel': continue
+    if id_ in DIBUJADAS_6D: continue
     s = rigida.get(id_)
     if s: DEBAJO[id_] = np.tile([float(s == 'femur'), float(s == 'tibia'), float(s == 'rotula')], (len(o.data.vertices), 1))
     if s == 'femur': continue
@@ -750,14 +825,14 @@ for id_, o in sorted(creados.items()):
 # que cubre y se metía en él (asomaban los isquiotibiales). Con los pesos de debajo sin ajustar asomaban la fascia
 # crural y la safena mayor en la cara medial por debajo de la rodilla, y el cóndilo tibial medial a 92°.
 PIEL_SUAVE_TIBIA, PIEL_SUAVE_ROTULA, PIEL_SUAVE_FINAL = 20, 40, 3
-PIEL_AJUSTE_MM, PIEL_HOLGURA_OBJ_MM, PIEL_NEGATIVA, PIEL_LAMBDA, PIEL_LAMBDA_VECINOS, PIEL_ITERAR = 20.0, 1.0, 8.0, 4.0, 100.0, 30
+PIEL_AJUSTE_MM, PIEL_HOLGURA_OBJ_MM, PIEL_NEGATIVA, PIEL_LAMBDA, PIEL_LAMBDA_VECINOS, PIEL_ITERAR = 35.0, 2.0, 8.0, 4.0, 100.0, 30
 PIEL_POSES = [20, 40, 60, 80, 92, 100, 120, 130, 140]
 # Basculación de la rótula en la flexión (data/movimientos3d.js, Nha 2008): grados de rótula por grado de tibia, por
 # tramos; quieta pasados los 135°. Su acercamiento a la escotadura (Rajagopal 2016) no se usa aquí: la mete hacia dentro.
 NHA = [(0, 30, 0.4533), (30, 90, 0.74), (90, 135, 0.6378)]
 def rotula_grados(t): return sum(f * max(0.0, min(t, b) - a) for a, b, f in NHA)
 pie = creados['piel']
-ids_debajo = [id_ for id_ in creados if id_ != 'piel']
+ids_debajo = [id_ for id_ in creados if id_ not in DIBUJADAS_6D]
 Vd = np.concatenate([np.array([v.co[:] for v in creados[id_].data.vertices]) for id_ in ids_debajo])
 Wd = np.concatenate([DEBAJO[id_] for id_ in ids_debajo])                      # (n, 3): fémur, tibia, rótula
 con_pliegue = np.concatenate([np.full(len(creados[id_].data.vertices), id_ not in rigida) for id_ in ids_debajo])
@@ -855,6 +930,18 @@ for i in range(len(Vp_)):
 pie.parent = arm
 mod = pie.modifiers.new('esqueleto', 'ARMATURE'); mod.object = arm
 REVISAR_PESOS.append(('piel', {s: round(x / len(Vp_), 2) for s, x in suma_seg.items()}))
+# La grasa (5e'): cada vértice, el peso de su nudo (dentro y fuera, el mismo), así cada corte gira entero con la piel.
+gra = creados['grasa_subcutanea']; n_nudos = len(Vp_)
+assert len(gra.data.vertices) == 2 * n_nudos, 'la grasa no tiene un vértice por nudo dentro y otro fuera'
+grupos = {s: gra.vertex_groups.new(name='seg_' + s) for s in ['rotula', *CADENA]}
+for j in range(2 * n_nudos):
+    i = j % n_nudos
+    w = {'femur': (1 - r_piel[i]) * (1 - s_piel[i]), 'tibia': (1 - r_piel[i]) * s_piel[i], 'rotula': r_piel[i]}
+    for s, x in en_cadena(w).items():
+        if x >= 0.004: grupos[s].add([j], x, 'REPLACE')
+gra.parent = arm
+mod = gra.modifiers.new('esqueleto', 'ARMATURE'); mod.object = arm
+REVISAR_PESOS.append(('grasa_subcutanea', REVISAR_PESOS[-1][1]))
 neg = holgura[np.arange(len(Vp_)), np.rint(s_debajo * 40).astype(int)] < 0
 print(f'Piel, pesos: ajustados {cambiados} de {len(Vp_)} vértices; con el peso de debajo, {int(neg.sum())} asomaban algo en alguna pose')
 # Revisión de los pesos (para leerla antes de dar por buena una exportación): reparto medio de cada pieza que

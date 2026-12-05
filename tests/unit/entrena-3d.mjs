@@ -101,25 +101,29 @@ test('anatomía 3D: el pliegue del hueco poplíteo no aplasta lo que cuelga de l
   assert.match(v3, /float kPl = uPliegueActivo \* abs\(lado\) \* \(1\.0 - aRotula\)/);
 });
 
-test('anatomía 3D: cada pieza con nombre, tipo, capa (1–8), sistema y, si la lleva, una clave de ESTRUCTURAS', () => {
+test('anatomía 3D: cada pieza con nombre, tipo, capa (1–9), sistema y, si la lleva, una clave de ESTRUCTURAS', () => {
   const sis = SISTEMAS_3D.map(s => s.id);
-  assert.deepEqual(CAPAS_3D.map(c => c.n), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(CAPAS_3D.map(c => c.n), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   for (const p of R.piezas) {
     assert.ok(p.nombre && /^[A-ZÁÉÍÓÚ]/.test(p.nombre), p.id);
     assert.ok(TIPOS_PIEZA.includes(p.tipo), `${p.id}: tipo ${p.tipo}`);
-    assert.ok(Number.isInteger(p.capa) && p.capa >= 1 && p.capa <= 8, p.id);
+    assert.ok(Number.isInteger(p.capa) && p.capa >= 1 && p.capa <= 9, p.id);
     assert.ok(sis.includes(p.sistema), `${p.id}: sistema ${p.sistema}`);
     if (p.anatomia) assert.ok(ESTRUCTURAS[p.anatomia], `${p.id}: ${p.anatomia} no está en data/anatomia.js`);
   }
   // Toda capa tiene algo y los huesos son la última
   for (const c of CAPAS_3D) assert.ok(R.piezas.some(p => p.capa === c.n), `capa ${c.n} vacía`);
-  assert.ok(R.piezas.filter(p => p.capa === 8).every(p => p.tipo === 'hueso'));
+  assert.ok(R.piezas.filter(p => p.capa === 9).every(p => p.tipo === 'hueso'));
   // La piel (dibujada por PhysiQ, 2026-12-03): sola en la capa 1, en su sistema fijo (no se apaga en Tejidos) y
-  // apagada al entrar (capaEntrada 2: la capa de fuera de antes).
+  // apagada al entrar; el tejido subcutáneo (2026-12-05), solo en la capa 2, en el mismo sistema, con su nota de
+  // grosores, también apagado (capaEntrada 3: la capa de fuera de antes).
   assert.deepEqual(R.piezas.filter(p => p.capa === 1).map(p => p.id), ['piel']);
   assert.equal(R.piezas.find(p => p.id === 'piel').tipo, 'piel');
+  assert.deepEqual(R.piezas.filter(p => p.capa === 2).map(p => p.id), ['grasa_subcutanea']);
+  const grasa = R.piezas.find(p => p.id === 'grasa_subcutanea');
+  assert.ok(grasa.sistema === 'piel' && grasa.tipo === 'grasa' && /Kızılgöz 2023/.test(grasa.nota) && /Rust 2026/.test(grasa.nota) && /sin cifra propia/.test(grasa.nota));
   assert.deepEqual(SISTEMAS_3D.filter(s => s.fijo).map(s => s.id), ['piel']);
-  assert.equal(R.capaEntrada, 2);
+  assert.equal(R.capaEntrada, 3);
   // Las estructuras de rodilla que enlazan los tests y tienen pieza: su pieza las enlaza también
   for (const k of ['rotula', 'tibia', 'perone', 'femur', 'lca', 'lcp', 'lcm', 'lle', 'menisco_medial', 'menisco_lateral', 'grasa_hoffa', 'tendon_rotuliano', 'banda_iliotibial', 'pata_ganso', 'popliteo', 'semimembranoso', 'biceps_femoral', 'gastrocnemio', 'nervio_peroneo_comun', 'arteria_poplitea', 'art_tibioperonea', 'bursa_prerrotuliana', 'cuadriceps'])
     assert.ok(R.piezas.some(p => p.anatomia === k), `ninguna pieza enlaza ${k}`);
@@ -140,29 +144,31 @@ test('anatomía 3D: las zonas están en el archivo de puntos que escribe el scri
 
 test('anatomía 3D: capas y sistemas (lib/modelo3d.js)', () => {
   const E = L.estadoInicial3d(R);
-  assert.equal(E.capa, 2, 'se entra sin la piel');
-  assert.equal(L.piezasVisibles(R, E).length, R.piezas.length - 1, 'al empezar se ve todo menos la piel');
-  assert.equal(L.ponerCapa(R, E), 1, '«Poner capa» llega a la piel');
+  assert.equal(E.capa, 3, 'se entra sin la piel ni la grasa');
+  assert.equal(L.piezasVisibles(R, E).length, R.piezas.length - 2, 'al empezar se ve todo menos la piel y la grasa');
+  assert.equal(L.ponerCapa(R, E), 2, '«Poner capa» llega a la grasa');
+  assert.equal(L.ponerCapa(R, { ...E, capa: 2 }), 1, 'y luego a la piel');
   assert.equal(L.piezasVisibles(R, { ...E, capa: 1 }).length, R.piezas.length);
   const vistas = [];
   for (;;) { vistas.push(E.capa); const c = L.quitarCapa(R, E); if (c === E.capa) break; E.capa = c; }
-  assert.deepEqual(vistas, [2, 3, 4, 5, 6, 7, 8]);
-  assert.ok(L.piezasVisibles(R, E).every(p => p.capa === 8));
-  assert.equal(L.ponerCapa(R, E), 7);
-  // Sin nervios y vasos, «Quitar capa» se salta la 5 (quedaría vacía)
-  const F = L.estadoInicial3d(R); F.sistemas.delete('neurovascular'); F.capa = 4;
-  assert.equal(L.quitarCapa(R, F), 6);
-  F.capa = 6; assert.equal(L.ponerCapa(R, F), 4);
-  assert.equal(L.capaConPiezas(R, F, 5), false, 'el menú de capas apaga la de nervios y vasos');
-  assert.equal(L.capaConPiezas(R, F, 8), true);
+  assert.deepEqual(vistas, [3, 4, 5, 6, 7, 8, 9]);
+  assert.ok(L.piezasVisibles(R, E).every(p => p.capa === 9));
+  assert.equal(L.ponerCapa(R, E), 8);
+  // Sin nervios y vasos, «Quitar capa» se salta la 6 (quedaría vacía)
+  const F = L.estadoInicial3d(R); F.sistemas.delete('neurovascular'); F.capa = 5;
+  assert.equal(L.quitarCapa(R, F), 7);
+  F.capa = 7; assert.equal(L.ponerCapa(R, F), 5);
+  assert.equal(L.capaConPiezas(R, F, 6), false, 'el menú de capas apaga la de nervios y vasos');
+  assert.equal(L.capaConPiezas(R, F, 9), true);
   assert.equal(L.capaConPiezas(R, F, 1), true, 'la piel no depende de Tejidos');
+  assert.equal(L.capaConPiezas(R, F, 2), true, 'ni la grasa');
   // «Solo esta capa»: solo las piezas de esa capa; los huesos, de fondo (no visibles ni elegibles)
-  const S = L.estadoInicial3d(R); S.soloCapa = true; S.capa = 5;
-  assert.ok(L.piezasVisibles(R, S).length && L.piezasVisibles(R, S).every(p => p.capa === 5));
+  const S = L.estadoInicial3d(R); S.soloCapa = true; S.capa = 6;
+  assert.ok(L.piezasVisibles(R, S).length && L.piezasVisibles(R, S).every(p => p.capa === 6));
   assert.deepEqual(R.piezas.filter(p => L.piezaFondo(p, S)).map(p => p.id).sort(), R.piezas.filter(p => p.tipo === 'hueso').map(p => p.id).sort());
   assert.ok(R.piezas.every(p => !(L.piezaFondo(p, S) && L.piezaVisible(p, S))), 'una pieza de fondo no cuenta como visible');
-  S.capa = 8; assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'en la capa de los huesos no hay fondo');
-  S.capa = 5; S.sistemas.delete('hueso'); assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'sin huesos en Tejidos, sin fondo');
+  S.capa = 9; assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'en la capa de los huesos no hay fondo');
+  S.capa = 6; S.sistemas.delete('hueso'); assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'sin huesos en Tejidos, sin fondo');
   // Aislando, siempre los demás huesos de fondo (también con los huesos apagados en Tejidos), nunca la pieza aislada
   const huesos = R.piezas.filter(p => p.tipo === 'hueso').map(p => p.id).sort();
   S.aislada = 'lca'; assert.deepEqual(R.piezas.filter(p => L.piezaFondo(p, S)).map(p => p.id).sort(), huesos, 'aislando, los huesos de fondo');
@@ -172,7 +178,7 @@ test('anatomía 3D: capas y sistemas (lib/modelo3d.js)', () => {
   S.aislada = null;
   assert.ok(!R.piezas.some(p => L.piezaFondo(p, L.estadoInicial3d(R))), 'hacia dentro, sin fondo');
   // Aislar: solo esa pieza, aunque su capa o su sistema estén quitados
-  const G = L.estadoInicial3d(R); G.capa = 8; G.aislada = 'lca';
+  const G = L.estadoInicial3d(R); G.capa = 9; G.aislada = 'lca';
   assert.deepEqual(L.piezasVisibles(R, G).map(p => p.id), ['lca']);
 });
 
@@ -210,7 +216,7 @@ test('anatomía 3D: ocultar piezas a mano (se suma a capas y tejidos, la lista l
   assert.ok(!L.gruposLista(R, E, SISTEMAS_3D).flatMap(g => g.piezas.map(p => p.id)).includes('gemelo_medial'));
   E.sistemas.add('musculo');
   // Un hueso oculto no queda de fondo; una pieza aislada se ve aunque esté oculta
-  L.ocultarPieza(E, 'femur'); E.soloCapa = true; E.capa = 3;
+  L.ocultarPieza(E, 'femur'); E.soloCapa = true; E.capa = 4;
   assert.ok(!L.piezaFondo(R.piezas.find(p => p.id === 'femur'), E));
   E.soloCapa = false; E.capa = L.capaEntrada(R);
   E.aislada = 'gemelo_medial';
@@ -879,4 +885,31 @@ test('anatomía 3D: el semimembranoso no hace el codo (triángulos vueltos a 23,
   // Deja el esqueleto y las formas en reposo para los demás tests
   for (const b of sm.skeleton.bones) { b.matrix.copy(b.parent.matrixWorld).invert().multiply(b.userData.r); }
   sm.morphTargetInfluences.fill(0); escena.updateMatrixWorld(true); sm.skeleton.update();
+});
+
+// ---------- Tejido subcutáneo (exportar.py, 5e'; usuario, 2026-12-05) ----------
+test('anatomía 3D: la grasa subcutánea gira con la piel (mismo peso de tibia en cada nudo) y queda por dentro de ella', () => {
+  // ajustes.mjs, 4d: el campo de los gemelos va por posición y separaba la grasa de la piel (asomaba por ella en la
+  // cara lateral a 90–140°). Cada vértice de fuera de la grasa, a 1 mm por dentro de su vértice de la piel, lleva
+  // la misma fracción de tibia y el mismo peso de la rótula.
+  const { json, vista } = glbPlano(bin(R.archivo));
+  const leerA = i => { const a = json.accessors[i], v = json.bufferViews[a.bufferView], d = vista(a.bufferView), ini = a.byteOffset || 0;
+    const k = { VEC3: 3, VEC4: 4 }[a.type], tam = { 5126: 4, 5123: 2, 5121: 1 }[a.componentType], paso = v.byteStride || tam * k;
+    const fn = { 5126: 'getFloat32', 5123: 'getUint16', 5121: 'getUint8' }[a.componentType];
+    return Array.from({ length: a.count }, (_, n) => Array.from({ length: k }, (_, c) => d[fn](ini + n * paso + c * tam, true))); };
+  const FR = { seg_femur: 0, seg_medio_25: .25, seg_medio_50: .5, seg_medio_75: .75, seg_tibia: 1 };
+  const pieza = id => { const n = json.nodes.find(x => x.name === id && x.mesh !== undefined), p = json.meshes[n.mesh].primitives[0];
+    const nombres = json.skins[n.skin].joints.map(j => json.nodes[j].name), J = leerA(p.attributes.JOINTS_0), W = leerA(p.attributes.WEIGHTS_0);
+    const uno = json.accessors[p.attributes.WEIGHTS_0].componentType === 5121 ? 255 : 65535;
+    return { P: leerA(p.attributes.POSITION), w: W.map((w, i) => { let s = 0, t = 0, r = 0;
+      w.forEach((x, c) => { const nm = nombres[J[i][c]]; x /= uno; if (nm === 'seg_rotula') r += x; else { s += x * FR[nm]; t += x; } }); return [t ? s / t : 0, r]; }) }; };
+  const piel = pieza('piel'), grasa = pieza('grasa_subcutanea');
+  let pares = 0, distintos = 0;
+  for (let i = 0; i < grasa.P.length; i++) { const q = grasa.P[i]; let best = 1, bj = -1;
+    for (let j = 0; j < piel.P.length; j++) { const p = piel.P[j], d = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); if (d < best) { best = d; bj = j; } }
+    if (best > 0.0015) continue;
+    pares++; if (Math.abs(piel.w[bj][0] - grasa.w[i][0]) > 0.01 || Math.abs(piel.w[bj][1] - grasa.w[i][1]) > 0.01) distintos++; }
+  assert.ok(pares > 3000, `solo ${pares} vértices de fuera de la grasa junto a la piel`);
+  assert.equal(distintos, 0, `${distintos} vértices de la grasa con otro peso que su piel`);
+  assert.match(leer('tools', 'modelo-3d', 'exportar.py'), /GRASA_GROSOR_MM = \{'medial': \(0, 21\.4\), 'detras': \(90, 13\.0\), 'lateral': \(180, 17\.2\), 'delante': \(270, 4\.6\)\}/);
 });
