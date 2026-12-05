@@ -144,7 +144,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       <div class="v3-panel-pie" id="v3PanelPie"></div>
     </aside>` : ''}
     </div>
-    <p class="v3-credito">${esc(M.credito)} <a class="enlace-ext" href="modelos/LICENCIA.txt" target="_blank" rel="noopener noreferrer">Licencia</a></p>`;
+    <details class="v3-credito"><summary>Modelo: Z-Anatomy y BodyParts3D (CC BY-SA)</summary><p>${esc(M.credito)} <a class="enlace-ext" href="modelos/LICENCIA.txt" target="_blank" rel="noopener noreferrer">Licencia</a></p></details>`;
 
   if (ancho) { const bl = raiz.querySelector('.v3-herr [data-v3-menu="lista"]'); if (bl) bl.hidden = true; }   // con el panel, Estructuras va en él
   const caja = raiz.querySelector('.visor-3d'), canvas = caja.querySelector('canvas'), pop = raiz.querySelector('#v3Pop');
@@ -837,7 +837,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       ${botonesFicha(true)}
       <button class="v3-ficha-x" data-v3="soltar" aria-label="Quitar selección" title="Quitar selección">${ICONO.cerrar}</button></div>`;
   }
-  // Aislar y Ocultar, uno encima del otro para que la ficha no crezca a lo ancho; aislada, solo «Mostrar todo».
+  // Aislar y Ocultar en una fila bajo el nombre (CSS); aislada, solo «Mostrar todo».
   // En el movimiento, en fila: su ficha es de una línea para no tapar el modelo.
   const botonesFicha = (fila = false) => E.aislada && E.elegida && E.elegida !== E.aislada
     ? '<div class="v3-ficha-acc' + (fila ? ' v3-acc-fila' : '') + '"><button class="v3-ficha-btn" data-v3="aislar">Aislar</button><button class="v3-ficha-btn" data-v3="todo">Mostrar todo</button></div>'

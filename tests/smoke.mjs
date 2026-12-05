@@ -7493,6 +7493,13 @@ async function checkEntrena3dInicio(browser, errors) {
   await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
   const g = await med();
   r.volver = g.altura === 'asomada' && g.ini3d && g.hist === f.hist;
+  // Ajustes y el altavoz no vuelven a montar el visor: capas y tejidos siguen (usuario, 2026-12-05).
+  await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+  await page.evaluate(() => { const v = document.querySelector('.visor-3d'); v.preparar({ capa: 6 }); v._marca = 1; });
+  const est0 = await page.evaluate(() => JSON.stringify(document.querySelector('.visor-3d').estado()));
+  await page.tap('[data-acc="sonido"]'); await page.tap('[data-acc="sonido"]');
+  await page.tap('[data-acc="ajustes"]'); await page.tap('.velo [data-x="cerrar"]'); await page.waitForTimeout(400);
+  r.ajustesNoRecarga = await page.evaluate(e0 => { const v = document.querySelector('.visor-3d'); return v?._marca === 1 && JSON.stringify(v.estado()) === e0; }, est0);
   // Se recuerda al recargar; «Volver al inicio clásico» lo deja como siempre.
   await page.reload({ waitUntil: 'networkidle' });
   r.recuerda = !!(await page.waitForSelector('#hoja3d', { timeout: 10000 }).catch(() => null));
@@ -8406,11 +8413,12 @@ async function checkEntrena3d(browser, errors) {
     await menu('capas'); await page.click('[data-v3-capa="9"]'); await page.keyboard.press('Escape');
     await arriba();
     const objetivo0 = (await estado()).objetivo;
-    const pt2 = await page.evaluate(() => document.querySelector('.visor-3d').proyectar('tibia'));
+    // El fémur: tras el primer toque la ficha (nombre arriba, botones en fila debajo) puede tapar la tibia.
+    const pt2 = await page.evaluate(() => document.querySelector('.visor-3d').proyectar('femur'));
     await page.touchscreen.tap(pt2.x, pt2.y); await page.waitForTimeout(80); await page.touchscreen.tap(pt2.x, pt2.y);
     await page.waitForTimeout(200);
     const e2 = await estado();
-    r.dobleToque = e2.elegida === 'tibia' && JSON.stringify(e2.objetivo) !== JSON.stringify(objetivo0);
+    r.dobleToque = e2.elegida === 'femur' && JSON.stringify(e2.objetivo) !== JSON.stringify(objetivo0);
     // La línea de gestos se oculta con su ✕ y no vuelve al entrar otra vez (se guarda en las preferencias de Entrena)
     await page.click('[data-v3="soltar"]');
     const conAyuda = (await estado()).ayuda;

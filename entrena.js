@@ -1463,6 +1463,14 @@ function abrirAyuda() {
   velo.addEventListener('click', e => { if (e.target === velo || e.target.closest('[data-x]')) cerrar(); });
   document.addEventListener('keydown', tecla); document.body.appendChild(velo); abrirCapa(cerrar); deslizarParaCerrar(velo, cerrar); velo.querySelector('[data-x]').focus();
 }
+// Solo el botón del altavoz: repintar el inicio volvía a montar el visor 3D y perdía capas, tejidos y selección (usuario, 2026-12-05).
+function pintarBotonSonido() {
+  document.querySelectorAll('[data-acc="sonido"]').forEach(b => {
+    b.setAttribute('aria-pressed', String(PREFS.sonido));
+    b.setAttribute('aria-label', PREFS.sonido ? 'Silenciar sonidos y vibración' : 'Activar sonidos y vibración');
+    b.innerHTML = altavoz(PREFS.sonido);
+  });
+}
 // Ajustes (usuario, 2026-11): sonidos y vibración, y qué hacer tras acertar en los modos 3D con puntos.
 function abrirAjustes() {
   const grupo = (clave, tit, ops) => `<div class="ajuste"><p class="etq">${tit}</p><div class="ajuste-ops">${ops.map(([v, t, d]) => `<button class="sel-op" data-aj="${clave}" data-v="${v}" aria-pressed="${String(!!PREFS[clave] === v)}"><span>${t}</span>${d ? `<small>${d}</small>` : ''}</button>`).join('')}</div></div>`;
@@ -1473,7 +1481,7 @@ function abrirAjustes() {
     ${grupo('pausa3d', 'Al acertar en los modos 3D', [[false, 'Pasar sola a la siguiente', 'Como hasta ahora: en un segundo y medio'], [true, 'Esperar para mirar el modelo', 'Pasas tú con «Siguiente»']])}
     <button class="btn btn-pri" data-x="cerrar">Listo</button></div>`;
   const tecla = e => { if (e.key === 'Escape') cerrar(); };
-  const cerrar = (o = {}) => { if (!velo.isConnected) return; velo.remove(); soltarCapa(cerrar, o); document.removeEventListener('keydown', tecla); if (!J) inicio(); const b = document.querySelector('[data-acc="ajustes"]'); if (b) b.focus(); };
+  const cerrar = (o = {}) => { if (!velo.isConnected) return; velo.remove(); soltarCapa(cerrar, o); document.removeEventListener('keydown', tecla); pintarBotonSonido(); const b = document.querySelector('[data-acc="ajustes"]'); if (b) b.focus(); };
   velo.addEventListener('click', e => {
     if (e.target === velo || e.target.closest('[data-x]')) return cerrar();
     const b = e.target.closest('[data-aj]'); if (!b) return;
@@ -1808,7 +1816,7 @@ function pintarInicio3d({ cab, mapa, hoy, resto, final, fichas3d }) {
         ${avisoRacha()}
         <section class="grupo"><h2>Anatomía 3D · piloto</h2><p class="ini3d-nota">El modelo de esta pantalla es Explorar en 3D: gíralo y toca una estructura para ver qué es y qué tiene que ver con el árbol.</p><div class="mosaico">${fichas3d}</div></section>
 ${hoy}${mapa}${resto}${final}
-        <p class="v3-credito">${esc(M3.credito)} <a class="enlace-ext" href="modelos/LICENCIA.txt" target="_blank" rel="noopener noreferrer">Licencia</a></p>
+        <details class="v3-credito"><summary>Modelo: Z-Anatomy y BodyParts3D (CC BY-SA)</summary><p>${esc(M3.credito)} <a class="enlace-ext" href="modelos/LICENCIA.txt" target="_blank" rel="noopener noreferrer">Licencia</a></p></details>
         <button class="btn ini3d-cambiar" data-acc="ini3d-no">Volver al inicio clásico</button>
       </div>
     </section>`);
@@ -2327,7 +2335,7 @@ $app.addEventListener('click', e => {
   if (acc === 'ajustes') return abrirAjustes();
   if (acc === 'preguntar-ia') return preguntarIA();
   if (acc === 'pesa-no' || acc === 'anat3d-no') return avisar(el.title, { trofeo: false });
-  if (acc === 'sonido') { PREFS.sonido = !PREFS.sonido; guardarPrefs(); if (PREFS.sonido) SON.acierto(1); return inicio(); }
+  if (acc === 'sonido') { PREFS.sonido = !PREFS.sonido; guardarPrefs(); if (PREFS.sonido) SON.acierto(1); return pintarBotonSonido(); }
   if (acc === 't-mix') { const t = leerNombres(); t.mix = !t.mix; guardarPrefs(); return pintarTurnosInicio(); }
   if (acc === 't-empezar') return empezarTurnos();
   if (acc === 't-listo') return preguntaTurno();

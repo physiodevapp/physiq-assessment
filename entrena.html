@@ -678,6 +678,15 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-fila-oculta .v3-ojo { color: var(--q); }
 @media (hover: hover) { .v3-ojo:hover { background: var(--surface2); color: var(--text); } }
 .v3-ficha-acc { display: flex; flex-direction: column; gap: 6px; }
+/* Ficha de pieza también en el móvil como en el panel (usuario, 2026-12-05): nombre y ✕ arriba, Aislar y Ocultar
+   en una fila a todo el ancho debajo; antes iban apilados en una columna que estrechaba el texto. La del
+   movimiento sigue en una línea. */
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo) { grid-template-columns: minmax(0, 1fr) 44px; row-gap: 10px; align-items: start; }
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo) > .v3-ficha-txt { grid-column: 1; grid-row: 1; padding-top: 4px; }
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo) > .v3-ficha-x { grid-column: 2; grid-row: 1; margin: -4px -4px 0 0; }
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo) > .v3-ficha-acc, .v3-ficha:not(.v3-ficha-mov):not(.v3-viendo) > .v3-ficha-btn { grid-column: 1 / -1; grid-row: 2; }
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo) > .v3-ficha-acc { flex-direction: row; }
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo) > .v3-ficha-acc .v3-ficha-btn { flex: 1; }
 .v3-ficha-acc .v3-ficha-btn { min-height: 40px; padding: 6px 12px; }
 .v3-acc-fila { flex-direction: row; }
 .v3-acc-fila .v3-ficha-btn { padding: 6px 10px; }
@@ -690,6 +699,12 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-nombre { font-weight: 700; font-size: 1.02rem; }
 .v3-pista { font-size: .88rem; color: var(--text3); text-align: center; }
 .v3-credito { font-size: .74rem; color: var(--text3); line-height: 1.4; }
+/* Crédito del modelo en una línea que se despliega (usuario, 2026-12-05): tres líneas de licencia restaban alto al visor. */
+.v3-credito > summary { cursor: pointer; list-style: none; padding-block: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v3-credito > summary::-webkit-details-marker { display: none; }
+.v3-credito > summary::after { content: " ▾"; }
+.v3-credito[open] > summary::after { content: " ▴"; }
+.v3-credito > p { margin: 2px 0 4px; }
 /* Movimiento (bloques 0.3 y 0.4 de docs/entrena-3d.md): deslizador, escala «esquema» y ligamentos. */
 .v3-mov-etq { display: block; font-size: .92rem; margin: 2px 0 4px; }
 .v3-mov-pie { row-gap: 0; }
