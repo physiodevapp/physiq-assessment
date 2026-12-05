@@ -1533,3 +1533,6 @@ herramientas y la ficha de abajo quedan a 8 px de los bordes. Los menús (`.v3-p
 Relacionado) miden ahora `100% - 68px` como máximo, así que también quedan a 8 px por la izquierda. La comprobación
 «tocar fuera cierra el menú» del smoke `entrena-3d` ya no toca en (30, 120), que el menú más ancho tapaba (y que ya
 fallaba a veces), sino justo debajo del menú.
+En el móvil (≤552 px) todos los menús del visor van de 8 px del borde izquierdo hasta la barra (`left: 8px; width:
+auto`): Vista, Capas y Tejidos medían 280 px y empezaban más adentro que Estructuras y Relacionado (usuario,
+2026-12-05). En pantallas mayores siguen con su ancho, junto a la barra.

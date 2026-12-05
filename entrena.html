@@ -775,6 +775,9 @@ span.chips { display: inline-flex; vertical-align: middle; }
 @media (max-width: 552px) {
   .v3-marco:not(.v3-ancho) .visor-3d { margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
     border-radius: 0; border-left: 0; border-right: 0; }
+  /* En el móvil todos los menús empiezan a 8 px del borde izquierdo y llegan hasta la barra, como Estructuras y
+     Relacionado; antes Vista, Capas y Tejidos medían 280 px y quedaban más adentro (usuario, 2026-12-05). */
+  .v3-marco:not(.v3-ancho) .v3-pop { left: 8px; width: auto; }
 }
 /* Panel lateral en pantalla ancha (plan del visor, punto 2): desde 1024 px en horizontal, el visor a casi todo
    el ancho y a su derecha un panel fijo de 340 px con la ficha, las ocultas y Estructuras. entrena-3d.js pone
