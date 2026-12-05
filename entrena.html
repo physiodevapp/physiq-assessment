@@ -600,6 +600,11 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-ind-der { background: var(--q); }
 .v3-pop .v3-buscar { margin-bottom: 4px; }
 .v3-pop-tit { font-family: var(--f-mono); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text3); padding: 4px 8px 6px; }
+.v3-pop-cab { display: flex; align-items: flex-start; gap: 4px; position: sticky; top: -8px; z-index: 1; background: var(--surface); margin-top: -8px; padding-top: 8px; }
+.v3-pop-cab .v3-pop-tit { flex: 1; min-width: 0; }
+.v3-pop-x { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; background: transparent; border: 0; color: var(--text2); margin: -6px -4px 0 0; }
+.v3-pop-x svg { width: 20px; height: 20px; }
+@media (hover: hover) { .v3-pop-x:hover { background: var(--surface2); color: var(--text); } }
 .v3-mov-grupo { font-family: var(--f-mono); font-size: .64rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text3); margin: 8px 8px 2px; }
 .v3-mov-lista > .v3-mov-grupo:first-child { margin-top: 4px; }
 .v3-pop-nota { font-size: .76rem; color: var(--text3); padding: 6px 8px 2px; line-height: 1.35; }

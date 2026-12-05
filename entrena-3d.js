@@ -551,15 +551,18 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // para no perder lo que se está escribiendo. Elegir una cierra el menú (se ve la pieza y su ficha).
   // «Relacionado»: lo que el contenido de la región dice de la pieza elegida; sigue a la selección y se
   // cierra si no queda ninguna (pintar → pintarMenu).
+  // Los menús que no salen de un botón de la barra («Relacionado», «N ocultas ▾») llevan su propio ✕: en el panel
+  // lateral no queda «fuera» donde tocar para cerrarlos (usuario, 2026-12-05).
+  const cabPop = titulo => `<div class="v3-pop-cab"><p class="v3-pop-tit">${titulo}</p><button class="v3-pop-x" data-v3="cerrar-menu" aria-label="Cerrar" title="Cerrar">${ICONO.cerrar}</button></div>`;
   let indiceAct = null;
   menuHTML.indice = () => {
     const pz = E.elegida && pieza(M, E.elegida);
     indiceAct = pz && indice ? indice(pz.id) : null;
-    return `<p class="v3-pop-tit">Relacionado · ${esc(pz ? pz.nombre : '')}</p>${indiceAct?.n ? indiceAct.html : '<p class="v3-pop-nota">Nada del árbol, los tests ni el cribado de la región nombra esta estructura.</p>'}`;
+    return `${cabPop(`Relacionado · ${esc(pz ? pz.nombre : '')}`)}${indiceAct?.n ? indiceAct.html : '<p class="v3-pop-nota">Nada del árbol, los tests ni el cribado de la región nombra esta estructura.</p>'}`;
   };
   // «N ocultas ▾»: las piezas ocultas a mano, la última primero, cada una con su ojo para volver a mostrarla
   // (usuario, 2026-12-04). Tocar el nombre la muestra y la elige; se cierra al quedar ninguna.
-  menuHTML.ocultas = () => `<p class="v3-pop-tit">Ocultas (${E.ocultas.length})</p>${[...E.ocultas].reverse().map(id => {
+  menuHTML.ocultas = () => `${cabPop(`Ocultas (${E.ocultas.length})`)}${[...E.ocultas].reverse().map(id => {
     const pz = pieza(M, id); if (!pz) return '';
     return `<div class="v3-fila-c v3-fila-oculta"><button class="v3-fila" data-v3-pieza="${id}">${esc(pz.nombre)}</button><button class="v3-ojo" data-v3-mostrar="${id}" aria-pressed="false" aria-label="Mostrar ${esc(pz.nombre)}" title="Mostrar">${ICONO.ojoNo}</button></div>`;
   }).join('')}
@@ -1028,6 +1031,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       enfocar(t ? t.position.clone() : new THREE.Box3().setFromObject(mallas[E.aislada]).getCenter(new THREE.Vector3()));
       return pintar();
     }
+    if (a === 'cerrar-menu') return cerrarMenu({ foco: true });
     if (a === 'todo') { E.aislada = null; enfocar(centro); return pintar(); }
     if (a === 'ocultar') { ocultarPieza(E, E.elegida); E.elegida = null; E.natural = false; pintar(); return raiz.querySelector('[data-v3="mostrar-ultima"], #v3PanelCuerpo [data-v3-mostrar]')?.focus({ preventScroll: true }); }
     if (a === 'mostrar-ultima') { mostrarUltima(E); pintar(); return (raiz.querySelector('[data-v3="mostrar-ultima"]') || canvas).focus({ preventScroll: true }); }
