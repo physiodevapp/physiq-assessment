@@ -607,6 +607,9 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-pop-x svg { width: 20px; height: 20px; }
 @media (hover: hover) { .v3-pop-x:hover { background: var(--surface2); color: var(--text); } }
 .v3-mov-grupo { font-family: var(--f-mono); font-size: .64rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text3); margin: 8px 8px 2px; }
+.v3-mov-mas { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 2px; }
+.v3-mov-mas > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-size: .85rem; font-weight: 600; color: var(--q); }
+.v3-mov-mas > .v3-pop-nota { margin-top: 6px; }
 .v3-mov-lista > .v3-mov-grupo:first-child { margin-top: 4px; }
 .v3-pop-nota { font-size: .76rem; color: var(--text3); padding: 6px 8px 2px; line-height: 1.35; }
 .v3-op { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px; border: 0; border-radius: 10px; background: none; color: var(--text); text-align: left; font-size: .9rem; line-height: 1.3; }
@@ -684,12 +687,12 @@ span.chips { display: inline-flex; vertical-align: middle; }
 /* Ficha de pieza también en el móvil como en el panel (usuario, 2026-12-05): nombre y ✕ arriba, Aislar y Ocultar
    en una fila a todo el ancho debajo; antes iban apilados en una columna que estrechaba el texto. La del
    movimiento sigue en una línea. */
-.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo) { grid-template-columns: minmax(0, 1fr) 44px; row-gap: 10px; align-items: start; }
-.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo) > .v3-ficha-txt { grid-column: 1; grid-row: 1; padding-top: 4px; }
-.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo) > .v3-ficha-x { grid-column: 2; grid-row: 1; margin: -4px -4px 0 0; }
-.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo) > .v3-ficha-acc, .v3-ficha:not(.v3-ficha-mov):not(.v3-viendo) > .v3-ficha-btn { grid-column: 1 / -1; grid-row: 2; }
-.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo) > .v3-ficha-acc { flex-direction: row; }
-.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo) > .v3-ficha-acc .v3-ficha-btn { flex: 1; }
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo):not(.v3-mov-pie) { grid-template-columns: minmax(0, 1fr) 44px; row-gap: 10px; align-items: start; }
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo):not(.v3-mov-pie) > .v3-ficha-txt { grid-column: 1; grid-row: 1; padding-top: 4px; }
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo):not(.v3-mov-pie) > .v3-ficha-x { grid-column: 2; grid-row: 1; margin: -4px -4px 0 0; }
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo):not(.v3-mov-pie) > .v3-ficha-acc, .v3-ficha:not(.v3-ficha-mov):not(.v3-viendo):not(.v3-mov-pie) > .v3-ficha-btn { grid-column: 1 / -1; grid-row: 2; }
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo):not(.v3-mov-pie) > .v3-ficha-acc { flex-direction: row; }
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo):not(.v3-mov-pie) > .v3-ficha-acc .v3-ficha-btn { flex: 1; }
 .v3-ficha-acc .v3-ficha-btn { min-height: 40px; padding: 6px 12px; }
 .v3-acc-fila { flex-direction: row; }
 .v3-acc-fila .v3-ficha-btn { padding: 6px 10px; }
@@ -837,7 +840,13 @@ body.con-ini3d { overflow: hidden; }
   padding: calc(env(safe-area-inset-top, 0px) + 10px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 12px) max(16px, env(safe-area-inset-left, 0px)); }
 .ini3d #anat3d { flex: 1; min-height: 0; }
 .ini3d .visor-3d { height: 100%; }
-.ini3d .v3-credito { display: none; }
+/* En el inicio en 3D, «Créditos ▾» arriba a la derecha de la cabecera; abierto, el texto en una tarjeta flotante. */
+.ini3d .cab { position: relative; }
+.v3-credito-cab { position: absolute; top: 0; right: 0; z-index: 25; }
+.ini3d .titulo-region { padding-right: 84px; }
+@media (max-width: 380px) { .ini3d .cab-der { gap: 6px; } .ini3d .ini3d-modos { padding-inline: 10px; } .ini3d .racha { padding-inline: 8px; } }
+.v3-credito-cab > summary { padding: 4px 0 4px 8px; min-height: 32px; display: flex; align-items: center; }
+.v3-credito-cab > p { position: absolute; right: 0; top: 100%; width: min(320px, calc(100vw - 32px)); margin: 4px 0 0; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border2); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); color: var(--text2); }
 .hoja3d { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 552px; display: flex; flex-direction: column;
   background: var(--surface); border: 1px solid var(--border2); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 28px rgba(0, 0, 0, .28);
   padding-bottom: env(safe-area-inset-bottom, 0px); transition: height .22s ease; overflow: hidden; }

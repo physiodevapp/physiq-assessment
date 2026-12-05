@@ -511,6 +511,10 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     pintar();
   }
   const nombreLig = id => pieza(M, id)?.nombre || id;
+  // Lo explicativo del menú Movimiento va plegado (usuario, 2026-12-05: en el móvil obligaba a desplazar); el menú
+  // se repinta con cada grado, así que se recuerda si estaba abierto.
+  let masMovAbierto = false;
+  raiz.addEventListener('toggle', e => { if (e.target.matches?.('[data-v3-mas]')) masMovAbierto = e.target.open; }, true);
   menuHTML.movimiento = () => {
     if (!MOV) return '<p class="v3-pop-tit">Movimiento</p><p class="v3-pop-nota">Cargando…</p>';
     const m = MOV.mov, e = MOV.alargamiento || {};
@@ -523,17 +527,18 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     return `${movimientos.length > 1 ? '' : '<p class="v3-pop-tit">Movimiento</p>'}
       ${movimientos.length > 1 ? `<div class="v3-mov-lista">${gruposMovimientos(movimientos).map(g => `<p class="v3-mov-grupo">${esc(g.titulo)}</p>${g.items.map(({ m: x, i: k }) => `<button class="v3-op" data-v3-mov="${k}" aria-pressed="${k === MOV.i}">${ICONO.marca}<span>${esc(x.nombre)}</span></button>`).join('')}`).join('')}</div>` : ''}
       <p class="v3-mov-etq">${esc(m.nombre)} · <b>${Math.round(MOV.angulo * 10) / 10}${unidad()}</b></p>
-      ${m.nota ? `<p class="v3-pop-nota">${esc(m.nota)}</p>` : ''}
       ${esTest()
-        ? `<p class="v3-pop-nota">Con la rodilla a ${m.base.angulo}°. Esquema: en magenta, la estructura que el test pone a prueba; la flecha, hacia dónde va la mano que mueve ${m.mueve.includes('rotula') ? 'la rótula' : 'la pierna'}.</p>${(m.marcas || []).length ? `<ul class="v3-mov-marcas">${m.marcas.map(x => `<li><b>${m.tipo === 'rotacion' ? `${String(Math.abs(x.valor)).replace('.', ',')}° ${x.valor > 0 ? 'ext.' : 'int.'}` : `${String(x.valor).replace('.', ',')}${unidad()}`}</b> ${esc(x.texto)}</li>`).join('')}</ul>` : ''}`
+        ? `<p class="v3-pop-nota">Con la rodilla a ${m.base.angulo}°. Esquema: en magenta, la estructura que el test pone a prueba; la flecha, hacia dónde va la mano que mueve ${m.mueve.includes('rotula') ? 'la rótula' : 'la pierna'}.</p>`
         : `<p class="v3-pop-nota">Esquema: el color de cada ligamento dice cuánto se alarga respecto a ${m.referencia}°, según la fuente (no es fuerza ni carga).</p>`}
       <div class="v3-mov-escala">${escala}</div>
+      ${esTest() ? ((m.marcas || []).length ? `<ul class="v3-mov-marcas">${m.marcas.map(x => `<li><b>${m.tipo === 'rotacion' ? `${String(Math.abs(x.valor)).replace('.', ',')}° ${x.valor > 0 ? 'ext.' : 'int.'}` : `${String(x.valor).replace('.', ',')}${unidad()}`}</b> ${esc(x.texto)}</li>`).join('')}</ul>` : '') : `<ul class="v3-mov-ligs" id="v3MovLigs">${ligamentosMovHTML(e)}</ul>`}
+      <details class="v3-mov-mas" data-v3-mas${masMovAbierto ? ' open' : ''}><summary>Cómo está hecho y fuente</summary>
+      ${m.nota ? `<p class="v3-pop-nota">${esc(m.nota)}</p>` : ''}
       <p class="v3-pop-nota">Los demás tejidos se mueven con piel virtual: cada parte reparte su movimiento entre los huesos que tiene cerca. Es un esquema, no su recorrido real. Capas y Tejidos los añaden; tocar un ligamento lo elige.</p>
-      ${esTest() ? '' : `<ul class="v3-mov-ligs" id="v3MovLigs">${ligamentosMovHTML(e)}</ul>`}
       ${notas}
       ${ocultos(m).length ? `<p class="v3-pop-nota">${esc(baseDe(m).notaOcultar || m.notaOcultar || 'No se dibuja: ' + ocultos(m).map(nombreLig).join(', '))}</p>` : ''}
       <p class="v3-pop-nota">Arrastra ${m.mueve[0] === 'rotula' ? 'la rótula' : 'la tibia'} con el dedo para moverla, o usa la barra de abajo; arrastrar lo demás gira la vista.</p>
-      <p class="v3-pop-nota">Fuente: ${esc(m.fuenteTexto || m.fuente)}</p>
+      <p class="v3-pop-nota">Fuente: ${esc(m.fuenteTexto || m.fuente)}</p></details>
       <button class="v3-op v3-op-todos" data-v3="salir-movimiento"><span>Salir del movimiento</span></button>`;
   };
   const ligamentosMovHTML = e => ligamentosMov().map(([lig]) => { const x = ESCALA_ALARGAMIENTO.find(k => e[lig] <= k.hasta); return `<li><i style="background:#${new THREE.Color(x.color).getHexString()}"></i><span>${esc(nombreLig(lig))}</span><small>${esc(x.texto)}</small></li>`; }).join('');
@@ -1148,8 +1153,15 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     ray.setFromCamera(ptr, camara);
     const vis = Object.values(mallas).filter(m => m.visible && !m.userData.fondo && m.material.opacity > 0.2);
     for (const m of vis) if (m.isSkinnedMesh && !m.boundingSphere) { m.skeleton.update(); m.computeBoundingSphere(); }
-    const h = ray.intersectObjects(vis, false)[0];
-    if (!h || !segmentosArrastre(MOV.mov).has(segmentoDe(h))) return;
+    // El primer impacto en un hueso que se mueve, atravesando lo translúcido que haya delante (con el hueso
+    // translúcido, lo que se ve a través también se coge; usuario, 2026-12-05); lo opaco lo para.
+    const arrastrables = segmentosArrastre(MOV.mov);
+    let h = null;
+    for (const x of ray.intersectObjects(vis, false)) {
+      if (arrastrables.has(segmentoDe(x))) { h = x; break; }
+      if (x.object.material.opacity >= 1 && !x.object.material.transparent) break;
+    }
+    if (!h) return;
     const seg = MOV.mov.mueve[0];
     const giros = poseHuesos(MOV.mov, MOV.angulo, puntos, movimientos)[seg] || [];
     agarre = { id: e.pointerId, seg, punto: aplicarGiros(h.point.toArray(), invertirGiros(giros)), x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, activo: false };

@@ -7457,8 +7457,15 @@ async function checkEntrena3dInicio(browser, errors) {
     return { unaLinea: Math.abs(h1.bottom - etq.bottom) < 12 && etq.left > h1.left, modos: m.width > 0 && m.top >= h1.bottom - 4, alto: cab.height };
   });
   r.cerrada = a.altura === 'asomada' && (a.hoja.top >= a.alto - 1) && a.visor.bottom >= a.alto - 40 && a.visor.alto >= 0.6 * a.alto
-    && a.expandida === 'false' && a.inert === true && a.ancho <= a.vw && a.ini3d && cabecera.unaLinea && cabecera.modos && cabecera.alto <= 150;
+    && a.expandida === 'false' && a.inert === true && a.ancho <= a.vw && a.ini3d && (cabecera.unaLinea || a.vw < 360) && cabecera.modos && cabecera.alto <= 150;
   if (!r.cerrada) r.cerradaDetalle = { a, cabecera };
+  // Los créditos del modelo, arriba a la derecha de la cabecera; abiertos, una tarjeta que no se sale y que se
+  // cierra tocando fuera (usuario, 2026-12-05)
+  await page.waitForSelector('.ini3d .cab .v3-credito-cab', { state: 'attached' });
+  await page.tap('.v3-credito-cab summary');
+  const cred = await page.evaluate(() => { const d = document.querySelector('.v3-credito-cab'), q = d.querySelector('p').getBoundingClientRect(); return d.open && q.left >= 0 && q.right <= innerWidth + 0.5 && /Z-Anatomy/.test(d.textContent); });
+  await page.evaluate(() => document.querySelector('.ini3d .cab-der').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  r.creditos = cred && await page.evaluate(() => !document.querySelector('.v3-credito-cab').open);
   // Sin «Explorar en 3D» en la hoja (el inicio ya lo es), con los demás modos 3D.
   r.modos = await page.evaluate(() => !document.querySelector('#hoja3d [data-modo="anat3d"]') && ['recorrer3d', 'donde3d', 'quesale3d', 'arbol3d', 'diario', 'desliza'].every(m => document.querySelector(`#hoja3d [data-modo="${m}"]`)));
   const h0 = a.hist;
@@ -8399,17 +8406,21 @@ async function checkEntrena3d(browser, errors) {
     await page.click('[data-v3-sis="hueso"]');
     const sinHuesos = await estado();
     const insignia = await page.textContent('[data-v3-insignia="tejidos"]');
-    // Sin músculos, la capa 4 sigue en Capas pero en gris y diciendo «Oculta en Tejidos» (usuario, 2026-12-05)
-    await page.click('[data-v3-sis="musculo"]'); await menu('capas');
-    const c4 = await page.$eval('[data-v3-capa="4"]', b => ({ dis: b.disabled, nota: b.querySelector('.v3-capa-nota')?.textContent }));
-    const c9 = await page.$eval('[data-v3-capa="9"]', b => !b.disabled && !b.querySelector('.v3-capa-nota'));
-    r.capaOculta = c4.dis && c4.nota === 'Oculta en Tejidos' && c9;
-    await menu('tejidos'); await page.click('[data-v3-sis="musculo"]');
     await page.click('[data-v3="tejidos-todos"]');
     r.tejidos = sinHuesos.visibles === 0 && insignia === '3' && (await estado()).sistemas.length === 5
       && (await page.$$eval('[data-v3-sis]', b => b.map(x => x.dataset.v3Sis).join())) === 'hueso,articular,musculo,neurovascular';
     await page.keyboard.press('Escape');
     await menu('capas'); await page.click('[data-v3-capa="3"]'); await page.keyboard.press('Escape');
+    // Sin músculos, la capa 4 sigue en Capas pero en gris y diciendo «Oculta en Tejidos» (usuario, 2026-12-05)
+    const sis0 = (await estado()).sistemas;
+    await page.evaluate(s => document.querySelector('.visor-3d').preparar({ capa: 3, sistemas: s.filter(x => x !== 'musculo') }), sis0);
+    await menu('capas');
+    const c4 = await page.$eval('[data-v3-capa="4"]', b => ({ dis: b.disabled, nota: b.querySelector('.v3-capa-nota')?.textContent }));
+    const c7 = await page.$eval('[data-v3-capa="7"]', b => !b.disabled && !b.querySelector('.v3-capa-nota'));
+    r.capaOculta = c4.dis && c4.nota === 'Oculta en Tejidos' && c7;
+    if (!r.capaOculta) r.capaOcultaDetalle = { c4, c7 };
+    await page.keyboard.press('Escape');
+    await page.evaluate(s => document.querySelector('.visor-3d').preparar({ capa: 3, sistemas: s }), sis0);
     // Estructuras: plegada por sistema y con buscador sin tildes; elegir una cierra el menú
     await menu('lista');
     const grupos = await page.$$eval('#v3Pop .v3-grupo', g => ({ n: g.length, abiertos: g.filter(x => x.open).length }));
@@ -8424,6 +8435,7 @@ async function checkEntrena3d(browser, errors) {
     await page.mouse.click(30, 120);
     const ef = await estado();
     r.fuera = ef.menu === null && ef.elegida === 'lca';
+    if (!r.fuera) r.fueraDetalle = { menu: ef.menu, elegida: ef.elegida, en: await page.evaluate(() => { const e = document.elementFromPoint(30, 120); return e && (e.tagName + '.' + e.className + '#' + e.id); }) };
     // Doble toque: centra el giro en ese punto y deja la pieza elegida (no la alterna)
     await page.click('[data-v3="soltar"]');
     await accionVista3d(page, 'restablecer');
@@ -9634,7 +9646,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d-inicio', titulo: 'Entrena: inicio en 3D de rodilla (disposición alternativa, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dInicio(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} por defecto, el inicio de siempre con «Probar el inicio en 3D» en la sección 3D; elegido, el visor llena la pantalla casi hasta el pie, sin hoja asomada, bajo una cabecera compacta (la región y «Árbol y confirmación» en una línea, «Modos» con los botones); «Modos» abre la hoja entera (hasta la cabecera, sin «Explorar en 3D»), con una sola entrada en el historial; nada se sale a 320 px con letra grande; Atrás la cierra sin salir del inicio, su asa («Cerrar») también, y arrastrarla hacia abajo también; Ajustes elige el tema (Sistema, Claro, Oscuro, el de la app) y, con el altavoz, no vuelve a montar el visor; un modo que no es 3D suelta el visor y Atrás vuelve al inicio en 3D; se recuerda al recargar y «Volver al inicio clásico» lo deja como siempre; en lumbar (sin modelo), el inicio de siempre y sin interruptor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} por defecto, el inicio de siempre con «Probar el inicio en 3D» en la sección 3D; elegido, el visor llena la pantalla casi hasta el pie, sin hoja asomada, bajo una cabecera compacta (la región y «Árbol y confirmación» en una línea (debajo a 320 px con letra grande), «Créditos» arriba a la derecha que se abre en una tarjeta y se cierra tocando fuera, «Modos» con los botones); «Modos» abre la hoja entera (hasta la cabecera, sin «Explorar en 3D»), con una sola entrada en el historial; nada se sale a 320 px con letra grande; Atrás la cierra sin salir del inicio, su asa («Cerrar») también, y arrastrarla hacia abajo también; Ajustes elige el tema (Sistema, Claro, Oscuro, el de la app) y, con el altavoz, no vuelve a montar el visor; un modo que no es 3D suelta el visor y Atrás vuelve al inicio en 3D; se recuerda al recargar y «Volver al inicio clásico» lo deja como siempre; en lumbar (sin modelo), el inicio de siempre y sin interruptor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

@@ -1814,7 +1814,6 @@ function arrastrarHoja3d(asa) {
   asa.addEventListener('pointerup', fin); asa.addEventListener('pointercancel', fin);
 }
 function pintarInicio3d({ cab, mapa, hoy, resto, final, fichas3d }) {
-  const M3 = MODELOS_3D[REG.id];
   document.body.classList.add('con-ini3d');
   vista(`<div class="ini3d">
     ${cab}
@@ -1828,7 +1827,6 @@ function pintarInicio3d({ cab, mapa, hoy, resto, final, fichas3d }) {
         ${avisoRacha()}
         <section class="grupo"><h2>Anatomía 3D · piloto</h2><p class="ini3d-nota">El modelo de esta pantalla es Explorar en 3D: gíralo y toca una estructura para ver qué es y qué tiene que ver con el árbol.</p><div class="mosaico">${fichas3d}</div></section>
 ${hoy}${mapa}${resto}${final}
-        <details class="v3-credito"><summary>Modelo: Z-Anatomy y BodyParts3D (CC BY-SA)</summary><p>${esc(M3.credito)} <a class="enlace-ext" href="modelos/LICENCIA.txt" target="_blank" rel="noopener noreferrer">Licencia</a></p></details>
         <button class="btn ini3d-cambiar" data-acc="ini3d-no">Volver al inicio clásico</button>
       </div>
     </section>`);
@@ -1846,13 +1844,22 @@ ${hoy}${mapa}${resto}${final}
   import('./entrena-3d.js').then(m => {
     const raiz = document.getElementById('anat3d');
     if (gen !== _visor3dGen || !raiz) return;
-    return m.montarVisor(raiz, REG.id, { ayuda: PREFS.ayuda3d !== false, alCambiarAyuda: v => { PREFS.ayuda3d = v; guardarPrefs(); }, ...OPCIONES_INDICE_3D, movimientos: MOVIMIENTOS_3D[REG.id] || [], panel: true }).then(v => { if (gen !== _visor3dGen || !document.body.contains(raiz)) v.destruir(); else _visor3d = v; });
+    return m.montarVisor(raiz, REG.id, { ayuda: PREFS.ayuda3d !== false, alCambiarAyuda: v => { PREFS.ayuda3d = v; guardarPrefs(); }, ...OPCIONES_INDICE_3D, movimientos: MOVIMIENTOS_3D[REG.id] || [], panel: true }).then(v => {
+      if (gen !== _visor3dGen || !document.body.contains(raiz)) return v.destruir();
+      _visor3d = v;
+      // El crédito, arriba a la derecha de la cabecera: el visor llega al pie (usuario, 2026-12-05). Abierto, el
+      // texto completo sale como tarjeta flotante.
+      const cr = raiz.querySelector('.v3-credito'), cab = document.querySelector('.ini3d .cab');
+      if (cr && cab) { cr.classList.add('v3-credito-cab'); cr.querySelector('summary').textContent = 'Créditos'; cab.append(cr); }
+    });
   }).catch(err => {
     const raiz = document.getElementById('anat3d');
     if (gen === _visor3dGen && raiz) raiz.innerHTML = `<section class="tarjeta"><p><b>No se ha podido cargar el modelo 3D.</b></p><p>${esc(err && err.message || err)}</p><div class="fila-btn"><button class="btn btn-pri" data-acc="ini3d-no">Inicio clásico</button><button class="btn" data-acc="inicio">Reintentar</button></div></section>`;
   });
 }
 addEventListener('resize', () => { if (document.getElementById('hoja3d')) ponerHoja3d(); });
+// La tarjeta de créditos de la cabecera se cierra al tocar fuera de ella.
+document.addEventListener('click', e => { const d = document.querySelector('.v3-credito-cab[open]'); if (d && !d.contains(e.target)) d.open = false; });
 // Pasar a pantalla ancha con la hoja a media altura: en la ventana centrada no hay media, se queda abierta entera.
 MQ_ANCHO_3D.addEventListener('change', () => { if (!document.getElementById('hoja3d')) return; if (MQ_ANCHO_3D.matches && HOJA3D === 'media') HOJA3D = 'completa'; ponerHoja3d(); });
 document.addEventListener('keydown', e => {
