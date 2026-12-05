@@ -1536,3 +1536,13 @@ fallaba a veces), sino justo debajo del menú.
 En el móvil (≤552 px) todos los menús del visor van de 8 px del borde izquierdo hasta la barra (`left: 8px; width:
 auto`): Vista, Capas y Tejidos medían 280 px y empezaban más adentro que Estructuras y Relacionado (usuario,
 2026-12-05). En pantallas mayores siguen con su ancho, junto a la barra.
+
+### Créditos en una ventana centrada (2026-12-05)
+
+El usuario vio que la tarjeta de créditos del inicio en 3D, abierta bajo «Créditos» y alineada a la derecha, tapaba
+«Modos» y la barra del visor y quedaba descentrada. Vio cuatro maquetas (ventana centrada, dentro de Ajustes, banda
+bajo la cabecera, «Ayuda y créditos» desde el ⓘ) y eligió la primera: «Créditos» sigue arriba a la derecha de la
+cabecera (el crédito queda a la vista, como pide la licencia) y abre una ventana centrada (`abrirCreditos()`,
+`entrena.js`; `.velo-centro`, `.dialogo-centro`) con el mismo margen a los dos lados, el modelo velado y
+desenfocado detrás, y ✕, el velo, Escape o Atrás para cerrarla; el foco vuelve al botón. Smoke
+`entrena-3d-inicio`: centrada y simétrica, con el enlace a la licencia, y cada forma de cerrarla.

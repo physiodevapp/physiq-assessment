@@ -851,13 +851,18 @@ body.con-ini3d { overflow: hidden; }
   .ini3d .v3-marco:not(.v3-ancho) .v3-pie { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
   .ini3d .v3-marco:not(.v3-ancho) .v3-pop, .ini3d .v3-marco:not(.v3-ancho) .v3-pop[data-menu="lista"] { max-height: calc(100% - 24px - var(--v3-pie-alto, 0px) - env(safe-area-inset-bottom, 0px)); }
 }
-/* En el inicio en 3D, «Créditos ▾» arriba a la derecha de la cabecera; abierto, el texto en una tarjeta flotante. */
+/* En el inicio en 3D, «Créditos» arriba a la derecha de la cabecera; abre una ventana centrada (abrirCreditos). */
 .ini3d .cab { position: relative; }
 .v3-credito-cab { position: absolute; top: 0; right: 0; z-index: 25; }
 .ini3d .titulo-region { padding-right: 84px; }
 @media (max-width: 380px) { .ini3d .cab-der { gap: 6px; } .ini3d .ini3d-modos { padding-inline: 10px; } .ini3d .racha { padding-inline: 8px; } }
-.v3-credito-cab > summary { padding: 4px 0 4px 8px; min-height: 32px; display: flex; align-items: center; }
-.v3-credito-cab > p { position: absolute; right: 0; top: 100%; width: min(320px, calc(100vw - 32px)); margin: 4px 0 0; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border2); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); color: var(--text2); }
+.v3-credito-cab { background: none; border: 0; padding: 4px 0 4px 8px; min-height: 32px; font: inherit; font-size: .74rem; color: var(--text3); cursor: pointer; }
+.velo.velo-centro { align-items: center; padding: 16px max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px)); z-index: 40; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.dialogo-centro { max-width: 420px; border-radius: 18px; border: 1px solid var(--border2); box-shadow: 0 12px 40px rgba(0, 0, 0, .4); padding: 14px 16px 18px; gap: 8px; overflow-y: auto; }
+.dialogo-cab { display: flex; justify-content: space-between; align-items: center; }
+.dialogo-cab b { font-size: 1.1rem; }
+.dialogo-x { width: 44px; height: 44px; margin: -6px -10px -6px 0; border: 0; border-radius: 12px; background: none; color: var(--text2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.dialogo-texto { margin: 0; line-height: 1.5; color: var(--text); }
 .hoja3d { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 552px; display: flex; flex-direction: column;
   background: var(--surface); border: 1px solid var(--border2); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 28px rgba(0, 0, 0, .28);
   padding-bottom: env(safe-area-inset-bottom, 0px); transition: height .22s ease; overflow: hidden; }

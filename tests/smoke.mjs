@@ -7459,13 +7459,21 @@ async function checkEntrena3dInicio(browser, errors) {
   r.cerrada = a.altura === 'asomada' && (a.hoja.top >= a.alto - 1) && Math.abs(a.visor.bottom - a.alto) <= 1 && a.visor.alto >= 0.6 * a.alto
     && a.expandida === 'false' && a.inert === true && a.ancho <= a.vw && a.ini3d && (cabecera.unaLinea || a.vw < 360) && cabecera.modos && cabecera.alto <= 150;
   if (!r.cerrada) r.cerradaDetalle = { a, cabecera };
-  // Los créditos del modelo, arriba a la derecha de la cabecera; abiertos, una tarjeta que no se sale y que se
-  // cierra tocando fuera (usuario, 2026-12-05)
-  await page.waitForSelector('.ini3d .cab .v3-credito-cab', { state: 'attached' });
-  await page.tap('.v3-credito-cab summary');
-  const cred = await page.evaluate(() => { const d = document.querySelector('.v3-credito-cab'), q = d.querySelector('p').getBoundingClientRect(); return d.open && q.left >= 0 && q.right <= innerWidth + 0.5 && /Z-Anatomy/.test(d.textContent); });
-  await page.evaluate(() => document.querySelector('.ini3d .cab-der').dispatchEvent(new MouseEvent('click', { bubbles: true })));
-  r.creditos = cred && await page.evaluate(() => !document.querySelector('.v3-credito-cab').open);
+  // Los créditos del modelo: «Créditos» arriba a la derecha de la cabecera abre una ventana centrada, con el
+  // mismo margen a los dos lados, que se cierra con ✕, el velo, Escape y Atrás, sin salir del inicio en 3D
+  // (usuario, 2026-12-05)
+  await page.waitForSelector('.ini3d .cab .v3-credito-cab');
+  const credAbre = async () => { await page.tap('.v3-credito-cab'); await page.waitForSelector('.dialogo-centro'); };
+  await credAbre();
+  const cred = await page.evaluate(() => { const q = document.querySelector('.dialogo-centro').getBoundingClientRect();
+    return Math.abs(q.left - (innerWidth - q.right)) <= 1 && q.left >= 15 && Math.abs((q.top + q.bottom) / 2 - innerHeight / 2) <= 2 && /Z-Anatomy/.test(document.querySelector('.dialogo-centro').textContent) && !!document.querySelector('.dialogo-centro a[href*="LICENCIA"]'); });
+  const credCerrada = () => page.waitForSelector('.dialogo-centro', { state: 'detached', timeout: 2000 }).then(() => true, () => false);
+  await page.tap('.dialogo-x'); const cx = await credCerrada();
+  await credAbre(); await page.mouse.click(10, 20); const cv = await credCerrada();
+  await credAbre(); await page.keyboard.press('Escape'); const ce = await credCerrada();
+  await credAbre(); await page.goBack(); const ca = await credCerrada() && await page.evaluate(() => document.body.classList.contains('con-ini3d') && !!document.querySelector('canvas'));
+  r.creditos = cred && cx && cv && ce && ca;
+  if (!r.creditos) r.creditosDetalle = { cred, cx, cv, ce, ca };
   // Sin «Explorar en 3D» en la hoja (el inicio ya lo es), con los demás modos 3D.
   r.modos = await page.evaluate(() => !document.querySelector('#hoja3d [data-modo="anat3d"]') && ['recorrer3d', 'donde3d', 'quesale3d', 'arbol3d', 'diario', 'desliza'].every(m => document.querySelector(`#hoja3d [data-modo="${m}"]`)));
   const h0 = a.hist;

@@ -1847,10 +1847,14 @@ ${hoy}${mapa}${resto}${final}
     return m.montarVisor(raiz, REG.id, { ayuda: PREFS.ayuda3d !== false, alCambiarAyuda: v => { PREFS.ayuda3d = v; guardarPrefs(); }, ...OPCIONES_INDICE_3D, movimientos: MOVIMIENTOS_3D[REG.id] || [], panel: true }).then(v => {
       if (gen !== _visor3dGen || !document.body.contains(raiz)) return v.destruir();
       _visor3d = v;
-      // El crédito, arriba a la derecha de la cabecera: el visor llega al pie (usuario, 2026-12-05). Abierto, el
-      // texto completo sale como tarjeta flotante.
+      // El crédito, arriba a la derecha de la cabecera: el visor llega al pie (usuario, 2026-12-05). «Créditos»
+      // abre una ventana centrada con el texto completo, sobre el modelo velado (usuario, 2026-12-05, opción 1).
       const cr = raiz.querySelector('.v3-credito'), cab = document.querySelector('.ini3d .cab');
-      if (cr && cab) { cr.classList.add('v3-credito-cab'); cr.querySelector('summary').textContent = 'Créditos'; cab.append(cr); }
+      if (cr && cab) {
+        const texto = cr.querySelector('p').innerHTML; cr.remove();
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'v3-credito-cab'; b.textContent = 'Créditos';
+        b.setAttribute('aria-haspopup', 'dialog'); b.addEventListener('click', () => abrirCreditos(texto, b)); cab.append(b);
+      }
     });
   }).catch(err => {
     const raiz = document.getElementById('anat3d');
@@ -1858,8 +1862,18 @@ ${hoy}${mapa}${resto}${final}
   });
 }
 addEventListener('resize', () => { if (document.getElementById('hoja3d')) ponerHoja3d(); });
-// La tarjeta de créditos de la cabecera se cierra al tocar fuera de ella.
-document.addEventListener('click', e => { const d = document.querySelector('.v3-credito-cab[open]'); if (d && !d.contains(e.target)) d.open = false; });
+// Créditos del modelo 3D en una ventana centrada: ✕, el velo, Escape o Atrás la cierran y el foco vuelve al botón.
+function abrirCreditos(html, boton) {
+  const velo = document.createElement('div'); velo.className = 'velo velo-centro';
+  velo.innerHTML = `<div class="hoja-sel dialogo-centro" role="dialog" aria-modal="true" aria-labelledby="credTit">
+    <div class="dialogo-cab"><b id="credTit">Créditos</b><button class="dialogo-x" data-x="cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <p class="dialogo-texto">${html}</p></div>`;
+  const tecla = e => { if (e.key === 'Escape') cerrar(); };
+  const cerrar = (o = {}) => { if (!velo.isConnected) return; velo.remove(); soltarCapa(cerrar, o); document.removeEventListener('keydown', tecla); if (boton && boton.isConnected) boton.focus(); };
+  velo.addEventListener('click', e => { if (e.target === velo || e.target.closest('[data-x]')) cerrar(); });
+  document.addEventListener('keydown', tecla); document.body.appendChild(velo); abrirCapa(cerrar);
+  velo.querySelector('[data-x]').focus();
+}
 // Pasar a pantalla ancha con la hoja a media altura: en la ventana centrada no hay media, se queda abierta entera.
 MQ_ANCHO_3D.addEventListener('change', () => { if (!document.getElementById('hoja3d')) return; if (MQ_ANCHO_3D.matches && HOJA3D === 'media') HOJA3D = 'completa'; ponerHoja3d(); });
 document.addEventListener('keydown', e => {
