@@ -8432,10 +8432,12 @@ async function checkEntrena3d(browser, errors) {
     if (!r.lista) r.listaDetalle = { grupos, conBusqueda, el };
     // Tocar fuera del menú lo cierra
     await menu('vista');
-    await page.mouse.click(30, 120);
+    // Un punto del modelo justo debajo del menú (el menú ya llega a 8 px del borde izquierdo).
+    const pf = await page.$eval('#v3Pop', p => { const r = p.getBoundingClientRect(); return { x: r.left + 20, y: r.bottom + 24 }; });
+    await page.mouse.click(pf.x, pf.y);
     const ef = await estado();
     r.fuera = ef.menu === null && ef.elegida === 'lca';
-    if (!r.fuera) r.fueraDetalle = { menu: ef.menu, elegida: ef.elegida, en: await page.evaluate(() => { const e = document.elementFromPoint(30, 120); return e && (e.tagName + '.' + e.className + '#' + e.id); }) };
+    if (!r.fuera) r.fueraDetalle = { menu: ef.menu, elegida: ef.elegida, en: await page.evaluate(pf => { const e = document.elementFromPoint(pf.x, pf.y); return e && (e.tagName + '.' + e.className + '#' + e.id); }, pf) };
     // Doble toque: centra el giro en ese punto y deja la pieza elegida (no la alterna)
     await page.click('[data-v3="soltar"]');
     await accionVista3d(page, 'restablecer');

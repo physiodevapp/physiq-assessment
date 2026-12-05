@@ -573,7 +573,7 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-herr-btn[hidden] { display: none; }
 .v3-insignia { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--q); color: var(--sobre); font-family: var(--f-mono); font-size: .68rem; line-height: 18px; text-align: center; }
 .v3-insignia:empty { display: none; }
-.v3-pop { position: absolute; top: 8px; right: 60px; width: min(280px, calc(100% - 76px)); max-height: calc(100% - 16px); overflow: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--border2); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
+.v3-pop { position: absolute; top: 8px; right: 60px; width: min(280px, calc(100% - 68px)); max-height: calc(100% - 16px); overflow: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--border2); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
 .v3-pop[hidden] { display: none; }
 /* Menús: aparecen desde su botón (un desvanecido y un leve desplazamiento) y se van igual, más rápido */
 @keyframes v3-entra { from { opacity: 0; transform: translateX(8px) scale(.96); } }
@@ -581,8 +581,8 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-pop { animation: v3-entra .17s cubic-bezier(.2, .7, .3, 1) both; }
 .v3-pop.v3-pop-sale { animation: v3-sale .12s ease-in both; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .v3-pop, .v3-pop.v3-pop-sale { animation: none; } }
-.v3-pop[data-menu="lista"] { width: min(320px, calc(100% - 76px)); height: calc(100% - 16px); }
-.v3-pop[data-menu="indice"] { width: min(340px, calc(100% - 76px)); max-height: calc(100% - 24px - var(--v3-pie-alto, 0px)); }
+.v3-pop[data-menu="lista"] { width: min(320px, calc(100% - 68px)); height: calc(100% - 16px); }
+.v3-pop[data-menu="indice"] { width: min(340px, calc(100% - 68px)); max-height: calc(100% - 24px - var(--v3-pie-alto, 0px)); }
 .v3-ind-fila { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .v3-rel { display: block; min-height: 32px; padding: 2px 0; background: none; border: 0; color: var(--q); font: inherit; font-size: .84rem; font-weight: 600; cursor: pointer; text-align: left; }
 .v3-ind-tit { font-size: .78rem; font-weight: 600; color: var(--text2); padding: 8px 8px 2px; display: flex; gap: 6px; align-items: center; }

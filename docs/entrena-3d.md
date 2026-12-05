@@ -1525,3 +1525,11 @@ ninguna hoja, así que en móvil (≤552 px) el relleno es 0, el visor no lleva 
 pantalla; lo que va al pie del visor (ficha, movimiento, gestos) sube `env(safe-area-inset-bottom)` para no quedar
 bajo la barra de inicio, y los menús restan ese mismo alto. Smoke `entrena-3d-inicio`: el pie del visor coincide
 con el de la pantalla.
+
+### Mismo margen a los dos lados de los menús (2026-12-05)
+
+El usuario vio en el móvil que «Relacionado» quedaba a 16 px del borde izquierdo del visor, mientras que la barra de
+herramientas y la ficha de abajo quedan a 8 px de los bordes. Los menús (`.v3-pop`, también Estructuras y
+Relacionado) miden ahora `100% - 68px` como máximo, así que también quedan a 8 px por la izquierda. La comprobación
+«tocar fuera cierra el menú» del smoke `entrena-3d` ya no toca en (30, 120), que el menú más ancho tapaba (y que ya
+fallaba a veces), sino justo debajo del menú.
