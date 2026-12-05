@@ -21,6 +21,7 @@
 //      poco metidos en el hueso; aislado el músculo, el hueso de fondo (translúcido) se pintaba encima, como manchas
 //      claras (gemelo lateral, usuario, 2026-12-04). Cada vértice dentro de un hueso, o a menos de FUERA_MM por fuera,
 //      se lleva a FUERA_MM por fuera, a lo largo de la normal del triángulo de hueso más cercano. En reposo.
+//   4e. Nada atraviesa la tibia en la flexión: vasos y nervios por su tubo, lo demás como campo (antes de 4d).
 //   4. Gemelos fuera del menisco (GEMELOS): más peso de la tibia donde el menisco los atravesaría en la flexión,
 //      repartido como un campo (GEMELOS_SIGMA) por lo que tienen alrededor, frenado (otro campo, GEMELOS_SIGMA_FRENO)
 //      donde metería el fémur en lo que nace en él (plantar, origen de los gemelos). Este paso sí cambia pesos.
@@ -60,7 +61,7 @@ export const TUBO_SIGMA = 5;
 // Tejido subcutáneo (exportar.py, 5e'): sigue a la piel nudo a nudo (4d)
 export const GRASA_ID = 'grasa_subcutanea';
 
-export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lamina = true, ligamento = true, fuera = true, vasos = true, gemelos = GEMELOS } = {}) {
+export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lamina = true, ligamento = true, fuera = true, vasos = true, gemelos = GEMELOS, vasosFuera = true } = {}) {
   await import(REPO + 'tests/dom-shim.mjs');
   const THREE = await import(REPO + 'lib/vendor/three/three.module.js');
   const { GLTFLoader } = await import(REPO + 'lib/vendor/three/addons/loaders/GLTFLoader.js');
@@ -525,6 +526,88 @@ export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lam
       if (!tocados && !corregidos) continue;
       escribirCadena(p.id, C, sN);
       informe[p.id] = { ...(informe[p.id] || {}), campoGemelos: { tocados, frenados, corregidos, subidaMax: +maxSubida.toFixed(2), bajadaMax: +maxBajada.toFixed(2) } };
+    }
+    // 4e. Nada atraviesa la tibia al flexionar (usuario, 2026-12-05: la arteria y la vena poplíteas desde unos 90°,
+    // los gemelos hacia 125°; medido también en el plantar, la grasa poplítea, los isquiotibiales mediales, el nervio
+    // tibial y la safena menor). Con pesos a medio camino entre fémur y tibia, la meseta tibial les pasa por encima.
+    // Cada vértice que la tibia atravesaría a algún ángulo de GEMELOS_ANGULOS (y no ya en reposo) toma la menor
+    // fracción de tibia que lo deja fuera de ella sin meterlo en el fémur a un ángulo nuevo. En vasos y nervios el
+    // aumento se reparte por su pieza (VASOS_SIGMA) y se promedia en su grosor (TUBO_SIGMA); en lo demás (músculos,
+    // fascias, grasas) es un campo en el espacio (GEMELOS_SIGMA) que también lleva lo de encima, la piel incluida,
+    // para que no asome por fuera; donde el campo metería un vértice en el fémur, se queda en la mayor subida que no
+    // lo mete. Nunca baja de lo que el vértice necesita. Antes de 4d, para que la grasa siga copiando la piel.
+    if (vasosFuera) {
+      const tib = mallas.tibia; if (!tib || tib.isSkinnedMesh) throw new Error('fuera de la tibia: la tibia tenía que ir rígida');
+      const tg = tib.geometry.clone().applyMatrix4(tib.matrixWorld); tg.computeBoundingBox();
+      const tibM = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); tibM.updateMatrixWorld();
+      const tv = new THREE.Vector3();
+      const enTibia = q => { if (!tg.boundingBox.containsPoint(q)) return false; ray.set(q, dir); return ray.intersectObject(tibM).length % 2 === 1; };
+      const cruzaTibia = (P, i, s, r) => poses.reduce((b, { M, invT }, k) => b | (enTibia(tv.set(P[3 * i], P[3 * i + 1], P[3 * i + 2]).applyMatrix4(mezcla(M, s, r)).applyMatrix4(invT)) ? 1 << k : 0), 0);
+      // Cerca de la tibia en alguna pose: la caja de la tibia llevada a cada ángulo, con margen
+      const cajasT = poses.map(({ M }) => tg.boundingBox.clone().applyMatrix4(M.tibia).expandByScalar(0.01)), cajaT = cajasT.reduce((a, b) => a.union(b), tg.boundingBox.clone());
+      const sgv = VASOS_SIGMA / 1000, st = TUBO_SIGMA / 1000, sgc = GEMELOS_SIGMA / 1000;
+      const nbits = b => { let c = 0; while (b) { c += b & 1; b >>= 1; } return c; };
+      const esTubo = p => ['arteria', 'vena', 'nervio'].includes(p.tipo);
+      // Los músculos con formas de flexión (envolventes.mjs) se reparten solo dentro de su pieza y con radio corto: con
+      // el campo, el semimembranoso volvía a hacer el codo a 60°.
+      const propio = p => esTubo(p) || (MODELOS_3D.rodilla.envolventes?.[p.id] && !MODELOS_3D.rodilla.envolventes[p.id].soloAislado);
+      const piezas = MODELOS_3D.rodilla.piezas.filter(p => { const n0 = J.nodes.find(x => x.name === p.id && x.mesh !== undefined);
+        return n0 && n0.skin !== undefined && !n0.translation && !n0.rotation && !n0.scale && !n0.matrix && !['hueso', 'ligamento'].includes(p.tipo) && !['capsula', 'nervio_safeno'].includes(p.id); });   // el safeno ya iba fuera de la tibia (un vértice) y el freno del fémur le rompía el grosor
+      // 1. Lo que necesita cada vértice
+      const datos = new Map(), fuentesC = [];
+      for (const p of piezas) {
+        const C = leerCadena(p.id), { P, n, sV, rV, libre } = C, nec = new Float64Array(n); let necesitan = 0, sinArreglo = 0;
+        if (p.id !== 'piel') for (let i = 0; i < n; i++) {
+          if (!libre[i] || !cajaT.containsPoint(tv.set(P[3 * i], P[3 * i + 1], P[3 * i + 2])) || enTibia(tv)) continue;   // lo que ya toca la tibia en reposo no se arregla con pesos
+          if (!cruzaTibia(P, i, sV[i], rV[i])) continue;
+          necesitan++;
+          const fAntes = cruzaFemur(P, i, sV[i], rV[i]), coste = s => nbits(cruzaTibia(P, i, s, rV[i])) + 5 * nbits(cruzaFemur(P, i, s, rV[i]) & ~fAntes);   // meterse en el fémur cuenta cinco veces más
+          let mejor = sV[i], mc = coste(sV[i]);
+          for (let s = sV[i] + 0.025; mc && s <= 1.0001; s += 0.025) { const c = coste(Math.min(1, s)); if (c < mc) { mc = c; mejor = Math.min(1, s); } }
+          if (mc) sinArreglo++;
+          if (mejor > sV[i]) { nec[i] = mejor - sV[i]; if (!propio(p)) fuentesC.push([P[3 * i], P[3 * i + 1], P[3 * i + 2], nec[i]]); }
+        }
+        datos.set(p.id, { p, C, nec, necesitan, sinArreglo });
+      }
+      const campoC = (x, y, z) => { let d = 0; for (const [a, b, c, u] of fuentesC) { const d2 = (x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2; if (d2 < 9 * sgc * sgc) d = Math.max(d, u * Math.exp(-d2 / (2 * sgc * sgc))); } return d; };
+      // 2. Repartir y escribir
+      for (const { p, C, nec, necesitan, sinArreglo } of datos.values()) {
+        const { P, n, sV, rV, libre } = C, dV = new Float64Array(n);
+        if (propio(p)) {
+          const fu = []; for (let i = 0; i < n; i++) if (nec[i]) fu.push([P[3 * i], P[3 * i + 1], P[3 * i + 2], nec[i]]);
+          if (!fu.length) { if (necesitan) informe[p.id] = { ...(informe[p.id] || {}), fueraDeLaTibia: { necesitan, sinArreglo, tocados: 0 } }; continue; }
+          const dC = new Float64Array(n);
+          for (let i = 0; i < n; i++) { if (!libre[i]) continue; let d = 0;
+            for (const [a, b, c, u] of fu) { const d2 = (P[3 * i] - a) ** 2 + (P[3 * i + 1] - b) ** 2 + (P[3 * i + 2] - c) ** 2; if (d2 < 9 * sgv * sgv) d = Math.max(d, u * Math.exp(-d2 / (2 * sgv * sgv))); }
+            dC[i] = Math.max(d, nec[i]); }
+          // En los tubos, lo que necesita un vértice pasa a todo su corte (el máximo a menos de 3·TUBO_SIGMA) antes de
+          // promediar en el grosor, para que el tubo gire entero sin quedar por debajo de lo que necesita
+          if (esTubo(p)) { const dM = Float64Array.from(dC);
+            for (let i = 0; i < n; i++) { if (!libre[i]) continue; for (let j = 0; j < n; j++) { if (!libre[j] || dC[j] <= dM[i]) continue; const d2 = (P[3 * i] - P[3 * j]) ** 2 + (P[3 * i + 1] - P[3 * j + 1]) ** 2 + (P[3 * i + 2] - P[3 * j + 2]) ** 2; if (d2 < 9 * st * st) dM[i] = dC[j]; } }
+            for (let i = 0; i < n; i++) { if (!libre[i]) continue; let sw = 0, sd = 0;
+              for (let j = 0; j < n; j++) { if (!libre[j]) continue; const d2 = (P[3 * i] - P[3 * j]) ** 2 + (P[3 * i + 1] - P[3 * j + 1]) ** 2 + (P[3 * i + 2] - P[3 * j + 2]) ** 2; if (d2 > 9 * st * st) continue; const w = Math.exp(-d2 / (2 * st * st)); sw += w; sd += w * dM[j]; }
+              dV[i] = sw ? sd / sw : 0; }
+          } else dV.set(dC);
+          // Lo que el reparto subió de más no puede meter el vértice en el fémur a un ángulo nuevo
+          for (let i = 0; i < n; i++) { if (!libre[i] || dV[i] <= nec[i] + 1e-6 || !fCerca.containsPoint(tv.set(P[3 * i], P[3 * i + 1], P[3 * i + 2]))) continue;
+            const antes = cruzaFemur(P, i, sV[i], rV[i]); let t = dV[i];
+            while (t > nec[i] + 1e-6 && (cruzaFemur(P, i, Math.min(1, sV[i] + t), rV[i]) & ~antes)) t = Math.max(nec[i], t - 0.025);
+            dV[i] = t; }
+        } else {
+          if (!fuentesC.length) continue;
+          for (let i = 0; i < n; i++) { if (!libre[i]) continue; const d = campoC(P[3 * i], P[3 * i + 1], P[3 * i + 2]); if (d <= 1e-3 && !nec[i]) continue;
+            let t = Math.max(d, nec[i]);
+            if (t > nec[i] && fCerca.containsPoint(tv.set(P[3 * i], P[3 * i + 1], P[3 * i + 2]))) {   // el campo no mete en el fémur lo que no estaba
+              const antes = cruzaFemur(P, i, sV[i], rV[i]);
+              while (t > nec[i] + 1e-6 && (cruzaFemur(P, i, Math.min(1, sV[i] + t), rV[i]) & ~antes)) t = Math.max(nec[i], t - 0.025); }
+            dV[i] = t; }
+        }
+        const sN = Float64Array.from(sV); let tocados = 0, subidaMax = 0;
+        for (let i = 0; i < n; i++) if (dV[i] > 1e-3) { sN[i] = Math.min(1, sV[i] + dV[i]); tocados++; subidaMax = Math.max(subidaMax, dV[i]); }
+        if (!tocados) continue;
+        escribirCadena(p.id, C, sN);
+        informe[p.id] = { ...(informe[p.id] || {}), fueraDeLaTibia: { necesitan, sinArreglo, tocados, subidaMax: +subidaMax.toFixed(2) } };
+      }
     }
     // 4d. El tejido subcutáneo (exportar.py, 5e') gira con la piel: cada vértice de la grasa, de dentro o de fuera,
     // toma la fracción de tibia del vértice de la piel de su mismo nudo de la rejilla (el campo, que va por posición,

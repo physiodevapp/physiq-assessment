@@ -117,7 +117,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const herrHTML = `
       <div class="v3-herr" role="toolbar" aria-label="Herramientas del visor" aria-orientation="${ancho ? 'horizontal' : 'vertical'}">
         ${juego ? '' : herr('lista', 'Estructuras')}${herr('vista', 'Vista')}${herr('capas', 'Capas')}${herr('tejidos', 'Tejidos')}${!juego && movimientos.length ? herr('movimiento', 'Movimiento') : ''}
-        <button class="v3-herr-btn" data-v3="encuadrar"${ancho ? '' : ' hidden'} aria-label="Encuadrar: vuelve a la vista de entrada sin tocar capas, tejidos ni selección" title="Encuadrar">${ICONO.encuadrar}</button>
+        <button class="v3-herr-btn" data-v3="encuadrar"${ancho ? '' : ' hidden'} aria-label="Encuadrar: vuelve a la vista de entrada sin tocar capas, tejidos ni selección" title="Encuadrar (tecla 0)">${ICONO.encuadrar}</button>
         <button class="v3-herr-btn" data-v3="restablecer"${ancho ? '' : ' hidden'} aria-label="Restablecer todo: vista, capas, tejidos y selección" title="Restablecer todo">${ICONO.restablecer}</button>
       </div>
 `;
@@ -343,7 +343,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const menuHTML = {
     // Sin panel (móvil), Encuadrar y Restablecer van aquí y no en la barra, para tapar menos el modelo (usuario, 2026-12-05).
     vista: () => `<p class="v3-pop-tit">Vista</p>${M.vistas.map(v => `<button class="v3-op" data-v3-vista="${v.id}" aria-pressed="${vistaActual === v.id}">${ICONO.marca}<span>${esc(v.nombre)}</span></button>`).join('')}
-      ${ancho ? '' : `<div class="v3-vista-acc"><button class="v3-op" data-v3="encuadrar" title="Vuelve a la vista de entrada sin tocar capas, tejidos ni selección">${ICONO.encuadrar}<span>Encuadrar</span></button><button class="v3-op" data-v3="restablecer" title="Vista, capas, tejidos y selección como al entrar">${ICONO.restablecer}<span>Restablecer todo</span></button></div>`}
+      ${ancho ? '' : `<div class="v3-vista-acc"><button class="v3-op" data-v3="encuadrar" title="Vuelve a la vista de entrada sin tocar capas, tejidos ni selección (tecla 0)">${ICONO.encuadrar}<span>Encuadrar</span></button><button class="v3-op" data-v3="restablecer" title="Vista, capas, tejidos y selección como al entrar">${ICONO.restablecer}<span>Restablecer todo</span></button></div>`}
       <p class="v3-pop-nota v3-gestos">${tactil ? AYUDA_TACTIL : AYUDA_RATON}. Doble toque: centrar el giro ahí.</p>${tactil ? '' : `<p class="v3-pop-nota v3-gestos" data-v3-teclas>${AYUDA_TECLAS}.</p>`}`,
     capas: () => `<p class="v3-pop-tit">Capas</p>
       <div class="v3-modo-capa" role="group" aria-label="Qué se ve">
@@ -566,7 +566,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // cierra si no queda ninguna (pintar → pintarMenu).
   // Los menús que no salen de un botón de la barra («Relacionado», «N ocultas ▾») llevan su propio ✕: en el panel
   // lateral no queda «fuera» donde tocar para cerrarlos (usuario, 2026-12-05).
-  const cabPop = titulo => `<div class="v3-pop-cab"><p class="v3-pop-tit">${titulo}</p><button class="v3-pop-x" data-v3="cerrar-menu" aria-label="Cerrar" title="Cerrar">${ICONO.cerrar}</button></div>`;
+  const cabPop = titulo => `<div class="v3-pop-cab"><p class="v3-pop-tit">${titulo}</p><button class="v3-pop-x" data-v3="cerrar-menu" aria-label="Cerrar" title="Cerrar (Esc)">${ICONO.cerrar}</button></div>`;
   let indiceAct = null;
   menuHTML.indice = () => {
     const pz = E.elegida && pieza(M, E.elegida);
@@ -847,11 +847,11 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const botonesFicha = (fila = false) => E.aislada && E.elegida && E.elegida !== E.aislada
     ? '<div class="v3-ficha-acc' + (fila ? ' v3-acc-fila' : '') + '"><button class="v3-ficha-btn" data-v3="aislar">Aislar</button><button class="v3-ficha-btn" data-v3="todo">Mostrar todo</button></div>'
     : E.aislada ? '<button class="v3-ficha-btn" data-v3="todo">Mostrar todo</button>'
-    : '<div class="v3-ficha-acc' + (fila ? ' v3-acc-fila' : '') + '"><button class="v3-ficha-btn" data-v3="aislar">Aislar</button><button class="v3-ficha-btn" data-v3="ocultar" title="Quitarla de la vista para ver lo de debajo">Ocultar</button></div>';
+    : '<div class="v3-ficha-acc' + (fila ? ' v3-acc-fila' : '') + '"><button class="v3-ficha-btn" data-v3="aislar">Aislar</button><button class="v3-ficha-btn" data-v3="ocultar" title="Quitarla de la vista para ver lo de debajo (tecla H)">Ocultar</button></div>';
   // Las piezas ocultas a mano: cuántas, «Mostrar última» y «Mostrar todas» (también en la lista de Estructuras).
   const ocultasHTML = () => !E.ocultas.length || E.aislada ? '' : `<div class="v3-ocultas" role="group" aria-label="Piezas ocultas">
     <button class="v3-ficha-btn v3-ocultas-n" data-v3-menu="ocultas" aria-haspopup="true" aria-expanded="${menu === 'ocultas'}" title="Elegir cuáles volver a mostrar">${E.ocultas.length === 1 ? '1 oculta' : E.ocultas.length + ' ocultas'} ▾</button>
-    <button class="v3-ficha-btn" data-v3="mostrar-ultima" title="Volver a mostrar ${esc(pieza(M, E.ocultas.at(-1))?.nombre || '')}">Mostrar última</button>
+    <button class="v3-ficha-btn" data-v3="mostrar-ultima" title="Volver a mostrar ${esc(pieza(M, E.ocultas.at(-1))?.nombre || '')} (Mayús + H)">Mostrar última</button>
     ${E.ocultas.length > 1 ? '<button class="v3-ficha-btn" data-v3="mostrar-ocultas">Todas</button>' : ''}</div>`;
   function fichaPiezaHTML(pz) {
       const an = pz.anatomia ? enlacesAnatomia({ anatomia: [pz.anatomia] }) : [];
