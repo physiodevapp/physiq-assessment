@@ -410,7 +410,7 @@ PIEL_HOLGURA_MM, PIEL_SUELO_MM, PIEL_DILATAR, PIEL_SUAVIZAR = 4.0, 3.0, 2, 100
 # posterior del cóndilo femoral medial, 21,4); lateral, 21,4 × 29,9 / 37,1 (la proporción lateral/medial de Rust
 # 2026, epicóndilos, que mide una población de más grosor); detrás, la media de las dos de Kızılgöz: sin cifra propia.
 GRASA_GROSOR_MM = {'medial': (0, 21.4), 'detras': (90, 13.0), 'lateral': (180, 17.2), 'delante': (270, 4.6)}
-GRASA_DENTRO_MM, PIEL_SOBRE_GRASA_MM = 1.0, 1.0
+GRASA_DENTRO_MM, PIEL_SOBRE_GRASA_MM, GRASA_SUAVIZAR_DENTRO = 1.0, 1.0, 4
 # Lo que va dentro de la grasa y no cuenta para su cara interna: las venas y el nervio subcutáneos y las bursas
 # subcutáneas.
 SUBCUTANEAS = {'vena_safena_mayor', 'vena_safena_menor', 'rama_infrarrotuliana', 'bursa_prerrotuliana_subcutanea',
@@ -484,9 +484,12 @@ def grosor_grasa(a_deg):
     return nudos[0][1]
 G = np.array([grosor_grasa(math.degrees(x)) for x in ang]) / 1000          # (PIEL_LADOS,)
 # Cara interna de la grasa: GRASA_DENTRO_MM por fuera de lo de debajo, suavizada sin bajar de su suelo.
-suelo_in = suelo_de(rh_prof, GRASA_DENTRO_MM)
-r_in = rh_prof + GRASA_DENTRO_MM / 1000
-for _ in range(PIEL_SUAVIZAR): r_in = np.maximum(lap_rejilla(r_in), suelo_in)
+# Pegada a la fascia (usuario, 2026-12-05: con el suelo dilatado de la piel, la grasa hacía de puente sobre las
+# zonas donde la fascia se mete hacia dentro y quedaban 8–13 mm de aire entre las dos): sin dilatar, y con pocas
+# vueltas de suavizado (GRASA_SUAVIZAR_DENTRO), que solo pueden subirla.
+suelo_in = rh_prof + GRASA_DENTRO_MM / 1000
+r_in = suelo_in.copy()
+for _ in range(GRASA_SUAVIZAR_DENTRO): r_in = np.maximum(lap_rejilla(r_in), suelo_in)
 # Cara externa: la interna más el grosor de su dirección, suavizada sin bajar de él ni de PIEL_SUELO_MM por fuera de
 # todo (así las venas y la rama infrarrotuliana quedan dentro de la grasa).
 suelo_out = np.maximum(suelo_de(rh, PIEL_SUELO_MM), r_in + G[None, :])
