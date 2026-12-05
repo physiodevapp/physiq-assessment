@@ -850,11 +850,13 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     : `<button class="v3-info" data-v3="mostrar-ayuda" aria-label="Ver los gestos del visor" title="Ver los gestos">${ICONO.info}</button>`;
   const vistaHTML = () => {
     const o = pieza(M, VISTA.origen), av = VISTA.info.aviso;
+    // «‹ <pieza>» arriba a la izquierda, delante de «Viendo»: es volver atrás (no cerrar, que va a la derecha) y así el
+    // título usa todo el ancho (usuario, 2026-12-05: con el botón a la derecha, una pregunta larga quedaba en columna).
     return `<div class="v3-ficha v3-viendo"><div class="v3-ficha-txt">
-        <p class="v3-de">Viendo${av ? ` · <span class="${av === 'Urgencia' ? 'v3-ind-urg' : 'v3-ind-der'}">${esc(av)}</span>` : ''}</p>
+        <div class="v3-viendo-cab"><button class="v3-ficha-btn v3-volver" data-v3="volver-indice" aria-label="Volver a ${esc(o ? o.nombre : '')}" title="Volver a ${esc(o ? o.nombre : '')} (Esc)">‹ ${esc(o ? o.nombre : '')}</button>
+        <p class="v3-de">Viendo${av ? ` · <span class="${av === 'Urgencia' ? 'v3-ind-urg' : 'v3-ind-der'}">${esc(av)}</span>` : ''}</p></div>
         <p class="v3-nombre">${esc(VISTA.info.titulo)}</p>
-        ${VISTA.info.paso && verEnlace ? '<button class="v3-rel" data-v3="ver-enlace">Abrir en Recorre el árbol →</button>' : ''}</div>
-        <button class="v3-ficha-btn v3-volver" data-v3="volver-indice" aria-label="Volver a ${esc(o ? o.nombre : '')}" title="Volver a ${esc(o ? o.nombre : '')}">‹ ${esc(o ? o.nombre : '')}</button></div>`;
+        ${VISTA.info.paso && verEnlace ? '<button class="v3-rel" data-v3="ver-enlace">Abrir en Recorre el árbol →</button>' : ''}</div></div>`;
   };
   // El bloque del movimiento: nombre, la leyenda (un icono; plegable abajo, desplegada en el panel, donde hay sitio)
   // y ✕; debajo «Piel», «Hueso», el deslizador y su valor, de ancho fijo para que no baile (usuario, 2026-12-05: en

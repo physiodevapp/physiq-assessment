@@ -1621,3 +1621,11 @@ En menús, panel y ventanas de Entrena (`.v3-pop`, `.v3-panel-cuerpo`, `.hoja-se
 `.hoja3d-cuerpo`) la barra del sistema, con sus flechas, chocaba con las esquinas redondeadas (usuario, 2026-12-05).
 Ahora es fina, redondeada, con el color del texto terciario, sin flechas y con 14 px de margen arriba y abajo
 (`::-webkit-scrollbar`; en Firefox, `scrollbar-width: thin`).
+
+### «‹ <pieza>» de «Viendo», arriba a la izquierda (2026-12-05)
+
+En la ficha «Viendo» (una tarjeta de «Relacionado» enseñada en el modelo), el botón de volver a la pieza iba a la
+derecha y una pregunta larga del cribado quedaba en una columna estrecha. El usuario preguntó si llevarlo a la esquina
+de arriba a la derecha: ahí va el ✕ de cerrar en las demás fichas, y volver atrás va a la izquierda (como «‹
+Herramientas» en la app). Ahora «‹ <pieza>» va arriba a la izquierda, delante de «Viendo · Urgencia», y el título usa
+todo el ancho; sigue con 44 px de alto. Smoke `entrena-3d`.

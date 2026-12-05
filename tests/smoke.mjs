@@ -8438,7 +8438,7 @@ async function checkEntrena3d(browser, errors) {
     await page.click('[data-v3-menu="lista"]'); await page.waitForSelector('[data-v3-pieza="tibia"]');
     await page.click('[data-v3-pieza="tibia"]'); await page.waitForTimeout(300);
     const v5 = await estado();
-    r.verEn3d = ve.viendo === 't:ro11:0' && ['rotula', 'perone', 'tibia'].every(id => ve.lugar?.includes(id)) && barra.ok && /Viendo.*Regla de Ottawa.*‹ Tibia/.test(barra.txt)
+    r.verEn3d = ve.viendo === 't:ro11:0' && ['rotula', 'perone', 'tibia'].every(id => ve.lugar?.includes(id)) && barra.ok && /‹ Tibia.*Viendo.*Regla de Ottawa/.test(barra.txt)
       && !v1.viendo && v1.elegida === 'tibia' && v1.menu === 'indice' && v1.capa === capaAntes && !v1.lugar
       && !v2.viendo && v2.elegida === 'tibia' && v2.menu === 'indice' && sigueVisor
       && !v3.viendo && v3.elegida === 'tibia' && v3.menu === 'indice'
