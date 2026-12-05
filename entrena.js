@@ -9,7 +9,7 @@ import { VERSION_SHA, textoVersion, esVersionNueva } from './lib/version.js';
 import { datosRegion, columnasPasos, segundosLectura, mulberry32, semilla, codigoResultado as codigoRes, leerCodigo as leerCod } from './lib/entrena.js';
 import { MODELOS_3D, COLORES_LUGARES } from './data/modelo3d.js';
 import { aciertaToque, zonaDetras, mismoLugar, lugarTexto, pieza as pieza3d } from './lib/modelo3d.js';
-import { indiceEstructura, vistaIndice, banderasRegion } from './lib/indice3d.js';
+import { indiceEstructura, vistaIndice, banderasRegion, piezasDeClaves } from './lib/indice3d.js';
 import { MOVIMIENTOS_3D } from './data/movimientos3d.js';
 import { DESTINOS_IA, destinoIA, guardarDestinoIA, promptPregunta, TIPOS_PREGUNTA, TIPO_PREGUNTA_DEFECTO, MAX_TEXTO_IA, urlIA, NOTA_CUENTAS,
   iaParrafoHTML, attrIA, atributosIA, ctxArbol, ctxTest, initAmpliarIA } from './ampliar-ia.js';
@@ -64,7 +64,7 @@ const pasoDe = o => PASOS.find(s => s.opts.includes(o));
 /* ---------- Progreso guardado ---------- */
 function base() {
   return { cajas: {}, partidas: 0, sinDerivSeguidas: 0, logros: {}, diarios: {}, duelos: {}, racha: { n: 0, ultimo: '', max: 0 },
-    mejor: { flechas: 0, caso: 0, casoPct: 0, bateria: 0, dequien: 0, positivo: 0, pesa: 0, hoja: { 1: 0, 2: 0, 3: 0, 4: 0 }, hojaSeg: 0, desliza: 0, deslizaAciertos: 0, enpaso: 0, completa: 0, error: 0, parejas: 0, detective: 0, semaforo: 0, subita: 0, ordena: 0, donde3d: 0, quesale3d: 0, arbol3d: 0, quetest3d: 0 } };
+    mejor: { flechas: 0, caso: 0, casoPct: 0, bateria: 0, dequien: 0, positivo: 0, pesa: 0, hoja: { 1: 0, 2: 0, 3: 0, 4: 0 }, hojaSeg: 0, desliza: 0, deslizaAciertos: 0, enpaso: 0, completa: 0, error: 0, parejas: 0, detective: 0, semaforo: 0, subita: 0, ordena: 0, donde3d: 0, quesale3d: 0, arbol3d: 0, quetest3d: 0, dequien3d: 0 } };
 }
 function cargar() {
   const b = base();
@@ -331,6 +331,7 @@ function pintarInicio() {
         + fichaHTML('quesale3d', 'lupa', 'i-hyp', '¿Qué sale aquí?', rec(P.mejor.quesale3d), 'Se resalta un sitio de la rodilla: elige su hipótesis entre las vecinas del árbol.', { que: 'Sitio → nombre' })
         + fichaHTML('arbol3d', 'paso', 'i-ok', 'Del árbol al cuerpo', rec(P.mejor.arbol3d), 'Un paso del árbol: ubica en la rodilla todas sus hipótesis.', { que: 'Paso → sus sitios' })
         + (banderas3d().length ? fichaHTML('banderas3d', 'semaforo', 'i-der', 'Banderas rojas en 3D', 'sin puntos', 'Las preguntas de cribado que piden derivar, con su sitio en la rodilla.') : '')
+        + (preguntasDeQuien3d().length >= 6 ? fichaHTML('dequien3d', 'lupa', 'i-hyp', '¿De quién es? en 3D', rec(P.mejor.dequien3d), 'Un test y lo que explora, en la rodilla: elige su hipótesis.', { que: 'Test en el modelo → hipótesis' }) : '')
         + (testsMov3d().length >= 4 ? fichaHTML('quetest3d', 'lupa', 'i-q', '¿Qué test es?', rec(P.mejor.quetest3d), 'La rodilla hace el movimiento de un test: elige cuál es.', { que: 'Movimiento → test' }) : '') : '';
   const bloque3d = `<section class="grupo"><h2>Anatomía 3D · piloto</h2><div class="mosaico">
       ${con3d ? fichaHTML('anat3d', 'cubo', 'i-q', 'Explorar en 3D', 'sin puntos', 'Gira la rodilla, quita capas y toca cada estructura para ver qué es.') + fichas3d
@@ -834,6 +835,7 @@ function finCaso() {
   vista(finHTML({ etq: 'Caso · ' + REG.min, grande: `${aciertos}/${N}`, texto: 'pasos acertados', otra: 'caso', extra: `
     <section class="tarjeta"><p class="etq">Recorrido en la hoja</p><div class="camino">${c.camino.map(({ s, o }, i) => `
       <div class="camino-fila ${c.mias[i].ok ? 'ok' : 'mal'}"><span class="num-paso">${s.num}</span><div><p><b>${esc(o.t)}</b> → ${esRama(s) ? destinoTxt(o.next) : resultadoHTML(o)}</p>${c.mias[i].ok ? '' : `<p class="tuya">Elegiste: ${c.mias[i].html}</p>${verHojaHTML({ t: { s } })}`}</div></div>`).join('')}</div></section>
+    ${con3dHips(c.camino.flatMap(x => x.o.h)) ? '<p class="fila-btn"><button class="btn" data-acc="caso-3d">Repasar el camino en 3D</button></p>' : ''}
     ${deriv ? `<div class="aviso aviso-mal"><p class="tit">Derivación médica</p><p>Este paciente necesita valoración médica; el recorrido sigue.</p></div>` : ''}
     <section class="tarjeta"><p class="etq">A confirmar en la fase 4b</p><div class="chips">${hips.length ? hips.map(chipHip).join(' ') : `<span class="chip-sin">ninguna: ${DATOS[REG.id].inesp}</span>`}</div></section>` }));
   aciertos === N ? celebrar() : SON.fin();
@@ -852,7 +854,7 @@ function empezarDetective() { iniciar('detective', { seguidos: 0, casos: 0 }); J
 function pintarDetective() {
   const d = J.d, hips = [...new Set(d.pos.flatMap(o => o.h))], deriv = d.pos.some(o => o.deriv);
   vista(`${barra({ centro: `<span class="progreso">Caso ${J.casos + 1}</span>`, derecha: `${J.seguidos}<small>seguidos</small>` })}
-    <section class="tarjeta salta"><p class="etq">El árbol terminó así</p><div class="chips">${deriv ? '<span class="chip-der">Derivación médica</span> ' : ''}${hips.map(chipHip).join(' ')}</div>
+    <section class="tarjeta salta"><p class="etq">El árbol terminó así</p><div class="chips">${deriv ? '<span class="chip-der">Derivación médica</span> ' : ''}${hips.map(chipHip).join(' ')}</div>${con3dHips(hips) ? '<p class="ver3d"><button class="btn btn-ver3d" data-acc="detective-3d">Ver dónde está en 3D</button></p>' : ''}
       <p class="enunciado">¿Qué hallazgos tenía el paciente? Marca todos.</p></section>
     <div class="opciones">${d.opciones.map((o, i) => {
       let est = '', nota = '';
@@ -1850,7 +1852,28 @@ const CONFIG3D = {
   quesale3d: { vidas: 3, seg: 25, etq: '¿Qué sale aquí?' },
   arbol3d: { vidas: Infinity, seg: 45, etq: 'Del árbol al cuerpo' },
   quetest3d: { vidas: 3, seg: 25, etq: '¿Qué test es?' },
+  dequien3d: { vidas: 3, seg: 25, etq: '¿De quién es? en 3D' },
 };
+// ¿De quién es? en 3D (propuesta 0.8): el visor enseña lo que explora un test — sus estructuras `anatomia`
+// en el modelo o, si el visor sabe hacerlo (`mov3d`), su movimiento con lo que carga — y su nombre; se
+// elige la hipótesis entre cuatro. Solo los tests con sitio o movimiento; los demás siguen en el modo de texto.
+function preguntasDeQuien3d() {
+  const M3 = MODELOS_3D[REG.id]; if (!M3) return [];
+  const out = [];
+  for (const [hid, h] of Object.entries(HIP)) h.tests.forEach((x, ti) => {
+    const piezas = piezasDeClaves(M3, x.ak).filter(id => M3.piezas.some(p => p.id === id));
+    const mov = (x.m3 || []).find(id => testMov3d(id));
+    // La cápsula sola («articulación de la rodilla») no dice nada que distinga una hipótesis de otra.
+    if ((piezas.length && !(piezas.length === 1 && piezas[0] === 'capsula')) || mov) out.push({ hid, ti, n: x.n, piezas, mov: mov || null, clave: `3dq:${hid}:${ti}` });
+  });
+  // Un mismo nombre de test en dos hipótesis («Gesto testigo…») no se puede responder: fuera.
+  const cuenta = {}; out.forEach(q => { cuenta[q.n] = (cuenta[q.n] || 0) + 1; });
+  return out.filter(q => cuenta[q.n] === 1);
+}
+function opcionesDeQuien3d(hid) {
+  const otras = [...new Set([...vecinas(hid), ...barajar(Object.keys(HIP))])].filter(x => x !== hid).slice(0, 3);
+  return barajar([hid, ...otras]);
+}
 // ¿Qué test es? (propuesta 0.8 de docs/entrena-3d.md, aceptada por el usuario 2026-12-02): el visor hace el
 // movimiento de un test de data/movimientos3d.js, sin su nombre ni lo que carga, y se elige entre cuatro.
 const TIPOS_TEST_3D = ['traslacion', 'apertura', 'rotacion'];
@@ -1863,7 +1886,7 @@ function textoTest3d(m, M3) {
   return `<b>${esc(m.nombre)}</b>${pone ? ` · ${pone}` : ''}${m.freno ? ` · freno: ${esc(m.freno)}` : ''}`;
 }
 function opcionesQueTest(id) { return barajar([id, ...barajar(testsMov3d().map(m => m.id).filter(x => x !== id)).slice(0, 3)]); }
-const usaOps3d = modo => modo === 'quesale3d' || modo === 'quetest3d';
+const usaOps3d = modo => modo === 'quesale3d' || modo === 'quetest3d' || modo === 'dequien3d';
 const N_PREGUNTAS_3D = 10, N_PASOS_3D = 3;
 const hipConLugar = () => Object.keys(HIP).filter(id => HIP[id].lugar).map(hid => ({ clave: '3d:' + hid, hid }));
 const hipsPaso3d = s => [...new Set(s.opts.flatMap(o => o.h))].filter(id => HIP[id].lugar);
@@ -1872,6 +1895,7 @@ const pasos3d = () => PASOS.filter(s => hipsPaso3d(s).length >= 2);
 const chip3d = id => (HIP[id].deriva ? '<span title="Derivación" aria-label="Derivación">🚑</span> ' : '') + chipHip(id);
 function listaPreguntas3d(modo) {
   if (modo === 'quetest3d') return barajar(testsMov3d()).map(m => ({ tid: m.id, clave: '3dt:' + m.id }));
+  if (modo === 'dequien3d') return barajar(preguntasDeQuien3d()).slice(0, N_PREGUNTAS_3D);
   if (modo === 'arbol3d') return barajar(pasos3d()).slice(0, N_PASOS_3D).flatMap(s => { const hs = hipsPaso3d(s); return hs.map((hid, k) => ({ hid, clave: '3d:' + hid, paso: s, k: k + 1, de: hs.length })); });
   const pool = hipConLugar(), out = [];
   while (out.length < N_PREGUNTAS_3D && pool.length) { const t = elegirPonderado(pool); out.push({ ...t }); pool.splice(pool.indexOf(t), 1); }
@@ -1901,7 +1925,7 @@ function empezar3d(modo) {
   import('./entrena-3d.js').then(m => {
     const raiz = document.getElementById('anat3d');
     if (gen !== _visor3dGen || J !== partida || !raiz) return;
-    return m.montarVisor(raiz, REG.id, { juego: { alTocar: tocado3d }, movimientos: modo === 'quetest3d' ? MOVIMIENTOS_3D[REG.id] || [] : [] }).then(v => {
+    return m.montarVisor(raiz, REG.id, { juego: { alTocar: tocado3d }, movimientos: modo === 'quetest3d' || modo === 'dequien3d' ? MOVIMIENTOS_3D[REG.id] || [] : [] }).then(v => {
       if (gen !== _visor3dGen || J !== partida) return v.destruir();
       _visor3d = v;
       // El crédito del modelo, debajo del panel de la pregunta (no entre el visor y Comprobar).
@@ -1913,13 +1937,14 @@ function empezar3d(modo) {
 function enunciado3d(q) {
   if (J.modo === 'quetest3d') return '<p class="j3-etq">¿Qué test hace la rodilla?</p><p class="j3-pista">Gira la rodilla para verlo mejor.</p>';
   if (J.modo === 'quesale3d') return '<p class="j3-etq">¿Qué hipótesis está en el sitio resaltado?</p>';
+  if (J.modo === 'dequien3d') return `<p class="j3-etq">¿De qué hipótesis es este test? <span class="j3-de">${q.mov ? 'en magenta, lo que carga' : 'resaltado, lo que explora'}</span></p><div><b>${esc(q.n)}</b></div>`;
   const paso = q.paso ? `<p class="j3-etq"><span class="mono">Paso ${q.paso.num}</span> · ${esc(titPaso(q.paso))} <span class="j3-de">${q.k} de ${q.de}</span></p>` : '<p class="j3-etq">Toca dónde está</p>';
   return paso + `<div>${chip3d(q.hid)}</div>`;
 }
 function pintarPanel3d() {
   const el = document.getElementById('j3Panel'); if (!el) return;
   if (J.modo === 'quetest3d') { el.innerHTML = `<div class="opciones j3-ops">${J.q.opciones.map((id, i) => `<button class="op" data-q3="${i}">${esc(testMov3d(id).nombre)}</button>`).join('')}</div>`; return; }
-  if (J.modo === 'quesale3d') { el.innerHTML = `<div class="opciones j3-ops">${J.q.opciones.map((id, i) => `<button class="op" data-q3="${i}">${chip3d(id)}</button>`).join('')}</div>`; return; }
+  if (J.modo === 'quesale3d' || J.modo === 'dequien3d') { el.innerHTML = `<div class="opciones j3-ops">${J.q.opciones.map((id, i) => `<button class="op" data-q3="${i}" data-hid="${id}">${chip3d(id)}</button>`).join('')}</div>`; return; }
   el.innerHTML = `<div class="j3-fila"><p class="j3-pista">${J.toque ? 'Marca puesta. Comprueba o toca otro sitio.' : 'Gira, quita capas si hace falta y toca su lugar.'}</p>
     <button class="btn btn-pri" data-acc="comprobar-3d" ${J.toque ? '' : 'disabled'}>Comprobar</button></div>`;
 }
@@ -1933,6 +1958,10 @@ function pregunta3d() {
   _visor3d.reiniciar();
   if (J.modo === 'quetest3d') { q.opciones = opcionesQueTest(q.tid); _visor3d.bloquear(true); _visor3d.test(q.tid); }
   if (J.modo === 'quesale3d') { q.opciones = opcionesQueSale(q.hid); _visor3d.lugar(HIP[q.hid].lugar, 'pregunta'); _visor3d.bloquear(true); }
+  if (J.modo === 'dequien3d') {
+    q.opciones = opcionesDeQuien3d(q.hid); _visor3d.bloquear(true);
+    if (q.mov) _visor3d.test(q.mov, { oculto: false }); else _visor3d.lugar({ piezas: q.piezas, zonas: [] }, 'pregunta');
+  }
   document.querySelector('.barra-juego .centro').innerHTML = centro3d();
   const pr = document.getElementById('j3Preg'); pr.innerHTML = enunciado3d(q); pr.dataset.hid = q.hid || q.tid; // data-hid: para las pruebas
   pintarPanel3d();
@@ -1947,10 +1976,10 @@ function responder3d(i) {
   const h = esTest3d ? null : HIP[q.hid], correcta = esTest3d ? q.tid : q.hid;
   const ok = usaOps3d(J.modo) ? i >= 0 && q.opciones[i] === correcta : aciertaToque(h.lugar, J.toque, V.puntos);
   V.bloquear(true);
-  if (esTest3d) V.revelar(); else V.lugar(h.lugar, 'correcto');
+  if (esTest3d) V.revelar(); else if (h.lugar) V.lugar(h.lugar, 'correcto');
   if (usaOps3d(J.modo)) document.querySelectorAll('[data-q3]').forEach((b, j) => { b.disabled = true; b.classList.add(q.opciones[j] === correcta ? 'ok' : j === i ? 'mal' : 'atenuada'); });
   else V.marca(J.toque ? (ok ? 'bien' : 'mal') : null);
-  const sitio = esTest3d ? textoTest3d(testMov3d(q.tid), M3) : `${chip3d(q.hid)}: <b>${esc(lugarTexto(M3, h.lugar))}</b>`;
+  const sitio = esTest3d ? textoTest3d(testMov3d(q.tid), M3) : h.lugar ? `${chip3d(q.hid)}: <b>${esc(lugarTexto(M3, h.lugar))}</b>` : `${chip3d(q.hid)} (sin sitio en el modelo)`;
   const panel = document.getElementById('j3Panel');
   if (ok) {
     J.combo++; J.aciertos++; const p = 10 + Math.ceil(J.restante / J.segTotal * 15) + (J.combo > 1 ? J.combo * 2 : 0); J.puntos += p; acierto(q.clave); guardar();
@@ -1976,8 +2005,8 @@ function responder3d(i) {
     + (zonaDetras(h.lugar, J.toque, V.puntos) ? 'Lo que buscas queda detrás del hueso que tocaste: gira la rodilla. ' : '') : '';
   const sigue = J.vidas > 0 && J.n < J.lista.length;
   panel.innerHTML = (esTest3d ? `<div class="aviso aviso-mal"><p class="tit">${tiempo ? 'Se acabó el tiempo' : 'No es ese'}</p>
-    <p>Era ${sitio}.</p><p class="j3-pista">En magenta, lo que pone a prueba.</p>` : `<div class="aviso aviso-mal"><p class="tit">${tiempo && !J.toque ? 'Se acabó el tiempo' : 'No es ahí'}</p>
-    <p>${tocado}En verde, ${sitio}.</p>
+    <p>Era ${sitio}.</p><p class="j3-pista">En magenta, lo que pone a prueba.</p>` : `<div class="aviso aviso-mal"><p class="tit">${tiempo && !J.toque ? 'Se acabó el tiempo' : J.modo === 'dequien3d' ? 'No es esa' : 'No es ahí'}</p>
+    <p>${tocado}${J.modo === 'dequien3d' ? `Es de ${sitio}${h.lugar ? ', en verde' : ''}` : `En verde, ${sitio}`}.</p>
     <p class="j3-pista">${PISTA_COLOR_3D}</p>`) + `
     <button class="btn btn-pri" data-acc="siguiente-3d">${sigue ? 'Siguiente' : 'Ver resultado'}</button></div>`;
   panel.querySelector('[data-acc="siguiente-3d"]').focus({ preventScroll: true });
@@ -1989,7 +2018,7 @@ function fin3d() {
   if (rec) P.mejor[modo] = J.puntos; J.celebra = rec && J.puntos > 0;
   const texto = (rec ? 'Nuevo récord. ' : `Récord: ${P.mejor[modo]}. `) + `${J.aciertos} de ${J.n}.` + (J.vidas <= 0 ? ' Sin vidas.' : '');
   const vistos = new Set();
-  REPASO3D = J.fallos.filter(q => q.hid && !vistos.has(q.hid) && vistos.add(q.hid)).map(q => q.hid);
+  REPASO3D = J.fallos.filter(q => q.hid && HIP[q.hid]?.lugar && !vistos.has(q.hid) && vistos.add(q.hid)).map(q => q.hid);
   vista(finHTML({ etq: J.c.etq + ' · ' + REG.min, grande: J.puntos, texto, extra: repaso3dHTML(REPASO3D, M3), otra: modo }));
   if (J.celebra) celebrar(); else SON.fin();
   cerrarPartida({ modo, vidas: J.vidas, n: J.n, puntos: J.puntos });
@@ -2044,31 +2073,28 @@ function abrirRepaso3d(i0) {
     .catch(err => { const r = capa.querySelector('#r3Visor'); if (vivo && r) r.innerHTML = `<p class="aviso aviso-mal">No se ha podido cargar el modelo 3D: ${esc(err && err.message || err)}</p>`; });
 }
 
-// «Ver el movimiento en 3D» de un test (paso 9): el visor a pantalla completa hace el test dos veces, con su
-// nombre y lo que carga en magenta, y se queda al final del recorrido con el deslizador para seguir a mano.
-// Con dos movimientos (test del dial: 30° y 90°), ‹ › cambia de uno a otro. Escape o Atrás lo cierran.
-function abrirTest3d(ids, nombre) {
-  const movs = MOVIMIENTOS_3D[REG.id] || [], lista = ids.filter(id => movs.some(m => m.id === id));
-  if (!lista.length || !MODELOS_3D[REG.id]) return;
+// Visor a pantalla completa con varias vistas y ‹ › entre ellas (paso 9 y propuesta 0.8): cada vista es
+// { html, aplicar(visor) }. Escape, Atrás o «‹ Volver» lo cierran y el foco vuelve a donde estaba.
+function abrirCapa3d({ etiqueta, vistas, movimientos = [], cabecera = '' }) {
+  if (!vistas.length || !MODELOS_3D[REG.id]) return;
   const origen = document.activeElement;
   const capa = document.createElement('div');
-  capa.className = 'repaso3d'; capa.setAttribute('role', 'dialog'); capa.setAttribute('aria-modal', 'true'); capa.setAttribute('aria-label', `${nombre} en 3D`);
+  capa.className = 'repaso3d'; capa.setAttribute('role', 'dialog'); capa.setAttribute('aria-modal', 'true'); capa.setAttribute('aria-label', etiqueta);
   capa.innerHTML = `<div class="repaso3d-cab"><button class="salir" data-t3="cerrar">‹ Volver</button><span class="progreso" id="t3Num"></span>
-      <span class="repaso3d-nav"${lista.length > 1 ? '' : ' hidden'}><button class="btn r3-flecha" data-t3="ant" aria-label="Movimiento anterior">‹</button><button class="btn r3-flecha" data-t3="sig" aria-label="Movimiento siguiente">›</button></span></div>
-    <div class="repaso3d-hip" id="t3Txt"></div>
+      <span class="repaso3d-nav"${vistas.length > 1 ? '' : ' hidden'}><button class="btn r3-flecha" data-t3="ant" aria-label="Anterior">‹</button><button class="btn r3-flecha" data-t3="sig" aria-label="Siguiente">›</button></span></div>
+    ${cabecera}<div class="repaso3d-hip" id="t3Txt"></div>
     <div class="repaso3d-visor" id="t3Visor"><div class="visor-3d"><p class="visor-cargando" role="status">Cargando el modelo…</p></div></div>`;
   let k = 0, visor = null, vivo = true;
   const pintar = () => {
-    const m = movs.find(x => x.id === lista[k]);
-    capa.querySelector('#t3Num').textContent = lista.length > 1 ? `${k + 1} de ${lista.length}` : '';
-    capa.querySelector('[data-t3="ant"]').disabled = k === 0; capa.querySelector('[data-t3="sig"]').disabled = k === lista.length - 1;
-    capa.querySelector('#t3Txt').innerHTML = `<p><b>${esc(nombre)}</b></p><p class="progreso">${m.nombre === nombre ? '' : `En el modelo: ${esc(m.nombre)}. `}Esquema del movimiento, no la técnica: se aprende con vídeo de personas.</p>`;
-    visor?.test(m.id, { oculto: false, veces: 2 });
+    capa.querySelector('#t3Num').textContent = vistas.length > 1 ? `${k + 1} de ${vistas.length}` : '';
+    capa.querySelector('[data-t3="ant"]').disabled = k === 0; capa.querySelector('[data-t3="sig"]').disabled = k === vistas.length - 1;
+    capa.querySelector('#t3Txt').innerHTML = vistas[k].html;
+    if (visor) vistas[k].aplicar(visor);
   };
   const tecla = e => {
     if (e.key === 'Escape') cerrar();
     else if (e.key === 'ArrowLeft' && k > 0 && !e.target.closest?.('input')) { k--; pintar(); }
-    else if (e.key === 'ArrowRight' && k < lista.length - 1 && !e.target.closest?.('input')) { k++; pintar(); }
+    else if (e.key === 'ArrowRight' && k < vistas.length - 1 && !e.target.closest?.('input')) { k++; pintar(); }
   };
   const cerrar = (o = {}) => {
     if (!vivo) return; vivo = false;
@@ -2079,13 +2105,42 @@ function abrirTest3d(ids, nombre) {
   capa.addEventListener('click', e => {
     const b = e.target.closest('[data-t3]'); if (!b || b.disabled) return;
     if (b.dataset.t3 === 'cerrar') return cerrar();
-    k = Math.max(0, Math.min(lista.length - 1, k + (b.dataset.t3 === 'sig' ? 1 : -1))); pintar();
+    k = Math.max(0, Math.min(vistas.length - 1, k + (b.dataset.t3 === 'sig' ? 1 : -1))); pintar();
   });
   document.body.appendChild(capa); abrirCapa(cerrar); document.addEventListener('keydown', tecla);
   pintar(); capa.querySelector('[data-t3="cerrar"]').focus({ preventScroll: true });
-  import('./entrena-3d.js').then(m => m.montarVisor(capa.querySelector('#t3Visor'), REG.id, { ayuda: false, movimientos: movs }))
+  import('./entrena-3d.js').then(m => m.montarVisor(capa.querySelector('#t3Visor'), REG.id, { ayuda: false, movimientos }))
     .then(v => { if (!vivo) return v.destruir(); visor = v; pintar(); })
     .catch(err => { const r = capa.querySelector('#t3Visor'); if (vivo && r) r.innerHTML = `<p class="aviso aviso-mal">No se ha podido cargar el modelo 3D: ${esc(err && err.message || err)}</p>`; });
+}
+// «Ver el movimiento en 3D» de un test (paso 9): el test con su nombre y lo que carga en magenta, dos idas y
+// vueltas y quieto al final con el deslizador. Con dos movimientos (test del dial: 30° y 90°), ‹ ›.
+function abrirTest3d(ids, nombre) {
+  const movs = MOVIMIENTOS_3D[REG.id] || [];
+  const vistas = ids.map(id => movs.find(m => m.id === id)).filter(Boolean).map(m => ({
+    html: `<p><b>${esc(nombre)}</b></p><p class="progreso">${m.nombre === nombre ? '' : `En el modelo: ${esc(m.nombre)}. `}Esquema del movimiento, no la técnica: se aprende con vídeo de personas.</p>`,
+    aplicar: v => v.test(m.id, { oculto: false, veces: 2 }) }));
+  abrirCapa3d({ etiqueta: `${nombre} en 3D`, vistas, movimientos: movs });
+}
+// Lugares de varias hipótesis, cada una en su color, con su número y nombre corto (Caso y Detective, 0.8).
+const lugaresHips = ids => ids.filter(id => HIP[id]?.lugar).map((id, k) => ({ ...HIP[id].lugar, color: COLORES_LUGARES[k % COLORES_LUGARES.length], etiqueta: `${HIP[id].n} ${nombreCorto(id)}` }));
+function aplicarLugares(v, ids) { const l = lugaresHips(ids); if (l.length) v.lugares(l, { vista: true }); else { v.sinLugar(); v.reiniciar(); } }
+const leyendaHips = ids => ids.filter(id => HIP[id]?.lugar).map((id, k) => `<span class="r3-hip r3-sin"><span class="r3-punto" style="background:${COLORES_LUGARES[k % COLORES_LUGARES.length]}" aria-hidden="true"></span>${chip3d(id)}</span>`).join('')
+  + ids.filter(id => HIP[id] && !HIP[id].lugar).map(id => `<span class="r3-hip r3-sin">${chip3d(id)}<small>sin sitio en el modelo</small></span>`).join('');
+// Caso (0.8): al acabar, el camino del caso repasado en el modelo, paso a paso, como en Recorre el árbol.
+// ¿Hay modelo, WebGL y alguna de estas hipótesis con sitio en él? (los botones 3D de Caso y Detective)
+const con3dHips = ids => !!MODELOS_3D[REG.id] && webgl() && ids.some(id => HIP[id]?.lugar);
+function abrirCaso3d() {
+  const c = J?.c; if (!c?.camino) return;
+  abrirCapa3d({ etiqueta: 'El caso en 3D', vistas: c.camino.map(({ s, o }) => ({
+    html: `<p class="r3-tit"><span class="num-paso">${s.num}</span><b>${esc(titPaso(s))}</b></p><p><b>${esc(o.t)}</b> → ${esRama(s) ? destinoTxt(o.next) : resultadoHTML(o)}</p><div class="r3-res">${leyendaHips(o.h)}</div>`,
+    aplicar: v => aplicarLugares(v, o.h) })) });
+}
+// Detective inverso (0.8): la pista del final del árbol también en el modelo.
+function abrirDetective3d() {
+  const d = J?.d; if (!d) return;
+  const hips = [...new Set(d.pos.flatMap(o => o.h))];
+  abrirCapa3d({ etiqueta: 'Dónde está, en 3D', vistas: [{ html: `<p><b>El árbol terminó así</b></p><div class="r3-res">${leyendaHips(hips)}</div>`, aplicar: v => aplicarLugares(v, hips) }] });
 }
 document.addEventListener('click', e => {
   const b = e.target.closest?.('[data-ver3d]'); if (!b) return;
@@ -2200,7 +2255,7 @@ const MODOS = {
   desliza: empezarDesliza, enpaso: empezarEnPaso, completa: empezarCompleta,
   dequien: () => empezarRapido('dequien'), mezcla: () => empezarRapido('mezcla'), diariomix: () => empezarRapido('diariomix', { semilla: 'diariomix-' + hoyStr() }), positivo: () => empezarRapido('positivo'), pesa: () => empezarRapido('pesa'), bateria: empezarBateria, caso: empezarCaso, detective: empezarDetective,
   error: empezarError, ordena: empezarOrdena, parejas: empezarParejas, hoja: pintarNiveles, duelo: () => pintarDuelo(), turnos: pintarTurnosInicio, anat3d: empezarAnat3d,
-  recorrer3d: () => empezarRecorrer3d(), banderas3d: () => empezarBanderas3d(), donde3d: () => empezar3d('donde3d'), quesale3d: () => empezar3d('quesale3d'), quetest3d: () => empezar3d('quetest3d'), arbol3d: () => empezar3d('arbol3d')
+  recorrer3d: () => empezarRecorrer3d(), banderas3d: () => empezarBanderas3d(), donde3d: () => empezar3d('donde3d'), quesale3d: () => empezar3d('quesale3d'), quetest3d: () => empezar3d('quetest3d'), dequien3d: () => empezar3d('dequien3d'), arbol3d: () => empezar3d('arbol3d')
 };
 $app.addEventListener('click', e => {
   audio();
@@ -2244,6 +2299,8 @@ $app.addEventListener('click', e => {
   if (acc === 'siguiente-3d') return pregunta3d();
   if (acc === 'paso-caso') { J.c.paso++; window.scrollTo(0, 0); return pintarCaso(); }
   if (acc === 'fin-caso') { window.scrollTo(0, 0); return finCaso(); }
+  if (acc === 'caso-3d') return abrirCaso3d();
+  if (acc === 'detective-3d') return abrirDetective3d();
   if (acc === 'corregir-detective') return corregirDetective();
   if (acc === 'otro-detective') { J.d = nuevoDetective(); window.scrollTo(0, 0); return pintarDetective(); }
   if (acc === 'fin-detective') return finDetective();

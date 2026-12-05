@@ -7850,9 +7850,40 @@ async function checkEntrena3dTests(browser, errors) {
     if (!r.banderas) r.banderasDetalle = { b1, b5 };
     await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#lumbar', { waitUntil: 'networkidle' });
     r.banderas = r.banderas && !(await page.$('[data-modo="banderas3d"]'));
+    // Propuesta 0.8: ¿De quién es? en 3D (lo que explora el test en el modelo, cuatro hipótesis; acertar puntúa)
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+    await page.tap('[data-modo="dequien3d"]');
+    await page.waitForSelector('[data-q3]', { timeout: 60000 });
+    const dq = await page.evaluate(() => ({ hid: document.getElementById('j3Preg').dataset.hid, n: document.querySelectorAll('[data-q3]').length, lugar: document.querySelector('.visor-3d').estado().lugar, mov: document.querySelector('.visor-3d').estadoTest() }));
+    const buena = await page.$(`[data-q3][data-hid="${dq.hid}"]`);
+    r.dequien = dq.n === 4 && !!dq.hid && !!((dq.lugar && dq.lugar.length) || dq.mov) && !!buena;
+    if (buena) { await buena.tap(); await page.waitForTimeout(300); r.dequien = r.dequien && !!(await page.$('#j3Panel .j3-bien')); }
+    if (!r.dequien) r.dequienDetalle = { dq };
+    // Caso: al acabar, «Repasar el camino en 3D» recorre sus pasos con ‹ ›
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+    await page.tap('[data-modo="caso"]');
+    for (let k = 0; k < 20; k++) {
+      await page.click('[data-caso="0"]');
+      const n = await page.waitForSelector('[data-acc="paso-caso"], [data-acc="fin-caso"]'); const a = await n.getAttribute('data-acc');
+      await n.click(); if (a === 'fin-caso') break;
+    }
+    const bc = await page.$('[data-acc="caso-3d"]');
+    if (bc) { await bc.click(); await page.waitForSelector('.repaso3d .visor-3d[data-listo="1"]', { timeout: 60000 }); }
+    r.caso3d = !!bc && /^1 de \d+$|^$/.test(await page.textContent('#t3Num')) && !!(await page.$('.repaso3d .r3-tit'));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    r.caso3d = r.caso3d && !(await page.$('.repaso3d'));
+    // Detective inverso: «Ver dónde está en 3D» con las hipótesis del final del árbol (algún caso de seis la tiene)
+    let det = false;
+    for (let k = 0; k < 6 && !det; k++) {
+      await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+      await page.tap('[data-modo="detective"]');
+      const d = await page.$('[data-acc="detective-3d"]');
+      if (d) { await d.click(); await page.waitForSelector('.repaso3d .visor-3d[data-listo="1"]', { timeout: 60000 }); det = ((await page.evaluate(() => document.querySelector('.repaso3d .visor-3d').estado().lugar)) || []).length > 0; await page.keyboard.press('Escape'); }
+    }
+    r.detective3d = det;
   } catch (e) { r.error = e.message; }
   await context.close();
-  r.ok = !r.error && ['lumbar', 'botones', 'lachman', 'final', 'cierra', 'dial', 'banderas'].every(k => r[k] === true);
+  r.ok = !r.error && ['lumbar', 'botones', 'lachman', 'final', 'cierra', 'dial', 'banderas', 'dequien', 'caso3d', 'detective3d'].every(k => r[k] === true);
   return r;
 }
 
@@ -9581,9 +9612,9 @@ const SECCIONES = [
     return r.ok;
   } },
 
-  { id: 'entrena-3d-tests', titulo: 'Entrena: tests de la 4b con su movimiento y banderas rojas en 3D (pasos 9 y 10, 390 px):', run: async ({ browser, errors }) => {
+  { id: 'entrena-3d-tests', titulo: 'Entrena: tests de la 4b con su movimiento, banderas rojas y modos 0.8 en 3D (390 px):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dTests(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} en la hoja de Confirmación de rodilla, los tests con movimiento (Lachman, cajones, valgo, varo, dial, movilidad rotuliana) llevan «Ver el movimiento en 3D» y en lumbar ninguno; el Lachman se abre a pantalla completa con su nombre, el LCA en magenta, hace dos idas y vueltas y se queda en 13 mm con el deslizador; el dial tiene ‹ › entre 30° y 90°; Escape lo cierra y el foco vuelve al botón; «Banderas rojas en 3D» recorre las siete preguntas de cribado de rodilla que piden derivar con su sitio en rojo (TVP en las venas, aparato extensor…), y en lumbar no sale${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} en la hoja de Confirmación de rodilla, los tests con movimiento (Lachman, cajones, valgo, varo, dial, movilidad rotuliana) llevan «Ver el movimiento en 3D» y en lumbar ninguno; el Lachman se abre a pantalla completa con su nombre, el LCA en magenta, hace dos idas y vueltas y se queda en 13 mm con el deslizador; el dial tiene ‹ › entre 30° y 90°; Escape lo cierra y el foco vuelve al botón; «Banderas rojas en 3D» recorre las siete preguntas de cribado de rodilla que piden derivar con su sitio en rojo (TVP en las venas, aparato extensor…), y en lumbar no sale; ¿De quién es? en 3D enseña lo que explora un test y da cuatro hipótesis; el Caso acabado se repasa en 3D paso a paso y el Detective inverso enseña en 3D dónde está lo que salió${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 
