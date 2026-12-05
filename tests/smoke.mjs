@@ -7641,9 +7641,19 @@ async function checkEntrena3dTeclas(browser, errors) {
     await page.waitForFunction(() => document.querySelector('#v3Pop')?.hidden);
     r.menuOcultas = filas.join() === 'semimembranoso,gemelo_medial' && tras.ocultas.join() === 'semimembranoso' && sigue === 1 && (await estado()).ocultas.length === 0;
     if (!r.menuOcultas) r.menuOcultasDetalle = { filas, tras: tras.ocultas, sigue };
+    // Contador de fotogramas (bloque 0.6): sin ?fps=1 no hay ninguno; con él, al girar dice «N fps · … ms». Sin «.html»:
+    // `npx serve` redirige entrena.html a /entrena y pierde la búsqueda
+    const sinFps = !(await page.$('.v3-fps'));
+    await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena?fps=1#rodilla', { waitUntil: 'networkidle' });
+    await page.click('[data-modo="anat3d"]');
+    await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+    await page.evaluate(() => document.activeElement?.blur());
+    for (let k = 0; k < 12; k++) { await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(80); }
+    await page.waitForFunction(() => /\d+ fps · [\d.]+ ms/.test(document.querySelector('.v3-fps')?.textContent || ''), null, { timeout: 4000 }).catch(() => {});
+    r.fps = sinFps && /\d+ fps · [\d.]+ ms/.test(await page.$eval('.v3-fps', el => el.textContent).catch(() => ''));
   } catch (e) { r.error = e.message; }
   await context.close();
-  r.ok = !r.error && ['ayuda', 'conMenu', 'girar', 'mover', 'zoom', 'encuadrar', 'escribir', 'deslizador', 'hueso', 'limiteMover', 'limiteZoom', 'ocultar', 'ojo', 'ultima', 'todas', 'teclaH', 'menuOcultas'].every(k => r[k]);
+  r.ok = !r.error && ['ayuda', 'conMenu', 'girar', 'mover', 'zoom', 'encuadrar', 'escribir', 'deslizador', 'hueso', 'limiteMover', 'limiteZoom', 'ocultar', 'ojo', 'ultima', 'todas', 'teclaH', 'menuOcultas', 'fps'].every(k => r[k]);
   return r;
 }
 
@@ -9501,7 +9511,7 @@ const SECCIONES = [
     const p = await checkEntrena3dPanel(browser, errors);
     console.log(`  ${p.ok ? '✓' : '✗'} panel lateral a 1280 × 800: el visor a casi todo el ancho y el panel de 340 px a su derecha, sin taparse ni salirse; sobre el modelo no queda nada (la barra de herramientas en una fila arriba del panel, sin Estructuras, y los gestos a su pie); los menús se abren bajo la barra, dentro del panel; buscar y elegir en la lista pone la ficha en el panel; Ocultar la lleva a la sección de ocultas, cuyo ojo la vuelve a mostrar; H, Mayús + H y las flechas siguen; «Relacionado» se abre sobre el modelo sin tapar el panel, Escape lo cierra y una tarjeta pone «Viendo» en el panel; el movimiento también va en el panel (deslizador, Piel, Hueso, la leyenda desplegada y la ficha completa del ligamento tocado), con el modelo libre; estrechando a 900 px vuelven el menú y la ficha abajo, y ensanchando, el panel; el inicio en 3D también con panel, sin hoja abajo (el visor llega al pie) y con «Modos» en la cabecera, que abre una ventana centrada con el mosaico en tres columnas y se cierra con Escape, el velo o Atrás; a 390 px, sin panel y como siempre; a 390 px, sin Encuadrar ni Restablecer en la barra (al final del menú Vista), el visor de borde a borde y la barra y el pie se desvanecen mientras se gira el modelo${p.ok ? '' : ' ' + JSON.stringify(p)}`);
     const r = await checkEntrena3dTeclas(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} (a 1000 px, sin panel) la ayuda de ratón dice «Mayús o botón derecho + arrastra: mover» y Vista lista las teclas; con un menú abierto no mueven nada; las flechas giran, W A S D mueven, + y − acercan y alejan, 0 vuelve al encuadre de entrada; escribiendo en la búsqueda no mueven; con el foco en el deslizador del movimiento, las flechas cambian el ángulo y no la cámara; en el movimiento el hueso es translúcido con solo huesos y ligamentos, opaco con los músculos a la vista, y «Hueso» lo cambia a mano; trasladando sin parar, el centro del giro no sale de la caja del modelo, y el zoom tiene tope al alejar y al acercar; «Ocultar» en la ficha quita la pieza y deja «1 oculta · Mostrar última»; en Estructuras la oculta sale tachada y el ojo oculta otra («2 ocultas»); «Mostrar última», «Todas» y Restablecer las vuelven a mostrar; H oculta la elegida y Mayús + H muestra la última; «N ocultas ▾» abre la lista de ocultas (la última primero), su ojo muestra una y «Mostrar todas» las muestra y cierra el menú${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} (a 1000 px, sin panel) la ayuda de ratón dice «Mayús o botón derecho + arrastra: mover» y Vista lista las teclas; con un menú abierto no mueven nada; las flechas giran, W A S D mueven, + y − acercan y alejan, 0 vuelve al encuadre de entrada; escribiendo en la búsqueda no mueven; con el foco en el deslizador del movimiento, las flechas cambian el ángulo y no la cámara; en el movimiento el hueso es translúcido con solo huesos y ligamentos, opaco con los músculos a la vista, y «Hueso» lo cambia a mano; trasladando sin parar, el centro del giro no sale de la caja del modelo, y el zoom tiene tope al alejar y al acercar; «Ocultar» en la ficha quita la pieza y deja «1 oculta · Mostrar última»; en Estructuras la oculta sale tachada y el ojo oculta otra («2 ocultas»); «Mostrar última», «Todas» y Restablecer las vuelven a mostrar; H oculta la elegida y Mayús + H muestra la última; «N ocultas ▾» abre la lista de ocultas (la última primero), su ojo muestra una y «Mostrar todas» las muestra y cierra el menú; sin ?fps=1 no hay contador de fotogramas y con él, al girar, dice «N fps · … ms»${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok && p.ok;
   } },
 

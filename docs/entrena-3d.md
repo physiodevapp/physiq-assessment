@@ -1136,6 +1136,12 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   cambio: no es cuestión de licencia, sino de que las fuentes leídas no coinciden.
 - **0.6 Medida en un móvil real** (fluidez, batería en 10 min, peso). Umbral propuesto: ≥ 30 fps al
   mover en un móvil de gama media, ≤ 4 MB por región. Si no pasa, se simplifica antes de seguir.
+  **Contador hecho (2026-12-05, R2):** con `?fps=1` en la dirección (`…/entrena?fps=1#rodilla`), el visor
+  pinta arriba a la izquierda «N fps · M ms · K k △ · D dib.» cada segundo mientras algo se mueve (el visor
+  solo dibuja cuando cambia, así que quieto no cuenta): dibujos por segundo, milisegundos de cada dibujo,
+  miles de triángulos y llamadas de dibujo (`medirFps()`, `entrena-3d.js`). Sin el parámetro no existe.
+  La medida en un móvil real (girar 10 s con todo a la vista y en el movimiento, anotar los fps; la
+  batería en 10 min) la hace el usuario; el peso ya está: 1,45 MB con las formas.
 - **0.7 Revisión del usuario** de todo el bloque en la vista previa del móvil. Solo entonces se
   abre la primera región nueva.
 - **0.8 Pendiente (usuario, 2026-11-28): qué juegos de siempre se pueden jugar desde el modelo.** Al
@@ -1323,7 +1329,7 @@ Lo que queda para dar rodilla por terminada, por sesiones y en este orden; al ac
 | # | Tarea | Cómo | Modelo / reparto |
 |---|---|---|---|
 | R1 | Menús, leyenda e índice por plano (punto 7) | Hecho | Esta sesión |
-| R2 | 0.6: contador de fotogramas con `?fps=1` (la medida en un móvil real la hace el usuario) | `entrena-3d.js`, sin coste sin el parámetro | Esta sesión |
+| R2 | 0.6: contador de fotogramas con `?fps=1` (la medida en un móvil real la hace el usuario) | **Hecho** (bloque 0.6, arriba) | Esta sesión |
 | R3 | Paso 9: tests de la 4b con movimiento | Cada test de `data/rodilla.js` que es uno de los movimientos de `data/movimientos3d.js` lo enlaza (`mov3d`), y Entrena ofrece «Ver en 3D» en la hoja de Confirmación y al corregir los modos 4b; los de palpación, fuerza o compresión sin fuente de movimiento no se animan | Esta sesión |
 | R4 | Paso 10: banderas rojas quietas | Preguntas de cribado de rodilla con un sitio (`lugar3d`: piezas y zonas), en «Relacionado» y en un «Ver en el modelo» sin animación | Fuentes ya en el razonamiento de cada pregunta; esta sesión |
 | R5 | 0.8: variantes 3D de ¿De quién es?, Detective inverso y el repaso de Caso | Según la propuesta del 0.8 (arriba) | Esta sesión |

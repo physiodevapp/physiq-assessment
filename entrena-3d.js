@@ -90,6 +90,11 @@ export function soporta3d() {
 // «Relacionado» (data-v3-ver); opciones.verEnlace(clave): «Abrir en Recorre el árbol» de un paso;
 // opciones.historial = { abrir(fn), soltar(fn) }: la vista ocupa una entrada del historial de Entrena, así
 // que Atrás (o el gesto del borde) vuelve como «‹ <pieza>»; fn({ desdeAtras }) la cierra.
+// ¿Contador de fotogramas? Solo con ?fps=1 (o &fps=1) en la dirección de la página (bloque 0.6).
+export function medirFps(busqueda = typeof location !== 'undefined' ? location.search : '') {
+  try { return new URLSearchParams(busqueda).get('fps') === '1'; } catch { return false; }
+}
+
 export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda = () => {}, juego = null, indice = null, ver = null, verEnlace = null, historial = null, movimientos = [], panel = false } = {}) {
   let conAyuda = ayuda && !juego;
   const M = MODELOS_3D[region];
@@ -270,8 +275,25 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const centro = cajaModelo.getCenter(new THREE.Vector3());
   const radio = cajaModelo.getBoundingSphere(new THREE.Sphere()).radius;
 
+  // Contador de fotogramas (bloque 0.6, solo con ?fps=1 en la URL): cuántos dibujos por segundo y cuánto tarda
+  // cada uno, mientras se mueve algo (el visor solo dibuja cuando cambia), más triángulos y llamadas de dibujo.
+  // Sin el parámetro no existe ni cuesta nada.
+  const FPS = medirFps() ? { n: 0, ms: 0, t0: performance.now(), el: document.createElement('div') } : null;
+  if (FPS) {
+    FPS.el.className = 'v3-fps'; FPS.el.setAttribute('aria-hidden', 'true'); FPS.el.textContent = '— fps';
+    caja.appendChild(FPS.el);
+    FPS.reloj = setInterval(() => {
+      const t = performance.now(), dt = (t - FPS.t0) / 1000;
+      if (FPS.n) FPS.el.textContent = `${Math.round(FPS.n / dt)} fps · ${(FPS.ms / FPS.n).toFixed(1)} ms · ${Math.round(renderer.info.render.triangles / 1000)}k △ · ${renderer.info.render.calls} dib.`;
+      FPS.n = 0; FPS.ms = 0; FPS.t0 = t;
+    }, 1000);
+  }
   let pedido = false;
-  const render = () => { if (pedido) return; pedido = true; requestAnimationFrame(() => { pedido = false; renderer.render(escena, camara); }); };
+  const render = () => { if (pedido) return; pedido = true; requestAnimationFrame(() => {
+    pedido = false;
+    if (!FPS) { renderer.render(escena, camara); return; }
+    const t = performance.now(); renderer.render(escena, camara); FPS.ms += performance.now() - t; FPS.n++;
+  }); };
   controles.addEventListener('change', render);
   const ajustar = () => {
     const w = caja.clientWidth, h = caja.clientHeight; if (!w || !h) return;
@@ -1306,7 +1328,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     destruir() {
       cancelAnimationFrame(animTest);
       if (VISTA) { VISTA = null; historial?.soltar(cerrarVista); }
-      clearTimeout(saliendo); ro.disconnect(); if (conPanel) mqAncho.removeEventListener('change', cambioAncho); controles.dispose(); raiz.removeEventListener('click', alClic);
+      clearTimeout(saliendo); ro.disconnect(); if (FPS) clearInterval(FPS.reloj); if (conPanel) mqAncho.removeEventListener('change', cambioAncho); controles.dispose(); raiz.removeEventListener('click', alClic);
       document.removeEventListener('pointerdown', fuera, true); document.removeEventListener('keydown', tecla, true); document.removeEventListener('keydown', teclaCamara);
       canvas.removeEventListener('pointerdown', abajo); canvas.removeEventListener('pointerup', arriba);
       caja.removeEventListener('pointerdown', cogerHueso, true); window.removeEventListener('pointermove', moverHueso); window.removeEventListener('pointerup', soltarHueso); window.removeEventListener('pointercancel', soltarHueso);
