@@ -8144,7 +8144,12 @@ async function checkEntrena3dMovimiento(browser, errors) {
     const pt = await page.evaluate(c => document.querySelector('.visor-3d').proyectarPunto(c), tubo.centro);
     await page.touchscreen.tap(pt.x, pt.y); await page.waitForTimeout(250);
     const eT = await estado();
-    r.tocarTubo = eT.elegida === 'lcm_superficial' && /LCM · Igual/.test(await page.textContent('#v3Elegida'))
+    // Los colaterales se ven con su forma anatómica (el tubo, invisible, mide y se toca) y la forma lleva su color:
+    // el magenta de elegido; los cruzados siguen como tubos (usuario, 2026-12-05)
+    const formaLcm = eT.movimiento.formasLig.find(f => f.id === 'lcm_superficial'), tuboLcm = eT.movimiento.tubos.find(t => t.id === 'lcm_superficial'), tuboLca = eT.movimiento.tubos.find(t => t.id === 'lca');
+    const formasOk = eT.movimiento.formasLig.map(f => f.id).sort().join() === 'lcm_superficial,lle' && formaLcm.color === '#ff2bd6' && formaLcm.visible && !tuboLcm.pintado && tuboLca.pintado;
+    if (!formasOk) r.formasLigDetalle = { formas: eT.movimiento.formasLig, lcm: tuboLcm, lca: tuboLca };
+    r.tocarTubo = formasOk && eT.elegida === 'lcm_superficial' && /LCM · Igual/.test(await page.textContent('#v3Elegida'))
       && eT.movimiento.tubos.find(t => t.id === 'lcm_superficial').color === '#ff2bd6';
     if (!r.tocarTubo) r.tocarTuboDetalle = { elegida: eT.elegida, pt };
     // Con un ligamento elegido, la ficha (una línea) y el pie no tapan más del 45 % del visor (móvil, letra grande)

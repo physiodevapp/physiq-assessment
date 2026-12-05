@@ -201,6 +201,10 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // en los 3 cm antes del eje) y desde 30° de flexión. Lo que mezcla muslo y pierna a partes iguales no se
   // mueve. (Antes se probó recortar las piezas con el plano, que dejaba huecos; llevarlas de golpe a él, que
   // dejaba láminas planas, y no pintar la cara de dentro, que no quitaba el ruido en una vista oblicua.)
+  // Ligamentos del movimiento que se ven con su forma anatómica (coloreada por su tensión, a lo largo de la recta de su
+  // tubo: formaLigamento) en vez del tubo (usuario, 2026-12-05). Solo los colaterales: los cruzados de Z-Anatomy son
+  // curvos (con un gancho en el fémur) y siguiendo la recta hacían una S a 60–140°; siguen como tubos.
+  const LIG_MALLA = new Set(['lcm_superficial', 'lle']);
   const PLIEGUE_DESDE = 30, PLIEGUE_HASTA = 45, TUBOS_SIN_PLIEGUE = new Set(['arteria_poplitea', 'vena_poplitea', 'nervio_tibial', 'nervio_peroneo_comun']);
   const PLIEGUE = { uPliegueActivo: { value: 0 }, uPliegue: { value: new THREE.Vector4() }, uPliegueAtras: { value: new THREE.Vector4() }, uPliegueAncho: { value: 0.005 } };
   // Cuánto lo mueve la tibia (0 muslo, 1 pierna): su peso en seg_tibia y la fracción de los huesos intermedios.
@@ -411,6 +415,36 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const esTest = () => ['traslacion', 'apertura', 'rotacion'].includes(MOV?.mov.tipo);
   const enGrados = () => !esTest() || MOV.mov.unidad === '°';
   const unidad = () => enGrados() ? '°' : ' mm';
+  // Ligamento con su forma anatómica que sigue al tubo (usuario, 2026-12-05): cada vértice guarda dónde cae a lo largo
+  // de la recta de reposo entre sus inserciones (t) y su separación de ella; en la pose va al mismo t de la recta
+  // posada (se estira con ella) con la separación girada lo que gira ese tramo: del giro de un hueso al del otro,
+  // repartido por t, más lo que falta para alinearse con la recta. Con la piel lineal, los colaterales y los
+  // cruzados se abrían en abanico a mucha flexión. La mecánica (largo, color) sigue siendo la del tubo.
+  const restoLig = new Map();
+  function formaLigamento(lig, ins, giros, color) {
+    const [hA, hB] = Object.keys(ins);
+    if (!restoLig.has(lig)) {
+      const m = mallas[lig], g = m.geometry, pos = g.attributes.position, n = pos.count;
+      const A0 = new THREE.Vector3(...ins[hA].centro), B0 = new THREE.Vector3(...ins[hB].centro), D0 = B0.clone().sub(A0), L2 = D0.lengthSq();
+      const t = new Float32Array(n), off = new Float32Array(3 * n), v = new THREE.Vector3();
+      for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).sub(A0); t[i] = v.dot(D0) / L2; v.addScaledVector(D0, -t[i]); off.set([v.x, v.y, v.z], 3 * i); }
+      const geo = new THREE.BufferGeometry(); geo.setIndex(g.index); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * n), 3));
+      restoLig.set(lig, { A0, D0, t, off, geo, n });
+    }
+    const R = restoLig.get(lig), P = insercionesEnPose(ins, giros), A = new THREE.Vector3(...P[hA]), B = new THREE.Vector3(...P[hB]), D = B.clone().sub(A), dn = D.clone().normalize();
+    const qA = new THREE.Quaternion().setFromRotationMatrix(matrizGiros(giros[hA])), qB = new THREE.Quaternion().setFromRotationMatrix(matrizGiros(giros[hB]));
+    const arr = R.geo.attributes.position.array, q = new THREE.Quaternion(), giro = new THREE.Quaternion(), d = new THREE.Vector3(), o = new THREE.Vector3();
+    for (let i = 0; i < R.n; i++) {
+      const ti = R.t[i], tc = Math.min(1, Math.max(0, ti));
+      q.slerpQuaternions(qA, qB, tc); d.copy(R.D0).applyQuaternion(q).normalize(); giro.setFromUnitVectors(d, dn).multiply(q);
+      o.set(R.off[3 * i], R.off[3 * i + 1], R.off[3 * i + 2]).applyQuaternion(giro).add(A).addScaledVector(D, ti);
+      arr[3 * i] = o.x; arr[3 * i + 1] = o.y; arr[3 * i + 2] = o.z;
+    }
+    R.geo.attributes.position.needsUpdate = true; R.geo.computeVertexNormals(); R.geo.computeBoundingSphere();
+    const f = new THREE.Mesh(R.geo, new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
+    f.name = 'forma:' + lig; f.raycast = () => {}; f.renderOrder = 5; f.userData.geoGuardada = true;
+    return f;
+  }
   function posarMovimiento() {
     const giros = poseHuesos(MOV.mov, MOV.angulo, puntos, movimientos), gTibia = matrizGiros(giros.tibia);
     for (const [s, b] of Object.entries(ESQ)) {
@@ -440,6 +474,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       const toque = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 1, 8), new THREE.MeshBasicMaterial({ visible: false }));
       toque.name = 'toque:' + lig; tubo.add(toque);
       grupoMov.add(tubo);
+      if (LIG_MALLA.has(lig) && mallas[lig]) grupoMov.add(formaLigamento(lig, ins, giros, colorLig(lig)));
     }
     // Un test: una flecha en la tuberosidad tibial hacia donde la mano lleva la tibia (decisión 7: las
     // manos del examinador como flechas, nunca un avatar).
@@ -463,8 +498,14 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       if (!t.name.startsWith('tubo:')) continue;
       const lig = t.name.slice(5), el = E.elegida === lig, resaltado = el && !E.aislada && !E.natural;
       t.visible = E.aislada ? E.aislada === lig : !E.ocultas.includes(lig);
-      t.material.color.set(resaltado ? COLOR_ELEGIDA : t.userData.color);
-      t.material.emissive.set(resaltado ? COLOR_ELEGIDA : 0x000000); t.material.emissiveIntensity = resaltado ? 0.35 : 0;
+      // Con el ligamento con su forma (LIG_MALLA), el tubo solo mide y se toca: no se pinta, y la forma lleva su color.
+      const forma = grupoMov.getObjectByName('forma:' + lig);
+      t.material.visible = !forma;
+      for (const x of forma ? [t, forma] : [t]) {
+        x.material.color.set(resaltado ? COLOR_ELEGIDA : t.userData.color);
+        x.material.emissive.set(resaltado ? COLOR_ELEGIDA : 0x000000); x.material.emissiveIntensity = resaltado ? 0.35 : 0;
+      }
+      if (forma) forma.visible = t.visible;
     }
   }
   const tubosIds = () => new Set(MOV ? ligamentosMov().map(([lig]) => lig) : []);
@@ -709,7 +750,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: opacidad, depthTest: false, depthWrite: false }));
     m.renderOrder = 10; m.raycast = () => {}; return m;
   };
-  const vaciar = g => { while (g.children.length) { const c = g.children.pop(); c.traverse(x => { x.geometry?.dispose(); x.material?.dispose(); }); } };
+  const vaciar = g => { while (g.children.length) { const c = g.children.pop(); c.traverse(x => { if (!x.userData.geoGuardada) x.geometry?.dispose(); x.material?.dispose(); }); } };
   // three.js compila cada material como opaco o transparente: al cambiar de uno a otro hay que
   // recompilarlo (needsUpdate), o la opacidad se ignora y la pieza se sigue viendo entera.
   const opacidad = (m, op) => {
@@ -1341,7 +1382,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Vector3(...v).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda, #v3PanelPie .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info, #v3PanelPie .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de, #v3PanelFicha .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn:not([hidden])')].map(b => b.dataset.v3Menu || b.dataset.v3), panel: ancho, sistemas: [...E.sistemas], movimiento: MOV ? { id: MOV.mov.id, angulo: MOV.angulo, flecha: !!grupoMov.getObjectByName('flecha'), tubos: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => ({ id: t.name.slice(5), visible: t.visible, centro: t.position.toArray(), color: '#' + t.material.color.getHexString(), largo: +t.scale.y.toFixed(5) })), alargamiento: MOV.alargamiento, resaltados: resaltados().filter(id => mallas[id]?.visible).map(id => '#' + mallas[id].material.color.getHexString()), leyenda: MOV.leyenda, chips: [...raiz.querySelectorAll('button.v3-chip')].map(c => c.textContent.trim()), tipos: [...raiz.querySelectorAll('.v3-chip-tipo')].map(c => c.textContent.trim()) } : null, visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length, camara: camara.position.toArray().map(v => +v.toFixed(4)), huesoOpaco: MOV ? huesoOpaco() : null, ocultas: [...E.ocultas], opacidadFemur: mallas.femur ? +mallas.femur.material.opacity.toFixed(2) : null });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda, #v3PanelPie .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info, #v3PanelPie .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de, #v3PanelFicha .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn:not([hidden])')].map(b => b.dataset.v3Menu || b.dataset.v3), panel: ancho, sistemas: [...E.sistemas], movimiento: MOV ? { id: MOV.mov.id, angulo: MOV.angulo, flecha: !!grupoMov.getObjectByName('flecha'), formasLig: grupoMov.children.filter(t => t.name.startsWith('forma:')).map(t => ({ id: t.name.slice(6), visible: t.visible, color: '#' + t.material.color.getHexString() })), tubos: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => ({ id: t.name.slice(5), visible: t.visible, pintado: t.material.visible, centro: t.position.toArray(), color: '#' + t.material.color.getHexString(), largo: +t.scale.y.toFixed(5) })), alargamiento: MOV.alargamiento, resaltados: resaltados().filter(id => mallas[id]?.visible).map(id => '#' + mallas[id].material.color.getHexString()), leyenda: MOV.leyenda, chips: [...raiz.querySelectorAll('button.v3-chip')].map(c => c.textContent.trim()), tipos: [...raiz.querySelectorAll('.v3-chip-tipo')].map(c => c.textContent.trim()) } : null, visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length, camara: camara.position.toArray().map(v => +v.toFixed(4)), huesoOpaco: MOV ? huesoOpaco() : null, ocultas: [...E.ocultas], opacidadFemur: mallas.femur ? +mallas.femur.material.opacity.toFixed(2) : null });
 
   // Pasar de una disposición a otra (girar la tableta, cambiar el tamaño de la ventana) sin recargar.
   const marco = raiz.querySelector('.v3-marco');

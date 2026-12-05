@@ -1601,3 +1601,16 @@ fuera del hueso como siempre; una forma cada 20° de 20 a 140°, todas usadas, e
 14→2, 100° 103→12, 120° 185→14; arteria: 100° 55→6, 120° 97→8; a 140° no mejoran por la cuenta (el hueco detrás de
 la rodilla casi se cierra), pero en capturas el tubo ya no se pliega. Modelo 1,42 → 1,47 MB. Unit tests de formas y
 smoke `entrena-3d-movimiento` (a 30°, mitad la forma de 20° y mitad la de 40°). Pendiente de revisión del usuario.
+
+### Colaterales con su forma anatómica en el movimiento (2026-12-05)
+
+El usuario pidió ligamentos con aspecto más anatómico sin perder la mecánica. En el movimiento, los cuatro ligamentos
+con curva medida (LCA, LCP, LCM superficial y LLE) se veían como cilindros entre sus inserciones, coloreados por su
+alargamiento. Mostrar su malla de Z-Anatomy con la piel lineal no sirve: a 120–140° el LLE se abría en abanico.
+`formaLigamento()` (`entrena-3d.js`) lleva la malla a lo largo de la recta del tubo: cada vértice guarda su t sobre la
+recta de reposo entre inserciones y su separación de ella; en la pose va al mismo t de la recta posada (se estira con
+ella) con la separación girada del giro de un hueso al del otro, repartido por t, y alineada con la recta. El tubo
+sigue midiendo el largo, dando el color y recibiendo los toques, sin pintarse. Solo los colaterales (`LIG_MALLA`): los
+cruzados de Z-Anatomy son curvos, con un gancho en el fémur, y siguiendo la recta hacían una S a 60–140°; siguen como
+tubos (pendiente: una forma propia para ellos). Smoke `entrena-3d-movimiento` (forma con el magenta de elegido, tubo
+sin pintar, LCA como tubo). Pendiente de revisión del usuario.
