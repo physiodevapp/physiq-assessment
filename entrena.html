@@ -710,6 +710,28 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-ficha-linea span { color: var(--text2); }
 .v3-mov-pie .v3-mov-etq { font-size: .88rem; }
 .v3-mov-pie .v3-mov-etq b { white-space: nowrap; }
+/* Móvil: el modelo, lo más libre posible de botones (usuario, 2026-12-05). Sin panel lateral (.v3-ancho), la
+   barra de herramientas es más ligera (translúcida y sin sombra; los botones siguen de 44 px) y se desvanece
+   mientras se gira o se mueve el modelo (.v3-girando, entrena-3d.js); el pie del movimiento va en dos filas, sin
+   las etiquetas «esquema» y «arrastra la tibia» (las dice su menú); y en pantallas estrechas el visor llega de
+   borde a borde. */
+.v3-marco:not(.v3-ancho) .v3-herr { gap: 6px; transition: opacity .18s ease; }
+.v3-marco:not(.v3-ancho) .v3-herr-btn { background: color-mix(in srgb, var(--surface) 72%, transparent); border-color: color-mix(in srgb, var(--border2) 70%, transparent); box-shadow: none; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.v3-marco:not(.v3-ancho) .v3-herr-btn[aria-expanded="true"] { background: var(--q-bg); border-color: var(--q); }
+.v3-vista-acc { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; display: flex; flex-direction: column; }
+.v3-vista-acc .v3-op svg { width: 20px; height: 20px; flex: none; visibility: visible; color: var(--text2); }
+.visor-3d.v3-girando .v3-herr, .visor-3d.v3-girando .v3-pie { opacity: .12; pointer-events: none; }
+.v3-pie { transition: opacity .18s ease; }
+@media (prefers-reduced-motion: reduce) { .v3-marco:not(.v3-ancho) .v3-herr, .v3-pie { transition: none; } }
+.v3-marco:not(.v3-ancho) .v3-mov-esq { display: none; }
+.v3-marco:not(.v3-ancho) .v3-mov-pie { padding: 4px 4px 4px 12px; gap: 4px 6px; background: color-mix(in srgb, var(--surface) 90%, transparent); box-shadow: 0 4px 14px rgba(0, 0, 0, .2); }
+.v3-marco:not(.v3-ancho) .v3-mov-pie > .v3-ficha-btn { min-height: 40px; padding: 4px 12px; }
+.v3-marco:not(.v3-ancho) .v3-mov-fila { gap: 6px; }
+.v3-marco:not(.v3-ancho) .v3-mov-fila .v3-ficha-btn { min-height: 40px; padding: 4px 10px; }
+@media (max-width: 552px) {
+  .v3-marco:not(.v3-ancho) .visor-3d { margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+    border-radius: 0; border-left: 0; border-right: 0; }
+}
 /* Panel lateral en pantalla ancha (plan del visor, punto 2): desde 1024 px en horizontal, el visor a casi todo
    el ancho y a su derecha un panel fijo de 340 px con la ficha, las ocultas y Estructuras. entrena-3d.js pone
    .v3-ancho solo en Explorar y el inicio en 3D; por debajo, ni el panel ni nada de esto. */

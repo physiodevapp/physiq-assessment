@@ -110,8 +110,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       <p class="visor-cargando" role="status">Cargando el modelo…</p>
       <div class="v3-herr" role="toolbar" aria-label="Herramientas del visor" aria-orientation="vertical">
         ${juego ? '' : herr('lista', 'Estructuras')}${herr('vista', 'Vista')}${herr('capas', 'Capas')}${herr('tejidos', 'Tejidos')}${!juego && movimientos.length ? herr('movimiento', 'Movimiento') : ''}
-        <button class="v3-herr-btn" data-v3="encuadrar" aria-label="Encuadrar: vuelve a la vista de entrada sin tocar capas, tejidos ni selección" title="Encuadrar">${ICONO.encuadrar}</button>
-        <button class="v3-herr-btn" data-v3="restablecer" aria-label="Restablecer todo: vista, capas, tejidos y selección" title="Restablecer todo">${ICONO.restablecer}</button>
+        <button class="v3-herr-btn" data-v3="encuadrar"${ancho ? '' : ' hidden'} aria-label="Encuadrar: vuelve a la vista de entrada sin tocar capas, tejidos ni selección" title="Encuadrar">${ICONO.encuadrar}</button>
+        <button class="v3-herr-btn" data-v3="restablecer"${ancho ? '' : ' hidden'} aria-label="Restablecer todo: vista, capas, tejidos y selección" title="Restablecer todo">${ICONO.restablecer}</button>
       </div>
       <div class="v3-pop" id="v3Pop" hidden></div>
       <div class="v3-pie" id="v3Elegida" aria-live="polite"></div>
@@ -286,6 +286,11 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   };
   // Girar con el ratón o el dedo deja de ser una vista fija.
   controles.addEventListener('start', () => { vistaActual = null; });
+  // Mientras se gira o se mueve el modelo, la barra y el pie se desvanecen (móvil, usuario 2026-12-05): solo cuando la
+  // cámara de verdad cambia (un toque no), y vuelven al soltar.
+  let girando = false;
+  controles.addEventListener('change', () => { if (!girando && controles.state !== -1 && controles.state !== undefined) { girando = true; caja.classList.add('v3-girando'); } });
+  controles.addEventListener('end', () => { girando = false; caja.classList.remove('v3-girando'); });
   // Límites (usuario, 2026-12-04: «¿la traslación tiene límites?»): el centro del giro no sale de la caja del
   // modelo (con un margen del 10 % de su radio), así que siempre queda algo del modelo en el centro de la
   // pantalla; al acercar, no se entra en las piezas, y al alejar, el modelo no se queda en un punto.
@@ -304,7 +309,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // con el mismo botón, tocando fuera o con Escape (que no cierra nada más de Entrena).
   let menu = null, arrastre = null;
   const menuHTML = {
+    // Sin panel (móvil), Encuadrar y Restablecer van aquí y no en la barra, para tapar menos el modelo (usuario, 2026-12-05).
     vista: () => `<p class="v3-pop-tit">Vista</p>${M.vistas.map(v => `<button class="v3-op" data-v3-vista="${v.id}" aria-pressed="${vistaActual === v.id}">${ICONO.marca}<span>${esc(v.nombre)}</span></button>`).join('')}
+      ${ancho ? '' : `<div class="v3-vista-acc"><button class="v3-op" data-v3="encuadrar" title="Vuelve a la vista de entrada sin tocar capas, tejidos ni selección">${ICONO.encuadrar}<span>Encuadrar</span></button><button class="v3-op" data-v3="restablecer" title="Vista, capas, tejidos y selección como al entrar">${ICONO.restablecer}<span>Restablecer todo</span></button></div>`}
       <p class="v3-pop-nota v3-gestos">${tactil ? AYUDA_TACTIL : AYUDA_RATON}. Doble toque: centrar el giro ahí.</p>${tactil ? '' : `<p class="v3-pop-nota v3-gestos" data-v3-teclas>${AYUDA_TECLAS}.</p>`}`,
     capas: () => `<p class="v3-pop-tit">Capas</p>
       <div class="v3-modo-capa" role="group" aria-label="Qué se ve">
@@ -1236,6 +1243,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     else { caja.insertBefore(herrEl, pieEl); caja.insertBefore(pop, pieEl); }
     herrEl.setAttribute('aria-orientation', ancho ? 'horizontal' : 'vertical');
     const bl = raiz.querySelector('.v3-herr [data-v3-menu="lista"]'); if (bl) bl.hidden = ancho;
+    for (const b of raiz.querySelectorAll('.v3-herr [data-v3="encuadrar"], .v3-herr [data-v3="restablecer"]')) b.hidden = !ancho;
     if (ancho && menu === 'lista') cerrarMenu();
   }
   const cambioAncho = () => { ponerAncho(); pintar(); };

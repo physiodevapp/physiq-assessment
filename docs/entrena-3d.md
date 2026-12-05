@@ -1269,6 +1269,16 @@ Fuentes abiertas leídas (texto completo en Europe PMC, 2026-12-04):
 - Capturas (390 px): la grasa sola, desde delante, medial y detrás; cortada por arriba, un anillo amarillo alrededor de la fascia; con piel a 90° y 140°, nada asoma por los lados. Queda, como antes con la piel sola, una línea fina en el pliegue poplíteo a 90–140° (el pliegue del visor aplasta piel y grasa contra el mismo plano).
 - Modelo: 1,45 MB (antes 1,39).
 
+#### Menos botones sobre el modelo en el móvil (usuario, 2026-12-05; pendiente de su revisión)
+
+«Dale una vuelta a la interfaz en móvil para optimizar el campo visual 3D y no ocuparlo con botones.» Sin panel lateral (por debajo de 1024 px o en vertical; en pantalla ancha nada cambia):
+- **Encuadrar y Restablecer** salen de la barra y van al final del menú Vista («Encuadrar», «Restablecer todo»): la columna de la derecha pasa de 7 a 5 botones (unos 100 px menos de modelo tapado). Con el panel lateral siguen en la barra. La tecla 0 sigue encuadrando.
+- **La barra**, translúcida y sin sombra (los botones siguen de 44 px).
+- **Mientras se gira o se mueve el modelo** (solo cuando la cámara cambia de verdad, no con un toque), la barra y el pie se desvanecen (`.v3-girando`, de los eventos de OrbitControls) y vuelven al soltar. Sin animación con «reducir movimiento».
+- **El pie del movimiento**, en dos filas (nombre y valor con Leyenda y ✕; Piel, Hueso y el deslizador): sin las etiquetas «esquema» y «arrastra la tibia», que ya dice su menú. Botones de 40 px y fondo algo translúcido. De unos 135 px a unos 90 a 390 px.
+- **El visor, de borde a borde** hasta 552 px de ancho (sin margen ni esquinas redondeadas a los lados): 32 px más de ancho a 390 px.
+- Smoke `entrena-3d-teclas` (a 390 px: la barra sin los dos botones, los dos en Vista, el visor de 390 px y el desvanecido al girar con el dedo); los demás smoke usan `accionVista3d()`.
+
 #### Teclas en el ordenador y hueso opaco en el movimiento (usuario, 2026-12-04; pendiente de revisión del usuario)
 
 - **Mover el modelo en el ordenador.** Ya se podía con el botón derecho, y con Mayús (o Ctrl, Cmd) + arrastrar con el izquierdo, que es lo que sirve con un trackpad; la ayuda no lo decía. Ahora la línea de gestos dice «Mayús o botón derecho + arrastra: mover».
