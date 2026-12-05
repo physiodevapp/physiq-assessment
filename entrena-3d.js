@@ -45,6 +45,7 @@ const OPACIDAD_HUESO_MOV = 0.4;     // huesos en el movimiento: se ven los ligam
 const TIPOS_BLANDOS = ['piel', 'fascia', 'musculo', 'tendon', 'nervio', 'arteria', 'vena'];
 const DOBLE_TOQUE_MS = 350;          // dos toques en este tiempo = centrar ahí
 const TOQUE_PX = 8;                  // un toque que se mueve más es un giro, no una elección
+const PULSACION_LARGA_MS = 550;       // mantener pulsada una pieza (dedo) = elegirla y abrir su «Relacionado»
 
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -71,7 +72,7 @@ const ICONO = {
 const AYUDA_TACTIL = 'Un dedo: girar · Dos dedos: acercar y mover · Toca una estructura';
 const AYUDA_RATON = 'Arrastra: girar · Mayús o botón derecho + arrastra: mover · Rueda: acercar · Clic: elegir';
 // Teclado en ordenador (usuario, 2026-12-04): flechas giran, W A S D mueven, + y − acercan, 0 encuadra.
-const AYUDA_TECLAS = 'Teclas: flechas, girar · W A S D, mover · + y −, acercar · 0, encuadrar · H, ocultar la elegida · Mayús + H, mostrar la última · I, aislar la elegida o mostrar todo';
+const AYUDA_TECLAS = 'Teclas: flechas, girar · W A S D, mover · + y −, acercar · 0, encuadrar · H, ocultar la elegida · Mayús + H, mostrar la última · I, aislar la elegida o mostrar todo · R, lo relacionado con la elegida';
 const TECLA_GIRO = Math.PI / 24, TECLA_PAN = 24, TECLA_ZOOM = 1.15;
 
 export function soporta3d() {
@@ -669,6 +670,12 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       if (e.shiftKey) mostrarUltima(E); else { ocultarPieza(E, E.elegida); E.elegida = null; E.natural = false; }
       return pintar();
     }
+    // R abre el «Relacionado» de la pieza elegida, como su enlace en la ficha (usuario, 2026-12-05).
+    if (k === 'r' && !e.shiftKey) {
+      if (juego || VISTA) return;
+      const b = raiz.querySelector('[data-v3-menu="indice"]'); if (!b) return;
+      e.preventDefault(); b.click(); return;
+    }
     // I hace lo que el botón «Aislar» de la ficha y, con una pieza ya aislada, «Mostrar todo» (usuario, 2026-12-05).
     if (k === 'i' && !e.shiftKey) {
       if (juego || VISTA) return;
@@ -876,7 +883,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         ${tubo ? `<p class="v3-de" id="v3EstadoLig" data-prefijo="Ahora: ">Ahora: ${esc(estadoLig(pz.id))}</p>` : ''}
         ${LUGAR?.etiquetas.get(pz.id) ? `<p class="v3-de">De: ${LUGAR.etiquetas.get(pz.id).map(esc).join(' · ')}</p>` : ''}
         ${E.aislada ? '' : `<p class="v3-pista-ficha">${ICONO.toque}<span>${E.natural ? 'Toca fuera otra vez para soltarla' : 'Toca fuera para verla en su color'}</span></p>`}
-        ${rel ? `<button class="v3-rel" data-v3-menu="indice" aria-haspopup="true" aria-expanded="${menu === 'indice'}">Relacionado (${rel}) ›</button>` : ''}
+        ${rel ? `<button class="v3-rel" data-v3-menu="indice" title="Relacionado (tecla R; en el móvil, mantén pulsada la pieza)" aria-haspopup="true" aria-expanded="${menu === 'indice'}">Relacionado (${rel}) ›</button>` : ''}
         ${an.map(e => `<p class="anat"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" title="Abrir en Kenhub${e.ingles ? ' (sin versión en español)' : ''}${e.nota ? ' · ' + esc(e.nota) : ''}">Anatomía en Kenhub${e.ingles ? ' <span class="anat-en">EN</span>' : ''} ↗</a></p>`).join('')}</div>
         ${botonesFicha()}
         <button class="v3-ficha-x" data-v3="soltar" aria-label="Quitar selección" title="Quitar selección">${ICONO.cerrar}</button></div>`;
@@ -1071,10 +1078,33 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
 
   // Tocar sin arrastrar = elegir lo primero que hay bajo el dedo.
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
-  let ini = null, ultimo = null;
-  const abajo = e => { ini = e.isPrimary && !toqueCierra ? { x: e.clientX, y: e.clientY } : null; };
+  let ini = null, ultimo = null, largo = null;
+  // Mantener pulsado con el dedo sobre una pieza la elige y abre su «Relacionado» (usuario, 2026-12-05); es un
+  // atajo: el enlace de la ficha sigue ahí. Se cancela al mover el dedo, con un segundo dedo o al levantarlo antes.
+  const cancelarLargo = () => { if (largo) { clearTimeout(largo.t); largo = null; } };
+  const pulsacionLarga = () => {
+    const l = largo; largo = null; if (!l || juego || VISTA) return;
+    const r = canvas.getBoundingClientRect();
+    ptr.set(((l.x - r.left) / r.width) * 2 - 1, -((l.y - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, camara);
+    const vis = Object.values(mallas).filter(m => m.visible && !m.userData.fondo && m.material.opacity > 0.2);
+    const hit = MOV ? toqueMovimiento(vis) : ray.intersectObjects(vis, false)[0];
+    if (!hit) return;
+    const id = hit.object.name.startsWith('toque:') ? hit.object.name.slice(6) : hit.object.name;
+    ini = null; agarre = null; controles.enabled = true;
+    elegir(id);
+    const b = raiz.querySelector('[data-v3-menu="indice"]');
+    if (b) { try { navigator.vibrate?.(12); } catch (_) {} b.click(); }
+  };
+  const abajo = e => {
+    cancelarLargo();
+    ini = e.isPrimary && !toqueCierra ? { x: e.clientX, y: e.clientY } : null;
+    if (ini && e.pointerType !== 'mouse') largo = { x: e.clientX, y: e.clientY, t: setTimeout(pulsacionLarga, PULSACION_LARGA_MS) };
+  };
+  canvas.addEventListener('pointermove', e => { if (largo && (!e.isPrimary || Math.hypot(e.clientX - largo.x, e.clientY - largo.y) > TOQUE_PX)) cancelarLargo(); });
+  canvas.addEventListener('pointercancel', cancelarLargo);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
   const arriba = e => {
-    toqueCierra = false;
+    toqueCierra = false; cancelarLargo();
     if (!ini) return; const mov = Math.hypot(e.clientX - ini.x, e.clientY - ini.y); ini = null;
     if (mov > TOQUE_PX) return;
     const r = canvas.getBoundingClientRect();

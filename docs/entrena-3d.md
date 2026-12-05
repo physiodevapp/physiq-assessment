@@ -1574,3 +1574,12 @@ gris: no hay nada que cambiar. Y con solo algunos tejidos a la vista (p. ej. ner
 que acertar en una vena o una arteria: ahora, si bajo el dedo no hay nada visible, `cogerHueso` prueba la piel y la
 tibia aunque estén quitadas, así que la pierna se coge por donde estaría; por el muslo sigue girando la vista
 (usuario, 2026-12-05). Smoke `entrena-3d-movimiento`, comprobado que falla sin el cambio.
+
+### «Relacionado» con la tecla R y manteniendo pulsado (2026-12-05)
+
+El usuario propuso abrir «Relacionado» manteniendo pulsado en el móvil o con el botón derecho en el ordenador. El
+botón derecho ya mueve la vista, así que en el ordenador va la tecla R (como H e I; en la etiqueta del enlace y en la
+lista de teclas de Vista) y en el móvil mantener pulsada una pieza 550 ms (`PULSACION_LARGA_MS`) la elige y abre su
+«Relacionado», con una vibración corta donde la haya; se cancela al mover el dedo, con un segundo dedo o al
+levantarlo antes. Es un atajo: el enlace de la ficha sigue igual. El lienzo ya no abre el menú contextual del
+navegador. Smoke `entrena-3d` (pulsación larga con toques reales por CDP) y `entrena-3d-teclas` (R).

@@ -7684,6 +7684,14 @@ async function checkEntrena3dTeclas(browser, errors) {
     const i3 = (await estado()).aislada;
     r.teclaI = i1 === 'semimembranoso' && !i2 && !i3;
     if (!r.teclaI) r.teclaIDetalle = { i1, i2, i3 };
+    // Tecla R: abre el «Relacionado» de la elegida; sin nada elegido no hace nada
+    await elegirPorLista('semimembranoso', 'semimembranoso'); await page.keyboard.press('r');
+    const rm = (await estado()).menu;
+    await page.keyboard.press('Escape'); await page.click('[data-v3="soltar"]').catch(() => {}); await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press('r');
+    const rm2 = (await estado()).menu;
+    r.teclaI = r.teclaI && rm === 'indice' && rm2 === null;
+    if (!(rm === 'indice' && rm2 === null)) r.teclaRDetalle = { rm, rm2 };
     // Contador de fotogramas (bloque 0.6): sin ?fps=1 no hay ninguno; con él, al girar dice «N fps · … ms». Sin «.html»:
     // `npx serve` redirige entrena.html a /entrena y pierde la búsqueda
     const sinFps = !(await page.$('.v3-fps'));
@@ -8368,6 +8376,17 @@ async function checkEntrena3d(browser, errors) {
     // «Relacionado» (bloque 0.1): la ficha lleva el botón con su número; abre, dentro del visor, lo que el
     // contenido de rodilla dice de la tibia (hipótesis con su sitio en ella, tests, pasos, cribado); Escape lo cierra
     // y la tibia sigue elegida
+    // Mantener pulsada la tibia con el dedo la elige y abre su «Relacionado» (usuario, 2026-12-05); Escape lo cierra
+    await page.click('#v3Elegida [data-v3="soltar"]'); await page.waitForTimeout(150);
+    const sinElegir = (await estado()).elegida === null;
+    const cdpLargo = await page.context().newCDPSession(page);
+    await cdpLargo.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pt.x, y: pt.y }] });
+    const largoAbre = await page.waitForSelector('#v3Pop[data-menu="indice"]:not([hidden])', { timeout: 2000 }).then(() => true, () => false);
+    await cdpLargo.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(200);
+    const eL = await estado();
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    r.pulsacionLarga = sinElegir && largoAbre && eL.elegida === 'tibia' && eL.menu === 'indice' && (await estado()).elegida === 'tibia';
+    if (!r.pulsacionLarga) r.pulsacionLargaDetalle = { sinElegir, largoAbre, elegida: eL.elegida, menu: eL.menu };
     const relTxt = await page.textContent('#v3Elegida .v3-rel').catch(() => '');
     await page.click('#v3Elegida .v3-rel');
     await page.waitForSelector('#v3Pop[data-menu="indice"]:not([hidden])');
@@ -8579,7 +8598,7 @@ async function checkEntrena3d(browser, errors) {
     r.sinMovimiento = nombre === 'none' && await page.$eval('#v3Pop', p => p.hidden);
   } catch (e) { r.error = r.error || e.message; }
   await context.close();
-  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'seccion', 'carga', 'visor', 'ayudaMenu', 'animacion', 'ocultarAyuda', 'vista', 'capas', 'carril', 'soloCapa', 'sinMovimiento', 'escape', 'tocar', 'kenhub', 'fichaDentro', 'relacionado', 'verEn3d', 'aislar', 'colorNatural', 'arrastrar', 'mover', 'tejidos', 'lista', 'fuera', 'dobleToque', 'encuadrar', 'restablecer', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
+  r.ok = !r.error && !fallidas.length && ['bloqueada', 'perezoso', 'seccion', 'carga', 'visor', 'ayudaMenu', 'animacion', 'ocultarAyuda', 'vista', 'capas', 'carril', 'soloCapa', 'sinMovimiento', 'escape', 'tocar', 'kenhub', 'fichaDentro', 'pulsacionLarga', 'relacionado', 'verEn3d', 'aislar', 'colorNatural', 'arrastrar', 'mover', 'tejidos', 'lista', 'fuera', 'dobleToque', 'encuadrar', 'restablecer', 'cabe', 'borde', 'atras'].every(k => r[k] === true);
   return r;
 }
 
