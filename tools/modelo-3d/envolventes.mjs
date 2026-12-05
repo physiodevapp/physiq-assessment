@@ -107,6 +107,37 @@ export async function calcular(glbBuffer) {
       const n1 = new THREE.Vector3().crossVectors(P[k[1]].clone().sub(P[k[0]]), P[k[2]].clone().sub(P[k[0]]));
       if (n1.dot(n0.normalize().applyAxisAngle(EJE, th * (fr[k[0]] + fr[k[1]] + fr[k[2]]) / 3)) < 0) n++; }
     return n; };
+  // Fuera del hueso (usuario, 2026-12-05: «la tibia atraviesa el semimembranoso», aislado a 140°). Ninguna forma deja
+  // un vértice dentro del fémur ni de la tibia posados a su ángulo: si cae dentro, va al punto más cercano de la
+  // superficie del hueso y FUERA_HUESO por fuera, como el paso 7a de ajustes.mjs en reposo. El tendón queda apoyado
+  // en el hueso en vez de atravesarlo. Dentro = número impar de cortes de un rayo (los huesos son volúmenes cerrados).
+  const FUERA_HUESO = 0.0005, rayo = new THREE.Raycaster(), DIR = new THREE.Vector3(0.31, 0.93, 0.19).normalize();
+  const huesos = ['femur', 'tibia'].map(id => {
+    const h = mallas[id], g = h.geometry.clone().applyMatrix4(h.matrixWorld); g.computeBoundingBox();
+    const mm = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); mm.updateMatrixWorld();
+    const p = g.attributes.position, ix = g.index, rej = new Map(), clave = (x, y, z) => `${x},${y},${z}`;
+    for (let f = 0; f < ix.count; f += 3) { const t = new THREE.Triangle(...[0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(p, ix.getX(f + k)))); if (t.getArea() < 1e-12) continue;
+      const c = t.getMidpoint(new THREE.Vector3()), k = clave(...[c.x, c.y, c.z].map(x => Math.floor(x / 0.01))); if (!rej.has(k)) rej.set(k, []); rej.get(k).push(t); }
+    const dentro = v => { if (!g.boundingBox.containsPoint(v)) return false; rayo.set(v, DIR); return rayo.intersectObject(mm).length % 2 === 1; };
+    const fuera = v => {   // el punto de la superficie más cercano, FUERA_HUESO por fuera
+      const c = [v.x, v.y, v.z].map(x => Math.floor(x / 0.01)), q = new THREE.Vector3(); let mejor = null, d0 = Infinity;
+      for (let r = 1; r <= 4 && !mejor; r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) for (let dz = -r; dz <= r; dz++)
+        for (const t of rej.get(clave(c[0] + dx, c[1] + dy, c[2] + dz)) || []) { t.closestPointToPoint(v, q); const d = q.distanceTo(v); if (d < d0) { d0 = d; mejor = q.clone(); } }
+      if (!mejor) return null;
+      return mejor.clone().add(mejor.clone().sub(v).normalize().multiplyScalar(FUERA_HUESO));
+    };
+    return { id, dentro, fuera };
+  });
+  // Saca el punto (en la escena, a la pose M) del fémur (quieto) y de la tibia (con seg_tibia); devuelve si lo movió.
+  const sacarDelHueso = (v, M) => {
+    const gT = M.seg_tibia, inv = gT.clone().invert(); let movido = false;
+    for (let vuelta = 0; vuelta < 4; vuelta++) { let algo = false;
+      for (const h of huesos) { const local = h.id === 'tibia' ? v.clone().applyMatrix4(inv) : v.clone();
+        if (!h.dentro(local)) continue; const f = h.fuera(local); if (!f) continue;
+        v.copy(h.id === 'tibia' ? f.applyMatrix4(gT) : f); algo = movido = true; }
+      if (!algo) break; }
+    return movido;
+  };
   const resultado = {};
   for (const [id, cfg] of Object.entries(TENDONES)) {
     const m = mallas[id]; if (!m || !m.isSkinnedMesh) throw new Error(`${id}: no está o no lleva piel`);
@@ -126,15 +157,22 @@ export async function calcular(glbBuffer) {
     const formas = [];
     const fraccionTramo = new Float32Array(n); for (let i = 0; i < n; i++) fraccionTramo[i] = S((yB - loc(i)[1]) / (yB - yI));
     const inv = new THREE.Matrix4().copy(m.matrixWorld).invert(), lineal = new THREE.Vector3();
-    const calcularForma = (a, cubrir) => {
+    // soloHueso: la piel lineal tal cual, solo sacada del hueso (las formas que no doblan, ver abajo).
+    const calcularForma = (a, cubrir, soloHueso = false) => {
       const M = matrices(a), th = -THREE.MathUtils.degToRad(a), L = doblada(th), dP = new Float32Array(3 * n), dN = new Float32Array(3 * n);
       for (let i = 0; i < n; i++) {
         const [z, y, k] = loc(i), u = (yB - y) / (yB - yI);
-        if (u <= 0 || u >= 1) continue;   // vientre (con el fémur) y apoyo (con la tibia): como la piel lineal
-        const g = th * S(u), C0 = enU(linea, u), C1 = enU(L, u), o = rot2([z - C0[0], y - C0[1]], g);
-        const dest = PIVOTE.clone().addScaledVector(E2, C1[0] + o[0]).addScaledVector(E1, C1[1] + o[1]).addScaledVector(EJE, k);   // en la escena
         // Matriz de piel lineal de este vértice (bindMatrix = identidad y la malla en el origen: comprobado)
         const B = matrizPiel(m, i, M);
+        // Vientre (con el fémur), apoyo (con la tibia) o forma que no dobla: la piel lineal, solo fuera del hueso
+        if (soloHueso || u <= 0 || u >= 1) {
+          const v = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).applyMatrix4(B);
+          if (!sacarDelHueso(v, M)) continue;
+          const d = v.applyMatrix4(inv).applyMatrix4(B.clone().invert()).sub(new THREE.Vector3().fromBufferAttribute(pos, i));
+          dP.set([d.x, d.y, d.z], 3 * i); continue;
+        }
+        const g = th * S(u), C0 = enU(linea, u), C1 = enU(L, u), o = rot2([z - C0[0], y - C0[1]], g);
+        const dest = PIVOTE.clone().addScaledVector(E2, C1[0] + o[0]).addScaledVector(E1, C1[1] + o[1]).addScaledVector(EJE, k);   // en la escena
         // Bajo las fascias y la piel: nunca más fuera de cada una que con la piel lineal, ni a menos de
         // BAJO_FASCIA por dentro (como el paso 5c del exportador). Sin esto, el músculo doblado de otra forma
         // que la fascia de encima asomaba a través de ella (manchas rojas: hasta 165 vértices a 23–36°).
@@ -147,6 +185,7 @@ export async function calcular(glbBuffer) {
             if (!movido) break;
           }
         }
+        sacarDelHueso(dest, M);
         const Bi = B.clone().invert(), x = new THREE.Vector3().fromBufferAttribute(pos, i), d = dest.applyMatrix4(inv).applyMatrix4(Bi).sub(x);
         dP.set([d.x, d.y, d.z], 3 * i);
         // Normal: la de reposo girada g (−g alrededor de EJE), llevada atrás por la rotación de la mezcla
@@ -165,8 +204,10 @@ export async function calcular(glbBuffer) {
     // vacías (el visor vuelve a la piel lineal interpolando en esos 10°).
     // Con 2 triángulos de margen: con la piel lineal ya casi sin vueltos a 20° (gemelo medial tras el paso 4 de
     // ajustes.mjs, 0 → 2), un solo triángulo de más dejaba vacías todas sus formas.
+    // Desde ahí, en vez de vacías, la piel lineal sacada del hueso («aislado_<ángulo>_hueso»: el pliegue del visor
+    // sigue usando los pesos de la piel, no el tramo).
     if (cfg.soloAislado) { const k = aislado.findIndex(f => f.vueltos.forma > f.vueltos.lineal + 2);
-      if (k >= 0) aislado.slice(k).forEach(f => { f.usa = false; f.dP.fill(0); f.dN.fill(0); }); }
+      if (k >= 0) aislado.slice(k).forEach((f, j) => { aislado[k + j] = { ...calcularForma(f.angulo, false, true), usa: false, soloHueso: true }; }); }
     // Un solo tramo de ángulos con forma, seguido (para que al mover no se ponga y se quite varias veces): el que
     // más triángulos dados la vuelta ahorra en total frente a la piel lineal. Fuera de él, la forma se queda vacía
     // (como la piel lineal) y el visor pasa de una a otra en los 10° de al lado.
@@ -195,7 +236,9 @@ export function escribir(glbBuffer, resultado) {
     const nodo = j.nodes.find(x => x.name === id), malla = j.meshes[nodo.mesh];
     if (malla.primitives.length !== 1) throw new Error(`${id}: más de una primitiva`);
     const pr = malla.primitives[0];
-    const todas = [...r.formas.map(f => [`flexion_${f.angulo}`, f]), ...(r.aislado || []).map(f => [`aislado_${f.angulo}`, f])];
+    // Las formas que solo sacan del hueso la piel lineal (sin doblar el tramo) llevan «_hueso» en el nombre: el pliegue
+    // del visor sigue entonces los pesos de la piel, no el tramo (gltfpack solo conserva targetNames de los extras).
+    const todas = [...r.formas.map(f => [`flexion_${f.angulo}`, f]), ...(r.aislado || []).map(f => [`aislado_${f.angulo}${f.soloHueso ? '_hueso' : ''}`, f])];
     pr.targets = todas.map(([, f]) => ({ POSITION: anadir(f.dP, 'VEC3'), NORMAL: anadir(f.dN, 'VEC3') }));
     malla.weights = todas.map(() => 0);
     malla.extras = { ...(malla.extras || {}), targetNames: todas.map(([nombre]) => nombre) };

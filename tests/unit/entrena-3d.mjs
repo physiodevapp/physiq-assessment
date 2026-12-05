@@ -784,6 +784,7 @@ test('anatomía 3D: formas intermedias — pesos por ángulo y fracción del tra
   assert.equal(L.fraccionEnvolvente(-15, env), 0.5); assert.ok(L.fraccionEnvolvente(0, env) < 0.5 && L.fraccionEnvolvente(0, env) > 0);
 });
 
+const v3Formas = leer('entrena-3d.js');
 test('anatomía 3D: formas intermedias — en el .glb solo las de los músculos con tramo, una por ángulo, y el visor las mezcla', () => {
   const { json: j } = glbPlano(bin(R.archivo));
   const ANG = [10, 20, 30, 40, 50, 60, 70, 80];
@@ -799,13 +800,48 @@ test('anatomía 3D: formas intermedias — en el .glb solo las de los músculos 
     assert.deepEqual(L.angulosFormas(m.extras.targetNames), flex, `${n.name}: nombres flexion_<ángulo> (ninguno si solo aislado)`);
     assert.deepEqual(L.angulosFormas(m.extras.targetNames, 'aislado'), AIS, `${n.name}: nombres aislado_<ángulo>, todo el recorrido`);
     assert.ok(m.primitives[0].targets.every(t => t.POSITION !== undefined && t.NORMAL !== undefined));
+    // Las que solo sacan del hueso la piel lineal se llaman «aislado_<ángulo>_hueso» y van al final del recorrido
+    const hueso = m.extras.targetNames.filter(x => /_hueso$/.test(x));
+    assert.ok(hueso.every(x => /^aislado_\d+_hueso$/.test(x)), `${n.name}: solo formas aisladas «_hueso»`);
   }
+  assert.match(v3Formas, /_hueso\$/, 'el pliegue no usa el tramo con las formas «_hueso»');
+  assert.deepEqual(L.juegosFormas(['aislado_120', 'aislado_140_hueso']).aislado, [{ angulo: 120, k: 0 }, { angulo: 140, k: 1, tramo: false }]);
   const v3 = leer('entrena-3d.js'), py = leer('tools', 'modelo-3d', 'exportar.py');
   assert.match(v3, /ponerFormas\(giroFlexion\(gTibia\)\)/, 'el visor pone las formas con la flexión de la pose');
   assert.match(v3, /ponerFormas\(0\)/, 'y las quita al salir del movimiento');
   assert.ok(py.includes("'envolventes.mjs'"), 'el exportador las calcula (paso 7b2)');
 });
 
+test('anatomía 3D: con un músculo aislado, ninguna forma lo mete en el fémur ni en la tibia (envolventes.mjs, fuera del hueso)', () => {
+  // Usuario, 2026-12-05: aislado a 140°, «la tibia atraviesa el semimembranoso». Con cada forma «aislado_<ángulo>» a su
+  // ángulo (la que usa el visor con el músculo aislado), como mucho 2 vértices dentro del fémur o de la tibia posados.
+  const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
+  const flex = MOV0.rodilla.find(m => m.id === 'flexion');
+  const ea = PUNTOS.epicondilo_femoral_lateral, eb = PUNTOS.epicondilo_femoral_medial, piv = new THREE.Vector3((ea[0] + eb[0]) / 2, (ea[1] + eb[1]) / 2, (ea[2] + eb[2]) / 2);
+  const giros = gs => { const m = new THREE.Matrix4(); for (const g of gs || []) { if (g.desplazar) { m.premultiply(new THREE.Matrix4().makeTranslation(...g.desplazar)); continue; }
+    m.premultiply(new THREE.Matrix4().makeTranslation(...g.pivote).multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(...g.eje).normalize(), THREE.MathUtils.degToRad(g.grados))).multiply(new THREE.Matrix4().makeTranslation(-g.pivote[0], -g.pivote[1], -g.pivote[2]))); } return m; };
+  const frac = (q, f) => { const qq = new THREE.Quaternion().setFromRotationMatrix(q), d = piv.clone().applyMatrix4(q).sub(piv);
+    return new THREE.Matrix4().makeTranslation(piv.x + f * d.x, piv.y + f * d.y, piv.z + f * d.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().slerp(qq, f))).multiply(new THREE.Matrix4().makeTranslation(-piv.x, -piv.y, -piv.z)); };
+  const ray = new THREE.Raycaster(), dir = new THREE.Vector3(0.31, 0.93, 0.19).normalize();
+  const hueso = id => { const h = mallas[id], g = h.geometry.clone().applyMatrix4(h.matrixWorld); g.computeBoundingBox(); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); m.updateMatrixWorld();
+    return v => { if (!g.boundingBox.containsPoint(v)) return false; ray.set(v, dir); return ray.intersectObject(m).length % 2 === 1; }; };
+  const dentroFem = hueso('femur'), dentroTib = hueso('tibia'), malos = [];
+  for (const id of Object.keys(R.envolventes)) {
+    const gm = mallas[id], pos = gm.geometry.attributes.position, si = gm.geometry.attributes.skinIndex, sw = gm.geometry.attributes.skinWeight, mp = gm.geometry.morphAttributes.position;
+    const ais = L.juegosFormas(Object.entries(gm.morphTargetDictionary).sort((a, b) => a[1] - b[1]).map(e => e[0])).aislado;
+    for (const { angulo: a, k } of ais) {
+      const pose = MV0.poseHuesos(flex, a, PUNTOS, MOV0.rodilla), gT = giros(pose.tibia), inv = gT.clone().invert();
+      const M = { seg_femur: new THREE.Matrix4(), seg_tibia: gT, seg_rotula: giros(pose.rotula), seg_medio_25: frac(gT, .25), seg_medio_50: frac(gT, .5), seg_medio_75: frac(gT, .75) };
+      let n = 0;
+      for (let i = 0; i < pos.count; i++) { const B = new THREE.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c); if (w) { const mb = M[gm.skeleton.bones[si.getComponent(i, c)].name]; for (let e = 0; e < 16; e++) B.elements[e] += w * mb.elements[e]; } }
+        const v = new THREE.Vector3().fromBufferAttribute(pos, i).add(new THREE.Vector3().fromBufferAttribute(mp[k], i)).applyMatrix4(gm.matrixWorld).applyMatrix4(B);
+        if (dentroFem(v) || dentroTib(v.clone().applyMatrix4(inv))) n++; }
+      if (n > 2) malos.push(`${id} a ${a}°: ${n}`);
+    }
+  }
+  assert.deepEqual(malos, [], 'vértices dentro del hueso con el músculo aislado: vuelve a calcular las formas (envolventes.mjs)');
+});
 test('anatomía 3D: el semimembranoso no hace el codo (triángulos vueltos a 23, 36 y 60°)', () => {
   // Mismas poses que el visor: piel lineal más la mezcla de formas; un triángulo está vuelto si su normal posada
   // apunta contra la de reposo girada lo que gira ese sitio con la tibia (docs/entrena-3d.md, «Tendones que se doblan»).

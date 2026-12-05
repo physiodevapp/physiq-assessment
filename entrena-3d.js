@@ -208,7 +208,10 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const arriba = new THREE.Vector3(0, 1, 0).addScaledVector(pivoteEje.e, -pivoteEje.e.y).normalize(), v = new THREE.Vector3(), tr = new Float32Array(n);
     for (let i = 0; i < n; i++) tr[i] = fraccionEnvolvente(v.fromBufferAttribute(g.attributes.position, i).sub(pivoteEje.p).dot(arriba) * 1000, M.envolventes[m.name]);
     g.setAttribute('aTramo', new THREE.BufferAttribute(tr, 1));
-    m.userData.formasLlenas = (g.morphAttributes.position || []).map(a => a.array.some(x => x !== 0));
+    // Qué formas doblan el tramo: las que no están vacías, menos las «_hueso», que solo sacan del hueso la piel lineal
+    // (el pliegue sigue entonces los pesos de la piel; usuario, 2026-12-05).
+    const nombres = nombresFormas(m);
+    m.userData.formasLlenas = (g.morphAttributes.position || []).map((a, k) => !/_hueso$/.test(nombres[k] || '') && a.array.some(x => x !== 0));
   }
   // Flexión de la pose (el ángulo entre la pierna y el muslo), para el pliegue y para las formas de los tendones.
   const flexionDe = gTibia => THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(-new THREE.Vector3(0, -1, 0).transformDirection(gTibia).y, -1, 1)));

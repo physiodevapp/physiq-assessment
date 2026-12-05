@@ -1289,6 +1289,26 @@ Una cosa por sesión, en la rama `entrena-3d-meshopt`, cada una con su commit, s
 
 Para empezar la sesión 2: «Lee en docs/entrena-3d.md el plan por sesiones del visor y haz el punto 2».
 
+#### Tendones fuera del hueso (usuario, 2026-12-05, pendiente de su revisión)
+
+Captura del usuario: el semimembranoso aislado a 140°, con «Hueso» opaco, atravesado por la tibia. Medido con las poses del visor (vértices dentro del fémur o de la tibia; dentro = número impar de cortes de un rayo):
+
+| Músculo | Piel lineal (todo a la vista) | Forma «aislado» antes | Después |
+|---|---|---|---|
+| Semimembranoso | tibia: 0 hasta 120°, 72 a 130°, 198 a 140° | tibia 6 a 20° … 280 a 140°; fémur hasta 20 | 0 |
+| Semitendinoso | tibia 108 a 140° | tibia 127 a 140° | 0 |
+| Bíceps corto | fémur 6 | fémur hasta 105 | 0 |
+| Sartorio | 0 | fémur 28, tibia 14 | 0 |
+| Gemelo medial | tibia 8 a 20° … 188 a 140° | tibia 713 a 100° | 0 |
+| Gemelo lateral | tibia 22 a 100° … 63 a 140° | tibia 459 a 100° | 0 |
+| Bíceps largo | 0 | fémur 36 a 140° | 0 |
+
+La forma aislada dobla el tramo libre del tendón sin mirar los huesos (solo se ajustaba a las fascias y a la piel, y aislado ni eso). Ahora `tools/modelo-3d/envolventes.mjs` saca del hueso cada vértice de cada forma (las dos, «flexion» y «aislado»): si cae dentro del fémur o de la tibia posados a su ángulo, va al punto más cercano de la superficie y 0,5 mm por fuera (`FUERA_HUESO`, como el paso 7a de `ajustes.mjs` en reposo), así que el tendón se apoya en el hueso. En los músculos que solo tienen juego aislado, los ángulos que antes quedaban vacíos (volvía la piel lineal, con el hueso dentro) son ahora la piel lineal sacada del hueso, con nombre «aislado_<ángulo>_hueso»: no doblan el tramo, así que el pliegue del visor sigue los pesos de la piel (`juegosFormas()` les pone `tramo: false`; `formasLlenas` en `entrena-3d.js`). gltfpack solo conserva `targetNames` de los extras, por eso va en el nombre.
+
+Sin Blender ni Z-Anatomy en el contenedor, las formas se rehicieron sobre el `.glb` publicado: `tools/modelo-3d/descomprimir.mjs` deshace la compresión meshopt (posiciones exactas, en coma flotante; normales en 8 bits, como estaban), luego `envolventes.mjs` y `comprimir.mjs` (1,40 → 1,39 MB). Un nuevo exportado con `exportar.py` da lo mismo, porque el paso 7b2 es este mismo script.
+
+**Queda** (sin tocar): con todo a la vista, la piel lineal sigue metiendo en la tibia el semimembranoso y el semitendinoso a 130–140° y los gemelos desde unos 100° (tabla). Suele quedar tapado por otros tejidos; arreglarlo con formas «flexion» más allá de 70° chocaba con el pliegue (por eso se pararon en 70°), así que iría por los pesos, en una sesión aparte si se ve. Test: «con un músculo aislado, ninguna forma lo mete en el fémur ni en la tibia» (como mucho 2 vértices por forma).
+
 #### Panel lateral en pantalla ancha (usuario, 2026-12-04, pendiente de su revisión)
 
 Punto 2 del plan por sesiones. Con `(min-width: 1024px) and (orientation: landscape)` (una tableta en vertical y todo lo más estrecho, como siempre), `montarVisor(…, { panel: true })` pone el visor y un `<aside class="v3-panel">` de 340 px en una rejilla (`.v3-marco.v3-ancho`); el panel tiene la altura del visor y su propio scroll. Lo pide Entrena solo en Explorar en 3D y en el inicio en 3D; los modos con puntos (tienen su columna con la pregunta arriba y las respuestas debajo), Recorre el árbol y el repaso de fallos siguen sin panel. En el panel, de arriba abajo: la ficha de la pieza elegida (la misma `fichaPiezaHTML`, con Aislar y Ocultar en una fila) o «Viendo · ‹ pieza» de una tarjeta de «Relacionado», o «Toca una estructura…»; las ocultas (la lista del menú «N ocultas», cada una con su ojo, y «Mostrar todas»), solo si hay alguna; y Estructuras (buscador y lista por sistemas), siempre a la vista, así que el botón Estructuras de la barra se esconde. Vista, Capas, Tejidos, Movimiento, Encuadrar y Restablecer siguen en la barra con sus menús; «Relacionado» se sigue abriendo como menú sobre el modelo. Abajo en el visor queda solo la línea de gestos o su ⓘ. El movimiento sigue como antes (deslizador y ficha de una línea abajo; el panel lo dice) hasta el punto 3. Al girar la tableta o cambiar el tamaño de la ventana se pasa de una disposición a otra sin recargar (`ponerAncho()`, escucha del `matchMedia`). En el inicio en 3D, la hoja de modos queda bajo el visor, no bajo el panel. Smoke: `checkEntrena3dPanel`, dentro de la sección `entrena-3d-teclas` (1280 × 800, y 390 px sin panel); la parte de teclas de esa sección pasa a 1000 px, por debajo del panel.
