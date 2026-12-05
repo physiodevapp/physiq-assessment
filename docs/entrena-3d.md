@@ -1614,3 +1614,10 @@ sigue midiendo el largo, dando el color y recibiendo los toques, sin pintarse. S
 cruzados de Z-Anatomy son curvos, con un gancho en el fémur, y siguiendo la recta hacían una S a 60–140°; siguen como
 tubos (pendiente: una forma propia para ellos). Smoke `entrena-3d-movimiento` (forma con el magenta de elegido, tubo
 sin pintar, LCA como tubo). Pendiente de revisión del usuario.
+
+### Barras de desplazamiento redondeadas (2026-12-05)
+
+En menús, panel y ventanas de Entrena (`.v3-pop`, `.v3-panel-cuerpo`, `.hoja-sel` y su lista, `.dialogo-centro`,
+`.hoja3d-cuerpo`) la barra del sistema, con sus flechas, chocaba con las esquinas redondeadas (usuario, 2026-12-05).
+Ahora es fina, redondeada, con el color del texto terciario, sin flechas y con 14 px de margen arriba y abajo
+(`::-webkit-scrollbar`; en Firefox, `scrollbar-width: thin`).
