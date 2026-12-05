@@ -238,6 +238,9 @@ export const MODELOS_3D = {
       gemelo_medial: { desde: 30, hasta: -160, soloAislado: true },
       gemelo_lateral: { desde: 30, hasta: -160, soloAislado: true },
       biceps_largo: { desde: 100, hasta: -50, soloAislado: true },
+      // Vasos poplíteos (completo: formas con todo a la vista en todo el recorrido; el pliegue del visor no los toca).
+      arteria_poplitea: { desde: 50, hasta: -50, completo: true },
+      vena_poplitea: { desde: 50, hasta: -40, completo: true },
     },
     piezas: PIEZAS_RODILLA,
     zonas: ZONAS_RODILLA,

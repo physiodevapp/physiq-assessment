@@ -44,6 +44,8 @@ const { MODELOS_3D } = await import(REPO + 'data/modelo3d.js');
 const { suave: S } = await import(REPO + 'lib/modelo3d.js');
 export const TENDONES = MODELOS_3D.rodilla.envolventes;
 export const PASO_LINEA = 5;   // mm entre puntos de la línea media de reposo
+// Largo de las tangentes de la curva de los vasos (completo), en cuerdas: con 1,5–3 se abombaba y daba más triángulos vueltos.
+const TANG = 1;
 
 export async function calcular(glbBuffer) {
   await import(REPO + 'tests/dom-shim.mjs');
@@ -154,12 +156,19 @@ export async function calcular(glbBuffer) {
       for (let k = 0; k < tramos; k++) { const seg = [linea[k + 1][0] - linea[k][0], linea[k + 1][1] - linea[k][1]], r = rot2(seg, th * S((k + 0.5) / tramos)); P.push([P[k][0] + r[0], P[k][1] + r[1]]); }
       const fin = rot2(linea[tramos], th), res = [fin[0] - P[tramos][0], fin[1] - P[tramos][1]];
       return P.map((p, k) => [p[0] + res[0] * S(k / tramos), p[1] + res[1] * S(k / tramos)]); };
+    // completo (vasos poplíteos): una curva suave (Hermite) del final de lo que va con el fémur al principio de lo que
+    // va con la tibia, con sus direcciones de reposo. Puede acortar el tramo: detrás de la rodilla, a mucha flexión,
+    // los dos extremos quedan muy juntos y una línea que guarda su largo solo puede hacer un lazo sobre sí misma.
+    const curva = th => { const P0 = linea[0], P1 = rot2(linea[tramos], th), d0 = [linea[1][0] - linea[0][0], linea[1][1] - linea[0][1]], d1 = rot2([linea[tramos][0] - linea[tramos - 1][0], linea[tramos][1] - linea[tramos - 1][1]], th);
+      const nrm = v => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; }, c = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]), T0 = nrm(d0).map(x => x * c * TANG), T1 = nrm(d1).map(x => x * c * TANG);
+      return Array.from({ length: tramos + 1 }, (_, k) => { const t = k / tramos, h00 = 2 * t ** 3 - 3 * t ** 2 + 1, h10 = t ** 3 - 2 * t ** 2 + t, h01 = -2 * t ** 3 + 3 * t ** 2, h11 = t ** 3 - t ** 2;
+        return [0, 1].map(e => h00 * P0[e] + h10 * T0[e] + h01 * P1[e] + h11 * T1[e]); }); };
     const formas = [];
     const fraccionTramo = new Float32Array(n); for (let i = 0; i < n; i++) fraccionTramo[i] = S((yB - loc(i)[1]) / (yB - yI));
     const inv = new THREE.Matrix4().copy(m.matrixWorld).invert(), lineal = new THREE.Vector3();
     // soloHueso: la piel lineal tal cual, solo sacada del hueso (las formas que no doblan, ver abajo).
     const calcularForma = (a, cubrir, soloHueso = false) => {
-      const M = matrices(a), th = -THREE.MathUtils.degToRad(a), L = doblada(th), dP = new Float32Array(3 * n), dN = new Float32Array(3 * n);
+      const M = matrices(a), th = -THREE.MathUtils.degToRad(a), L = cfg.completo ? curva(th) : doblada(th), dP = new Float32Array(3 * n), dN = new Float32Array(3 * n);
       for (let i = 0; i < n; i++) {
         const [z, y, k] = loc(i), u = (yB - y) / (yB - yI);
         // Matriz de piel lineal de este vértice (bindMatrix = identidad y la malla en el origen: comprobado)
@@ -197,8 +206,12 @@ export async function calcular(glbBuffer) {
       // queda sin forma (todo ceros, como la piel lineal) y el visor pasa de una a otra interpolando.
       return { angulo: a, dP, dN, vueltos: { lineal: vueltos(m, M, null, a), forma: vueltos(m, M, dP, a, fraccionTramo) } };
     };
-    if (!cfg.soloAislado) for (const a of ANGULOS) formas.push(calcularForma(a, true));   // soloAislado: sin juego «flexion»
-    const aislado = (cfg.soloAislado ? ANGULOS_AISLADO_SOLO : ANGULOS_AISLADO).map(a => ({ ...calcularForma(a, false), usa: true }));
+    // completo: los vasos poplíteos, que el pliegue del visor no aplasta (entrena-3d.js, TUBOS_SIN_PLIEGUE): el juego
+    // «flexion» llega a 140°, porque detrás de la rodilla les sobra largo y con la piel lineal se doblaban sobre sí
+    // mismos como una cinta (usuario, 2026-12-05).
+    if (!cfg.soloAislado) for (const a of cfg.completo ? ANGULOS_AISLADO_SOLO : ANGULOS) formas.push(calcularForma(a, !cfg.completo));   // soloAislado: sin juego «flexion»
+    // completo: sin juego «aislado» (sería el mismo que «flexion», que ya no se ajusta a las fascias); el visor usa «flexion».
+    const aislado = cfg.completo ? [] : (cfg.soloAislado ? ANGULOS_AISLADO_SOLO : ANGULOS_AISLADO).map(a => ({ ...calcularForma(a, false), usa: true }));
     // Los que solo tienen juego aislado (más gruesos o más largos que los isquiotibiales internos): formas desde
     // 10° mientras no dejen más triángulos dados la vuelta que la piel lineal; desde el primer ángulo que empeora,
     // vacías (el visor vuelve a la piel lineal interpolando en esos 10°).
@@ -212,8 +225,9 @@ export async function calcular(glbBuffer) {
     // más triángulos dados la vuelta ahorra en total frente a la piel lineal. Fuera de él, la forma se queda vacía
     // (como la piel lineal) y el visor pasa de una a otra en los 10° de al lado.
     let mejor = { suma: 0, i: 0, j: -1 };
-    for (let i = 0; i < formas.length; i++) { let suma = 0; for (let j = i; j < formas.length && formas[j].angulo <= HASTA; j++) { suma += formas[j].vueltos.lineal - formas[j].vueltos.forma; if (suma > mejor.suma) mejor = { suma, i, j }; } }
-    formas.forEach((f, k) => { f.usa = k >= mejor.i && k <= mejor.j; if (!f.usa) { f.dP.fill(0); f.dN.fill(0); } });
+    for (let i = 0; i < formas.length; i++) { let suma = 0; for (let j = i; j < formas.length && formas[j].angulo <= (cfg.completo ? 140 : HASTA); j++) { suma += formas[j].vueltos.lineal - formas[j].vueltos.forma; if (suma > mejor.suma) mejor = { suma, i, j }; } }
+    // completo: todas las formas (sin ellas, de 130° a 140° el visor volvía a la piel lineal, que se dobla en cinta)
+    formas.forEach((f, k) => { f.usa = cfg.completo || (k >= mejor.i && k <= mejor.j); if (!f.usa) { f.dP.fill(0); f.dN.fill(0); } });
     resultado[id] = { formas, aislado, linea: linea.map(p => p.map(x => +(x * 1000).toFixed(1))) };
   }
   return resultado;

@@ -8082,7 +8082,9 @@ async function checkEntrena3dMovimiento(browser, errors) {
     await poner(25); await page.waitForTimeout(100); const f25 = (await formas()).semimembranoso || [];
     r.formas = f30.length === 22 && Math.abs(f30[2] - 1) < 1e-4 && Math.abs(f30.reduce((a, b) => a + b, 0) - 1) < 1e-6
       && Math.abs(f25[1] - 0.5) < 1e-4 && Math.abs(f25[2] - 0.5) < 1e-4 && fGr.length === 7 && fGr.every(x => x === 0)
-      && Object.keys(await formas()).sort().join() === 'biceps_corto,biceps_largo,gemelo_lateral,gemelo_medial,gracil,sartorio,semimembranoso,semitendinoso';
+      && Object.keys(await formas()).sort().join() === 'arteria_poplitea,biceps_corto,biceps_largo,gemelo_lateral,gemelo_medial,gracil,sartorio,semimembranoso,semitendinoso,vena_poplitea'
+      // los vasos poplíteos (una forma cada 20°, con todo a la vista): a 30°, mitad la de 20° y mitad la de 40°
+      && (await poner(30), await page.waitForTimeout(100), (await formas()).arteria_poplitea || []).slice(0, 2).every(x => Math.abs(x - 0.5) < 1e-4);
     // Aislado, el semimembranoso usa su otro juego («aislado_30», índice 8 + 2) y vuelve al de siempre al mostrar todo
     await page.click('.v3-herr [data-v3-menu="tejidos"]'); await page.click('[data-v3-sis="musculo"]'); await page.keyboard.press('Escape');
     await page.click('.v3-herr [data-v3-menu="lista"]');

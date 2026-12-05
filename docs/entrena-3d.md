@@ -1583,3 +1583,21 @@ lista de teclas de Vista) y en el móvil mantener pulsada una pieza 550 ms (`PUL
 «Relacionado», con una vibración corta donde la haya; se cancela al mover el dedo, con un segundo dedo o al
 levantarlo antes. Es un atajo: el enlace de la ficha sigue igual. El lienzo ya no abre el menú contextual del
 navegador. Smoke `entrena-3d` (pulsación larga con toques reales por CDP) y `entrena-3d-teclas` (R).
+
+### Vasos poplíteos sin aplanarse en la flexión (2026-12-05)
+
+El usuario vio la arteria poplítea aplanada como una cinta a 123° (y la vena igual). No era un aplanado del corte: con
+la piel lineal, un tramo del tubo iba con el fémur y el siguiente con la tibia (los pesos del paso 4e suben a
+saltos), y entre ellos se doblaba sobre sí mismo detrás del cóndilo. Los vasos poplíteos van por dentro del doblez:
+al flexionar, muslo y pantorrilla se juntan detrás de la rodilla y al tubo le sobra largo. Se probó (y se descartó):
+un sigma de suavizado mayor solo para ellos (20–30 mm: la vena peor) y una rampa de fracción de tibia por altura
+(30–40 mm: el lazo seguía y a 140° la tibia los cortaba). Lo que funciona son formas intermedias como las de los
+tendones (`envolventes.mjs`), con un modo nuevo, `completo: true` (`data/modelo3d.js`: arteria 50 a −50 mm, vena 50 a
+−40 mm, su largo por debajo del eje): el tramo libre sigue una curva de Hermite del final de lo que va con el fémur al
+principio de lo que va con la tibia, con sus direcciones de reposo (puede acortarse; una línea que guarda su largo
+solo podía hacer un lazo), sin ajustarse a fascias ni piel (van hondos y el pliegue del visor ya no los toca) y
+fuera del hueso como siempre; una forma cada 20° de 20 a 140°, todas usadas, en el juego «flexion» y sin juego
+«aislado» (el visor usa «flexion» también aislados). Triángulos dados la vuelta frente a la piel lineal, vena: 80°
+14→2, 100° 103→12, 120° 185→14; arteria: 100° 55→6, 120° 97→8; a 140° no mejoran por la cuenta (el hueco detrás de
+la rodilla casi se cierra), pero en capturas el tubo ya no se pliega. Modelo 1,42 → 1,47 MB. Unit tests de formas y
+smoke `entrena-3d-movimiento` (a 30°, mitad la forma de 20° y mitad la de 40°). Pendiente de revisión del usuario.

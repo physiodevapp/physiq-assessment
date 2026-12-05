@@ -809,14 +809,16 @@ const v3Formas = leer('entrena-3d.js');
 test('anatomía 3D: formas intermedias — en el .glb solo las de los músculos con tramo, una por ángulo, y el visor las mezcla', () => {
   const { json: j } = glbPlano(bin(R.archivo));
   const ANG = [10, 20, 30, 40, 50, 60, 70, 80];
-  const conFlexion = Object.keys(R.envolventes).filter(k => !R.envolventes[k].soloAislado).sort();
+  const conFlexion = Object.keys(R.envolventes).filter(k => !R.envolventes[k].soloAislado && !R.envolventes[k].completo).sort();
   assert.deepEqual(conFlexion, ['biceps_corto', 'semimembranoso', 'semitendinoso'], 'con todo a la vista, los que no dejan asomar nada nuevo hasta 70° (docs/entrena-3d.md)');
+  // Los vasos poplíteos: formas con todo a la vista en todo el recorrido (no se doblan en cinta; usuario, 2026-12-05)
+  assert.deepEqual(Object.keys(R.envolventes).filter(k => R.envolventes[k].completo).sort(), ['arteria_poplitea', 'vena_poplitea'], 'completo: solo los vasos poplíteos');
   assert.deepEqual(Object.keys(R.envolventes).filter(k => R.envolventes[k].soloAislado).sort(), ['biceps_largo', 'gemelo_lateral', 'gemelo_medial', 'gracil', 'sartorio'], 'los demás que cruzan la rodilla, solo aislados');
   for (const n of j.nodes.filter(x => x.mesh !== undefined)) {
     const m = j.meshes[n.mesh], conFormas = m.primitives.some(p => p.targets);
     if (!R.envolventes[n.name]) { assert.ok(!conFormas, `${n.name}: formas sin tramo en data/modelo3d.js`); continue; }
-    const solo = R.envolventes[n.name].soloAislado, flex = solo ? [] : ANG;
-    const AIS = solo ? [20, 40, 60, 80, 100, 120, 140] : [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140];
+    const solo = R.envolventes[n.name].soloAislado, flex = solo ? [] : R.envolventes[n.name].completo ? [20, 40, 60, 80, 100, 120, 140] : ANG;
+    const AIS = R.envolventes[n.name].completo ? [] : solo ? [20, 40, 60, 80, 100, 120, 140] : [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140];
     assert.equal(m.primitives[0].targets.length, flex.length + AIS.length, `${n.name}: una forma por ángulo y juego`);
     assert.deepEqual(L.angulosFormas(m.extras.targetNames), flex, `${n.name}: nombres flexion_<ángulo> (ninguno si solo aislado)`);
     assert.deepEqual(L.angulosFormas(m.extras.targetNames, 'aislado'), AIS, `${n.name}: nombres aislado_<ángulo>, todo el recorrido`);
@@ -887,7 +889,7 @@ test('anatomía 3D: con un músculo aislado, ninguna forma lo mete en el fémur 
   const dentroFem = hueso('femur'), dentroTib = hueso('tibia'), malos = [];
   for (const id of Object.keys(R.envolventes)) {
     const gm = mallas[id], pos = gm.geometry.attributes.position, si = gm.geometry.attributes.skinIndex, sw = gm.geometry.attributes.skinWeight, mp = gm.geometry.morphAttributes.position;
-    const ais = L.juegosFormas(Object.entries(gm.morphTargetDictionary).sort((a, b) => a[1] - b[1]).map(e => e[0])).aislado;
+    const jg = L.juegosFormas(Object.entries(gm.morphTargetDictionary).sort((a, b) => a[1] - b[1]).map(e => e[0])), ais = jg.aislado.length ? jg.aislado : jg.flexion;   // completo: el visor usa siempre «flexion»
     for (const { angulo: a, k } of ais) {
       const pose = MV0.poseHuesos(flex, a, PUNTOS, MOV0.rodilla), gT = giros(pose.tibia), inv = gT.clone().invert();
       const M = { seg_femur: new THREE.Matrix4(), seg_tibia: gT, seg_rotula: giros(pose.rotula), seg_medio_25: frac(gT, .25), seg_medio_50: frac(gT, .5), seg_medio_75: frac(gT, .75) };
