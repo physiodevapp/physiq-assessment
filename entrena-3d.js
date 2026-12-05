@@ -817,7 +817,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         ${ancho ? '' : `<button class="v3-ficha-btn v3-ley-btn" data-v3="leyenda" aria-expanded="${MOV.leyenda}" aria-controls="v3MovChips" aria-label="Leyenda" title="${MOV.leyenda ? 'Ocultar la leyenda' : 'Ver la leyenda'}">${ICONO.leyenda}</button>`}
         <button class="v3-ficha-x" data-v3="salir-movimiento" aria-label="Salir del movimiento" title="Salir del movimiento">${ICONO.cerrar}</button>
         ${leyenda ? `<div class="v3-mov-chips" id="v3MovChips" role="group" aria-label="Leyenda">${chipsHTML()}${tiposHTML()}</div>` : ''}
-        <div class="v3-mov-fila"><button class="v3-ficha-btn" data-v3="piel" aria-pressed="${pielVisible()}"${E.aislada ? ' disabled' : ''} title="${E.aislada ? 'Con una pieza aislada no se aplica: «Mostrar todo» para volver' : pielVisible() ? 'Quitar la piel' : 'Ver la piel'}">Piel</button><button class="v3-ficha-btn" data-v3="hueso" aria-pressed="${huesoPulsado()}" title="${huesoPulsado() ? 'Hueso opaco: tócalo para verlo translúcido' : 'Hueso translúcido: tócalo para verlo opaco'}">Hueso</button>
+        <div class="v3-mov-fila"><button class="v3-ficha-btn" data-v3="piel" aria-pressed="${pielVisible()}"${E.aislada ? ' disabled' : ''} title="${E.aislada ? 'Con una pieza aislada no se aplica: «Mostrar todo» para volver' : pielVisible() ? 'Quitar la piel' : 'Ver la piel'}">Piel</button><button class="v3-ficha-btn" data-v3="hueso" aria-pressed="${huesoPulsado()}"${sinHuesos() ? ' disabled' : ''} title="${sinHuesos() ? 'Los huesos están quitados en Tejidos' : huesoPulsado() ? 'Hueso opaco: tócalo para verlo translúcido' : 'Hueso translúcido: tócalo para verlo opaco'}">Hueso</button>
         <input type="range" class="v3-mov-rango" id="v3MovRango" min="${m.rango[0]}" max="${m.rango[1]}" step="${esTest() ? 0.5 : 1}" value="${MOV.angulo}" aria-valuetext="${textoValor(true)}"${m.marcas ? ' list="v3MovMarcas"' : ''}><b class="v3-mov-valor" id="v3MovGrados" aria-hidden="true">${textoValor()}</b></div>
         ${m.marcas ? `<datalist id="v3MovMarcas">${m.marcas.map(x => `<option value="${x.valor}"></option>`).join('')}</datalist>` : ''}</div>`;
   }
@@ -968,6 +968,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // pueden tocar, y por defecto siguen transparentes y sin responder al toque (usuario, 2026-12-04).
   const huesoFondoOpaco = () => !!MOV && MOV.hueso === true;
   const hayHuesoFondo = () => !!MOV && M.piezas.some(p => p.tipo === 'hueso' && ((!!E.aislada && E.aislada !== p.id) || piezaFondo(p, E)));
+  // Sin huesos en Tejidos (y sin pieza aislada, que los pone de fondo), «Hueso» no tiene nada que cambiar (usuario, 2026-12-05).
+  const sinHuesos = () => !E.aislada && !E.sistemas.has('hueso');
   const huesoPulsado = () => hayHuesoFondo() ? huesoFondoOpaco() : huesoOpaco();
   const huesoDeFondoTocable = id => !!E.aislada && id !== E.aislada && huesoFondoOpaco() && pieza(M, id)?.tipo === 'hueso';
   // Si se vuelve a transparente con un hueso de fondo elegido, la ficha vuelve a la pieza aislada.
@@ -1172,9 +1174,19 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // translúcido, lo que se ve a través también se coge; usuario, 2026-12-05); lo opaco lo para.
     const arrastrables = segmentosArrastre(MOV.mov);
     let h = null;
-    for (const x of ray.intersectObjects(vis, false)) {
+    const impactos = ray.intersectObjects(vis, false);
+    for (const x of impactos) {
       if (arrastrables.has(segmentoDe(x))) { h = x; break; }
       if (x.object.material.opacity >= 1 && !x.object.material.transparent) break;
+    }
+    // Sin nada a la vista bajo el dedo, la pierna se coge por donde estaría: la piel (o la tibia), aunque estén
+    // quitadas; por el muslo sigue girando la vista (usuario, 2026-12-05: con solo los vasos, había que acertar
+    // en una vena para flexionar).
+    if (!h && !impactos.length) for (const id of ['piel', 'tibia']) {
+      const m = mallas[id]; if (!m || m.visible) continue;
+      if (m.isSkinnedMesh) { m.skeleton.update(); m.computeBoundingSphere(); }
+      m.visible = true; const x = ray.intersectObject(m, false)[0]; m.visible = false;
+      if (x && arrastrables.has(segmentoDe(x))) { h = x; break; }
     }
     if (!h) return;
     const seg = MOV.mov.mueve[0];

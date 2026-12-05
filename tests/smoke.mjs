@@ -8045,6 +8045,28 @@ async function checkEntrena3dMovimiento(browser, errors) {
         && (await page.$eval('#v3MovRango', el => +el.value)) === Math.round(a2) && cam0 > 0 && vista0.length > 0;
       if (!r.arrastre) r.arrastreDetalle = { a0, a1, a2, aF: eF.movimiento.angulo };
     } else { r.arrastre = false; r.arrastreDetalle = { pTib, pFem }; }
+    // Sin huesos en Tejidos, «Hueso» queda en gris; y arrastrar donde estaría la pierna, sin nada a la vista bajo el
+    // dedo, también flexiona (usuario, 2026-12-05)
+    {
+      const sis0 = (await estado()).sistemas;
+      await page.evaluate(() => document.querySelector('.visor-3d').preparar({ capa: 3, vista: 'lateral' })); await page.waitForTimeout(700);
+      const pv = await page.evaluate(() => document.querySelector('.visor-3d').proyectar('tibia'));
+      await page.evaluate(() => document.querySelector('.visor-3d').preparar({ capa: 3, vista: 'lateral', sistemas: ['neurovascular'] })); await page.waitForTimeout(700);
+      const grisH = await page.$eval('.v3-mov-pie [data-v3="hueso"]', b => b.disabled);
+      // Un punto cerca del centro de la tibia sin nada visible encima (los vasos pasan cerca)
+      const pvv = pv && await page.evaluate(p => { const v = document.querySelector('.visor-3d');
+        for (const d of [0, 8, -8, 16, -16, 24, -24, 32, -32]) for (const e of [0, 20, -20, 40, -40]) if (v.segmentoEn(p.x + d, p.y + e) === null) return { x: p.x + d, y: p.y + e };
+        return null; }, pv);
+      const vacio = !!pvv;
+      const av0 = (await estado()).movimiento.angulo;
+      if (pvv) await arrastrar(pvv, 0, -60);
+      const av1 = (await estado()).movimiento.angulo;
+      await page.evaluate(s => document.querySelector('.visor-3d').preparar({ capa: 3, vista: 'anterior', sistemas: s }), sis0);
+      const grisH2 = await page.$eval('.v3-mov-pie [data-v3="hueso"]', b => b.disabled);
+      r.arrastre = r.arrastre && grisH && !grisH2 && vacio && av1 !== av0;
+      if (!(grisH && !grisH2 && vacio && av1 !== av0)) r.arrastreVacioDetalle = { grisH, grisH2, vacio, av0, av1, pv };
+      await poner(30); await page.waitForTimeout(100);
+    }
     // Tendones con formas intermedias (tools/modelo-3d/envolventes.mjs; una cada 10°): a 30° pesa solo la de 30°,
     // a 25° mitad la de 20° y mitad la de 30°; los que solo tienen juego aislado (el grácil…), ninguna con todo a la vista
     const formas = () => page.evaluate(() => document.querySelector('.visor-3d').formas());
