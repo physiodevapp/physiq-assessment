@@ -840,6 +840,14 @@ body.con-ini3d { overflow: hidden; }
   padding: calc(env(safe-area-inset-top, 0px) + 10px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 12px) max(16px, env(safe-area-inset-left, 0px)); }
 .ini3d #anat3d { flex: 1; min-height: 0; }
 .ini3d .visor-3d { height: 100%; }
+@media (max-width: 552px) {
+  /* Inicio en 3D: ya no asoma ninguna hoja abajo, así que el visor llega al borde inferior de la pantalla;
+     el pie del visor (ficha, movimiento, gestos) sube lo que ocupa la barra de inicio del iPhone (usuario, 2026-12-05). */
+  .ini3d { padding-bottom: 0; }
+  .ini3d .v3-marco:not(.v3-ancho) .visor-3d { border-bottom: 0; }
+  .ini3d .v3-marco:not(.v3-ancho) .v3-pie { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .ini3d .v3-marco:not(.v3-ancho) .v3-pop, .ini3d .v3-marco:not(.v3-ancho) .v3-pop[data-menu="lista"] { max-height: calc(100% - 24px - var(--v3-pie-alto, 0px) - env(safe-area-inset-bottom, 0px)); }
+}
 /* En el inicio en 3D, «Créditos ▾» arriba a la derecha de la cabecera; abierto, el texto en una tarjeta flotante. */
 .ini3d .cab { position: relative; }
 .v3-credito-cab { position: absolute; top: 0; right: 0; z-index: 25; }

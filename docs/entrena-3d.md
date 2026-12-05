@@ -1516,3 +1516,12 @@ en la Fase R.
 10. El modelo exportado se publica bajo CC BY-SA 4.0 con su crédito visible; el resto no cambia de
     licencia.
 11. Ningún modo con puntos antes de la revisión anatómica del usuario (paso 3).
+
+### El visor del inicio en 3D llega al pie (2026-12-05)
+
+El usuario vio en el iPhone una franja oscura bajo el visor del inicio en 3D. Era el relleno inferior de `.ini3d`
+(12 px + la zona segura de la barra de inicio), que reservaba el sitio de la hoja que asomaba antes. Ya no asoma
+ninguna hoja, así que en móvil (≤552 px) el relleno es 0, el visor no lleva borde inferior y llega al borde de la
+pantalla; lo que va al pie del visor (ficha, movimiento, gestos) sube `env(safe-area-inset-bottom)` para no quedar
+bajo la barra de inicio, y los menús restan ese mismo alto. Smoke `entrena-3d-inicio`: el pie del visor coincide
+con el de la pantalla.

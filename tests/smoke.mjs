@@ -7456,7 +7456,7 @@ async function checkEntrena3dInicio(browser, errors) {
     const m = document.querySelector('.ini3d-modos').getBoundingClientRect(), cab = document.querySelector('.ini3d .cab').getBoundingClientRect();
     return { unaLinea: Math.abs(h1.bottom - etq.bottom) < 12 && etq.left > h1.left, modos: m.width > 0 && m.top >= h1.bottom - 4, alto: cab.height };
   });
-  r.cerrada = a.altura === 'asomada' && (a.hoja.top >= a.alto - 1) && a.visor.bottom >= a.alto - 40 && a.visor.alto >= 0.6 * a.alto
+  r.cerrada = a.altura === 'asomada' && (a.hoja.top >= a.alto - 1) && Math.abs(a.visor.bottom - a.alto) <= 1 && a.visor.alto >= 0.6 * a.alto
     && a.expandida === 'false' && a.inert === true && a.ancho <= a.vw && a.ini3d && (cabecera.unaLinea || a.vw < 360) && cabecera.modos && cabecera.alto <= 150;
   if (!r.cerrada) r.cerradaDetalle = { a, cabecera };
   // Los créditos del modelo, arriba a la derecha de la cabecera; abiertos, una tarjeta que no se sale y que se
