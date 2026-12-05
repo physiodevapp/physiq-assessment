@@ -119,6 +119,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     ${conPanel ? `<aside class="v3-panel" id="v3Panel" aria-label="Herramientas del visor, estructura elegida y lista de estructuras" hidden>
       <div class="v3-panel-cab" id="v3PanelCab"></div>
       <div class="v3-panel-cuerpo" id="v3PanelCuerpo">
+      <div id="v3PanelMov"></div>
       <div id="v3PanelFicha" aria-live="polite"></div>
       <div id="v3PanelOcultas"></div>
       <section class="v3-panel-lista" aria-labelledby="v3PanelListaTit"><p class="v3-pop-tit" id="v3PanelListaTit">Estructuras</p>
@@ -438,7 +439,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   function actualizarChips() {
     for (const el of raiz.querySelectorAll('[data-chip-color]')) el.style.background = colorChip(el.dataset.chipColor);
     for (const el of raiz.querySelectorAll('[data-chip-txt]')) el.textContent = estadoLig(el.dataset.chipTxt);
-    const est = raiz.querySelector('#v3EstadoLig'); if (est && E.elegida) est.textContent = '· ' + estadoLig(E.elegida);
+    const est = raiz.querySelector('#v3EstadoLig'); if (est && E.elegida) est.textContent = (est.dataset.prefijo ?? '· ') + estadoLig(E.elegida);
   }
   async function entrarMovimiento(i = 0, { soloEsqueleto = false } = {}) {
     if (!INSERCIONES) {
@@ -721,11 +722,12 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     pn.querySelector('#v3PanelPie').innerHTML = ayudaHTML();
     const pz = E.elegida && pieza(M, E.elegida);
     const ficha = pn.querySelector('#v3PanelFicha'), oc = pn.querySelector('#v3PanelOcultas');
-    if (MOV) { ficha.innerHTML = '<p class="v3-pop-nota">En el movimiento, la pieza elegida y las ocultas van bajo el modelo.</p>'; oc.innerHTML = ''; }
-    else {
-      ficha.innerHTML = VISTA ? vistaHTML() : pz ? fichaPiezaHTML(pz) : '<p class="v3-panel-vacio">Toca una estructura en el modelo o elígela en la lista.</p>';
-      oc.innerHTML = E.ocultas.length && !E.aislada ? `<div class="v3-panel-ocultas" role="group" aria-label="Piezas ocultas">${menuHTML.ocultas()}</div>` : '';
-    }
+    // En el movimiento, sus controles van primero y la ficha de la pieza es la completa (con el estado del ligamento).
+    // No se repinta mientras se arrastra el deslizador: su valor y los chips se actualizan aparte (ponerValor).
+    const mov = pn.querySelector('#v3PanelMov');
+    mov.innerHTML = MOV ? movHTML() : '';
+    ficha.innerHTML = VISTA ? vistaHTML() : pz ? fichaPiezaHTML(pz) : `<p class="v3-panel-vacio">${MOV ? 'Toca un ligamento o una estructura para ver qué es.' : 'Toca una estructura en el modelo o elígela en la lista.'}</p>`;
+    oc.innerHTML = E.ocultas.length && !E.aislada ? `<div class="v3-panel-ocultas" role="group" aria-label="Piezas ocultas">${menuHTML.ocultas()}</div>` : '';
     pintarLista();
   }
   // La línea de gestos (o su ⓘ): abajo en el visor o, con el panel, al pie del panel.
@@ -739,21 +741,26 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         ${VISTA.info.paso && verEnlace ? '<button class="v3-rel" data-v3="ver-enlace">Abrir en Recorre el árbol →</button>' : ''}</div>
         <button class="v3-ficha-btn v3-volver" data-v3="volver-indice" aria-label="Volver a ${esc(o ? o.nombre : '')}" title="Volver a ${esc(o ? o.nombre : '')}">‹ ${esc(o ? o.nombre : '')}</button></div>`;
   };
+  // El bloque del movimiento: nombre y valor, ✕, la leyenda (plegable abajo; desplegada en el panel, donde hay
+  // sitio), «Piel», «Hueso» y el deslizador. Abajo en el visor o, con el panel, arriba en él.
+  function movHTML() {
+    const m = MOV.mov, leyenda = ancho || MOV.leyenda;
+    return `<div class="v3-ficha v3-mov-pie${ancho ? ' v3-mov-panel' : ''}"><label class="v3-mov-etq" for="v3MovRango">${esc(m.nombre)} · <b id="v3MovGrados">${textoValor()}</b> <span class="v3-mov-esq">esquema</span> <span class="v3-mov-esq">· arrastra ${m.mueve[0] === 'rotula' ? 'la rótula' : 'la tibia'}</span></label>
+        ${ancho ? '' : `<button class="v3-ficha-btn" data-v3="leyenda" aria-expanded="${MOV.leyenda}" aria-controls="v3MovChips">Leyenda</button>`}
+        <button class="v3-ficha-x" data-v3="salir-movimiento" aria-label="Salir del movimiento" title="Salir del movimiento">${ICONO.cerrar}</button>
+        ${leyenda ? `<div class="v3-mov-chips" id="v3MovChips" role="group" aria-label="Leyenda">${chipsHTML()}${tiposHTML()}</div>` : ''}
+        <div class="v3-mov-fila"><button class="v3-ficha-btn" data-v3="piel" aria-pressed="${pielVisible()}"${E.aislada ? ' disabled' : ''} title="${E.aislada ? 'Con una pieza aislada no se aplica: «Mostrar todo» para volver' : pielVisible() ? 'Quitar la piel' : 'Ver la piel'}">Piel</button><button class="v3-ficha-btn" data-v3="hueso" aria-pressed="${huesoPulsado()}" title="${huesoPulsado() ? 'Hueso opaco: tócalo para verlo translúcido' : 'Hueso translúcido: tócalo para verlo opaco'}">Hueso</button>
+        <input type="range" class="v3-mov-rango" id="v3MovRango" min="${m.rango[0]}" max="${m.rango[1]}" step="${esTest() ? 0.5 : 1}" value="${MOV.angulo}" aria-valuetext="${textoValor(true)}"${m.marcas ? ' list="v3MovMarcas"' : ''}></div>
+        ${m.marcas ? `<datalist id="v3MovMarcas">${m.marcas.map(x => `<option value="${x.valor}"></option>`).join('')}</datalist>` : ''}</div>`;
+  }
   function pintarPie0() {
     const el = raiz.querySelector('#v3Elegida'), pz = E.elegida && pieza(M, E.elegida);
     if (juego) { el.innerHTML = ''; return; } // en los modos con puntos, abajo va la pregunta de Entrena
-    if (MOV) {
-      const m = MOV.mov;
+    if (MOV && !ancho) {
       el.classList.remove('v3-pie-info');
       // La pieza elegida (con su estado si es un ligamento con tubo) encima del deslizador; la leyenda, una
       // fila de chips plegable sobre él (un chip por ligamento: color, nombre corto y estado; tocarlo lo elige).
-      el.innerHTML = `<div class="v3-mov-col">${ocultasHTML()}${pz ? fichaMovHTML(pz) : ''}<div class="v3-ficha v3-mov-pie"><label class="v3-mov-etq" for="v3MovRango">${esc(m.nombre)} · <b id="v3MovGrados">${textoValor()}</b> <span class="v3-mov-esq">esquema</span> <span class="v3-mov-esq">· arrastra ${m.mueve[0] === 'rotula' ? 'la rótula' : 'la tibia'}</span></label>
-        <button class="v3-ficha-btn" data-v3="leyenda" aria-expanded="${MOV.leyenda}" aria-controls="v3MovChips">Leyenda</button>
-        <button class="v3-ficha-x" data-v3="salir-movimiento" aria-label="Salir del movimiento" title="Salir del movimiento">${ICONO.cerrar}</button>
-        ${MOV.leyenda ? `<div class="v3-mov-chips" id="v3MovChips" role="group" aria-label="Leyenda">${chipsHTML()}${tiposHTML()}</div>` : ''}
-        <div class="v3-mov-fila"><button class="v3-ficha-btn" data-v3="piel" aria-pressed="${pielVisible()}"${E.aislada ? ' disabled' : ''} title="${E.aislada ? 'Con una pieza aislada no se aplica: «Mostrar todo» para volver' : pielVisible() ? 'Quitar la piel' : 'Ver la piel'}">Piel</button><button class="v3-ficha-btn" data-v3="hueso" aria-pressed="${huesoPulsado()}" title="${huesoPulsado() ? 'Hueso opaco: tócalo para verlo translúcido' : 'Hueso translúcido: tócalo para verlo opaco'}">Hueso</button>
-        <input type="range" class="v3-mov-rango" id="v3MovRango" min="${m.rango[0]}" max="${m.rango[1]}" step="${esTest() ? 0.5 : 1}" value="${MOV.angulo}" aria-valuetext="${textoValor(true)}"${m.marcas ? ' list="v3MovMarcas"' : ''}></div>
-        ${m.marcas ? `<datalist id="v3MovMarcas">${m.marcas.map(x => `<option value="${x.valor}"></option>`).join('')}</datalist>` : ''}</div></div>`;
+      el.innerHTML = `<div class="v3-mov-col">${ocultasHTML()}${pz ? fichaMovHTML(pz) : ''}${movHTML()}</div>`;
       return;
     }
     // Viendo una tarjeta de «Relacionado»: qué se ve y la vuelta a la pieza de la que se vino.
@@ -797,7 +804,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       const tubo = MOV && tubosIds().has(pz.id);
       return `<div class="v3-ficha">
         <div class="v3-ficha-txt"><p class="v3-nombre">${esc(pz.nombre)}</p>
-        ${tubo ? `<p class="v3-de" id="v3EstadoLig">Ahora: ${esc(estadoLig(pz.id))}</p>` : ''}
+        ${tubo ? `<p class="v3-de" id="v3EstadoLig" data-prefijo="Ahora: ">Ahora: ${esc(estadoLig(pz.id))}</p>` : ''}
         ${LUGAR?.etiquetas.get(pz.id) ? `<p class="v3-de">De: ${LUGAR.etiquetas.get(pz.id).map(esc).join(' · ')}</p>` : ''}
         ${E.aislada ? '' : `<p class="v3-pista-ficha">${E.natural ? 'Toca fuera otra vez para soltarla' : 'Toca fuera para verla en su color'}</p>`}
         ${rel ? `<button class="v3-rel" data-v3-menu="indice" aria-haspopup="true" aria-expanded="${menu === 'indice'}">Relacionado (${rel}) ›</button>` : ''}

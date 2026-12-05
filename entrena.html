@@ -738,6 +738,11 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-panel .v3-ficha-acc .v3-ficha-btn { flex: 1; }
 .v3-panel .v3-ficha.v3-viendo { grid-template-columns: minmax(0, 1fr); }
 .v3-panel .v3-viendo .v3-volver { grid-column: 1; grid-row: 2; max-width: none; justify-self: start; }
+.v3-panel .v3-mov-panel { box-shadow: none; background: var(--surface2); grid-template-columns: minmax(0, 1fr) 44px; }
+.v3-panel .v3-mov-panel .v3-mov-chips { flex-wrap: wrap; overflow: visible; order: 5; }
+.v3-panel .v3-mov-panel .v3-mov-fila { order: 4; }
+.v3-panel .v3-mov-panel .v3-mov-fila { flex-wrap: wrap; }
+.v3-panel .v3-mov-panel .v3-mov-rango { flex: 1 1 100%; order: -1; }
 .v3-panel-vacio { font-size: .88rem; color: var(--text3); padding: 10px 8px; }
 .v3-panel-ocultas { border: 1px solid var(--border2); border-radius: 12px; padding: 4px; }
 .v3-panel-ocultas .v3-op-todos { min-height: 40px; }
