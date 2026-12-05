@@ -241,6 +241,7 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .sel-op small { color: var(--text3); }
 .ajuste { display: flex; flex-direction: column; gap: 6px; }
 .ajuste-ops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ajuste-ops.ajuste-tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ajuste-ops .sel-op { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .ajuste-ops .sel-op small { font-size: .78rem; }
 .aviso .j3-pista { color: inherit; opacity: .85; }
@@ -614,6 +615,8 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-op[aria-pressed="true"] { font-weight: 600; }
 .v3-op-capa[aria-pressed="true"] { background: var(--q-bg); color: var(--q); }
 .v3-op:disabled { opacity: .4; }
+/* Una capa sin nada a la vista por Tejidos sigue en la lista, en gris y diciendo por qué (usuario, 2026-12-05). */
+.v3-capa-nota { display: block; font-size: .76rem; font-weight: 500; color: var(--text2); }
 .v3-op-todos { color: var(--q); font-weight: 600; justify-content: center; border-top: 1px solid var(--border); border-radius: 0 0 10px 10px; margin-top: 4px; }
 @media (hover: hover) { .v3-op:hover:not(:disabled) { background: var(--surface2); } }
 .v3-num { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--surface2); color: var(--text2); font-family: var(--f-mono); font-size: .74rem; display: grid; place-items: center; }
@@ -831,7 +834,7 @@ span.chips { display: inline-flex; vertical-align: middle; }
    modos en una hoja inferior de tres alturas (asomada, media, completa). Nada bajo la barra del sistema. */
 body.con-ini3d { overflow: hidden; }
 .ini3d { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; gap: 8px; max-width: 552px; margin: 0 auto;
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) max(16px, env(safe-area-inset-right, 0px)) calc(var(--hoja3d-asomo, 72px) + 8px) max(16px, env(safe-area-inset-left, 0px)); }
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 12px) max(16px, env(safe-area-inset-left, 0px)); }
 .ini3d #anat3d { flex: 1; min-height: 0; }
 .ini3d .visor-3d { height: 100%; }
 .ini3d .v3-credito { display: none; }
@@ -849,20 +852,35 @@ body.con-ini3d { overflow: hidden; }
 .hoja3d-que { font-size: .85rem; font-weight: 600; color: var(--q); white-space: nowrap; }
 .hoja3d-cuerpo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 16px; padding: 4px 16px 24px; }
 .hoja3d[data-altura="asomada"] .hoja3d-cuerpo { visibility: hidden; }
+/* Cerrada, la hoja no asoma: baja fuera de la pantalla y el visor llega al pie; «Modos» en la cabecera la abre
+   entera (usuario, 2026-12-05: la franja de abajo restaba alto al modelo). */
+.hoja3d { transition: height .22s ease, transform .22s ease; }
+.hoja3d[data-altura="asomada"]:not(.arrastrando) { transform: translateY(calc(100% + 24px)); visibility: hidden; transition: height .22s ease, transform .22s ease, visibility 0s .22s; }
+@media (prefers-reduced-motion: reduce) { .hoja3d, .hoja3d[data-altura="asomada"]:not(.arrastrando) { transition: none; } }
 .ini3d-nota { font-size: .85rem; color: var(--text2); margin-bottom: 8px; }
 .ini3d-cambiar { align-self: flex-start; }
-body.con-ini3d .version-aviso { bottom: calc(var(--hoja3d-asomo, 72px) + 8px); }
+body.con-ini3d .version-aviso { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 /* Pantalla ancha: sin hoja abajo (el visor llega al pie) y los modos en una ventana centrada que se abre desde
    «Modos» en la cabecera, con el mosaico en varias columnas; velo detrás, que la cierra (usuario, 2026-12-05). */
-.ini3d-modos, .hoja3d-velo { display: none; }
+.hoja3d-velo { display: none; }
+.ini3d-modos { display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-height: 44px; padding: 4px 14px; line-height: 1.2; text-align: left; }
+.ini3d-modos small { font-size: .74rem; font-weight: 400; color: var(--text3); white-space: nowrap; }
+.ini3d-modos[aria-expanded="true"] { border-color: var(--q); color: var(--q); }
+/* Cabecera del inicio en 3D en el móvil: la región y «Árbol y confirmación» en una línea; debajo, «Modos» a la
+   izquierda y los botones a la derecha (usuario, 2026-12-05). */
+.ini3d .cab { align-items: center; row-gap: 6px; }
+.ini3d .titulo-region { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 0 10px; min-height: 40px; }
+.ini3d .titulo-region .etq { order: 2; }
+.ini3d .titulo-region .h1 { font-size: 1.45rem; }
+.ini3d .cab-der { flex: 1 1 auto; justify-content: flex-end; }
+.ini3d .cab-der .ini3d-modos { margin-right: auto; }
 @media (min-width: 1024px) and (orientation: landscape) {
   .ini3d { padding-bottom: 16px; }
-  .ini3d-modos { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 44px; padding: 4px 14px; line-height: 1.2; text-align: left; }
-  .ini3d-modos small { font-size: .74rem; font-weight: 400; color: var(--text3); }
-  .ini3d-modos[aria-expanded="true"] { border-color: var(--q); color: var(--q); }
   .hoja3d { inset: 0; margin: auto; width: min(1040px, calc(100vw - 64px)); max-width: none; height: min(82dvh, 820px) !important;
     border: 1px solid var(--border2); border-radius: 18px; transition: none; z-index: 21; }
   .hoja3d[data-altura="asomada"] { display: none; }
+  .ini3d .cab-der { flex: none; }
+  .ini3d .cab-der .ini3d-modos { margin-right: 0; }
   .hoja3d:not([data-altura="asomada"]) ~ * .hoja3d-velo, .hoja3d-velo:has(+ .hoja3d:not([data-altura="asomada"])) { display: block; position: fixed; inset: 0; z-index: 20; background: var(--scrim); }
   .hoja3d-tirador { display: none; }
   .hoja3d-asa { touch-action: auto; padding-top: 12px; border-bottom: 1px solid var(--border); }

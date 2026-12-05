@@ -11,6 +11,7 @@ import { MODELOS_3D, COLORES_LUGARES } from './data/modelo3d.js';
 import { aciertaToque, zonaDetras, mismoLugar, lugarTexto, pieza as pieza3d } from './lib/modelo3d.js';
 import { indiceEstructura, vistaIndice, banderasRegion, piezasDeClaves } from './lib/indice3d.js';
 import { MOVIMIENTOS_3D } from './data/movimientos3d.js';
+import { getThemePref, guardarTema, THEME_UI } from './lib/apariencia.js';
 import { DESTINOS_IA, destinoIA, guardarDestinoIA, promptPregunta, TIPOS_PREGUNTA, TIPO_PREGUNTA_DEFECTO, MAX_TEXTO_IA, urlIA, NOTA_CUENTAS,
   iaParrafoHTML, attrIA, atributosIA, ctxArbol, ctxTest, initAmpliarIA } from './ampliar-ia.js';
 
@@ -1471,12 +1472,20 @@ function pintarBotonSonido() {
     b.innerHTML = altavoz(PREFS.sonido);
   });
 }
-// Ajustes (usuario, 2026-11): sonidos y vibración, y qué hacer tras acertar en los modos 3D con puntos.
+// Tema (usuario, 2026-12-05): la misma preferencia que la app y la guía (lib/apariencia.js). Con «Sistema» no se
+// fija nada y manda el dispositivo, como en el script del <head>.
+function ponerTema(t) {
+  guardarTema(t);
+  if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+  else document.documentElement.removeAttribute('data-theme');
+}
+// Ajustes (usuario, 2026-11): tema, sonidos y vibración, y qué hacer tras acertar en los modos 3D con puntos.
 function abrirAjustes() {
   const grupo = (clave, tit, ops) => `<div class="ajuste"><p class="etq">${tit}</p><div class="ajuste-ops">${ops.map(([v, t, d]) => `<button class="sel-op" data-aj="${clave}" data-v="${v}" aria-pressed="${String(!!PREFS[clave] === v)}"><span>${t}</span>${d ? `<small>${d}</small>` : ''}</button>`).join('')}</div></div>`;
   const velo = document.createElement('div'); velo.className = 'velo';
   velo.innerHTML = `<div class="hoja-sel" role="dialog" aria-modal="true" aria-label="Ajustes">${ASA}
     <div class="sel-cab"><p class="etq">Entrena</p><b>Ajustes</b><span>Se guardan en este dispositivo.</span></div>
+    <div class="ajuste"><p class="etq">Tema</p><div class="ajuste-ops ajuste-tres">${['system', 'light', 'dark'].map(t => `<button class="sel-op" data-tema="${t}" aria-pressed="${getThemePref() === t}"><span>${THEME_UI[t].label}</span></button>`).join('')}</div></div>
     ${grupo('sonido', 'Sonidos y vibración', [[true, 'Activados'], [false, 'Silenciados']])}
     ${grupo('pausa3d', 'Al acertar en los modos 3D', [[false, 'Pasar sola a la siguiente', 'Como hasta ahora: en un segundo y medio'], [true, 'Esperar para mirar el modelo', 'Pasas tú con «Siguiente»']])}
     <button class="btn btn-pri" data-x="cerrar">Listo</button></div>`;
@@ -1484,6 +1493,8 @@ function abrirAjustes() {
   const cerrar = (o = {}) => { if (!velo.isConnected) return; velo.remove(); soltarCapa(cerrar, o); document.removeEventListener('keydown', tecla); pintarBotonSonido(); const b = document.querySelector('[data-acc="ajustes"]'); if (b) b.focus(); };
   velo.addEventListener('click', e => {
     if (e.target === velo || e.target.closest('[data-x]')) return cerrar();
+    const t = e.target.closest('[data-tema]');
+    if (t) { ponerTema(t.dataset.tema); velo.querySelectorAll('[data-tema]').forEach(x => x.setAttribute('aria-pressed', String(x === t))); return; }
     const b = e.target.closest('[data-aj]'); if (!b) return;
     PREFS[b.dataset.aj] = b.dataset.v === 'true'; guardarPrefs();
     if (b.dataset.aj === 'sonido' && PREFS.sonido) SON.acierto(1);
@@ -1753,13 +1764,13 @@ function alturaHoja3d(a) {
 }
 function ponerHoja3d(alto) {
   const h = document.getElementById('hoja3d'); if (!h) return;
-  const asomo = alturaHoja3d('asomada');
-  document.documentElement.style.setProperty('--hoja3d-asomo', asomo + 'px');
+  // Sin hoja asomada (usuario, 2026-12-05): cerrada no ocupa nada abajo y se abre desde «Modos» en la cabecera.
+  document.documentElement.style.setProperty('--hoja3d-asomo', '0px');
   h.dataset.altura = HOJA3D;
   h.style.height = (alto != null ? alto : alturaHoja3d(HOJA3D)) + 'px';
   const asa = h.querySelector('.hoja3d-asa');
   asa.setAttribute('aria-expanded', String(HOJA3D !== 'asomada'));
-  asa.querySelector('.hoja3d-que').textContent = MQ_ANCHO_3D.matches ? 'Cerrar' : HOJA3D === 'asomada' ? 'Ver modos' : HOJA3D === 'media' ? 'Ver todo' : 'Bajar';
+  asa.querySelector('.hoja3d-que').textContent = HOJA3D === 'media' && !MQ_ANCHO_3D.matches ? 'Ver todo' : 'Cerrar';
   const bm = document.querySelector('.ini3d-modos'); if (bm) bm.setAttribute('aria-expanded', String(HOJA3D !== 'asomada'));
   h.querySelector('.hoja3d-cuerpo').inert = HOJA3D === 'asomada';
 }
@@ -1770,10 +1781,10 @@ function subirHoja3d(a) {
   HOJA3D = a; ponerHoja3d();
   if (a === 'media') document.querySelector('.hoja3d-cuerpo')?.scrollTo(0, 0);
 }
-// Tocar el asa: asomada → media → completa → media; arrastrarla: a la altura más cercana.
+// Arrastrar el asa: a la altura más cercana (asomada = cerrada).
+// Abierta entera, tocar el asa la cierra; a media altura (solo arrastrando), la sube entera.
 function tocarAsa3d() {
-  if (MQ_ANCHO_3D.matches) return subirHoja3d(HOJA3D === 'asomada' ? 'completa' : 'asomada');
-  subirHoja3d(HOJA3D === 'asomada' ? 'media' : HOJA3D === 'media' ? 'completa' : 'media');
+  subirHoja3d(HOJA3D === 'media' && !MQ_ANCHO_3D.matches ? 'completa' : 'asomada');
 }
 function arrastrarHoja3d(asa) {
   let ini = null;
@@ -1795,7 +1806,8 @@ function arrastrarHoja3d(asa) {
     if (!ini.mov) { ini = null; return; } // un toque: lo trata el clic
     const h = hoja.offsetHeight, v = (ini.y - e.clientY) / Math.max(1, Date.now() - ini.t); // px/ms, + hacia arriba
     let a = ALTURAS_HOJA.reduce((m, k) => Math.abs(alturaHoja3d(k) - h) < Math.abs(alturaHoja3d(m) - h) ? k : m, 'asomada');
-    if (Math.abs(v) > 0.6) { const i = ALTURAS_HOJA.indexOf(HOJA3D); a = ALTURAS_HOJA[Math.max(0, Math.min(2, i + (v > 0 ? 1 : -1)))]; }
+    if (v < -0.6) a = 'asomada';   // deslizar hacia abajo con decisión la cierra (sin hoja asomada no hay paradas intermedias al bajar)
+    else if (v > 0.6) { const i = ALTURAS_HOJA.indexOf(HOJA3D); a = ALTURAS_HOJA[Math.min(2, i + 1)]; }
     ini = null; asa.dataset.arrastrado = '1'; setTimeout(() => delete asa.dataset.arrastrado, 0);
     subirHoja3d(a);
   };
@@ -1821,8 +1833,8 @@ ${hoy}${mapa}${resto}${final}
       </div>
     </section>`);
   _ini3dVivo = true;
-  // «Modos» en la cabecera: solo se ve en pantalla ancha (CSS), donde no hay hoja abajo.
-  document.querySelector('.ini3d .cab-der')?.insertAdjacentHTML('afterbegin', `<button class="btn ini3d-modos" data-acc="ini3d-modos" aria-haspopup="dialog" aria-expanded="false" aria-controls="hoja3d"><b>Modos</b><small>${P.diarios[hoyStr()] !== undefined ? 'Reto del día hecho' : 'Reto del día pendiente'}</small></button>`);
+  // «Modos» en la cabecera abre la hoja de modos (en el móvil, desde abajo; en pantalla ancha, una ventana centrada).
+  document.querySelector('.ini3d .cab-der')?.insertAdjacentHTML('afterbegin', `<button class="btn ini3d-modos" data-acc="ini3d-modos" aria-haspopup="dialog" aria-expanded="false" aria-controls="hoja3d"><b>Modos</b><small>${P.diarios[hoyStr()] !== undefined ? 'Reto hecho' : 'Reto pendiente'}</small></button>`);
   // El velo de la ventana de modos (pantalla ancha) la cierra, como en las demás ventanas.
   document.querySelector('.hoja3d-velo').addEventListener('click', () => { if (HOJA3D !== 'asomada') bajarHoja3d(); });
   const asa = document.querySelector('.hoja3d-asa');
@@ -1844,7 +1856,7 @@ addEventListener('resize', () => { if (document.getElementById('hoja3d')) ponerH
 // Pasar a pantalla ancha con la hoja a media altura: en la ventana centrada no hay media, se queda abierta entera.
 MQ_ANCHO_3D.addEventListener('change', () => { if (!document.getElementById('hoja3d')) return; if (MQ_ANCHO_3D.matches && HOJA3D === 'media') HOJA3D = 'completa'; ponerHoja3d(); });
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || e.defaultPrevented || !MQ_ANCHO_3D.matches || HOJA3D === 'asomada' || !document.getElementById('hoja3d') || document.querySelector('.velo')) return;
+  if (e.key !== 'Escape' || e.defaultPrevented || HOJA3D === 'asomada' || !document.getElementById('hoja3d') || document.querySelector('.velo')) return;
   bajarHoja3d(); document.querySelector('.ini3d-modos')?.focus();
 });
 

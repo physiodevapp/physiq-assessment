@@ -7449,43 +7449,47 @@ async function checkEntrena3dInicio(browser, errors) {
   await page.click('[data-acc="ini3d-si"]');
   await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
   const a = await med();
-  // Asomada: el visor llena la pantalla bajo la cabecera y acaba donde empieza la hoja, que va pegada abajo.
-  r.asomada = a.altura === 'asomada' && a.hoja.bottom === a.alto && a.visor.bottom <= a.hoja.top && a.visor.alto >= 0.6 * a.alto
-    && a.expandida === 'false' && a.inert === true && a.ancho <= a.vw && a.ini3d;
-  if (!r.asomada) r.asomadaDetalle = a;
+  // Cerrada (usuario, 2026-12-05): la hoja no asoma, el visor llega casi al pie y la cabecera es compacta, con la
+  // región y «Árbol y confirmación» en una línea y «Modos» en la fila de botones.
+  const cabecera = await page.evaluate(() => {
+    const t = document.querySelector('.ini3d .titulo-region'), h1 = t.querySelector('.h1').getBoundingClientRect(), etq = t.querySelector('.etq').getBoundingClientRect();
+    const m = document.querySelector('.ini3d-modos').getBoundingClientRect(), cab = document.querySelector('.ini3d .cab').getBoundingClientRect();
+    return { unaLinea: Math.abs(h1.bottom - etq.bottom) < 12 && etq.left > h1.left, modos: m.width > 0 && m.top >= h1.bottom - 4, alto: cab.height };
+  });
+  r.cerrada = a.altura === 'asomada' && (a.hoja.top >= a.alto - 1) && a.visor.bottom >= a.alto - 40 && a.visor.alto >= 0.6 * a.alto
+    && a.expandida === 'false' && a.inert === true && a.ancho <= a.vw && a.ini3d && cabecera.unaLinea && cabecera.modos && cabecera.alto <= 150;
+  if (!r.cerrada) r.cerradaDetalle = { a, cabecera };
   // Sin «Explorar en 3D» en la hoja (el inicio ya lo es), con los demás modos 3D.
   r.modos = await page.evaluate(() => !document.querySelector('#hoja3d [data-modo="anat3d"]') && ['recorrer3d', 'donde3d', 'quesale3d', 'arbol3d', 'diario', 'desliza'].every(m => document.querySelector(`#hoja3d [data-modo="${m}"]`)));
   const h0 = a.hist;
-  await page.tap('.hoja3d-asa'); await quieta();
-  const b = await med();
-  r.media = b.altura === 'media' && b.hoja.top > b.visor.top && b.hoja.top < a.hoja.top && b.expandida === 'true' && b.inert === false && b.hist === h0 + 1;
-  await page.tap('.hoja3d-asa'); await quieta();
+  await page.tap('.ini3d-modos'); await quieta();
   const c = await med();
-  // Completa: hasta la cabecera, que se sigue viendo; una sola entrada en el historial para la hoja subida.
-  r.completa = c.altura === 'completa' && Math.abs(c.hoja.top - c.visor.top) <= 12 && c.hist === h0 + 1 && c.ancho <= c.vw;
+  // «Modos» la abre entera, hasta la cabecera, que se sigue viendo; una sola entrada en el historial.
+  r.completa = c.altura === 'completa' && Math.abs(c.hoja.top - c.visor.top) <= 12 && c.hist === h0 + 1 && c.ancho <= c.vw && c.expandida === 'true' && c.inert === false
+    && (await page.getAttribute('.ini3d-modos', 'aria-expanded')) === 'true';
   // Cabe a 320 px con letra grande: nada se sale a lo ancho dentro de la hoja.
   r.cabe = await page.evaluate(() => [...document.querySelectorAll('#hoja3d *')].every(el => { const q = el.getBoundingClientRect(); return !q.width || q.right <= innerWidth + 0.5; }));
-  // Atrás baja la hoja y se queda en el inicio.
+  // Atrás la cierra y se queda en el inicio.
   await page.goBack(); await quieta();
   const d = await med();
-  r.atras = d.altura === 'asomada' && d.ini3d && d.canvas;
-  // Tocar el modelo con la hoja subida la baja.
+  r.atras = d.altura === 'asomada' && d.ini3d && d.canvas && d.hoja.top >= d.alto - 1;
+  // Su asa dice «Cerrar» y la cierra.
+  await page.tap('.ini3d-modos'); await quieta();
+  const que = await page.textContent('.hoja3d-que');
   await page.tap('.hoja3d-asa'); await quieta();
-  const box = await page.$eval('.visor-3d canvas', el => el.getBoundingClientRect().toJSON());
-  await page.touchscreen.tap(box.x + box.width / 2, box.y + 20); await quieta();
-  r.tocarModelo = (await med()).altura === 'asomada';
-  // Arrastrar el asa hacia arriba la sube.
+  r.cerrar = que === 'Cerrar' && (await med()).altura === 'asomada';
+  // Arrastrar el asa hacia abajo la cierra.
+  await page.tap('.ini3d-modos'); await quieta();
   const asa = await page.$eval('.hoja3d-asa', el => el.getBoundingClientRect().toJSON());
   await page.evaluate(({ x, y }) => {
     const el = document.querySelector('.hoja3d-asa'), ev = (t, yy) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: yy, button: 0, isPrimary: true }));
-    ev('pointerdown', y); for (let k = 1; k <= 10; k++) ev('pointermove', y - k * 25); ev('pointerup', y - 250);
+    ev('pointerdown', y); for (let k = 1; k <= 10; k++) ev('pointermove', y + k * 60); ev('pointerup', y + 600);
   }, { x: asa.x + 30, y: asa.y + 20 });
-  await page.waitForTimeout(400);
+  await quieta();
   const e = await med();
-  r.arrastrar = e.altura !== 'asomada';
-  // Un modo que no es 3D suelta el visor y la hoja; Atrás vuelve al inicio en 3D con la hoja asomada.
-  if (e.altura === 'asomada') await page.tap('.hoja3d-asa');
-  await page.waitForTimeout(300);
+  r.arrastrar = e.altura === 'asomada';
+  // Un modo que no es 3D suelta el visor y la hoja; Atrás vuelve al inicio en 3D con la hoja cerrada.
+  await page.tap('.ini3d-modos'); await quieta();
   await page.tap('#hoja3d [data-modo="desliza"]'); await page.waitForTimeout(500);
   const f = await med();
   r.salir = !f.canvas && !f.ini3d && !(await page.$('#hoja3d'));
@@ -7498,12 +7502,19 @@ async function checkEntrena3dInicio(browser, errors) {
   await page.evaluate(() => { const v = document.querySelector('.visor-3d'); v.preparar({ capa: 6 }); v._marca = 1; });
   const est0 = await page.evaluate(() => JSON.stringify(document.querySelector('.visor-3d').estado()));
   await page.tap('[data-acc="sonido"]'); await page.tap('[data-acc="sonido"]');
-  await page.tap('[data-acc="ajustes"]'); await page.tap('.velo [data-x="cerrar"]'); await page.waitForTimeout(400);
+  // Ajustes también elige el tema (la preferencia de la app y la guía): Oscuro lo fija, Sistema lo quita
+  await page.tap('[data-acc="ajustes"]');
+  await page.tap('.velo [data-tema="dark"]');
+  const oscuro = await page.evaluate(() => document.documentElement.dataset.theme === 'dark' && localStorage.getItem('physiq-assessment-theme') === 'dark');
+  await page.tap('.velo [data-tema="system"]');
+  r.tema = oscuro && await page.evaluate(() => !document.documentElement.hasAttribute('data-theme') && localStorage.getItem('physiq-assessment-theme') === null);
+  await page.tap('.velo [data-x="cerrar"]'); await page.waitForTimeout(400);
   r.ajustesNoRecarga = await page.evaluate(e0 => { const v = document.querySelector('.visor-3d'); return v?._marca === 1 && JSON.stringify(v.estado()) === e0; }, est0);
   // Se recuerda al recargar; «Volver al inicio clásico» lo deja como siempre.
   await page.reload({ waitUntil: 'networkidle' });
-  r.recuerda = !!(await page.waitForSelector('#hoja3d', { timeout: 10000 }).catch(() => null));
-  await page.tap('.hoja3d-asa'); await page.tap('.hoja3d-asa'); await quieta();
+  r.recuerda = !!(await page.waitForSelector('#hoja3d', { state: 'attached', timeout: 10000 }).catch(() => null));
+  await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
+  await page.tap('.ini3d-modos'); await quieta();
   await page.$eval('[data-acc="ini3d-no"]', el => el.scrollIntoView());
   await page.tap('[data-acc="ini3d-no"]'); await page.waitForTimeout(400);
   const h = await med();
@@ -8388,6 +8399,12 @@ async function checkEntrena3d(browser, errors) {
     await page.click('[data-v3-sis="hueso"]');
     const sinHuesos = await estado();
     const insignia = await page.textContent('[data-v3-insignia="tejidos"]');
+    // Sin músculos, la capa 4 sigue en Capas pero en gris y diciendo «Oculta en Tejidos» (usuario, 2026-12-05)
+    await page.click('[data-v3-sis="musculo"]'); await menu('capas');
+    const c4 = await page.$eval('[data-v3-capa="4"]', b => ({ dis: b.disabled, nota: b.querySelector('.v3-capa-nota')?.textContent }));
+    const c9 = await page.$eval('[data-v3-capa="9"]', b => !b.disabled && !b.querySelector('.v3-capa-nota'));
+    r.capaOculta = c4.dis && c4.nota === 'Oculta en Tejidos' && c9;
+    await menu('tejidos'); await page.click('[data-v3-sis="musculo"]');
     await page.click('[data-v3="tejidos-todos"]');
     r.tejidos = sinHuesos.visibles === 0 && insignia === '3' && (await estado()).sistemas.length === 5
       && (await page.$$eval('[data-v3-sis]', b => b.map(x => x.dataset.v3Sis).join())) === 'hueso,articular,musculo,neurovascular';
@@ -9611,13 +9628,13 @@ const SECCIONES = [
 
   { id: 'entrena-3d', titulo: 'Entrena: anatomía 3D de la rodilla (piloto, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3d(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla, donde se queda abajo; en rodilla, su sección justo después de «Hoy»; three.js y el modelo solo se piden al entrar; carga todas las piezas sin errores, las opacas con su cara interior pintada como superficie de corte, y entra sin la piel ni la grasa (capa 3); el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); los menús entran desde su botón con una animación corta y se desvanecen sin recibir toques, y sin animación con «reducir movimiento»; menú Capas (− y + sin cerrarse, saltar a una capa, insignia, nueve capas) y su carril (arrastrar por los números, hasta la 1, la piel, cambia de capa en vivo sin cerrar el menú); «Solo esta» enseña solo esa capa con los huesos de fondo, y «Hacia dentro» vuelve; Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; su botón «Relacionado (N)» abre dentro del visor lo que el contenido de rodilla dice de ella (hipótesis con su sitio ahí, tests, pasos del árbol, cribado) y Escape lo cierra sin soltarla; tocar una de sus tarjetas la enseña en el modelo (el test, por sus estructuras) con «Viendo · ‹ Tibia» abajo, que cabe también con letra grande, y «‹ Tibia», Atrás o Escape vuelven a la tibia con el panel abierto y las capas como estaban, mientras que tocar otra pieza la elige y quita la vuelta; aislar (capas y tejidos apagados, con el color de su tejido y no el magenta, y los demás huesos de fondo) y mostrar todo; tocar fuera deja la pieza elegida en su color real y otro toque la suelta; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que deja un ⓘ abajo a la izquierda para volver a abrirla; Entrena recuerda lo último al volver a entrar; Encuadrar vuelve solo la cámara a la de entrada sin tocar capas, tejidos ni la pieza elegida; Restablecer lo deja todo como al entrar (capas, tejidos, selección, vista) y quita las insignias; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} bloqueada fuera de rodilla, donde se queda abajo; en rodilla, su sección justo después de «Hoy»; three.js y el modelo solo se piden al entrar; carga todas las piezas sin errores, las opacas con su cara interior pintada como superficie de corte, y entra sin la piel ni la grasa (capa 3); el visor cabe entero sin bajar, con la barra de botones y la ayuda de gestos dentro; menú Vista (cambia y se cierra); los menús entran desde su botón con una animación corta y se desvanecen sin recibir toques, y sin animación con «reducir movimiento»; menú Capas (− y + sin cerrarse, saltar a una capa, insignia, nueve capas) y su carril (arrastrar por los números, hasta la 1, la piel, cambia de capa en vivo sin cerrar el menú); «Solo esta» enseña solo esa capa con los huesos de fondo, y «Hacia dentro» vuelve; Escape cierra el menú; tocar la tibia la elige con su ficha y Kenhub dentro del visor; su botón «Relacionado (N)» abre dentro del visor lo que el contenido de rodilla dice de ella (hipótesis con su sitio ahí, tests, pasos del árbol, cribado) y Escape lo cierra sin soltarla; tocar una de sus tarjetas la enseña en el modelo (el test, por sus estructuras) con «Viendo · ‹ Tibia» abajo, que cabe también con letra grande, y «‹ Tibia», Atrás o Escape vuelven a la tibia con el panel abierto y las capas como estaban, mientras que tocar otra pieza la elige y quita la vuelta; aislar (capas y tejidos apagados, con el color de su tejido y no el magenta, y los demás huesos de fondo) y mostrar todo; tocar fuera deja la pieza elegida en su color real y otro toque la suelta; arrastrar gira y no elige; el botón derecho mueve; menú Tejidos (sin huesos, insignia, mostrar todos; sin músculos, la capa 4 en gris con «Oculta en Tejidos»); menú Estructuras plegado por sistema y con buscador sin tildes, que se cierra al elegir; tocar el modelo con un menú abierto solo lo cierra (no elige ni suelta); el doble toque centra el giro; la línea de gestos se oculta con un menú abierto (y está al pie de Vista) y con su ✕, que deja un ⓘ abajo a la izquierda para volver a abrirla; Entrena recuerda lo último al volver a entrar; Encuadrar vuelve solo la cámara a la de entrada sin tocar capas, tejidos ni la pieza elegida; Restablecer lo deja todo como al entrar (capas, tejidos, selección, vista) y quita las insignias; cabe a 320 px con letra grande con cada menú abierto; el gesto del borde no vuelve sobre el visor y Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 
   { id: 'entrena-3d-inicio', titulo: 'Entrena: inicio en 3D de rodilla (disposición alternativa, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dInicio(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} por defecto, el inicio de siempre con «Probar el inicio en 3D» en la sección 3D; elegido, el visor llena la pantalla bajo la cabecera y la hoja de modos asoma abajo con la región, sin «Explorar en 3D» (el inicio ya lo es); tocar el asa la sube a media y otra vez a completa (hasta la cabecera), con una sola entrada en el historial; nada se sale a 320 px con letra grande; Atrás la baja sin salir del inicio, tocar el modelo también, y arrastrar el asa la sube; un modo que no es 3D suelta el visor y Atrás vuelve al inicio en 3D; se recuerda al recargar y «Volver al inicio clásico» lo deja como siempre; en lumbar (sin modelo), el inicio de siempre y sin interruptor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} por defecto, el inicio de siempre con «Probar el inicio en 3D» en la sección 3D; elegido, el visor llena la pantalla casi hasta el pie, sin hoja asomada, bajo una cabecera compacta (la región y «Árbol y confirmación» en una línea, «Modos» con los botones); «Modos» abre la hoja entera (hasta la cabecera, sin «Explorar en 3D»), con una sola entrada en el historial; nada se sale a 320 px con letra grande; Atrás la cierra sin salir del inicio, su asa («Cerrar») también, y arrastrarla hacia abajo también; Ajustes elige el tema (Sistema, Claro, Oscuro, el de la app) y, con el altavoz, no vuelve a montar el visor; un modo que no es 3D suelta el visor y Atrás vuelve al inicio en 3D; se recuerda al recargar y «Volver al inicio clásico» lo deja como siempre; en lumbar (sin modelo), el inicio de siempre y sin interruptor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 
