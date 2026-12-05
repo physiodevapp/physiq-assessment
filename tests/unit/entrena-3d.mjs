@@ -604,7 +604,7 @@ test('motor de movimiento: inserciones de rodilla — ligamentos y huesos del mo
 });
 
 // Movimiento de prueba (no es dato clínico: solo para el motor; los reales van en data/movimientos3d.js con fuente).
-const PRUEBA = { id: 'prueba', nombre: 'Prueba', articulacion: 'rodilla', mueve: ['tibia', 'perone'], eje: ['epicondilo_femoral_medial', 'epicondilo_femoral_lateral'], rango: [0, 140], referencia: 0, fuente: Object.keys(REFERENCIAS)[0] };
+const PRUEBA = { id: 'prueba', nombre: 'Prueba', plano: 'sagital', articulacion: 'rodilla', mueve: ['tibia', 'perone'], eje: ['epicondilo_femoral_medial', 'epicondilo_femoral_lateral'], rango: [0, 140], referencia: 0, fuente: Object.keys(REFERENCIAS)[0] };
 test('motor de movimiento: en la posición de referencia todo alargamiento es 0, y solo cambian los ligamentos que cruzan la articulación movida', () => {
   const ligs = Object.fromEntries(Object.entries(INS).filter(([k]) => k !== 'ligamento_rotuliano'));
   const e0 = MV.alargamientos(PRUEBA, 0, PUNTOS, ligs);
@@ -631,6 +631,19 @@ test('motor de movimiento: cada movimiento de data/movimientos3d.js está bien f
     const ins = JSON.parse(readFileSync(raiz + `modelos/${region}-inserciones.json`, 'utf8'));
     for (const m of lista) { const p = MV.problemasMovimiento(m, { puntos: pts, huesos: hs, registro: REFERENCIAS, todos: lista, ligamentos: Object.keys(ins) }); assert(!p.length, `${region}/${m.id}: ${p.join('; ')}`); }
   }
+});
+
+test('menú Movimiento: la flexión va en «Movimiento» y los tests por plano (sagital, frontal, transversal), cada uno una vez', () => {
+  const lista = MOVIMIENTOS_3D.rodilla, g = MV.gruposMovimientos(lista);
+  assert(g.map(x => x.titulo).join('|') === 'Movimiento|Sagital|Frontal (coronal)|Transversal', `grupos: ${g.map(x => x.titulo)}`);
+  const ids = t => g.find(x => x.titulo === t).items.map(x => x.m.id).join(',');
+  assert(ids('Movimiento') === 'flexion', ids('Movimiento'));
+  assert(ids('Sagital') === 'lachman,cajon_anterior,cajon_posterior', ids('Sagital'));
+  assert(ids('Frontal (coronal)') === 'glide_rotula,valgo_0,valgo_30,varo_30', ids('Frontal (coronal)'));
+  assert(ids('Transversal') === 'rotacion_90,rotacion_30', ids('Transversal'));
+  const todos = g.flatMap(x => x.items.map(y => y.i)).sort((a, b) => a - b);
+  assert(todos.join() === lista.map((_, i) => i).join(), 'cada movimiento una vez, con su índice');
+  assert(MV.problemasMovimiento({ ...PRUEBA, plano: 'oblicuo' }, { puntos: PUNTOS, huesos: HUESOS_R, registro: REFERENCIAS }).some(x => x.includes('plano')), 'plano desconocido');
 });
 
 test('motor de movimiento: flexión de rodilla y Lachman — colores de la fuente, y el Lachman alarga el LCA en el modelo', () => {

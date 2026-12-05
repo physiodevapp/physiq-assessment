@@ -15,7 +15,7 @@ import { MeshoptDecoder } from './lib/vendor/three/addons/libs/meshopt_decoder.m
 import { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, OPACIDAD_3D as OPACIDAD } from './data/modelo3d.js';
 import { estadoInicial3d, capaEntrada, fraccionEnvolvente, pesosFormas, angulosFormas, juegosFormas, piezaVisible, piezaFondo, piezasVisibles, piezaOcultaVisible, ocultarPieza, mostrarPieza, mostrarUltima, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
 import { enlacesAnatomia } from './lib/tests-4b.js';
-import { poseHuesos, ejeDesdePuntos, insercionesEnPose, alargamientos, colorAlargamiento, ESCALA_ALARGAMIENTO, DIRECCIONES, aplicarGiros } from './lib/movimiento3d.js';
+import { poseHuesos, ejeDesdePuntos, insercionesEnPose, alargamientos, colorAlargamiento, ESCALA_ALARGAMIENTO, DIRECCIONES, aplicarGiros, gruposMovimientos } from './lib/movimiento3d.js';
 // El .glb va comprimido con meshopt (tools/modelo-3d/comprimir.mjs): el decodificador es el de three.js,
 // copiado sin cambios, sin red (wasm dentro del propio archivo).
 const cargador = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -51,6 +51,8 @@ const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const ICONO = {
   movimiento: svg('<path d="M7 3v8l5 3"/><path d="M12 14l4 7"/><circle cx="7" cy="3" r="1"/><path d="M15 6a6 6 0 0 1 4 6"/><path d="m19 12-1.6-1.4M19 12l1.3-1.7"/>'),
   vista: svg('<path d="M21 16V8l-9-5-9 5v8l9 5z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>'),
+  // Leyenda del movimiento: dos muestras de color con su texto (usuario, 2026-12-05: un icono en vez de la palabra).
+  leyenda: svg('<rect x="3" y="4" width="6" height="6" rx="1.5"/><path d="M13 7h8"/><rect x="3" y="14" width="6" height="6" rx="1.5"/><path d="M13 17h8"/>'),
   capas: svg('<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/>'),
   tejidos: svg('<path d="M3 5h18l-7 8v6l-4 2v-8z"/>'),
   lista: svg('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>'),
@@ -487,8 +489,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       ? `${m.carga.length ? `<span class="v3-mov-ley">${chip(COLOR_CARGA)}Carga: ${esc(m.carga.map(nombreLig).join(', '))}</span>` : ''}${(m.resaltar || []).length ? `<span class="v3-mov-ley">${chip(COLOR_CARGA)}Se estira: ${esc(m.resaltar.map(nombreLig).join(', '))}</span>` : ''}${m.freno ? `<span class="v3-mov-ley">Freno: ${esc(m.freno)}</span>` : ''}<span class="v3-mov-ley">${chip(COLOR_SIN_CARGA)}${m.carga.length ? 'Los demás' : 'Ligamentos (no los carga)'}</span>`
       : ESCALA_ALARGAMIENTO.map(x => `<span class="v3-mov-ley">${chip(x.color)}${esc(x.texto)}</span>`).join('');
     const notas = esTest() ? '' : Object.entries(conCurva(m) || {}).filter(([, c]) => c.nota).map(([lig, c]) => `<p class="v3-pop-nota"><b>${esc(nombreLig(lig))}:</b> ${esc(c.nota)}</p>`).join('');
-    return `<p class="v3-pop-tit">Movimiento</p>
-      ${movimientos.length > 1 ? `<div class="v3-mov-lista">${movimientos.map((x, k) => `<button class="v3-op" data-v3-mov="${k}" aria-pressed="${k === MOV.i}">${ICONO.marca}<span>${esc(x.nombre)}</span></button>`).join('')}</div>` : ''}
+    // Con la lista agrupada, su primer grupo («Movimiento») hace de título del menú
+    return `${movimientos.length > 1 ? '' : '<p class="v3-pop-tit">Movimiento</p>'}
+      ${movimientos.length > 1 ? `<div class="v3-mov-lista">${gruposMovimientos(movimientos).map(g => `<p class="v3-mov-grupo">${esc(g.titulo)}</p>${g.items.map(({ m: x, i: k }) => `<button class="v3-op" data-v3-mov="${k}" aria-pressed="${k === MOV.i}">${ICONO.marca}<span>${esc(x.nombre)}</span></button>`).join('')}`).join('')}</div>` : ''}
       <p class="v3-mov-etq">${esc(m.nombre)} · <b>${Math.round(MOV.angulo * 10) / 10}${unidad()}</b></p>
       ${m.nota ? `<p class="v3-pop-nota">${esc(m.nota)}</p>` : ''}
       ${esTest()
@@ -721,6 +724,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const medirPie = () => caja.style.setProperty('--v3-pie-alto', (raiz.querySelector('#v3Elegida')?.offsetHeight || 0) + 'px');
   function pintarPie() {
     pintarPie0(); medirPie(); pintarPanel();
+    // Con un menú abierto (sin panel), el pie queda atenuado y sin responder: el menú acaba encima de él y un toque
+    // fuera lo cierra (usuario, 2026-12-05: Capas y Movimiento seguían por debajo del pie, tapados).
+    caja.classList.toggle('v3-con-menu', !!menu && !ancho);
   }
   // El panel: arriba la ficha (o «Viendo»), luego las ocultas y la lista de Estructuras, siempre a la vista. En el
   // movimiento la ficha y las ocultas siguen abajo como hasta ahora (pasan al panel en el punto 3 del plan).
@@ -750,16 +756,17 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         ${VISTA.info.paso && verEnlace ? '<button class="v3-rel" data-v3="ver-enlace">Abrir en Recorre el árbol →</button>' : ''}</div>
         <button class="v3-ficha-btn v3-volver" data-v3="volver-indice" aria-label="Volver a ${esc(o ? o.nombre : '')}" title="Volver a ${esc(o ? o.nombre : '')}">‹ ${esc(o ? o.nombre : '')}</button></div>`;
   };
-  // El bloque del movimiento: nombre y valor, ✕, la leyenda (plegable abajo; desplegada en el panel, donde hay
-  // sitio), «Piel», «Hueso» y el deslizador. Abajo en el visor o, con el panel, arriba en él.
+  // El bloque del movimiento: nombre, la leyenda (un icono; plegable abajo, desplegada en el panel, donde hay sitio)
+  // y ✕; debajo «Piel», «Hueso», el deslizador y su valor, de ancho fijo para que no baile (usuario, 2026-12-05: en
+  // el móvil el nombre y el valor ocupaban dos líneas). Abajo en el visor o, con el panel, arriba en él.
   function movHTML() {
     const m = MOV.mov, leyenda = ancho || MOV.leyenda;
-    return `<div class="v3-ficha v3-mov-pie${ancho ? ' v3-mov-panel' : ''}"><label class="v3-mov-etq" for="v3MovRango">${esc(m.nombre)} · <b id="v3MovGrados">${textoValor()}</b> <span class="v3-mov-esq">esquema</span> <span class="v3-mov-esq">· arrastra ${m.mueve[0] === 'rotula' ? 'la rótula' : 'la tibia'}</span></label>
-        ${ancho ? '' : `<button class="v3-ficha-btn" data-v3="leyenda" aria-expanded="${MOV.leyenda}" aria-controls="v3MovChips">Leyenda</button>`}
+    return `<div class="v3-ficha v3-mov-pie${ancho ? ' v3-mov-panel' : ''}"><label class="v3-mov-etq" for="v3MovRango" title="${esc(m.nombre)}">${esc(m.nombre)} <span class="v3-mov-esq">esquema</span> <span class="v3-mov-esq">· arrastra ${m.mueve[0] === 'rotula' ? 'la rótula' : 'la tibia'}</span></label>
+        ${ancho ? '' : `<button class="v3-ficha-btn v3-ley-btn" data-v3="leyenda" aria-expanded="${MOV.leyenda}" aria-controls="v3MovChips" aria-label="Leyenda" title="${MOV.leyenda ? 'Ocultar la leyenda' : 'Ver la leyenda'}">${ICONO.leyenda}</button>`}
         <button class="v3-ficha-x" data-v3="salir-movimiento" aria-label="Salir del movimiento" title="Salir del movimiento">${ICONO.cerrar}</button>
         ${leyenda ? `<div class="v3-mov-chips" id="v3MovChips" role="group" aria-label="Leyenda">${chipsHTML()}${tiposHTML()}</div>` : ''}
         <div class="v3-mov-fila"><button class="v3-ficha-btn" data-v3="piel" aria-pressed="${pielVisible()}"${E.aislada ? ' disabled' : ''} title="${E.aislada ? 'Con una pieza aislada no se aplica: «Mostrar todo» para volver' : pielVisible() ? 'Quitar la piel' : 'Ver la piel'}">Piel</button><button class="v3-ficha-btn" data-v3="hueso" aria-pressed="${huesoPulsado()}" title="${huesoPulsado() ? 'Hueso opaco: tócalo para verlo translúcido' : 'Hueso translúcido: tócalo para verlo opaco'}">Hueso</button>
-        <input type="range" class="v3-mov-rango" id="v3MovRango" min="${m.rango[0]}" max="${m.rango[1]}" step="${esTest() ? 0.5 : 1}" value="${MOV.angulo}" aria-valuetext="${textoValor(true)}"${m.marcas ? ' list="v3MovMarcas"' : ''}></div>
+        <input type="range" class="v3-mov-rango" id="v3MovRango" min="${m.rango[0]}" max="${m.rango[1]}" step="${esTest() ? 0.5 : 1}" value="${MOV.angulo}" aria-valuetext="${textoValor(true)}"${m.marcas ? ' list="v3MovMarcas"' : ''}><b class="v3-mov-valor" id="v3MovGrados" aria-hidden="true">${textoValor()}</b></div>
         ${m.marcas ? `<datalist id="v3MovMarcas">${m.marcas.map(x => `<option value="${x.valor}"></option>`).join('')}</datalist>` : ''}</div>`;
   }
   function pintarPie0() {

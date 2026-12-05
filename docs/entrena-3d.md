@@ -750,7 +750,7 @@ el bloque 0 en rodilla.
    la cinemática (rodamiento-deslizamiento, ritmo escapulohumeral, acoplamiento vertebral), de un
    modelo validado de OpenSim cuya licencia permita derivar y publicar. Nunca a ojo. Propuesta: sí.
 4. **Orden de regiones** (propuesta, razonada en «Orden» abajo): rodilla → tobillo y pie → cadera →
-   hombro → codo → lumbar → cervical.
+   hombro → codo → lumbar → cervical. **Cambiado por el usuario (2026-12-05): tras rodilla va hombro.**
 5. **El visor como inicio** de las regiones con modelo, con los modos en una hoja inferior. Los modos
    abstractos (Flechas, ¿En qué paso?, Ordena, Hoja fantasma, duelo) siguen con su pantalla.
    Propuesta: sí, primero como disposición alternativa en rodilla.
@@ -1311,6 +1311,24 @@ Una cosa por sesión, en la rama `entrena-3d-meshopt`, cada una con su commit, s
 5. **Sigue la Fase R:** la grasa subcutánea (hecha 2026-12-05, «Espacio entre la piel y las capas de debajo», arriba; pendiente de revisión del usuario, con su corrección «grasa pegada a la fascia» y los botones del móvil, «Menos botones sobre el modelo en el móvil»), y los bloques 0.6 (medida en un móvil real; ofrecer un contador de fotogramas visible solo con un parámetro en la URL), 0.7 (revisión del usuario) y 0.8 (variantes 3D de los modos) del bloque 0.
 
 6. **Grasa del hueco poplíteo** (usuario, 2026-12-05; anotada, sin empezar). En el corte de arriba, el vértice del hueco poplíteo deja un espacio con los vasos y el nervio bajo la fascia: en el cuerpo es grasa profunda que Z-Anatomy no trae. Sesión propia con Blender: (a) buscar fuentes en PubMed / Europe PMC («"popliteal fossa" fat MRI anatomy», «"popliteal fat pad"», «"posterior knee" fat MRI», «"popliteal fossa" cross-sectional anatomy»; mejor cortes axiales de RM o TC) y en Kenhub («Popliteal fossa») y StatPearls («Anatomy, Bony Pelvis and Lower Limb, Popliteal Fossa»), que basta que confirmen que el espacio es grasa alrededor del paquete vasculonervioso; (b) proponer al usuario, antes de exportar, la pieza: relleno del espacio que delimitan la fascia poplítea y lata, los músculos que lo bordean y los vasos, su capa (propuesta: la de nervios y vasos), su color (grasa) y cómo se mueve en la flexión (pesos de lo que tiene alrededor, aplastada por el pliegue). Sin cifras de grosor propias: la forma sale del hueco.
+
+7. **Hecha (2026-12-05, pendiente de revisión del usuario): menús sin taparse con el pie, leyenda como icono y movimientos por plano.** (a) En el móvil, un menú abierto acaba encima del pie (su alto máximo resta `--v3-pie-alto`, que mide `medirPie()`) y el pie se atenúa sin recibir toques mientras está abierto (`.v3-con-menu`, puesto por `pintarPie()`, que también llama `cerrarMenu()`): nunca hay dos cosas una encima de otra. (b) En el pie del movimiento, «Leyenda» es un icono (`ICONO.leyenda`, `aria-label`), la etiqueta va en una línea con puntos suspensivos y el valor («95°», `#v3MovGrados`) va a la derecha del deslizador con ancho fijo, así que no salta de línea. (c) La lista del menú Movimiento va por grupos: «Movimiento» (la flexión) y los tests por plano, «Sagital» (Lachman, cajones), «Frontal (coronal)» (deslizamiento de la rótula, valgo, varo) y «Transversal» (rotaciones) — campo `plano` en cada entrada de `data/movimientos3d.js` (obligatorio, `problemasMovimiento()`), `PLANOS` y `gruposMovimientos()` en `lib/movimiento3d.js`; con la lista, su primer grupo hace de título. Unit «menú Movimiento: …», smoke `entrena-3d-movimiento` (grupos, el menú acaba sobre el pie, pie atenuado, etiqueta en una línea, icono).
+
+**Siguiente región: hombro** (usuario, 2026-12-05), no tobillo y pie como proponía «Orden propuesto» (abajo).
+
+#### Cierre de rodilla (usuario, 2026-12-05: «implementa según tus recomendaciones lo que queda pendiente en rodilla»)
+
+Lo que queda para dar rodilla por terminada, por sesiones y en este orden; al acabar, solo falta la revisión final del usuario en el móvil:
+
+| # | Tarea | Cómo | Modelo / reparto |
+|---|---|---|---|
+| R1 | Menús, leyenda e índice por plano (punto 7) | Hecho | Esta sesión |
+| R2 | 0.6: contador de fotogramas con `?fps=1` (la medida en un móvil real la hace el usuario) | `entrena-3d.js`, sin coste sin el parámetro | Esta sesión |
+| R3 | Paso 9: tests de la 4b con movimiento | Cada test de `data/rodilla.js` que es uno de los movimientos de `data/movimientos3d.js` lo enlaza (`mov3d`), y Entrena ofrece «Ver en 3D» en la hoja de Confirmación y al corregir los modos 4b; los de palpación, fuerza o compresión sin fuente de movimiento no se animan | Esta sesión |
+| R4 | Paso 10: banderas rojas quietas | Preguntas de cribado de rodilla con un sitio (`lugar3d`: piezas y zonas), en «Relacionado» y en un «Ver en el modelo» sin animación | Fuentes ya en el razonamiento de cada pregunta; esta sesión |
+| R5 | 0.8: variantes 3D de ¿De quién es?, Detective inverso y el repaso de Caso | Según la propuesta del 0.8 (arriba) | Esta sesión |
+| R6 | Grasa del hueco poplíteo (punto 6) | Fuentes con un agente de búsqueda (PubMed / Europe PMC); con cifras, pieza en el exportador (Blender); sin cifras, anotar y no dibujar | Agente para las fuentes; Blender en esta sesión |
+| R7 | Cierre: documentación, Fase R, smoke completo de Entrena | — | Esta sesión |
 
 **Estado al cerrar la sesión del 2026-12-05, tarde.** Hecho y pendiente de revisión del usuario en el móvil: la grasa subcutánea (capa 2 de 9) con su corrección (pegada a la fascia; la grasa sale algo más gruesa que las cifras de `GRASA_GROSOR_MM` donde rellena entrantes, que el usuario puede pedir ajustar), y los botones del móvil (Encuadrar y Restablecer en Vista, barra que se desvanece al girar, pie del movimiento en dos filas, visor de borde a borde). Anotado: la grasa del hueco poplíteo (punto 6). Lo demás, como dice el estado de la mañana, abajo.
 
