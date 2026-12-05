@@ -550,6 +550,121 @@ print(f'Grasa: {len(mg.polygons)} triángulos, grosor medio {_g.mean() * 1000:.1
 print(f'Piel: {len(mpi.polygons)} triángulos ({PIEL_ANILLOS} anillos × {PIEL_LADOS}), {PIEL_SOBRE_GRASA_MM} mm por fuera '
       f'de la grasa; en reposo no asoma nada')
 
+# 5f. Grasa del hueco poplíteo, dibujada por PhysiQ y sin cifra propia (decisión del usuario, 2026-12-05,
+# opción b de docs/entrena-3d.md, «Cierre de rodilla», R6): ninguna fuente leída da su grosor ni su volumen; Peri
+# 1991 (leído solo el resumen) la pone en el sector intermedio del compartimento profundo, bajo la fascia poplítea,
+# con el paquete vasculonervioso. Así que rellena el hueco que el modelo deja ahí, sin inventar una forma: una
+# rejilla de vóxeles de GP_PASO_MM en el sector de detrás (GP_SECTOR, grados de la rejilla de la piel), entre
+# GP_Z_MM de la interlínea; un vóxel es grasa si queda bajo la fascia (su radio, GP_BAJO_FASCIA_MM por dentro de lo
+# más externo de debajo de la grasa subcutánea), fuera de toda pieza y a GP_HOLGURA_MM de cualquier superficie, con
+# hueso o cápsula delante (un rayo hacia delante) y fascia detrás (un rayo hacia atrás). Se abre (erosión y
+# dilatación) para quitar láminas de un vóxel entre dos músculos, se queda la parte conexa más grande, y su borde se
+# rehace con Remesh, se suaviza y se aparta GP_HOLGURA_MM de lo que toque.
+GP_PASO_MM, GP_HOLGURA_MM, GP_BAJO_FASCIA_MM = 1.5, 0.6, 1.0
+GP_SECTOR, GP_Z_MM = (35, 145), (-45, 75)
+GP_DELANTE = {'femur', 'tibia', 'perone', 'capsula', 'menisco_medial', 'menisco_lateral'}
+GP_DETRAS = {'fascia_poplitea', 'fascia_lata', 'fascia_crural'}
+z_art = bpy.data.objects['Superior articular surfaces of tibia.j'].matrix_world.translation.z
+def bvh_de(ids):
+    b = bmesh.new()
+    for i in ids:
+        if i in creados: b.from_mesh(creados[i].data)
+    t = BVHTree.FromBMesh(b); b.free(); return t
+_ids_todo = [i for i in creados if i not in ('piel', 'grasa_subcutanea')]
+bvh_todo, bvh_delante, bvh_detras = bvh_de(_ids_todo), bvh_de(GP_DELANTE), bvh_de(GP_DETRAS)
+_paso = GP_PASO_MM / 1000
+_zz = np.arange(z_art + GP_Z_MM[0] / 1000, z_art + GP_Z_MM[1] / 1000, _paso)
+_vz = todo_v[(todo_v[:, 2] > _zz[0]) & (todo_v[:, 2] < _zz[-1])]
+_xx = np.arange(_vz[:, 0].min(), _vz[:, 0].max(), _paso); _yy = np.arange(_vz[:, 1].min(), _vz[:, 1].max(), _paso)
+lleno = np.zeros((len(_xx), len(_yy), len(_zz)), bool)
+for c, z in enumerate(_zz):
+    k = int(np.argmin(np.abs(zs - z)))
+    for a_, x in enumerate(_xx):
+        for b_, y in enumerate(_yy):
+            dx, dy = x - cen[k, 0], y - cen[k, 1]
+            angd = math.degrees(math.atan2(dy, dx)) % 360
+            if not (GP_SECTOR[0] <= angd <= GP_SECTOR[1]): continue
+            col = int(round(angd / 360 * PIEL_LADOS)) % PIEL_LADOS
+            if math.hypot(dx, dy) > rh_prof[k, col] - GP_BAJO_FASCIA_MM / 1000: continue
+            pv = Vector((x, y, z))
+            loc, nor, _, dist = bvh_todo.find_nearest(pv)
+            if loc is None or dist < GP_HOLGURA_MM / 1000 or (pv - loc).dot(nor) < 0: continue
+            if bvh_delante.ray_cast(pv, Vector((0, -1, 0)), 0.09)[0] is None: continue
+            if bvh_detras.ray_cast(pv, Vector((0, 1, 0)), 0.09)[0] is None: continue
+            lleno[a_, b_, c] = True
+def _vecinos6(m, op):
+    r = m.copy()
+    for ax in range(3):
+        for d in (1, -1):
+            sh = np.roll(m, d, ax)
+            idx = [slice(None)] * 3; idx[ax] = 0 if d == 1 else -1; sh[tuple(idx)] = False
+            r = op(r, sh)
+    return r
+lleno = _vecinos6(_vecinos6(lleno, np.logical_and), np.logical_or) & lleno     # apertura: fuera las láminas finas
+# La parte conexa más grande (6 vecinos)
+etiqueta = np.zeros(lleno.shape, int); n_et = 0; tam = {}
+for semilla in zip(*np.nonzero(lleno)):
+    if etiqueta[semilla]: continue
+    n_et += 1; pila = [semilla]; etiqueta[semilla] = n_et; t_ = 0
+    while pila:
+        q = pila.pop(); t_ += 1
+        for ax in range(3):
+            for d in (1, -1):
+                v_ = list(q); v_[ax] += d; v_ = tuple(v_)
+                if 0 <= v_[ax] < lleno.shape[ax] and lleno[v_] and not etiqueta[v_]: etiqueta[v_] = n_et; pila.append(v_)
+    tam[n_et] = t_
+mayor = max(tam, key=tam.get); lleno = etiqueta == mayor
+print(f'Grasa poplítea: {lleno.sum()} vóxeles de {GP_PASO_MM} mm ({lleno.sum() * GP_PASO_MM ** 3 / 1000:.1f} cm³), '
+      f'{n_et} partes, la mayor de {tam[mayor]}')
+# Borde de los vóxeles como caras, Remesh (vóxel) para una malla cerrada y suave, suavizado y apartado de lo que toca.
+bgp = bmesh.new(); vmap = {}
+def _v(i, j, k):
+    if (i, j, k) not in vmap: vmap[(i, j, k)] = bgp.verts.new((_xx[0] + (i - .5) * _paso, _yy[0] + (j - .5) * _paso, _zz[0] + (k - .5) * _paso))
+    return vmap[(i, j, k)]
+for i, j, k in zip(*np.nonzero(lleno)):
+    for ax in range(3):
+        for d in (1, -1):
+            n_ = [i, j, k]; n_[ax] += d
+            if 0 <= n_[ax] < lleno.shape[ax] and lleno[tuple(n_)]: continue
+            o_ = [i, j, k]; o_[ax] += (1 if d == 1 else 0)
+            u, w = [a__ for a__ in range(3) if a__ != ax]
+            esq = []
+            for du, dw in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                c_ = list(o_); c_[u] += du; c_[w] += dw; esq.append(_v(*c_))
+            try: bgp.faces.new(esq if d == 1 else esq[::-1])
+            except ValueError: pass
+mgp = bpy.data.meshes.new('grasa_poplitea'); bgp.to_mesh(mgp); bgp.free()
+ogp = bpy.data.objects.new('grasa_poplitea', mgp); nueva.objects.link(ogp)
+rem = ogp.modifiers.new('rem', 'REMESH'); rem.mode = 'VOXEL'; rem.voxel_size = 0.0015
+dg2 = bpy.context.evaluated_depsgraph_get()
+mgp2 = bpy.data.meshes.new_from_object(ogp.evaluated_get(dg2), preserve_all_data_layers=False, depsgraph=dg2)
+ogp.modifiers.clear(); ogp.data = mgp2
+bgp = bmesh.new(); bgp.from_mesh(mgp2)
+for _ in range(30): bmesh.ops.smooth_vert(bgp, verts=bgp.verts[:], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+bmesh.ops.triangulate(bgp, faces=bgp.faces[:])
+bgp.to_mesh(mgp2); bgp.free()
+GP_TRI_MAX = 1800   # una masa lisa: con menos triángulos basta, y el modelo no pasa de 1,5 MB
+if len(mgp2.polygons) > GP_TRI_MAX:
+    mod = ogp.modifiers.new('dec', 'DECIMATE'); mod.ratio = GP_TRI_MAX / len(mgp2.polygons)
+    with bpy.context.temp_override(object=ogp, active_object=ogp):
+        bpy.ops.object.modifier_apply(modifier='dec')
+for vuelta in range(6):   # apartar lo que entra en otra pieza o queda a menos de la holgura (vuelve hacia el hueco),
+    if vuelta:            # con un suavizado suave entre vueltas para que lo apartado no quede en picos
+        bms = bmesh.new(); bms.from_mesh(ogp.data)
+        bmesh.ops.smooth_vert(bms, verts=bms.verts[:], factor=0.3, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        bms.to_mesh(ogp.data); bms.free()
+    movidos = 0
+    for v in ogp.data.vertices:
+        loc, nor, _, dist = bvh_todo.find_nearest(v.co)
+        if loc is None: continue
+        if (v.co - loc).dot(nor) < GP_HOLGURA_MM / 2000:
+            v.co = loc + nor * (GP_HOLGURA_MM / 2000); movidos += 1
+    if not movidos: break
+bmf = bmesh.new(); bmf.from_mesh(ogp.data); tapar(bmf); bmf.to_mesh(ogp.data); bmf.free()
+assert bordes(ogp.data) == 0, 'la grasa poplítea no es un volumen cerrado'
+creados['grasa_poplitea'] = ogp
+print(f'Grasa poplítea: {len(ogp.data.polygons)} triángulos; {movidos} vértices apartados en la última vuelta')
+
 # 6. Centrar
 bb = [rot.matrix_world @ Vector(c) for c in rot.bound_box]
 cx = sum(v.x for v in bb) / 8; cy = sum(v.y for v in bb) / 8
@@ -741,6 +856,8 @@ def peso_angular(co):
     return k, min(1.0, max(0.0, (-phi - ANGULAR_PHI[0]) / (ANGULAR_PHI[1] - ANGULAR_PHI[0])))
 from mathutils.kdtree import KDTree
 DIBUJADAS_6D = {'piel', 'grasa_subcutanea'}   # pesos en 6d, por nudo de la rejilla
+# La grasa poplítea (5f) toma sus pesos del campo como las demás, pero no entra en él: así no cambia los de nadie.
+NO_SUMAN = {'grasa_poplitea'}
 celdas = {}
 def sumar_celda(co, w):
     k = tuple(int(c * 1000 // VOXEL_MM) for c in co)
@@ -754,7 +871,7 @@ for id_, o in creados.items():
     for v in o.data.vertices:
         w = {x: float(x == s) for x in SEGMENTOS} if s else pesos_vertice(v.co)
         if not s: crudos[(id_, v.index)] = w
-        sumar_celda(v.co, w)
+        if id_ not in NO_SUMAN: sumar_celda(v.co, w)
 lista_celdas = [(c[0] / c[1], c[1], c[2]) for c in celdas.values()]
 arbol_celdas = KDTree(len(lista_celdas))
 for i, (co, _, _) in enumerate(lista_celdas): arbol_celdas.insert(co, i)

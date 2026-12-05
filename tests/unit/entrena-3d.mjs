@@ -952,3 +952,17 @@ test('banderas rojas en 3D (paso 10): las preguntas de rodilla que piden derivar
   }
   assert(!B.some(x => /^(pq|hm|ds|les|ma|op|em|ac|pk|on)_/.test(x.id) || x.id === 'sx_sincope'), 'ninguna de un sistema transversal ni sin sitio');
 });
+
+test('anatomía 3D: la grasa del hueco poplíteo (dibujada sin cifra) va detrás de la rodilla, en la capa 5 y con la fosa poplítea', () => {
+  const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
+  const centro = m => { const b = new THREE.Box3().setFromObject(m); return { c: b.getCenter(new THREE.Vector3()), t: b.getSize(new THREE.Vector3()) }; };
+  assert(mallas.grasa_poplitea, 'falta la malla grasa_poplitea en el .glb');
+  const g = centro(mallas.grasa_poplitea), f = centro(mallas.femur), r = centro(mallas.rotula);
+  // glTF: delante es +Z (la rótula delante del fémur); la grasa, detrás del fémur
+  assert(r.c.z > f.c.z && g.c.z < f.c.z - 0.01, `la grasa no queda detrás: z ${g.c.z.toFixed(3)} (fémur ${f.c.z.toFixed(3)})`);
+  // Una masa del tamaño del rombo poplíteo, no una lámina ni todo el muslo (entre 2 y 13 cm de alto)
+  assert(g.t.y > 0.02 && g.t.y < 0.13 && g.t.x > 0.01 && g.t.x < 0.08, `tamaño raro: ${g.t.toArray().map(x => (x * 1000).toFixed(0)).join(' × ')} mm`);
+  const p = MODELOS_3D.rodilla.piezas.find(x => x.id === 'grasa_poplitea');
+  assert(p && p.capa === 5 && p.tipo === 'grasa' && /dibujada por PhysiQ/.test(p.nombre) && /Sin cifra/.test(p.nota), 'datos de la pieza');
+  assert(MODELOS_3D.rodilla.claves.fosa_poplitea.piezas.includes('grasa_poplitea'), 'la fosa poplítea enseña su grasa');
+});

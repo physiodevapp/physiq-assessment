@@ -40,7 +40,7 @@ export const CAPAS_3D = [
   { n: 2, nombre: 'Tejido subcutáneo (esquemático)' },
   { n: 3, nombre: 'Fascia, cintilla iliotibial, retináculos, bursas subcutáneas y venas y nervio superficiales' },
   { n: 4, nombre: 'Músculos' },
-  { n: 5, nombre: 'Ligamento rotuliano y bursas bajo los tendones' },
+  { n: 5, nombre: 'Ligamento rotuliano, bursas bajo los tendones y grasa del hueco poplíteo' },
   { n: 6, nombre: 'Nervios y vasos' },
   { n: 7, nombre: 'Cápsula, colaterales, ligamentos posteriores y bursas profundas' },
   { n: 8, nombre: 'Interior de la articulación: cruzados, meniscos y grasa de Hoffa' },
@@ -84,6 +84,9 @@ const PIEZAS_RODILLA = [
   P('meniscotibial_post_lat', 'Ligamento meniscotibial posterior (menisco lateral)', 'ligamento', 8, 'articular'),
   P('meniscopatelar', 'Ligamento meniscorrotuliano', 'ligamento', 8, 'articular'),
   P('grasa_hoffa', 'Grasa de Hoffa (cuerpo adiposo infrarrotuliano)', 'grasa', 8, 'articular', 'grasa_hoffa'),
+  // Dibujada por PhysiQ sin cifra propia (usuario, 2026-12-05): rellena el hueco bajo la fascia poplítea, alrededor
+  // del paquete vasculonervioso (exportador, paso 5f). Capa 5: con los músculos quitados se ve, y en la 6 deja ver los vasos.
+  { ...P('grasa_poplitea', 'Grasa del hueco poplíteo (esquemática, dibujada por PhysiQ)', 'grasa', 5, 'musculo'), nota: 'Sin cifra publicada de su grosor: rellena el hueco que el modelo deja bajo la fascia poplítea, alrededor de los vasos y el nervio (Peri 1991, leído solo el resumen).' },
   // Cápsula, colaterales, ligamentos posteriores y bursas profundas
   P('capsula', 'Cápsula articular de la rodilla', 'capsula', 7, 'articular', 'art_rodilla'),
   P('lcm_superficial', 'Ligamento colateral medial (porción superficial)', 'ligamento', 7, 'articular', 'lcm'),
@@ -195,7 +198,7 @@ const ZONAS_RODILLA = [
 // Un test unitario exige que toda clave de la región tenga pieza o esté aquí (bloque 0.1).
 const CLAVES_RODILLA = {
   art_patelofemoral: { piezas: ['rotula'], motivo: 'Es la articulación entre la rótula y la tróclea del fémur, sin pieza propia: se enseña al tocar la rótula.' },
-  fosa_poplitea: { piezas: ['fascia_poplitea'], motivo: 'Es un espacio, no una pieza: se enseña al tocar la fascia poplítea, su techo.' },
+  fosa_poplitea: { piezas: ['fascia_poplitea', 'grasa_poplitea'], motivo: 'Es un espacio, no una pieza: se enseña con su techo, la fascia poplítea, y la grasa que lo llena (dibujada por PhysiQ).' },
   tensor_fascia_lata: { motivo: 'Está en la cadera, fuera del recorte del modelo.' },
   gluteo_medio: { motivo: 'Está en la cadera, fuera del recorte del modelo.' },
   art_cadera: { motivo: 'Está fuera del recorte del modelo.' },
@@ -240,6 +243,6 @@ export const MODELOS_3D = {
     zonas: ZONAS_RODILLA,
     vistas: VISTAS_RODILLA,
     claves: CLAVES_RODILLA,
-    credito: 'Modelo: Z-Anatomy (CC BY-SA 4.0), derivado de BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 Japón); recortado y simplificado por PhysiQ, que dibujó la plica medial (esquemática, tipo B de Sakakibara), el tejido subcutáneo y la piel (esquemáticos). Visor: three.js (MIT).',
+    credito: 'Modelo: Z-Anatomy (CC BY-SA 4.0), derivado de BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 Japón); recortado y simplificado por PhysiQ, que dibujó la plica medial (esquemática, tipo B de Sakakibara), la grasa del hueco poplíteo, el tejido subcutáneo y la piel (esquemáticos). Visor: three.js (MIT).',
   },
 };

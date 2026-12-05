@@ -43,7 +43,12 @@ Lo hace `tools/modelo-3d/exportar.py`, a partir de `Startup.blend` de Z-Anatomy 
    esquemático, como un volumen cerrado entre la fascia y la piel, con grosores de la literatura
    (Kızılgöz 2023, Rust 2026; 2026-12-05), y la piel pasa a ir 1 mm por fuera de él. Deriva de la
    misma geometría y sigue bajo CC BY-SA 4.0. Su nombre: «Tejido subcutáneo (esquemático, dibujado por
-   PhysiQ)». Son las tres únicas piezas dibujadas.
+   PhysiQ)».
+5e. La grasa del hueco poplíteo tampoco está en Z-Anatomy: la dibuja PhysiQ, esquemática y sin cifra
+   publicada de su grosor, rellenando el hueco que el modelo deja bajo la fascia poplítea, entre los
+   isquiotibiales y los gemelos, alrededor de los vasos y el nervio. Se calcula a partir de la misma
+   geometría y sigue bajo CC BY-SA 4.0. Su nombre: «Grasa del hueco poplíteo (esquemática, dibujada por
+   PhysiQ)». Son las cuatro únicas piezas dibujadas.
 6. Los nombres de las piezas son identificadores de PhysiQ; su nombre en español está en
    `data/modelo3d.js`.
 7. `rodilla-puntos.json` guarda la posición de 15 etiquetas de Z-Anatomy (tuberosidad tibial,
