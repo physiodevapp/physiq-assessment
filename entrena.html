@@ -752,7 +752,6 @@ span.chips { display: inline-flex; vertical-align: middle; }
   .app:has(.v3-marco.v3-ancho) { max-width: 1600px; }
   .ini3d:has(.v3-marco.v3-ancho) { max-width: none; }
   .ini3d .v3-marco { flex: 1; min-height: 0; }
-  body:has(.ini3d .v3-marco.v3-ancho) .hoja3d { left: 16px; right: calc(16px + 348px); }
 }
 .ini3d .v3-marco { flex: 1; min-height: 0; }
 /* Inicio en 3D (bloque 0.2 de docs/entrena-3d.md): el visor a pantalla completa bajo la cabecera y los
@@ -780,6 +779,25 @@ body.con-ini3d { overflow: hidden; }
 .ini3d-nota { font-size: .85rem; color: var(--text2); margin-bottom: 8px; }
 .ini3d-cambiar { align-self: flex-start; }
 body.con-ini3d .version-aviso { bottom: calc(var(--hoja3d-asomo, 72px) + 8px); }
+/* Pantalla ancha: sin hoja abajo (el visor llega al pie) y los modos en una ventana centrada que se abre desde
+   «Modos» en la cabecera, con el mosaico en varias columnas; velo detrás, que la cierra (usuario, 2026-12-05). */
+.ini3d-modos, .hoja3d-velo { display: none; }
+@media (min-width: 1024px) and (orientation: landscape) {
+  .ini3d { padding-bottom: 16px; }
+  .ini3d-modos { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 44px; padding: 4px 14px; line-height: 1.2; text-align: left; }
+  .ini3d-modos small { font-size: .74rem; font-weight: 400; color: var(--text3); }
+  .ini3d-modos[aria-expanded="true"] { border-color: var(--q); color: var(--q); }
+  .hoja3d { inset: 0; margin: auto; width: min(1040px, calc(100vw - 64px)); max-width: none; height: min(82dvh, 820px) !important;
+    border: 1px solid var(--border2); border-radius: 18px; transition: none; z-index: 21; }
+  .hoja3d[data-altura="asomada"] { display: none; }
+  .hoja3d:not([data-altura="asomada"]) ~ * .hoja3d-velo, .hoja3d-velo:has(+ .hoja3d:not([data-altura="asomada"])) { display: block; position: fixed; inset: 0; z-index: 20; background: var(--scrim); }
+  .hoja3d-tirador { display: none; }
+  .hoja3d-asa { touch-action: auto; padding-top: 12px; border-bottom: 1px solid var(--border); }
+  .hoja3d-cuerpo { padding: 16px 24px 24px; }
+  .hoja3d .mosaico { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hoja3d .mosaico > :last-child:nth-child(odd) { grid-column: auto; }
+  body.con-ini3d .version-aviso { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+}
 @keyframes salto { 0% { transform: scale(.96); } 60% { transform: scale(1.02); } 100% { transform: scale(1); } }
 .salta { animation: salto .25s ease-out; }
 @media (prefers-reduced-motion: reduce) { .salta { animation: none; } .op, .carta-swipe { transition: none; } }

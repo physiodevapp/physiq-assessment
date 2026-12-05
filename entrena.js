@@ -1715,6 +1715,9 @@ function empezarAnat3d() {
 // La hoja subida ocupa una entrada del historial: Atrás la baja, no sale del inicio. Tocar el modelo
 // la baja también. «Inicio clásico» vuelve a la disposición de siempre (PREFS.inicio3d).
 const ALTURAS_HOJA = ['asomada', 'media', 'completa'];
+// Pantalla ancha (como el panel lateral del visor): sin hoja abajo; los modos se abren desde «Modos» en la
+// cabecera, en una ventana centrada con el mosaico en varias columnas (usuario, 2026-12-05).
+const MQ_ANCHO_3D = matchMedia('(min-width: 1024px) and (orientation: landscape)');
 let HOJA3D = 'asomada', _ini3dVivo = false;
 function bajarHoja3d({ desdeAtras = false } = {}) {
   if (!desdeAtras) soltarCapa(bajarHoja3d);
@@ -1739,7 +1742,8 @@ function ponerHoja3d(alto) {
   h.style.height = (alto != null ? alto : alturaHoja3d(HOJA3D)) + 'px';
   const asa = h.querySelector('.hoja3d-asa');
   asa.setAttribute('aria-expanded', String(HOJA3D !== 'asomada'));
-  asa.querySelector('.hoja3d-que').textContent = HOJA3D === 'asomada' ? 'Ver modos' : HOJA3D === 'media' ? 'Ver todo' : 'Bajar';
+  asa.querySelector('.hoja3d-que').textContent = MQ_ANCHO_3D.matches ? 'Cerrar' : HOJA3D === 'asomada' ? 'Ver modos' : HOJA3D === 'media' ? 'Ver todo' : 'Bajar';
+  const bm = document.querySelector('.ini3d-modos'); if (bm) bm.setAttribute('aria-expanded', String(HOJA3D !== 'asomada'));
   h.querySelector('.hoja3d-cuerpo').inert = HOJA3D === 'asomada';
 }
 function subirHoja3d(a) {
@@ -1750,11 +1754,14 @@ function subirHoja3d(a) {
   if (a === 'media') document.querySelector('.hoja3d-cuerpo')?.scrollTo(0, 0);
 }
 // Tocar el asa: asomada → media → completa → media; arrastrarla: a la altura más cercana.
-function tocarAsa3d() { subirHoja3d(HOJA3D === 'asomada' ? 'media' : HOJA3D === 'media' ? 'completa' : 'media'); }
+function tocarAsa3d() {
+  if (MQ_ANCHO_3D.matches) return subirHoja3d(HOJA3D === 'asomada' ? 'completa' : 'asomada');
+  subirHoja3d(HOJA3D === 'asomada' ? 'media' : HOJA3D === 'media' ? 'completa' : 'media');
+}
 function arrastrarHoja3d(asa) {
   let ini = null;
   asa.addEventListener('pointerdown', e => {
-    if (e.button > 0) return;
+    if (e.button > 0 || MQ_ANCHO_3D.matches) return;
     ini = { y: e.clientY, h: document.getElementById('hoja3d').offsetHeight, t: Date.now(), mov: false };
   });
   asa.addEventListener('pointermove', e => {
@@ -1784,18 +1791,23 @@ function pintarInicio3d({ cab, mapa, hoy, resto, final, fichas3d }) {
     ${cab}
     <div id="anat3d" class="ini3d-visor"><div class="visor-3d"><p class="visor-cargando" role="status">Cargando el modelo…</p></div></div>
     </div>
+    <div class="hoja3d-velo" aria-hidden="true"></div>
     <section class="hoja3d" id="hoja3d" aria-label="Modos de ${esc(REG.nombre)}" data-altura="${HOJA3D}">
       <button class="hoja3d-asa" data-acc="hoja3d" aria-expanded="false" aria-controls="hoja3dCuerpo"><span class="hoja3d-tirador" aria-hidden="true"></span>
         <span class="hoja3d-tit"><b>${esc(REG.nombre)} · modos</b><small>${P.diarios[hoyStr()] !== undefined ? 'Reto del día hecho' : 'Reto del día pendiente'}</small></span><span class="hoja3d-que"></span></button>
       <div class="hoja3d-cuerpo" id="hoja3dCuerpo">
         ${avisoRacha()}
-        <section class="grupo"><h2>Anatomía 3D · piloto</h2><p class="ini3d-nota">El modelo de arriba es Explorar en 3D: gíralo y toca una estructura para ver qué es y qué tiene que ver con el árbol.</p><div class="mosaico">${fichas3d}</div></section>
+        <section class="grupo"><h2>Anatomía 3D · piloto</h2><p class="ini3d-nota">El modelo de esta pantalla es Explorar en 3D: gíralo y toca una estructura para ver qué es y qué tiene que ver con el árbol.</p><div class="mosaico">${fichas3d}</div></section>
 ${hoy}${mapa}${resto}${final}
         <p class="v3-credito">${esc(M3.credito)} <a class="enlace-ext" href="modelos/LICENCIA.txt" target="_blank" rel="noopener noreferrer">Licencia</a></p>
         <button class="btn ini3d-cambiar" data-acc="ini3d-no">Volver al inicio clásico</button>
       </div>
     </section>`);
   _ini3dVivo = true;
+  // «Modos» en la cabecera: solo se ve en pantalla ancha (CSS), donde no hay hoja abajo.
+  document.querySelector('.ini3d .cab-der')?.insertAdjacentHTML('afterbegin', `<button class="btn ini3d-modos" data-acc="ini3d-modos" aria-haspopup="dialog" aria-expanded="false" aria-controls="hoja3d"><b>Modos</b><small>${P.diarios[hoyStr()] !== undefined ? 'Reto del día hecho' : 'Reto del día pendiente'}</small></button>`);
+  // El velo de la ventana de modos (pantalla ancha) la cierra, como en las demás ventanas.
+  document.querySelector('.hoja3d-velo').addEventListener('click', () => { if (HOJA3D !== 'asomada') bajarHoja3d(); });
   const asa = document.querySelector('.hoja3d-asa');
   arrastrarHoja3d(asa);
   ponerHoja3d();
@@ -1812,6 +1824,12 @@ ${hoy}${mapa}${resto}${final}
   });
 }
 addEventListener('resize', () => { if (document.getElementById('hoja3d')) ponerHoja3d(); });
+// Pasar a pantalla ancha con la hoja a media altura: en la ventana centrada no hay media, se queda abierta entera.
+MQ_ANCHO_3D.addEventListener('change', () => { if (!document.getElementById('hoja3d')) return; if (MQ_ANCHO_3D.matches && HOJA3D === 'media') HOJA3D = 'completa'; ponerHoja3d(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.defaultPrevented || !MQ_ANCHO_3D.matches || HOJA3D === 'asomada' || !document.getElementById('hoja3d') || document.querySelector('.velo')) return;
+  bajarHoja3d(); document.querySelector('.ini3d-modos')?.focus();
+});
 
 /* ---------- Anatomía 3D: modos con puntos (docs/entrena-3d.md, paso 5) ---------- */
 // ¿Dónde está? (sale una hipótesis, se toca su lugar), ¿Qué sale aquí? (se resalta un lugar, se
@@ -2143,6 +2161,7 @@ $app.addEventListener('click', e => {
     navigator.clipboard.writeText(t.value).then(() => avisar('Mensaje copiado'), () => { t.focus(); t.select(); avisar('Selecciona y copia el mensaje'); }).catch(() => {}); return; }
   if (acc === 'region') return menuRegion();
   if (acc === 'hoja3d') { if (!el.dataset.arrastrado) tocarAsa3d(); return; }
+  if (acc === 'ini3d-modos') { subirHoja3d(HOJA3D === 'asomada' ? 'completa' : 'asomada'); if (HOJA3D !== 'asomada') document.querySelector('.hoja3d-asa')?.focus(); return; }
   if (acc === 'ini3d-si' || acc === 'ini3d-no') { PREFS.inicio3d = acc === 'ini3d-si'; guardarPrefs(); window.scrollTo(0, 0); return inicio(); }
   if (acc === 'version-comprobar') return comprobarVersion({ manual: true });
   if (acc === 'version-actualizar') return recargarVersionNueva();

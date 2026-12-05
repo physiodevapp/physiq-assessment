@@ -7738,9 +7738,22 @@ async function checkEntrena3dPanel(browser, errors) {
       await page.evaluate(() => { const k = 'physiq-entrena-prefs'; const v = JSON.parse(localStorage.getItem(k) || '{}'); v.inicio3d = true; localStorage.setItem(k, JSON.stringify(v)); });
       await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
       await page.waitForSelector('.ini3d .visor-3d[data-listo="1"]', { timeout: 60000 });
-      const v2 = await rect(page, '.visor-3d'), p2 = await rect(page, '#v3Panel'), hoja = await rect(page, '.hoja3d');
-      r.inicio = (await estado()).panel && !cortan(v2, p2) && p2.w >= 320 && hoja.r <= p2.l + 1 && v2.b <= hoja.t + 1;
-      if (!r.inicio) r.inicioDetalle = { v2, p2, hoja };
+      // Sin hoja abajo: el visor llega al pie; «Modos» en la cabecera abre una ventana centrada con el mosaico en
+      // tres columnas, que Escape, el velo y Atrás cierran sin salir del inicio
+      const v2 = await rect(page, '.visor-3d'), p2 = await rect(page, '#v3Panel');
+      const sinHoja = !(await page.isVisible('#hoja3d')) && v2.b >= 800 - 24 && await page.isVisible('.ini3d-modos');
+      await page.click('.ini3d-modos');
+      const hoja = await rect(page, '#hoja3d');
+      const cols = await page.$eval('#hoja3d .mosaico', m => getComputedStyle(m).gridTemplateColumns.split(' ').length);
+      const abierta = Math.abs(hoja.l + hoja.r - 1280) < 4 && hoja.w > 800 && cols >= 3 && await page.getAttribute('.ini3d-modos', 'aria-expanded') === 'true';
+      await page.keyboard.press('Escape');
+      const trasEscape = !(await page.isVisible('#hoja3d'));
+      await page.click('.ini3d-modos'); await page.mouse.click(1270, 790);
+      const trasVelo = !(await page.isVisible('#hoja3d'));
+      await page.click('.ini3d-modos'); await page.goBack(); await page.waitForTimeout(200);
+      const trasAtras = !(await page.isVisible('#hoja3d')) && !!(await page.$('.ini3d .visor-3d'));
+      r.inicio = (await estado()).panel && !cortan(v2, p2) && p2.w >= 320 && sinHoja && abierta && trasEscape && trasVelo && trasAtras;
+      if (!r.inicio) r.inicioDetalle = { v2, p2, hoja, sinHoja, cols, abierta, trasEscape, trasVelo, trasAtras };
     } catch (e) { r.error = e.message; }
     await context.close();
   }
@@ -9448,7 +9461,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d-teclas', titulo: 'Entrena: panel lateral en pantalla ancha, teclas del visor 3D, hueso opaco o translúcido, límites de la cámara y ocultar piezas (ordenador):', run: async ({ browser, errors }) => {
     const p = await checkEntrena3dPanel(browser, errors);
-    console.log(`  ${p.ok ? '✓' : '✗'} panel lateral a 1280 × 800: el visor a casi todo el ancho y el panel de 340 px a su derecha, sin taparse ni salirse; sobre el modelo no queda nada (la barra de herramientas en una fila arriba del panel, sin Estructuras, y los gestos a su pie); los menús se abren bajo la barra, dentro del panel; buscar y elegir en la lista pone la ficha en el panel; Ocultar la lleva a la sección de ocultas, cuyo ojo la vuelve a mostrar; H, Mayús + H y las flechas siguen; «Relacionado» se abre sobre el modelo sin tapar el panel, Escape lo cierra y una tarjeta pone «Viendo» en el panel; el movimiento también va en el panel (deslizador, Piel, Hueso, la leyenda desplegada y la ficha completa del ligamento tocado), con el modelo libre; estrechando a 900 px vuelven el menú y la ficha abajo, y ensanchando, el panel; el inicio en 3D también con panel y la hoja de modos bajo el visor; a 390 px, sin panel y como siempre${p.ok ? '' : ' ' + JSON.stringify(p)}`);
+    console.log(`  ${p.ok ? '✓' : '✗'} panel lateral a 1280 × 800: el visor a casi todo el ancho y el panel de 340 px a su derecha, sin taparse ni salirse; sobre el modelo no queda nada (la barra de herramientas en una fila arriba del panel, sin Estructuras, y los gestos a su pie); los menús se abren bajo la barra, dentro del panel; buscar y elegir en la lista pone la ficha en el panel; Ocultar la lleva a la sección de ocultas, cuyo ojo la vuelve a mostrar; H, Mayús + H y las flechas siguen; «Relacionado» se abre sobre el modelo sin tapar el panel, Escape lo cierra y una tarjeta pone «Viendo» en el panel; el movimiento también va en el panel (deslizador, Piel, Hueso, la leyenda desplegada y la ficha completa del ligamento tocado), con el modelo libre; estrechando a 900 px vuelven el menú y la ficha abajo, y ensanchando, el panel; el inicio en 3D también con panel, sin hoja abajo (el visor llega al pie) y con «Modos» en la cabecera, que abre una ventana centrada con el mosaico en tres columnas y se cierra con Escape, el velo o Atrás; a 390 px, sin panel y como siempre${p.ok ? '' : ' ' + JSON.stringify(p)}`);
     const r = await checkEntrena3dTeclas(browser, errors);
     console.log(`  ${r.ok ? '✓' : '✗'} (a 1000 px, sin panel) la ayuda de ratón dice «Mayús o botón derecho + arrastra: mover» y Vista lista las teclas; con un menú abierto no mueven nada; las flechas giran, W A S D mueven, + y − acercan y alejan, 0 vuelve al encuadre de entrada; escribiendo en la búsqueda no mueven; con el foco en el deslizador del movimiento, las flechas cambian el ángulo y no la cámara; en el movimiento el hueso es translúcido con solo huesos y ligamentos, opaco con los músculos a la vista, y «Hueso» lo cambia a mano; trasladando sin parar, el centro del giro no sale de la caja del modelo, y el zoom tiene tope al alejar y al acercar; «Ocultar» en la ficha quita la pieza y deja «1 oculta · Mostrar última»; en Estructuras la oculta sale tachada y el ojo oculta otra («2 ocultas»); «Mostrar última», «Todas» y Restablecer las vuelven a mostrar; H oculta la elegida y Mayús + H muestra la última; «N ocultas ▾» abre la lista de ocultas (la última primero), su ojo muestra una y «Mostrar todas» las muestra y cierra el menú${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok && p.ok;
