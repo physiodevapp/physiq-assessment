@@ -794,6 +794,13 @@ span.chips { display: inline-flex; vertical-align: middle; }
 @media (min-width: 1024px) and (orientation: landscape) {
   .app:has(.v3-marco.v3-ancho) { max-width: 1600px; }
   .ini3d:has(.v3-marco.v3-ancho) { max-width: none; }
+  /* Mientras carga el modelo (aún sin .v3-marco), la misma disposición: página ancha, visor a la izquierda y el
+     hueco del panel a la derecha, para que no salte de la columna de móvil a la ancha (usuario, 2026-12-05).
+     data-panel3d lo ponen Explorar y el inicio en 3D, los únicos con panel. */
+  .app:has([data-panel3d]) { max-width: 1600px; }
+  .ini3d:has([data-panel3d]) { max-width: none; }
+  #anat3d[data-panel3d]:not(:has(.v3-marco)) { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 8px; }
+  #anat3d[data-panel3d]:not(:has(.v3-marco))::after { content: ''; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
   .ini3d .v3-marco { flex: 1; min-height: 0; }
 }
 .ini3d .v3-marco { flex: 1; min-height: 0; }

@@ -570,7 +570,14 @@ def bvh_de(ids):
     for i in ids:
         if i in creados: b.from_mesh(creados[i].data)
     t = BVHTree.FromBMesh(b); b.free(); return t
-_ids_todo = [i for i in creados if i not in ('piel', 'grasa_subcutanea')]
+# Vasos y nervios van dentro de la grasa (no le abren huecos ni la empujan; usuario, 2026-12-05: la primera versión
+# salía como una lámina con agujeros y picos donde la rozaban)
+GP_DENTRO = {'nervio_ciatico', 'nervio_tibial', 'nervio_peroneo_comun', 'nervio_safeno', 'nervio_peroneo_superficial',
+             'nervio_peroneo_profundo', 'arteria_femoral', 'arteria_poplitea', 'vena_femoral', 'vena_poplitea',
+             'arteria_tibial_anterior', 'arteria_tibial_posterior', 'arteria_peronea', 'geniculada_sup_med',
+             'geniculada_sup_lat', 'geniculada_inf_med', 'geniculada_inf_lat', 'geniculada_media', 'vena_safena_mayor',
+             'vena_safena_menor', 'rama_infrarrotuliana'}
+_ids_todo = [i for i in creados if i not in ('piel', 'grasa_subcutanea') and i not in GP_DENTRO]
 bvh_todo, bvh_delante, bvh_detras = bvh_de(_ids_todo), bvh_de(GP_DELANTE), bvh_de(GP_DETRAS)
 _paso = GP_PASO_MM / 1000
 _zz = np.arange(z_art + GP_Z_MM[0] / 1000, z_art + GP_Z_MM[1] / 1000, _paso)
@@ -600,7 +607,21 @@ def _vecinos6(m, op):
             idx = [slice(None)] * 3; idx[ax] = 0 if d == 1 else -1; sh[tuple(idx)] = False
             r = op(r, sh)
     return r
-lleno = _vecinos6(_vecinos6(lleno, np.logical_and), np.logical_or) & lleno     # apertura: fuera las láminas finas
+permitido = lleno.copy()
+# Cierre (rellena los huecos y entrantes pequeños) y apertura (quita las láminas finas), siempre dentro de lo permitido;
+# luego la forma se redondea: media de 3 × 3 × 3 vóxeles, tres veces, con umbral 0,5.
+for _ in range(2): lleno = _vecinos6(lleno, np.logical_or)
+for _ in range(2): lleno = _vecinos6(lleno, np.logical_and)
+lleno &= permitido
+lleno = _vecinos6(_vecinos6(lleno, np.logical_and), np.logical_or) & lleno
+_f = lleno.astype(float)
+for _ in range(3):
+    _g = np.zeros_like(_f)
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            for dz in (-1, 0, 1): _g += np.roll(np.roll(np.roll(_f, dx, 0), dy, 1), dz, 2)
+    _f = _g / 27
+lleno = (_f > 0.5) & permitido
 # La parte conexa más grande (6 vecinos)
 etiqueta = np.zeros(lleno.shape, int); n_et = 0; tam = {}
 for semilla in zip(*np.nonzero(lleno)):
@@ -635,12 +656,13 @@ for i, j, k in zip(*np.nonzero(lleno)):
             except ValueError: pass
 mgp = bpy.data.meshes.new('grasa_poplitea'); bgp.to_mesh(mgp); bgp.free()
 ogp = bpy.data.objects.new('grasa_poplitea', mgp); nueva.objects.link(ogp)
-rem = ogp.modifiers.new('rem', 'REMESH'); rem.mode = 'VOXEL'; rem.voxel_size = 0.0015
+rem = ogp.modifiers.new('rem', 'REMESH'); rem.mode = 'VOXEL'; rem.voxel_size = 0.002
 dg2 = bpy.context.evaluated_depsgraph_get()
 mgp2 = bpy.data.meshes.new_from_object(ogp.evaluated_get(dg2), preserve_all_data_layers=False, depsgraph=dg2)
 ogp.modifiers.clear(); ogp.data = mgp2
 bgp = bmesh.new(); bgp.from_mesh(mgp2)
-for _ in range(30): bmesh.ops.smooth_vert(bgp, verts=bgp.verts[:], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+for _ in range(25): bmesh.ops.smooth_laplacian_vert(bgp, verts=bgp.verts[:], lambda_factor=0.5, lambda_border=0.0,
+                                                    use_x=True, use_y=True, use_z=True, preserve_volume=True)
 bmesh.ops.triangulate(bgp, faces=bgp.faces[:])
 bgp.to_mesh(mgp2); bgp.free()
 GP_TRI_MAX = 1800   # una masa lisa: con menos triángulos basta, y el modelo no pasa de 1,5 MB
@@ -651,7 +673,8 @@ if len(mgp2.polygons) > GP_TRI_MAX:
 for vuelta in range(6):   # apartar lo que entra en otra pieza o queda a menos de la holgura (vuelve hacia el hueco),
     if vuelta:            # con un suavizado suave entre vueltas para que lo apartado no quede en picos
         bms = bmesh.new(); bms.from_mesh(ogp.data)
-        bmesh.ops.smooth_vert(bms, verts=bms.verts[:], factor=0.3, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        bmesh.ops.smooth_laplacian_vert(bms, verts=bms.verts[:], lambda_factor=0.3, lambda_border=0.0,
+                                        use_x=True, use_y=True, use_z=True, preserve_volume=True)
         bms.to_mesh(ogp.data); bms.free()
     movidos = 0
     for v in ogp.data.vertices:

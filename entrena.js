@@ -1706,7 +1706,7 @@ function empezarAnat3d() {
   cerrar3d(); pararReloj(); J = null; window.scrollTo(0, 0);
   const gen = _visor3dGen;
   vista(`${barra({ salir: 'Inicio', centro: `<span class="progreso">Anatomía 3D · ${esc(REG.nombre)} derecha</span>` })}
-    <div id="anat3d"><div class="visor-3d"><p class="visor-cargando" role="status">Cargando el modelo…</p></div></div>`);
+    <div id="anat3d" data-panel3d><div class="visor-3d"><p class="visor-cargando" role="status">Cargando el modelo…</p></div></div>`);
   import('./entrena-3d.js').then(m => {
     const raiz = document.getElementById('anat3d');
     if (gen !== _visor3dGen || !raiz) return;
@@ -1798,7 +1798,7 @@ function pintarInicio3d({ cab, mapa, hoy, resto, final, fichas3d }) {
   document.body.classList.add('con-ini3d');
   vista(`<div class="ini3d">
     ${cab}
-    <div id="anat3d" class="ini3d-visor"><div class="visor-3d"><p class="visor-cargando" role="status">Cargando el modelo…</p></div></div>
+    <div id="anat3d" class="ini3d-visor" data-panel3d><div class="visor-3d"><p class="visor-cargando" role="status">Cargando el modelo…</p></div></div>
     </div>
     <div class="hoja3d-velo" aria-hidden="true"></div>
     <section class="hoja3d" id="hoja3d" aria-label="Modos de ${esc(REG.nombre)}" data-altura="${HOJA3D}">

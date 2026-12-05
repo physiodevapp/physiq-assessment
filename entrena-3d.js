@@ -110,21 +110,26 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const conPanel = panel && !juego;
   const mqAncho = matchMedia('(min-width: 1024px) and (orientation: landscape)');
   let ancho = conPanel && mqAncho.matches;
-  raiz.innerHTML = `
-    <div class="v3-marco">
-    <div class="visor-3d" data-listo="0">
-      <canvas aria-label="Modelo 3D de la ${esc(region)} ${esc(M.lado)}. Arrastra para girar, pellizca para acercar y toca una estructura para elegirla. El botón Estructuras tiene la misma lista como botones, con buscador."></canvas>
-      <p class="visor-cargando" role="status">Cargando el modelo…</p>
-      <div class="v3-herr" role="toolbar" aria-label="Herramientas del visor" aria-orientation="vertical">
+  // La barra se pinta ya donde va a estar: con el panel, en su cabecera, para que la página cargue con la
+  // disposición ancha y no salte de la de móvil al llegar el modelo (usuario, 2026-12-05).
+  const herrHTML = `
+      <div class="v3-herr" role="toolbar" aria-label="Herramientas del visor" aria-orientation="${ancho ? 'horizontal' : 'vertical'}">
         ${juego ? '' : herr('lista', 'Estructuras')}${herr('vista', 'Vista')}${herr('capas', 'Capas')}${herr('tejidos', 'Tejidos')}${!juego && movimientos.length ? herr('movimiento', 'Movimiento') : ''}
         <button class="v3-herr-btn" data-v3="encuadrar"${ancho ? '' : ' hidden'} aria-label="Encuadrar: vuelve a la vista de entrada sin tocar capas, tejidos ni selección" title="Encuadrar">${ICONO.encuadrar}</button>
         <button class="v3-herr-btn" data-v3="restablecer"${ancho ? '' : ' hidden'} aria-label="Restablecer todo: vista, capas, tejidos y selección" title="Restablecer todo">${ICONO.restablecer}</button>
       </div>
+`;
+  raiz.innerHTML = `
+    <div class="v3-marco${ancho ? ' v3-ancho' : ''}">
+    <div class="visor-3d" data-listo="0">
+      <canvas aria-label="Modelo 3D de la ${esc(region)} ${esc(M.lado)}. Arrastra para girar, pellizca para acercar y toca una estructura para elegirla. El botón Estructuras tiene la misma lista como botones, con buscador."></canvas>
+      <p class="visor-cargando" role="status">Cargando el modelo…</p>
+      ${ancho ? '' : herrHTML}
       <div class="v3-pop" id="v3Pop" hidden></div>
       <div class="v3-pie" id="v3Elegida" aria-live="polite"></div>
     </div>
-    ${conPanel ? `<aside class="v3-panel" id="v3Panel" aria-label="Herramientas del visor, estructura elegida y lista de estructuras" hidden>
-      <div class="v3-panel-cab" id="v3PanelCab"></div>
+    ${conPanel ? `<aside class="v3-panel" id="v3Panel" aria-label="Herramientas del visor, estructura elegida y lista de estructuras"${ancho ? '' : ' hidden'}>
+      <div class="v3-panel-cab" id="v3PanelCab">${ancho ? herrHTML : ''}</div>
       <div class="v3-panel-cuerpo" id="v3PanelCuerpo">
       <div id="v3PanelMov"></div>
       <div id="v3PanelFicha" aria-live="polite"></div>
@@ -139,6 +144,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     </div>
     <p class="v3-credito">${esc(M.credito)} <a class="enlace-ext" href="modelos/LICENCIA.txt" target="_blank" rel="noopener noreferrer">Licencia</a></p>`;
 
+  if (ancho) { const bl = raiz.querySelector('.v3-herr [data-v3-menu="lista"]'); if (bl) bl.hidden = true; }   // con el panel, Estructuras va en él
   const caja = raiz.querySelector('.visor-3d'), canvas = caja.querySelector('canvas'), pop = raiz.querySelector('#v3Pop');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
