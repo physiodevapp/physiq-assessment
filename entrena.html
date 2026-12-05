@@ -715,7 +715,20 @@ span.chips { display: inline-flex; vertical-align: middle; }
    .v3-ancho solo en Explorar y el inicio en 3D; por debajo, ni el panel ni nada de esto. */
 .v3-marco { display: flex; flex-direction: column; min-height: 0; }
 .v3-marco.v3-ancho { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 8px; align-items: stretch; }
-.v3-panel { height: 0; min-height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.v3-panel { position: relative; height: 0; min-height: 100%; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; display: flex; flex-direction: column; }
+/* Cabecera del panel: la barra de herramientas en una fila; sus menús se abren debajo, sobre el panel y no sobre el modelo. */
+.v3-panel-cab { flex: none; padding: 8px; border-bottom: 1px solid var(--border); }
+.v3-panel .v3-herr { position: static; flex-direction: row; justify-content: space-between; gap: 6px; }
+.v3-panel .v3-herr-btn { box-shadow: none; }
+.v3-panel-cuerpo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.v3-panel-pie { flex: none; border-top: 1px solid var(--border); padding: 0 4px; }
+.v3-panel-pie .v3-ayuda { background: none; padding-left: 8px; border-radius: 0; }
+.v3-panel-pie .v3-info { width: 100%; justify-content: start; display: flex; padding-left: 4px; }
+.v3-panel .v3-pop, .v3-panel .v3-pop[data-menu] { top: 61px; left: 8px; right: 8px; width: auto; height: auto; max-height: calc(100% - 69px); }
+@keyframes v3-entra-panel { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+@keyframes v3-sale-panel { to { opacity: 0; transform: translateY(-6px) scale(.98); } }
+.v3-panel .v3-pop { animation-name: v3-entra-panel; }
+.v3-panel .v3-pop.v3-pop-sale { animation-name: v3-sale-panel; }
 .v3-panel[hidden] { display: none; }
 .v3-panel .v3-ficha { grid-template-columns: minmax(0, 1fr) 44px; box-shadow: none; background: var(--surface2); padding: 8px 4px 8px 12px; }
 .v3-panel .v3-ficha-txt { grid-column: 1; grid-row: 1; }
