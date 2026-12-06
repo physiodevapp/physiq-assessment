@@ -106,6 +106,10 @@ tres modos con puntos que usan el `lugar` de cada hipótesis: «¿Dónde está?�
 sale aquí?» (se resalta un lugar y se elige la hipótesis entre las vecinas del árbol) y «Del árbol al
 cuerpo» (ubicar todas las hipótesis de un paso), cuyos fallos se repasan en 3D al acabar. Al corregir, tocar fuera del modelo enseña el lugar en su color real; «Ajustes» (cabecera del inicio) elige si tras acertar se pasa sola a la siguiente o se espera para mirar el modelo, y guarda también sonidos y vibración. «Banderas rojas en 3D» (sin puntos) recorre las preguntas de cribado que piden derivar con su sitio en rojo, y los tests de la 4b que el visor sabe hacer (Lachman, cajones, valgo, varo, dial, movilidad rotuliana) llevan «▶ Ver el movimiento en 3D» en la hoja de Confirmación y al corregir. «¿De quién es? en 3D» (con puntos) enseña lo que explora un test y se elige su hipótesis; Detective inverso tiene «Ver dónde está en 3D» y el Caso acabado, «Repasar el camino en 3D». three.js y el modelo solo se descargan al entrar.
 
+Pendiente (usuario, 2026-12-06; sin arreglar): en el inicio en 3D, en pantalla ancha (desde 1024 px en horizontal),
+«Créditos» cae encima de la racha en la cabecera de una línea. Medido y descrito en `docs/entrena-3d.md`, «Pendiente:
+la cabecera del inicio en 3D en pantalla ancha». La cabecera del inicio clásico no lleva «Créditos».
+
 ## Pruebas
 
 `tests/unit/entrena.mjs` (datos de las 7 regiones contra la fase 4 y `pesoTest`, el filtro de

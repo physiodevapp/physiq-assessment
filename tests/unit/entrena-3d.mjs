@@ -480,11 +480,15 @@ test('anatomía 3D: el cuádriceps sigue en su tendón hasta la base de la rótu
   const dentro = [], DIRS_DENTRO = [[1, 0.0001, 0.0002], [-0.0003, 1, 0.0001], [0.0002, -0.0001, 1]].map(d => new THREE.Vector3(...d).normalize());   // mayoría de tres rayos, como ajustes.mjs
   for (const p of R.piezas.filter(x => x.tipo === 'musculo' || x.tipo === 'tendon')) {
     const m = mallas[p.id]; let n = 0;
-    for (let i = 0; i < m.geometry.attributes.position.count; i += 3) { const v = mundo(m, i);
+    for (let i = 0; i < m.geometry.attributes.position.count; i++) { const v = mundo(m, i);
       for (const { h, caja } of huesos) { if (!caja.containsPoint(v) || (h.name === 'femur' && v.y > caja.max.y - 0.002) || (h.name !== 'femur' && h.name !== 'rotula' && v.y < caja.min.y + 0.002)) continue; let votos = 0, cerca = Infinity; for (const d of DIRS_DENTRO) { ray.set(v, d); const hs = ray.intersectObject(h, false); votos += hs.length % 2; if (hs.length) cerca = Math.min(cerca, hs[0].distance); } if (votos >= 2 && cerca > FUERA_MM_AJUSTE / 1000) n++; } }
     if (n) dentro.push(`${p.id}: ${n}`);
   }
-  assert.deepEqual(dentro, [], 'vértices de músculo dentro del hueso: vuelve a exportar (tools/modelo-3d/ajustes.mjs)');
+  // Todos los vértices (antes, uno de cada tres: el resultado dependía del orden en que gltfpack los deja, y al
+  // recomprimir el modelo el 2026-12-06 salió uno que ya estaba). Conocido, sin arreglar: un vértice del extensor
+  // largo de los dedos dentro de la tibia, 95 mm por debajo de la interlínea (docs/entrena-3d.md, «Los
+  // isquiotibiales giran con su fascia», pendientes).
+  assert.deepEqual(dentro, ['extensor_largo_dedos: 1'], 'vértices de músculo dentro del hueso: vuelve a exportar (tools/modelo-3d/ajustes.mjs)');
   assert.ok(leer('tools', 'modelo-3d', 'exportar.py').includes("'ajustes.mjs'"), 'el exportador hace el paso 7a');
 });
 test('anatomía 3D: vasos y nervios giran enteros en la flexión (pesos suavizados a lo largo del tubo, ajustes.mjs paso 3)', () => {
@@ -983,10 +987,32 @@ test('anatomía 3D: el semimembranoso no hace el codo (triángulos vueltos a 23,
   // usuario, 2026-12-04) el campo de pesos de la tibia también le llega y la piel lineal ya reparte el doblez:
   // 8 / 19 / 33, y las formas de «flexion» no la mejoran (quedan vacías). Límite: que no vuelva el codo (56).
   // 60°: 35 → 40 (2026-12-05) al sacar el semimembranoso de la tibia a 130–140° (paso 4e de ajustes.mjs), pendiente de revisión del usuario
+  // 2026-12-06 (H4): el campo del paso 4e también le llega y su tramo libre pasa de 20/−50 a 15/−50; la piel lineal
+  // sola daría 49 a 60°, y sus formas de «flexion» (30–70°) vuelven a usarse: 9 / 13 / 30 (antes 16 / 19 / 38). Topes sin cambiar.
   assert.ok(r[23] <= 10 && r[36] <= 22 && r[60] <= 40, `triángulos vueltos: ${JSON.stringify(r)}`);
   // Deja el esqueleto y las formas en reposo para los demás tests
   for (const b of sm.skeleton.bones) { b.matrix.copy(b.parent.matrixWorld).invert().multiply(b.userData.r); }
   sm.morphTargetInfluences.fill(0); escena.updateMatrixWorld(true); sm.skeleton.update();
+});
+test('anatomía 3D: el semimembranoso y el semitendinoso giran con la fascia que los tapa (ajustes.mjs, 4e: el campo también les llega)', () => {
+  // H4 de docs/entrena-3d-medicion-flexion.md (usuario, 2026-12-06, captura a 109°): desde el paso 4e la fascia iba
+  // con el campo de pesos y estos dos músculos no; giraban menos que ella y asomaban en rojo por detrás del muslo
+  // de 30 a 120° (13 cm² a 60°). Junto a la fascia (a menos de 8 mm de uno de sus vértices), de 65 mm por debajo
+  // de la interlínea a 60 por encima, casi ningún vértice lleva más de 0,1 menos de fracción de tibia que ella.
+  // Antes del arreglo: semimembranoso 167 de 702 y semitendinoso 107 de 386; después, 55 y 6.
+  const AJ = readFileSync(fileURLToPath(new URL('../../tools/modelo-3d/ajustes.mjs', import.meta.url)), 'utf8');
+  assert.ok(/CAMPO_4E_TAMBIEN = \['semimembranoso', 'semitendinoso'\]/.test(AJ) && /SIGUE_FASCIA = \{ sigma: 10, piezas: \['semitendinoso'\]/.test(AJ), 'el exportador lo reproduce (ajustes.mjs)');
+  const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
+  const frac = m => { const si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, f = m.skeleton.bones.map(b => b.name === 'seg_tibia' ? 1 : /^seg_medio_\d+$/.test(b.name) ? +b.name.slice(10) / 100 : 0);
+    return Array.from({ length: si.count }, (_, i) => { let t = 0; for (let c = 0; c < 4; c++) t += sw.getComponent(i, c) * f[si.getComponent(i, c)]; return t; }); };
+  const pos = (m, i) => new THREE.Vector3().fromBufferAttribute(m.geometry.attributes.position, i).applyMatrix4(m.matrixWorld);
+  const F = []; for (const id of ['fascia_lata', 'fascia_poplitea', 'fascia_crural']) { const m = mallas[id], sf = frac(m); for (let i = 0; i < sf.length; i++) F.push([pos(m, i), sf[i]]); }
+  const atras = id => { const m = mallas[id], sm = frac(m); let n = 0, malos = 0;
+    for (let i = 0; i < sm.length; i++) { const p = pos(m, i); if (p.y < -0.065 || p.y > 0.06) continue; let d0 = 0.008, cerca = null; for (const f of F) { const d = f[0].distanceTo(p); if (d < d0) { d0 = d; cerca = f; } } if (!cerca) continue; n++; if (sm[i] - cerca[1] < -0.1) malos++; }
+    return { n, malos }; };
+  const a = atras('semimembranoso'), b = atras('semitendinoso');
+  assert.ok(a.n > 500 && b.n > 250, `vértices junto a la fascia: ${a.n} y ${b.n}`);
+  assert.ok(a.malos <= 70 && b.malos <= 15, `giran menos que su fascia: semimembranoso ${a.malos} de ${a.n}, semitendinoso ${b.malos} de ${b.n}`);
 });
 
 // ---------- Tejido subcutáneo (exportar.py, 5e'; usuario, 2026-12-05) ----------

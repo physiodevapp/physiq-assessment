@@ -1598,7 +1598,7 @@ lista de teclas de Vista) y en el móvil mantener pulsada una pieza 550 ms (`PUL
 levantarlo antes. Es un atajo: el enlace de la ficha sigue igual. El lienzo ya no abre el menú contextual del
 navegador. Smoke `entrena-3d` (pulsación larga con toques reales por CDP) y `entrena-3d-teclas` (R).
 
-### El pliegue ya no mete la cápsula en los cóndilos ni los músculos en el hueso (usuario, 2026-12-06; pendiente de su revisión)
+### El pliegue ya no mete la cápsula en los cóndilos ni los músculos en el hueso (usuario, 2026-12-06; revisado por él en el móvil)
 
 El usuario veía la cápsula articular atravesando los cóndilos femorales al flexionar. Medido con
 `tools/modelo-3d/medir-flexion.mjs` (`docs/entrena-3d-medicion-flexion.md`, H9): lo hacía el pliegue del hueco
@@ -1727,7 +1727,7 @@ Queda: ningún vértice de muestra de uno dentro del otro en ningún ángulo de 
 tenía 3–5). Unos 3 ms por movimiento del deslizador en un ordenador. Prueba `caja.formaEnForma()`; smoke
 `entrena-3d-movimiento`: como mucho 1 de uno dentro del otro a 0, 30, 40, 46, 50, 55, 60, 70 y 80°.
 
-### Cruzados sin salto entre 43 y 45°: calculados fuera del visor, ángulo a ángulo (usuario, 2026-12-06; pendiente de su revisión)
+### Cruzados sin salto entre 43 y 45°: calculados fuera del visor, ángulo a ángulo (usuario, 2026-12-06; revisado por él en el móvil, en la flexión y en los tests)
 
 El usuario veía que los cruzados «saltaban de forma» entre 39 y 49°. Medido
 (`docs/entrena-3d-medicion-flexion.md`): de 43 a 44° un vértice del LCA se movía 6,8 mm y uno del LCP 3,4, cuando lo
@@ -1775,6 +1775,107 @@ Lo demás del modelo no cambia (ningún otro par de la medición se mueve). Prec
 - Pruebas: unitaria «los cruzados de la flexión salen del archivo…» (archivo del `.glb` de hoy, extremos sin apartar,
   cambio entre ángulos guardados ≤ 1 mm; hoy 0,73 el LCA y 0,33 el LCP). El tope de esa prueba se fijó con la variante
   definitiva; con la primera (sin apartar del hueso) eran 0,37 y 0,17.
+
+### Los isquiotibiales giran con su fascia (usuario, 2026-12-06, captura a 109°; pendiente de su revisión)
+
+El usuario veía el semitendinoso y el semimembranoso en rojo vivo por encima de la fascia, por detrás y por dentro del
+muslo. Medido (`docs/entrena-3d-medicion-flexion.md`, H4): de 30 a 120°, hasta 13 cm² a 60° desde atrás. No lo hacía
+el pliegue sino los pesos: en el paso 4e de `ajustes.mjs` («nada atraviesa la tibia») las fascias reciben el campo de
+pesos de lo que tienen debajo, pero los tres músculos con formas de flexión se repartían solo dentro de su pieza
+(«con el campo, el semimembranoso volvía a hacer el codo»). La fascia giraba con la tibia más que el músculo que
+tapa, y el músculo la cruzaba. Es lo mismo que ya pasó en el paso 4 con el campo de los gemelos.
+
+**Qué cambia (paso 4e de `tools/modelo-3d/ajustes.mjs`):**
+
+- `CAMPO_4E_TAMBIEN = ['semimembranoso', 'semitendinoso']`: a estos dos les llega también el campo, además de su
+  reparto propio. No aportan fuentes al campo, así que lo de alrededor no cambia.
+- `SIGUE_FASCIA` (sigma 10 mm; solo el semitendinoso): cada vértice sube, como mínimo, a la fracción de tibia de las
+  fascias de alrededor. De 5 a 7 cm por debajo del eje, hacia la pata de ganso, la fascia va pegada a la tibia y el
+  semitendinoso se quedaba atrás aun con el campo (0,41 frente a 0,49; 0,57 frente a 0,70) y seguía asomando a
+  46–60° (184 mm² desde atrás). Al semimembranoso no se le aplica: con el campo ya no asoma, y con este suelo volvía
+  a hacer el codo (72 triángulos vueltos a 60° con la piel lineal, frente a 49).
+- El freno del fémur del propio 4e sigue actuando sobre lo que el reparto sube de más.
+
+**Formas (`envolventes.mjs`, `data/modelo3d.js`):** con los pesos nuevos la piel lineal del semimembranoso daría 49
+triángulos vueltos a 60° (tope de la prueba, 40). Sus formas de «flexion», que estaban vacías desde el paso 4, vuelven
+a usarse de 30 a 70° con el tramo libre 15/−50 (antes 20/−50): 9 / 13 / 30 triángulos vueltos a 23 / 36 / 60° (antes
+16 / 19 / 38). El semitendinoso se queda sin formas de «flexion» (todas vacías): la única que mejoraba, la de 60°,
+ahorraba 2 triángulos y asomaba 180 mm² por la fascia, porque dobla el tramo de otra manera que ella; de ahí
+`AHORRO_MIN = 5` (un tramo de ángulos con forma solo se usa si ahorra al menos 5 triángulos en total; al bíceps corto
+no le cambia nada). Las formas «aislado» de los dos se recalculan con los pesos nuevos; triángulos vueltos aislado,
+publicado → ahora: semimembranoso a 60 / 90 / 120 / 140°, 23 / 56 / 205 / 303 → 21 / 66 / 240 / 328; semitendinoso,
+16 / 63 / 240 / 270 → 14 / 51 / 225 / 258.
+
+**Cómo se publicó, sin Blender en el resultado.** Reexportar desde Z-Anatomy (`exportar.py`, unos 10 min con git y
+`pip install bpy==5.2.5`) funciona, pero ya no reproduce el `.glb` publicado byte a byte: mismas posiciones y pesos
+en 74 de las 90 piezas; la grasa poplítea y la plica salen con 25 y 37 vértices más y 14 vasos difieren en sus tapas
+huecas. Para no cambiar nada más que lo pedido:
+
+```
+# 1. exportar.py deja /tmp/tmp*/rodilla-sin-comprimir.glb; sobre él, los ajustes con el cambio (5,5 min)
+node tools/modelo-3d/ajustes.mjs /tmp/tmp*/rodilla-sin-comprimir.glb ajustada.glb
+# 2. el modelo publicado, descomprimido, con solo los pesos de esas dos piezas
+node tools/modelo-3d/descomprimir.mjs modelos/rodilla.glb plano.glb
+node tools/modelo-3d/trasplantar-pesos.mjs plano.glb ajustada.glb plano2.glb semimembranoso,semitendinoso
+# 3. sus formas, comprimir, tope del pliegue y cruzados
+node tools/modelo-3d/envolventes.mjs plano2.glb formas.glb --solo semimembranoso,semitendinoso
+node tools/modelo-3d/comprimir.mjs formas.glb modelos/rodilla.glb
+node tools/modelo-3d/medir-flexion.mjs --salida <carpeta fuera del repo> --tope modelos/rodilla-pliegue.json
+node tools/modelo-3d/cruzados.mjs
+```
+
+`trasplantar-pesos.mjs` (nuevo) casa cada vértice por su posición (a menos de 20 µm) y los huesos por nombre, y
+falla si alguno no tiene par. Controles: con `ajustes.mjs` sin cambiar, no cambia ningún vértice de las piezas
+comparables; con el cambio, solo los de los dos músculos (1458 de 2419 y 532 de 1099); y el `ajustes.mjs` que queda
+en el repo reproduce exactamente los pesos publicados. `envolventes.mjs --solo` deja las formas de las demás piezas
+como están (los vasos ya van huecos y no se podían recalcular sobre el publicado). El `.glb` pasa de 1,48 a 1,45 MB.
+Los cruzados regenerados son idénticos salvo la huella del `.glb`.
+
+**Medido antes y después** (tabla completa en `docs/entrena-3d-medicion-flexion.md`, «Arreglos hechos», paso 3):
+semimembranoso + semitendinoso por delante de la fascia, desde atrás, 464 + 819 mm² a 60° → 0 + 25; desde
+posteromedial, 322 + 720 a 92° → 0 + 38 y 232 + 281 a 120° → 4 + 36; desde medial, 0 a todos los ángulos. Todo lo
+que asoma sin piel, sumadas las 12 vistas, a 60°: 5344 → 929 mm².
+
+**Precio:** el semimembranoso se da más la vuelta al final de la flexión (triángulos vueltos 121 / 198 / 271 → 142 /
+244 / 347 a 92 / 120 / 140°); los dos músculos se cruzan más entre sí por dentro (semitendinoso dentro del
+semimembranoso, 63 / 93 / 145 → 178 / 304 / 346 vértices); a 140° el semimembranoso roza el aductor mayor (35
+vértices); el gemelo medial asoma algo más por la fascia (hasta +28 mm² en una vista) y «Pegado al hueso» pasa de
+6,6 a 6,8 % (p10 0,89 → 0,88). No cambian la piel, lo que se ve con piel, la cápsula, los cruzados ni los huesos.
+
+**Límites.** Queda semitendinoso a la vista: 25–29 mm² a 60° desde atrás y 36–38 mm² a 92–120° desde posteromedial.
+109°, el ángulo de la captura del usuario, no se midió (sí 92 y 120°). En los tests (Lachman, cajones, rotaciones)
+los dos músculos siguen a la tibia con los pesos nuevos y no se ha medido si asoman. Probado y descartado: la opción
+(a) del plan, formas con la condición absoluta bajo la fascia (sin el pliegue del visor las fascias del hueco
+poplíteo se hunden 10–40 mm con la piel lineal, y empujar el músculo bajo ellas vértice a vértice lo arrugaba: 630
+triángulos vueltos a 120° frente a 205).
+
+**Pruebas.** Unitaria nueva: «el semimembranoso y el semitendinoso giran con la fascia que los tapa» (junto a la
+fascia, casi ningún vértice lleva más de 0,1 menos de fracción de tibia que ella: 55 de 702 y 6 de 386; antes, 167 y
+107). La del codo pasa con sus topes de siempre. La de «nada se mete en el hueso» mira ahora **todos** los vértices
+(miraba uno de cada tres, y su resultado dependía del orden en que gltfpack los deja): salió un vértice del extensor
+largo de los dedos dentro de la tibia, 95 mm por debajo de la interlínea, que **ya estaba en el modelo publicado** y
+queda anotado en la prueba como conocido; se quita con el paso 7a de `ajustes.mjs` en un reexportado. `node
+tests/unit.js`: 971 de 971; humo `entrena-3d`, `-inicio`, `-teclas`, `-movimiento`, `-juego` y `-tests`.
+
+### Pendiente: la cabecera del inicio en 3D en pantalla ancha (usuario, 2026-12-06; sin arreglar)
+
+El usuario ve la cabecera de Entrena apelmazada en una pantalla que no es de móvil: «Créditos» montado y cortado
+junto a los iconos (ajustes, IA, sonido) y a «Modos · Reto pendiente». Medido con Playwright en el inicio en 3D de
+rodilla, de 320 a 1920 px de ancho:
+
+- **Ocurre en toda la disposición ancha** (`MQ_ANCHO_3D`: desde 1024 px en horizontal), no en un tramo intermedio:
+  medido igual a 1040, 1100, 1280, 1600 y 1920 px. Ahí la cabecera va en una sola línea (44 px de alto) y
+  `.v3-credito-cab`, que está en posición absoluta arriba a la derecha (52 px de ancho), cae **encima de la racha**
+  (`.racha`, 56 px, el último elemento de `.cab-der`): se leen los dos textos mezclados. «Modos», ajustes, IA y sonido
+  no se pisan entre sí.
+- **Por debajo de 1024 px, o en vertical a cualquier ancho** (cabecera en dos líneas, 90 px), no se pisa nada: «Créditos»
+  queda en la primera línea, a la derecha del título, y los botones en la segunda. De 320 a 420 px «Créditos» cae
+  dentro de la caja del título, sobre su relleno derecho de 84 px, sin tapar texto.
+- No se ha medido con la letra grande, ni con una racha de dos o tres cifras, ni con «Reto hecho»; tampoco la
+  cabecera del inicio clásico ni la de las partidas, que no llevan «Créditos».
+
+Para otra sesión: en la disposición ancha, dejar sitio a «Créditos» en la fila (como un elemento más de `.cab-der`, o
+con un relleno a la derecha igual a su ancho), y repasar ahí la barra del panel lateral del visor con la letra grande.
 
 ### «Viendo · Urgencia» a la derecha (usuario, 2026-12-06)
 

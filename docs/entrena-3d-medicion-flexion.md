@@ -120,12 +120,43 @@ Las tablas de abajo son la medición del 2026-12-06 **antes** de ningún arreglo
   de los pesos, no del pliegue). Precio: más cruce interno entre músculos a 140° y gemelos con más triángulos
   vueltos. Detalle en `docs/entrena-3d.md`, «El pliegue ya no mete la cápsula en los cóndilos…». De paso, el nervio
   peroneo común dentro del gemelo lateral (H11) baja de 142 / 203 a 81 / 89 vértices a 120 / 140°.
-- **Paso 2 (2026-12-06, pendiente de revisión del usuario): el salto de los cruzados.** Sus formas en la flexión
+- **Paso 2 (2026-12-06, revisado por el usuario en el móvil, también en los tests): el salto de los cruzados.** Sus formas en la flexión
   salen de `modelos/rodilla-cruzados.json`, calculado fuera del visor ángulo a ángulo (`tools/modelo-3d/cruzados.mjs`).
   Mayor movimiento de un vértice en un grado: LCA 6,8 → 0,9 mm, LCP 3,4 → 0,8 mm; ninguno dentro del otro; LCP en
   la tibia 33 / 32 / 21 vértices a 46 / 60 / 92° → 0; LCA en el fémur 23 a 60° → 1 (3 a 120°, hasta 1,2 mm). Precio:
   el LCA se aparta hasta 10,2 mm de su curva sin separar a 140°. Detalle en `docs/entrena-3d.md`, «Cruzados sin salto
   entre 43 y 45°…».
+- **Paso 3 (2026-12-06, pendiente de revisión del usuario): H4, semimembranoso y semitendinoso por la fascia.** Se
+  arregla en los pesos, no con formas: el campo del paso 4e de `ajustes.mjs` les llega también a ellos
+  (`CAMPO_4E_TAMBIEN`), y el semitendinoso además no gira menos que la fascia que lo tapa (`SIGUE_FASCIA`). Solo
+  cambian los pesos de esos dos músculos (1458 de 2419 vértices y 532 de 1099) y sus formas; el resto del `.glb` es
+  el mismo. Lo que asoma por delante de la fascia, semimembranoso + semitendinoso, mm²:
+
+  | Vista | 30° | 46° | 60° | 92° | 120° | 140° |
+  |---|---|---|---|---|---|---|
+  | Posterior, antes | 83 + 47 | 266 + 536 | 464 + 819 | 0 | 34 + 4 | 112 + 0 |
+  | Posterior, después | 0 | 0 + 4 | 0 + 25 | 0 | 0 | 0 |
+  | Posteromedial, antes | 50 + 27 | 148 + 396 | 225 + 718 | 322 + 720 | 232 + 281 | 259 + 0 |
+  | Posteromedial, después | 0 | 0 + 2 | 0 + 14 | 0 + 38 | 4 + 36 | 0 |
+  | Medial, antes | 0 | 0 + 47 | 0 + 164 | 27 + 119 | 124 + 236 | 142 + 27 |
+  | Medial, después | 0 | 0 | 0 | 0 | 0 | 0 |
+  | Posterolateral, antes | 68 + 40 | 241 + 387 | 410 + 544 | 410 + 216 | 0 | 0 |
+  | Posterolateral, después | 0 | 0 + 4 | 0 + 29 | 0 | 0 | 0 |
+
+  Todo lo que asoma sin piel, sumadas las 12 vistas: 767 / 3220 / 5344 / 4104 / 3607 / 2920 mm² a 30 / 46 / 60 / 92 /
+  120 / 140° → **189 / 475 / 929 / 1152 / 2059 / 2169**. De paso: el codo del semimembranoso baja (triángulos vueltos
+  a 23 / 36 / 60° con el criterio de la prueba, 16 / 19 / 38 → 9 / 13 / 30; topes 10 / 22 / 40 sin tocar), el
+  semitendinoso se da menos la vuelta a 92 / 120 / 140° (99 / 137 / 162 → 46 / 81 / 144), los dos músculos entran
+  menos en hueso o menisco (2 / 11 / 31 / 101 vértices a 60 / 92 / 120 / 140° → 6 / 5 / 6 / 12) y el gemelo medial entra
+  menos en el semimembranoso (124 / 149 / 173 → 81 / 70 / 85 a 60 / 92 / 120°). **Precio:** el semimembranoso se da más
+  la vuelta al final (121 / 198 / 271 → 142 / 244 / 347 a 92 / 120 / 140°); los dos músculos se cruzan más entre sí por
+  dentro (semitendinoso dentro del semimembranoso 85 / 63 / 93 / 145 → 160 / 178 / 304 / 346 a 60 / 92 / 120 / 140°); a
+  140° el semimembranoso roza el aductor mayor (0 → 35 vértices); el gemelo medial asoma algo más (posteromedial a
+  60°, 22 → 47 mm²; medial a 92 / 120 / 140°, 9 / 90 / 61 → 20 / 99 / 70; lateral a 120°, 4 → 32); y «Pegado al hueso»
+  pasa de p10 0,89 y 6,6 % a **p10 0,88 y 6,8 %**. Sin cambios: piel (triángulos vueltos 25 / 161 / 262 / 330), lo que
+  se ve con piel, cápsula en el fémur, cruzados (el archivo regenerado es idéntico salvo la huella del `.glb`), hueso
+  con hueso y la comprobación de la pose (IoU mínimo 0,9936). Detalle en `docs/entrena-3d.md`, «Los isquiotibiales
+  giran con su fascia».
 
 ## Hallazgos, por lo que se ve en el móvil
 
@@ -327,7 +358,7 @@ los lados (un abombamiento en el sombreador, proporcional a lo aplastado), que h
 - **H17.** Es H13 (c): formas de doblado para el gemelo medial aislado. El borde dentado de la inserción es de la malla
   de origen; alisarlo sería un retoque del exportador (S), solo estético.
 
-## Relevo (2026-12-06)
+## Relevo (2026-12-06, tras el paso 3)
 
 Para una sesión que no ha visto la conversación en la que se hizo esto. Rama `claude/medicion-flexion-1796558884`.
 
@@ -338,33 +369,39 @@ Para una sesión que no ha visto la conversación en la que se hizo esto. Rama `
 | Medición | Herramienta, tabla de hallazgos H1–H14, causas y orden | Hecha |
 | 0 | Por qué «Pegado al hueso» y los triángulos vueltos de la piel salían peor que lo documentado | Hecho: cambió el modelo, no la medida |
 | 1 | Lo articular hondo fuera del pliegue y tope del pliegue por vértice (`modelos/rodilla-pliegue.json`) | Hecho y **revisado por el usuario en el móvil** |
-| 2 | Cruzados sin salto, calculados fuera del visor (`modelos/rodilla-cruzados.json`) | Hecho, **pendiente de revisión del usuario** |
-| 3 | Isquiotibiales que asoman por la fascia de 30 a 92° (H4) | **Sin empezar** |
+| 2 | Cruzados sin salto, calculados fuera del visor (`modelos/rodilla-cruzados.json`) | Hecho y **revisado por el usuario en el móvil** (flexión y tests: sin saltos ni cruces) |
+| 3 | Semimembranoso y semitendinoso que asomaban por la fascia de 30 a 120° (H4) | Hecho, **pendiente de revisión del usuario** |
+| 4 | Sin decidir (ver «Paso siguiente») | **Sin empezar** |
 
 Regla acordada con el usuario: un arreglo por paso; en cada uno medir antes y después, pasar `node tests/unit.js` y
 las secciones de humo `entrena-3d*` (sin subir topes de pruebas ya existentes para que pasen), documentar aquí y en
 `docs/entrena-3d.md`, subir, y **parar hasta que el usuario lo revise en el móvil**.
 
-### Cifras de referencia de hoy (después del paso 2)
+### Cifras de referencia de hoy (después del paso 3)
 
-- Comprobación de la pose: IoU mínimo de silueta 0,9936–0,9938 (se exige ≥ 0,985).
-- «Pegado al hueso»: mediana 1,00, p10 0,89, 6,6 % por debajo de 0,8.
+- Comprobación de la pose: IoU mínimo de silueta 0,9936 (se exige ≥ 0,985).
+- «Pegado al hueso»: mediana 1,00, p10 0,88, 6,8 % por debajo de 0,8 (antes del paso 3: 0,89 y 6,6 %).
 - Piel, triángulos vueltos con pliegue a 30 / 46 / 60 / 92 / 120 / 140°: 0 / 0 / 25 / 161 / 262 / 330.
 - Cápsula dentro del fémur (vértices nuevos) a 46 / 60 / 92 / 120 / 140°: 0 / 1 / 5 / 7 / 10.
-- Todo lo que entra en hueso o menisco a 46 / 60 / 92 / 120 / 140° tras el paso 1: 157 / 267 / 441 / 776 / 2038.
-- Cruzados: mayor movimiento de un vértice en un grado, LCA 0,9 mm y LCP 0,8; ninguno dentro del otro; LCP en la
-  tibia 0 / 0 / 0 / 1 / 1 vértices a 46–140°; LCA en el fémur 0 / 1 / 1 / 3 / 2.
-- Hueso con hueso: 0 cm². Fémur en menisco lateral 0,25 / 0,94 / 1,41 / 1,71 / 1,59 / 1,10 / 0,52 cm² a 0 / 30 / 46 /
-  60 / 92 / 120 / 140°. Holgura fémur–tibia lateral 4,7 / 4,0 / 2,5 / 1,7 / 0,5 / 2,0 / 3,3 mm.
-- H4, lo que arregla el paso 3 (sin cambios desde la primera medida): desde atrás, semimembranoso + semitendinoso
-  83 + 47 mm² a 30°, 293 + 529 a 46°, 482 + 819 a 60°; desde posteromedial, 464 + 740 a 92°, 306 + 248 a 120°.
-- `node tests/unit.js`: 970 de 970.
+- Todo lo que entra en hueso o menisco a 30 / 46 / 60 / 92 / 120 / 140°: 65 / 108 / 213 / 494 / 811 / 1971 (la sesión
+  del paso 3 midió 65 / 108 / 209 / 500 / 836 / 2060 antes de tocar nada; el relevo anterior daba 157 / 267 / 441 / 776 /
+  2038, contado de otra forma que no he podido reproducir: comparar siempre dos `medicion.json` con el mismo guion).
+- Cruzados: mayor movimiento de un vértice en un grado, LCA 0,93 mm y LCP 0,83; ninguno dentro del otro; LCA en el
+  fémur 0 / 0 / 1 / 1 / 3 / 2 vértices a 30–140° y LCP en la tibia 1 / 0 / 0 / 0 / 1 / 1.
+- Hueso con hueso: 0 cm². Holgura fémur–tibia lateral 4,7 / 4,0 / 2,5 / 1,7 / 0,5 / 2,0 / 3,3 mm (sin cambios).
+- H4 tras el paso 3: tabla de «Arreglos hechos». Lo que queda del semitendinoso: 25–29 mm² a 60° desde atrás y 36–38
+  mm² a 92–120° desde posteromedial.
+- Triángulos vueltos con pliegue a 30 / 46 / 60 / 92 / 120 / 140°: semimembranoso 9 / 19 / 29 / 142 / 244 / 347;
+  semitendinoso 2 / 10 / 23 / 46 / 81 / 144.
+- Todo lo que asoma sin piel, 12 vistas: 189 / 475 / 929 / 1152 / 2059 / 2169 mm². Lo mayor que queda es H5 (bíceps
+  corto 508 mm² y largo 209 a 120° desde posterolateral) y los gemelos (H6).
+- `node tests/unit.js`: 971 de 971.
 
 ### Herramientas
 
 | Orden | Para qué | Tarda |
 |---|---|---|
-| `node tools/modelo-3d/medir-flexion.mjs --salida <carpeta fuera del repo>` | La medición completa: `informe.md`, `medicion.json`, `geo/`, `capturas/` | unos 6–8 min |
+| `node tools/modelo-3d/medir-flexion.mjs --salida <carpeta fuera del repo>` | La medición completa: `informe.md`, `medicion.json`, `geo/`, `capturas/` | unos 6–10 min |
 | `… --reusar` | Volver a medir sobre la geometría guardada, sin navegador | unos 3 min |
 | `… --rapido` | Solo comprobación de la pose, triángulos vueltos y «Pegado al hueso» | 1–2 min |
 | `… --angulos 0,76,93 --aislados popliteo,gemelo_medial` | Otros ángulos; aislar otras piezas en vez de los músculos con solo juego «aislado» | — |
@@ -373,15 +410,29 @@ las secciones de humo `entrena-3d*` (sin subir topes de pruebas ya existentes pa
 | `… --salida <carpeta> --tope modelos/rodilla-pliegue.json` | Escribe el tope del pliegue por vértice | 14 s |
 | `node tools/modelo-3d/cruzados.mjs` | Escribe `modelos/rodilla-cruzados.json` y lo comprueba grado a grado | unos 2 min |
 | `node tools/modelo-3d/cruzados.mjs --comprobar [--sin-archivo]` | Solo comprueba (con `--sin-archivo`, el visor calculando desde cero, como antes del paso 2) | 1 min |
+| `node tools/modelo-3d/ajustes.mjs <rodilla-sin-comprimir.glb> <ajustada.glb>` | Los ajustes del paso 7a sobre el exportado sin comprimir | **5,5 min** (no 11 s) |
+| `node tools/modelo-3d/trasplantar-pesos.mjs <publicado descomprimido> <ajustada.glb> <salida.glb> a,b` | Trae al modelo publicado solo los pesos de esas piezas | 1 s |
+| `node tools/modelo-3d/envolventes.mjs <entrada> <salida> --solo a,b` | Rehace solo las formas de esas piezas | 10 s |
 
 **Si cambia `modelos/rodilla.glb`, regenerar por este orden:** `rodilla-pliegue.json` (`--tope`) y después
 `rodilla-cruzados.json`. Dos pruebas unitarias fijan el SHA-256 del `.glb` en cada archivo y fallan si no se hace.
 `rodilla-cruzados.json` se regenera también si cambian las inserciones, el eje o los acoplamientos de la flexión, o
 `separarCruzados()`.
 
+**Cambiar pesos (`ajustes.mjs`) sin publicar un modelo distinto en lo demás** (lo que se hizo en el paso 3; detalle y
+órdenes en `docs/entrena-3d.md`, «Los isquiotibiales giran con su fascia»): reexportar con Blender desde Z-Anatomy
+funciona en el contenedor (git + `pip install bpy==5.2.5`, unos 10 min), pero **ya no sale byte a byte igual que el
+publicado**: mismas posiciones y mismos pesos en 74 de las 90 piezas; la grasa poplítea y la plica salen con 25 y 37
+vértices más, y 14 vasos difieren en 5–120 vértices (las tapas huecas). Por eso no se publica el reexportado: de él se usa `rodilla-sin-comprimir.glb` (queda
+en `/tmp/tmp*/`), se le pasa `ajustes.mjs` con el cambio y con `trasplantar-pesos.mjs` se traen al modelo publicado
+(descomprimido) solo los pesos de las piezas que cambian; luego `envolventes.mjs --solo`, `comprimir.mjs`, tope y
+cruzados. Control hecho: con `ajustes.mjs` sin cambiar, el trasplante no cambia ningún vértice; y el `ajustes.mjs`
+final reproduce exactamente los pesos publicados.
+
 Para comparar dos mediciones basta leer los dos `medicion.json` (claves `pares`, `vueltos`, `aplastado`, `visible`,
-`continuidad`, `huesos`, `holguraFemurTibia`). Las medidas quedan fuera del repo: una sesión nueva tiene que lanzar la
-medición completa una vez para tener su «antes».
+`continuidad`, `huesos`, `holguraFemurTibia`; lo que asoma por la fascia está en `visible.sinPiel["<ángulo>|<vista>"]
+.asomaFascia.<pieza>.nuevos`, en rayos: × paso² = mm²). Las medidas quedan fuera del repo: una sesión nueva tiene que
+lanzar la medición completa una vez para tener su «antes».
 
 Entorno: las capturas y medidas usan Chromium con swiftshader; para servir la app a mano, `npx serve . -l 3000` en
 segundo plano. Desde el entorno en la nube no se alcanza `*.workers.dev`: la vista previa de Cloudflare la abre el
@@ -395,27 +446,30 @@ usuario en el móvil y no se puede comprobar desde aquí que se haya construido.
 - **Paso 2.** Cada ángulo desde el anterior pero sin apartar del hueso: quitaba el salto y metía el LCA en el fémur a
   120–140° (14 y 24 vértices, hasta 4,6 mm). La opción (b), bandas sin retorcer, no se probó: deshacía el diseño que
   pidió el usuario.
+- **Paso 3.** *La opción (a) del plan, formas con la condición absoluta bajo la fascia:* sin el pliegue del visor, las
+  fascias del hueco poplíteo se hunden 10–40 mm con la piel lineal, así que «meter el músculo 1,5 mm por debajo de la
+  fascia» lo empuja vértice a vértice hasta 40 mm y lo arruga (semimembranoso, 172 triángulos vueltos a 60° y 630 a
+  120°, frente a 67 y 205). Habría que calcular las formas con el pliegue puesto, que vive en el sombreador.
+  *El suelo de la fascia (`SIGUE_FASCIA`) también en el semimembranoso:* con el campo ya no asoma, y el suelo le
+  devolvía el codo (72 triángulos vueltos a 60° con la piel lineal; el tope de la prueba es 40). *Una forma de
+  «flexion» en el semitendinoso solo a 60°* (ahorraba 2 triángulos): asomaba 180 mm² desde atrás; por eso
+  `AHORRO_MIN`. *Tramos más cortos para el semimembranoso* (0/−50, 10/−45): menos codo con todo a la vista, pero
+  aislado, a 90–140°, entre un 30 y un 120 % más de triángulos vueltos que el publicado; se quedó en 15/−50.
 - **Medición.** `WebGLRenderer.prototype.render` no se puede enganchar (es propiedad de instancia): se usa
   `Object3D.prototype.onBeforeRender`. Contar vértices de hueso dentro de hueso se queda corto (el fémur tiene 905):
   se muestrea la superficie cada 1 mm.
 
-### Paso 3, tal como está en el plan
+### Paso siguiente (sin empezar; lo decide el usuario)
 
-**Qué se ve:** semitendinoso y semimembranoso en rojo vivo por delante de la fascia, en la cara posterior y
-posteromedial del muslo, de 30 a 92° (máximo a 60°: 13 cm²) y hasta 120° desde posteromedial. El usuario lo vio a 109°.
+Por lo que se ve en la vista de entrada (sin piel), lo mayor que queda es **H5: el bíceps por la fascia lata y la
+cintilla a 120–140°** (bíceps corto 508 mm² y largo 209 a 120° desde posterolateral). El bíceps corto es el tercer
+músculo «propio» del paso 4e (tiene formas de flexión), así que es candidato a la misma causa que H4: probar a
+añadirlo a `CAMPO_4E_TAMBIEN` cuesta una pasada de `ajustes.mjs` y una medición, con las herramientas del paso 3. No
+está probado; ahí está la ventana posterolateral, y el bíceps largo no es «propio» (ya recibe el campo), así que lo
+suyo es otra cosa (el relevo anterior apuntaba al pliegue).
 
-**Diagnóstico:** son los pesos, no el pliegue (sin pliegue, 452 + 803 mm² a 60°). Desde el paso 4e de `ajustes.mjs`
-esos dos músculos se ajustan dentro de su pieza y la fascia de encima va con el campo general: giran distinto y el
-músculo la cruza. Sus formas `flexion_*` solo garantizan «no más fuera que la piel lineal», que ya está fuera.
-
-**Propuesta, opción (a):** en `tools/modelo-3d/envolventes.mjs`, que la condición bajo la fascia sea absoluta (1,5 mm
-por dentro aunque la piel lineal esté fuera) y recalcular las formas de los dos, hasta 90° si hace falta. Riesgos:
-puede devolver el codo al semimembranoso a 60° (hay prueba, tope 40 triángulos vueltos; hoy 38) y sube el `.glb` unos
-50–80 KB. Las formas se rehacen sobre el `.glb` publicado con `tools/modelo-3d/descomprimir.mjs`, y después hay que
-regenerar el tope del pliegue y los cruzados. Alternativa (b): en `ajustes.mjs`, tras 4e, acercar los pesos del
-músculo a los de la fascia donde la cruza; puede deshacer el 4e (tibia). Cifra a comprobar después: lo que asoma por
-delante de la fascia desde atrás y desde posteromedial a 30, 46, 60, 92 y 120°, y que no suban los triángulos vueltos
-de esos músculos ni lo que entra en la tibia.
+Otras candidatas, de la lista de abajo: H1 (franjas de grasa a través de la piel a 140°, capas separadas en el plano
+del pliegue, solo visor), H15 (decisión del usuario pendiente) y H16–H17.
 
 ### Hallazgos que quedan para después
 
@@ -432,15 +486,25 @@ de esos músculos ni lo que entra en la tibia.
 - **Vasos poplíteos y safena menor a 140°**: cortan la piel por dentro del pliegue y se pliegan sobre sí mismos.
 - **Gemelos aplanados** al final de la flexión: el pliegue no conserva el volumen.
 - Precio del paso 1 por recuperar: más cruce interno entre músculos a 140° y más triángulos vueltos en los gemelos.
-- Una prueba unitaria de «Pegado al hueso» sobre el `.glb` final, que hoy no existe.
+- Precio del paso 3 por recuperar: el semimembranoso se da más la vuelta a 92–140° y se cruza más con el
+  semitendinoso por dentro; lo que queda del semitendinoso por la fascia (25–38 mm²).
+- **Un vértice del extensor largo de los dedos dentro de la tibia en reposo** (95 mm por debajo de la interlínea). Ya
+  estaba en el modelo publicado: la prueba «nada se mete en el hueso» miraba uno de cada tres vértices y no lo veía;
+  ahora los mira todos y lo lleva anotado como conocido. Se quita con el paso 7a de `ajustes.mjs` (reexportar).
+- Una prueba unitaria de «Pegado al hueso» sobre el `.glb` final, que hoy no existe (6,8 %; el tope propuesto era 8 %).
+- **La cabecera del inicio en 3D en pantalla ancha**: «Créditos» queda encima de la racha (`docs/entrena-3d.md`,
+  «Pendiente: la cabecera del inicio en 3D en pantalla ancha»). No es de la flexión; se apunta aquí para no perderlo.
 
 ### Lo que convendría saber al empezar de cero
 
-- Si el usuario ha dado por bueno el paso 2 y, sobre todo, cómo ve la curva del LCA de 100 a 140°.
-- Qué decide sobre H15: si elige (a) o (b), conviene hacerlo antes del paso 3 o asumir que los cruzados se regeneran.
-- Los tests (Lachman, cajones, valgo y varo, rotaciones) no están medidos grado a grado; solo la flexión.
+- Si el usuario ha dado por bueno el paso 3: sin piel, de 30 a 120°, desde atrás y desde posteromedial; y aislados, el
+  semimembranoso y el semitendinoso a 60–140° (sus formas «aislado» se han recalculado con los pesos nuevos).
+- Qué decide sobre H15: si elige (a) o (b), los cruzados se regeneran (es volver a lanzar el guion).
+- Los tests (Lachman, cajones, valgo y varo, rotaciones) no están medidos grado a grado; solo la flexión. En ellos
+  los dos músculos siguen a la tibia con los pesos nuevos: no se ha medido si asoman.
 - Todo se ha medido en swiftshader, con rayos paralelos desde 12 direcciones y a siete ángulos: lo que el usuario ve
-  en su móvil a otro ángulo o desde otra dirección puede no estar en las tablas. Sus capturas mandan.
+  en su móvil a otro ángulo o desde otra dirección puede no estar en las tablas. Sus capturas mandan. En concreto,
+  109° (su captura) no se midió: se midieron 92 y 120°.
 - La sección «Orden recomendado» de arriba es anterior a las observaciones del usuario; el orden vigente es el de este
   relevo.
 
@@ -457,5 +521,5 @@ de esos músculos ni lo que entra en la tibia.
 - Las capturas desde la capa 7 (H9, LCM) salen con el hueso translúcido, como lo pinta el visor al entrar ahí: la
   cápsula hundida en el cóndilo se aprecia peor que con «Hueso» opaco.
 - Los extremos abiertos del recorte se excluyen con tapas sobre el borde de la piel y 12 mm de margen.
-- `node tests/unit.js`: 968 de 968 tras añadir la herramienta. No se ha tocado `modelos/`, `exportar.py`,
-  `ajustes.mjs`, `envolventes.mjs`, `entrena-3d.js` ni `data/`.
+- `node tests/unit.js`: 968 de 968 tras añadir la herramienta. La medición no tocó `modelos/`, `exportar.py`,
+  `ajustes.mjs`, `envolventes.mjs`, `entrena-3d.js` ni `data/`; los arreglos posteriores sí (ver «Arreglos hechos»).

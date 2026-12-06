@@ -58,10 +58,20 @@ export const GEMELOS_SIGMA = 20;
 export const GEMELOS_MARGEN = 1;
 export const GEMELOS_SIGMA_FRENO = 13;
 export const TUBO_SIGMA = 5;
+// Músculos con formas de flexión a los que también llega el campo del paso 4e (además de su reparto propio): los
+// que tapa una fascia que sí va con el campo. Sin él giraban distinto que ella y asomaban en rojo por la cara
+// posterior del muslo de 30 a 120° (H4 de docs/entrena-3d-medicion-flexion.md, 2026-12-06).
+export const CAMPO_4E_TAMBIEN = ['semimembranoso', 'semitendinoso'];
+// Y el semitendinoso, además, no gira menos que la fascia que lo tapa: cada vértice sube, como mínimo, a la fracción
+// de tibia de las fascias de alrededor (media gaussiana, sigma en mm). Por debajo del eje (5–7 cm, hacia la pata de
+// ganso) la fascia va pegada a la tibia y el músculo se quedaba atrás aun con el campo (0,41 frente a 0,49 a −50 mm;
+// 0,57 frente a 0,70 a −60) y seguía asomando a 46–60°. Al semimembranoso no: con el campo ya no asoma, y con este
+// suelo volvía a hacer el codo (72 triángulos vueltos a 60° con la piel lineal, frente a 49).
+export const SIGUE_FASCIA = { sigma: 10, piezas: ['semitendinoso'], fascias: ['fascia_lata', 'fascia_poplitea', 'fascia_crural'] };
 // Tejido subcutáneo (exportar.py, 5e'): sigue a la piel nudo a nudo (4d)
 export const GRASA_ID = 'grasa_subcutanea';
 
-export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lamina = true, ligamento = true, fuera = true, vasos = true, gemelos = GEMELOS, vasosFuera = true } = {}) {
+export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lamina = true, ligamento = true, fuera = true, vasos = true, gemelos = GEMELOS, vasosFuera = true, campo4e = CAMPO_4E_TAMBIEN, sigueFascia = SIGUE_FASCIA } = {}) {
   await import(REPO + 'tests/dom-shim.mjs');
   const THREE = await import(REPO + 'lib/vendor/three/three.module.js');
   const { GLTFLoader } = await import(REPO + 'lib/vendor/three/addons/loaders/GLTFLoader.js');
@@ -571,14 +581,24 @@ export async function ajustar(glbBuffer, { cortes = CORTES, tendon = TENDON, lam
       }
       const campoC = (x, y, z) => { let d = 0; for (const [a, b, c, u] of fuentesC) { const d2 = (x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2; if (d2 < 9 * sgc * sgc) d = Math.max(d, u * Math.exp(-d2 / (2 * sgc * sgc))); } return d; };
       // 2. Repartir y escribir
-      for (const { p, C, nec, necesitan, sinArreglo } of datos.values()) {
+      // Los músculos de CAMPO_4E_TAMBIEN van al final: leen la fascia ya escrita (SIGUE_FASCIA)
+      const orden = [...datos.values()].sort((a, b) => campo4e.includes(a.p.id) - campo4e.includes(b.p.id));
+      let fasciaS = null;
+      const sFascia = () => fasciaS ||= sigueFascia.fascias.flatMap(id => { if (!J.nodes.some(x => x.name === id && x.mesh !== undefined)) return []; const F = leerCadena(id); return Array.from({ length: F.n }, (_, i) => [F.P[3 * i], F.P[3 * i + 1], F.P[3 * i + 2], F.sV[i]]); });
+      for (const { p, C, nec, necesitan, sinArreglo } of orden) {
         const { P, n, sV, rV, libre } = C, dV = new Float64Array(n);
         if (propio(p)) {
           const fu = []; for (let i = 0; i < n; i++) if (nec[i]) fu.push([P[3 * i], P[3 * i + 1], P[3 * i + 2], nec[i]]);
-          if (!fu.length) { if (necesitan) informe[p.id] = { ...(informe[p.id] || {}), fueraDeLaTibia: { necesitan, sinArreglo, tocados: 0 } }; continue; }
+          // conCampo: además recibe el campo de lo demás (no aporta fuentes: lo de alrededor no cambia)
+          const conCampo = campo4e.includes(p.id) && fuentesC.length > 0;
+          if (!fu.length && !conCampo) { if (necesitan) informe[p.id] = { ...(informe[p.id] || {}), fueraDeLaTibia: { necesitan, sinArreglo, tocados: 0 } }; continue; }
           const dC = new Float64Array(n);
           for (let i = 0; i < n; i++) { if (!libre[i]) continue; let d = 0;
             for (const [a, b, c, u] of fu) { const d2 = (P[3 * i] - a) ** 2 + (P[3 * i + 1] - b) ** 2 + (P[3 * i + 2] - c) ** 2; if (d2 < 9 * sgv * sgv) d = Math.max(d, u * Math.exp(-d2 / (2 * sgv * sgv))); }
+            if (conCampo) { d = Math.max(d, campoC(P[3 * i], P[3 * i + 1], P[3 * i + 2]));
+              if (sigueFascia?.piezas.includes(p.id)) { const sf = sigueFascia.sigma / 1000; let sw = 0, ss = 0;
+                for (const [a, b, c, u] of sFascia()) { const d2 = (P[3 * i] - a) ** 2 + (P[3 * i + 1] - b) ** 2 + (P[3 * i + 2] - c) ** 2; if (d2 > 9 * sf * sf) continue; const w = Math.exp(-d2 / (2 * sf * sf)); sw += w; ss += w * u; }
+                if (sw > 1e-6) d = Math.max(d, ss / sw - sV[i]); } }
             dC[i] = Math.max(d, nec[i]); }
           // En los tubos, lo que necesita un vértice pasa a todo su corte (el máximo a menos de 3·TUBO_SIGMA) antes de
           // promediar en el grosor, para que el tubo gire entero sin quedar por debajo de lo que necesita
