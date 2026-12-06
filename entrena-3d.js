@@ -31,8 +31,8 @@ const COLOR = {
 const OPACIDAD_FONDO = 0.14;
 // Color de la superficie de corte (cara interior): el del tejido, un 22 % más oscuro.
 const colorCorte = c => new THREE.Color(c).multiplyScalar(0.78); // huesos de fondo con «Solo esta capa»
-// Arterias y venas son huecas en sus cortes (tools/modelo-3d/vasos-huecos.mjs): su cara de dentro es la luz del
-// vaso, que se ve por el anillo de la pared, y va oscura (usuario, 2026-12-06).
+// Arterias y venas: en cada corte, la pared en anillo y un disco del revés (tools/modelo-3d/vasos-huecos.mjs), cuya
+// cara de atrás, la que se ve desde fuera, pinta esta cara de dentro: la luz del vaso, oscura (usuario, 2026-12-06).
 const VASOS_HUECOS = new Set(['arteria', 'vena']);
 const colorDentro = (tipo, c) => VASOS_HUECOS.has(tipo) ? new THREE.Color(c).multiplyScalar(0.22) : colorCorte(c);
 // Color de la pieza elegida: magenta, que no es el de ningún tejido (azul se confundía con las venas

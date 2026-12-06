@@ -7,15 +7,16 @@
 //
 // El exportador (paso 5b) cierra cada pieza con una tapa plana donde quedó abierta, también los vasos: en el
 // corte del recorte y en el extremo de cada rama se veían macizos, como un cable. Aquí cada tapa de una arteria o
-// una vena se cambia por un anillo (la pared del vaso, en el plano de la tapa) y el centro queda abierto: por él
-// se ve la cara de dentro del tubo, que el visor pinta oscura (la luz del vaso, `colorDentro()` en entrena-3d.js).
-// Nervios y demás piezas siguen cerrados.
+// una vena se cambia por un anillo (la pared del vaso, del color de su tejido) y un disco dentro, del revés, que el
+// visor pinta oscuro (la luz del vaso, `colorDentro()` en entrena-3d.js). La pieza sigue cerrada: no se ve el
+// interior del tubo (abierto, se veía su cara de dentro detrás del músculo y lió la vista; usuario, 2026-12-06).
+// Nervios y demás piezas no cambian.
 //
 // Una tapa es un grupo de triángulos vecinos en un plano (cada uno a menos de ~11° de su vecino y a menos de ~14°
 // de la normal media), sin vértices dentro (todos en
 // su borde, como las deja holes_fill de Blender), cerrado (cada arista de su borde tiene vecino fuera) y en ángulo
 // de al menos ~53° con todos sus vecinos (las caras del tubo, de 12 lados, van a 30° entre sí). Un anillo ya hecho
-// tiene el borde de dentro abierto, así que no se vuelve a tomar por tapa: el paso se puede repetir sin cambiar nada.
+// lleva al lado su disco del revés, así que no se vuelve a tomar por tapa: el paso se puede repetir sin cambiar nada.
 //
 // Cada vértice nuevo (el anillo de dentro) copia del vértice de la tapa del que sale la piel, la normal y el resto
 // de atributos; su posición y, si la malla tiene formas intermedias (paso 7b2), cada desplazamiento de forma, se
@@ -75,17 +76,22 @@ export function tapasDe(P, I) {
     // grupo entero tiene que ser casi plano.
     const m = [0, 1, 2].map(k => g.reduce((x, o) => x + N[o][k], 0)), lm = Math.hypot(...m);
     if (g.some(o => dot(N[o], m) / lm < PLANO_GRUPO)) continue;
-    const dentro = new Set(g), siguiente = new Map(), enBorde = new Set(), todos = new Set();
-    let tapa = true;
+    const dentro = new Set(g), siguiente = new Map(), enBorde = new Set(), todos = new Set(), reves = new Set();
+    let tapa = true, derecho = 0;
     for (const s of g) for (let k = 0; k < 3; k++) {
       const a = I[s * 3 + k], b = I[s * 3 + (k + 1) % 3]; todos.add(rep[a]);
       const fuera = aris.get(arista(rep[a], rep[b])).filter(o => !dentro.has(o));
-      if (aris.get(arista(rep[a], rep[b])).length === 1) { tapa = false; break; }   // borde abierto: ya es un anillo
+      if (aris.get(arista(rep[a], rep[b])).length === 1) { tapa = false; break; }   // borde abierto
       if (!fuera.length) continue;
       if (fuera.some(o => dot(N[o], N[s]) >= ANGULO)) { tapa = false; break; }
+      for (const o of fuera) if (dot(N[o], N[s]) < -0.9) reves.add(o); else derecho++;
       siguiente.set(a, b); enBorde.add(rep[a]); enBorde.add(rep[b]);
     }
-    if (!tapa || [...todos].some(v => !enBorde.has(v))) continue;
+    // Lo ya hecho no es una tapa: el disco de la luz tiene del revés (normal opuesta) a todos sus vecinos, y el anillo
+    // tiene del revés el disco, con los tres vértices en su borde. (Unos pocos vecinos del revés con un vértice fuera
+    // son la punta doblada de un tubo, como en la geniculada inferior lateral.)
+    const disco = !derecho || [...reves].some(o => [0, 1, 2].every(k => todos.has(rep[I[o * 3 + k]])));
+    if (!tapa || disco || [...todos].some(v => !enBorde.has(v))) continue;
     // Lazo del borde, en el sentido de los triángulos de la tapa (con los índices de la tapa, no los del tubo)
     const porRep = new Map([...siguiente].map(([a, b]) => [rep[a], [a, b]]));
     const inicio = siguiente.keys().next().value, lazo = [inicio];
@@ -113,6 +119,9 @@ export function ahuecar({ atributos, indices, formas }, proporcion) {
       const a = lazo[k], b = lazo[(k + 1) % lazo.length], a2 = dentro[k], b2 = dentro[(k + 1) % lazo.length];
       tris.push(a, b, b2, a, b2, a2);
     }
+    // La luz: un disco que cierra el anillo, del revés (sus caras miran hacia dentro del vaso). Desde fuera se ve su
+    // cara de atrás, que el visor pinta con el color de dentro (oscuro, `colorDentro()`); la pieza sigue cerrada.
+    for (let k = 1; k < dentro.length - 1; k++) tris.push(dentro[0], dentro[k + 1], dentro[k]);
   }
   const crecer = (desc, valor) => {
     const n = desc.n, T = desc.datos.constructor, out = new T(desc.datos.length + nuevos.length * n);
