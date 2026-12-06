@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prueba: nervio peroneo común dibujado por código</title>
+<style>
+  :root { color-scheme: dark; --bg:#0f1218; --sup:#1a1f29; --borde:#2c3442; --txt:#e7ecf3; --txt2:#a3adbd; --real:#f5d94a; --mio:#ff8a3d; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--txt); font: 15px/1.45 system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { padding: 10px 14px 6px; }
+  h1 { font-size: 1rem; margin: 0 0 2px; }
+  header p { margin: 0; color: var(--txt2); font-size: .85rem; }
+  #visor { flex: 1 1 auto; min-height: 260px; position: relative; touch-action: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .barra { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px; }
+  .barra button { flex: 1 1 auto; min-height: 40px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--borde); background: var(--sup); color: var(--txt); font: inherit; }
+  .barra button[aria-pressed="true"] { border-color: #4f9cf9; background: #1d3354; }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 12px; padding: 0 14px 6px; font-size: .85rem; color: var(--txt2); }
+  .leyenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+  details { margin: 0 14px 14px; background: var(--sup); border: 1px solid var(--borde); border-radius: 10px; padding: 8px 12px; }
+  summary { cursor: pointer; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-size: .85rem; margin: 6px 0; }
+  td, th { border-bottom: 1px solid var(--borde); padding: 4px 6px; text-align: left; }
+  .no { color: #ff6b6b; font-weight: 600; } .si { color: #38d9a9; font-weight: 600; }
+  #estado { position: absolute; inset: 0; display: grid; place-items: center; color: var(--txt2); pointer-events: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prueba: nervio peroneo común dibujado por código</h1>
+  <p>Experimento, no forma parte de la app. Rodilla derecha vista por detrás.</p>
+</header>
+<div id="visor"><div id="estado">Cargando el modelo…</div></div>
+<div class="barra" role="group" aria-label="Qué nervio se ve">
+  <button data-ver="real">Real</button>
+  <button data-ver="mio">Dibujado</button>
+  <button data-ver="ambos" aria-pressed="true">Ambos</button>
+</div>
+<div class="barra">
+  <button id="btnColor" aria-pressed="false">Colorear por distancia</button>
+  <button id="btnBiceps" aria-pressed="false">Bíceps femoral</button>
+</div>
+<div class="leyenda" id="leyenda"></div>
+<details open>
+  <summary>Resultado</summary>
+  <table>
+    <tr><th>Zona</th><th>Umbral (máx.)</th><th>Medido</th><th></th></tr>
+    <tr><td>Cabeza y cuello del peroné</td><td>&lt; 5 mm</td><td>media 2,8 · máx 7,1 mm</td><td class="no">No pasa</td></tr>
+    <tr><td>Resto (hueco poplíteo)</td><td>&lt; 10 mm</td><td>media 12,9 · máx 18,1 mm</td><td class="no">No pasa</td></tr>
+  </table>
+  <p>En el cuello del peroné mismo coincide a 0–4 mm; el máximo de 7 mm está al empezar a bajar hacia la cabeza. En el hueco poplíteo el dibujado va 1,2–1,6 cm más lateral y unos 8 mm más superficial que el real. La división del ciático la puse 4,5 cm más baja que en el modelo.</p>
+  <p>Distancia = de cada punto de la línea dibujada a la línea media del nervio real (o de sus ramas superficial y profunda, donde el real ya se ha dividido). El grosor no cuenta en la medida (se comparan las líneas medias): el dibujado tiene 4 mm de grosor, puesto por mí; el del modelo, 1–1,7 mm.</p>
+</details>
+<script type="module">
+import * as THREE from '../../lib/vendor/three/three.module.js';
+import { OrbitControls } from '../../lib/vendor/three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from '../../lib/vendor/three/addons/loaders/GLTFLoader.js';
+
+const visor = document.getElementById('visor');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+visor.appendChild(renderer.domElement);
+const escena = new THREE.Scene();
+escena.background = new THREE.Color(0x0f1218);
+const camara = new THREE.PerspectiveCamera(35, 1, 0.005, 5);
+const controles = new OrbitControls(camara, renderer.domElement);
+escena.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.4));
+const luz = new THREE.DirectionalLight(0xffffff, 1.4); camara.add(luz); luz.position.set(0.3, 0.5, 1); escena.add(camara);
+
+const HUESOS = ['femur', 'tibia', 'perone', 'rotula'];
+const REALES = ['nervio_peroneo_comun', 'nervio_peroneo_superficial', 'nervio_peroneo_profundo', 'nervio_ciatico'];
+const BICEPS = ['biceps_largo', 'biceps_corto'];
+const grupos = { real: [], biceps: [] };
+let mio, colorMio, colorDist;
+
+function tamano() {
+  const w = visor.clientWidth, h = visor.clientHeight;
+  renderer.setSize(w, h, false); camara.aspect = w / h; camara.updateProjectionMatrix();
+}
+addEventListener('resize', tamano);
+
+const [gltf, datos] = await Promise.all([
+  new GLTFLoader().loadAsync('../../modelos/rodilla.glb'),
+  fetch('./datos.json').then(r => r.json()),
+]);
+document.getElementById('estado').remove();
+gltf.scene.traverse(o => {
+  if (!o.isMesh) return;
+  o.frustumCulled = false;
+  if (HUESOS.includes(o.name)) o.material = new THREE.MeshStandardMaterial({ color: 0xe8e2d4, roughness: 0.8 });
+  else if (REALES.includes(o.name)) { o.material = new THREE.MeshStandardMaterial({ color: 0xf5d94a, roughness: 0.5 }); grupos.real.push(o); }
+  else if (BICEPS.includes(o.name)) { o.material = new THREE.MeshStandardMaterial({ color: 0xc0504d, transparent: true, opacity: 0.35, depthWrite: false }); o.visible = false; grupos.biceps.push(o); }
+  else o.visible = false;
+});
+escena.add(gltf.scene);
+
+// Nervio dibujado: tubo por la línea calculada en trazar.py
+const curva = new THREE.CatmullRomCurve3(datos.linea.map(p => new THREE.Vector3(...p)));
+const n = datos.linea.length - 1;
+const geo = new THREE.TubeGeometry(curva, n, datos.radio, 12, false);
+const colores = new Float32Array(geo.attributes.position.count * 3);
+const c = new THREE.Color();
+for (let i = 0; i <= n; i++) {
+  const d = datos.dist_mm[Math.min(i, datos.dist_mm.length - 1)];
+  c.set(d < 5 ? 0x38d9a9 : d < 10 ? 0xffb020 : 0xff4d4d);
+  for (let j = 0; j <= 12; j++) colores.set([c.r, c.g, c.b], (i * 13 + j) * 3);
+}
+geo.setAttribute('color', new THREE.BufferAttribute(colores, 3));
+colorMio = new THREE.MeshStandardMaterial({ color: 0xff8a3d, roughness: 0.5 });
+colorDist = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
+mio = new THREE.Mesh(geo, colorMio);
+escena.add(mio);
+
+// Encuadre: por detrás, centrado en el nervio
+const caja = new THREE.Box3().setFromObject(mio);
+const centro = caja.getCenter(new THREE.Vector3());
+controles.target.copy(centro);
+camara.position.set(centro.x - 0.06, centro.y + 0.02, centro.z - 0.32);
+tamano(); controles.update();
+
+const leyenda = document.getElementById('leyenda');
+function pintarLeyenda() {
+  leyenda.innerHTML = mio.material === colorDist
+    ? '<span><i style="background:#38d9a9"></i>&lt; 5 mm</span><span><i style="background:#ffb020"></i>5–10 mm</span><span><i style="background:#ff4d4d"></i>&gt; 10 mm</span><span><i style="background:#f5d94a"></i>Real</span>'
+    : '<span><i style="background:#f5d94a"></i>Real (Z-Anatomy)</span><span><i style="background:#ff8a3d"></i>Dibujado por código</span>';
+}
+pintarLeyenda();
+
+document.querySelectorAll('[data-ver]').forEach(b => b.addEventListener('click', () => {
+  const v = b.dataset.ver;
+  document.querySelectorAll('[data-ver]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  grupos.real.forEach(o => o.visible = v !== 'mio');
+  mio.visible = v !== 'real';
+}));
+document.getElementById('btnColor').addEventListener('click', e => {
+  const on = mio.material !== colorDist; mio.material = on ? colorDist : colorMio;
+  e.currentTarget.setAttribute('aria-pressed', on); pintarLeyenda();
+});
+document.getElementById('btnBiceps').addEventListener('click', e => {
+  const on = !grupos.biceps[0].visible; grupos.biceps.forEach(o => o.visible = on);
+  e.currentTarget.setAttribute('aria-pressed', on);
+});
+
+renderer.setAnimationLoop(() => { controles.update(); renderer.render(escena, camara); });
+</script>
+</body>
+</html>
