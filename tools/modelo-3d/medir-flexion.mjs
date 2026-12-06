@@ -5,6 +5,7 @@
 //   node tools/modelo-3d/medir-flexion.mjs --salida <carpeta fuera del repo> [--angulos 0,30,46,60,92,120,140]
 //        [--reusar]      no abre el navegador: vuelve a medir sobre la geometría guardada en <carpeta>/geo
 //        [--sin-fotos]   no saca las capturas
+//        [--tope modelos/rodilla-pliegue.json]   escribe el tope del pliegue (ver generarTope); tras cambiar el .glb
 //        [--rapido]      solo la comprobación, los triángulos vueltos y «Pegado al hueso»
 //        [--paso 1.5]    separación de los rayos de «lo visible desde fuera», en mm
 //
@@ -33,7 +34,8 @@ const tiene = n => process.argv.includes('--' + n);
 const SALIDA = arg('salida', null);
 if (!SALIDA) { console.error('Falta --salida <carpeta> (fuera del repo: geometría, capturas e informe)'); process.exit(1); }
 if (!path.relative(RAIZ, path.resolve(SALIDA)).startsWith('..')) { console.error('--salida tiene que estar fuera del repo'); process.exit(1); }
-const ANGULOS = String(arg('angulos', '0,30,46,60,92,120,140')).split(',').map(Number);
+const TOPE = arg('tope', null);   // --tope <archivo>: en vez de medir, escribe el tope del pliegue por vértice
+const ANGULOS = String(arg('angulos', TOPE ? '0,35,40,50,60,70,80,90,100,110,120,130,140' : '0,30,46,60,92,120,140')).split(',').map(Number);
 const PASO = +arg('paso', 1.5);
 const M = MODELOS_3D.rodilla, PIEZA = Object.fromEntries(M.piezas.map(p => [p.id, p]));
 const PUNTOS = JSON.parse(fs.readFileSync(path.join(RAIZ, 'modelos/rodilla-puntos.json'), 'utf8'));
@@ -349,6 +351,7 @@ async function capturarTodo() {
   const nav = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await nav.newPage({ viewport: { width: 1000, height: 1500 }, deviceScaleFactor: 1 });
   page.on('pageerror', e => console.error('error en la página:', e.message));
+  if (TOPE) await page.route('**/*-pliegue.json', r => r.fulfill({ status: 404, body: '' }));   // el tope se calcula con el pliegue entero
   await page.goto(`http://127.0.0.1:${srv.address().port}/entrena.html#rodilla`, { waitUntil: 'networkidle' });
   await page.click('[data-modo="anat3d"]');
   await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 120000 });
@@ -361,7 +364,7 @@ async function capturarTodo() {
   const e0 = await estado(); if (e0.movimiento?.id !== 'flexion') throw new Error('no ha entrado en la flexión');
   const dirGeo = path.join(SALIDA, 'geo'), dirFotos = path.join(SALIDA, 'capturas'); fs.mkdirSync(dirGeo, { recursive: true }); fs.mkdirSync(dirFotos, { recursive: true });
   const guardarPng = (nombre, dataUrl) => fs.writeFileSync(path.join(dirFotos, nombre), Buffer.from(dataUrl.split(',')[1], 'base64'));
-  const fotos = !tiene('sin-fotos'), comprobacion = [], pixeles = {};
+  const fotos = !tiene('sin-fotos') && !TOPE, comprobacion = [], pixeles = {};
   let enc = null;
   for (const a of ANGULOS) {
     await poner(a);
@@ -370,6 +373,7 @@ async function capturarTodo() {
     const cap = await page.evaluate(enPagina.capturar, { fijos: a === ANGULOS[0] });
     cap.angulo = a; cap.formasVisor = await page.evaluate(() => document.querySelector('.visor-3d').formas());
     fs.writeFileSync(path.join(dirGeo, `todo-${a}.json`), JSON.stringify(cap));
+    if (TOPE) { console.log(`capturado ${a}°`); continue; }
     // Comprobación: la silueta de lo que pinta el visor (sin piel, capa 3, y con piel, capa 1), para compararla
     // con la de la geometría leída
     for (const [capa, etiqueta] of [[3, 'sin-piel'], [2, 'con-grasa'], [1, 'con-piel']]) {
@@ -384,6 +388,7 @@ async function capturarTodo() {
     }
     console.log(`capturado ${a}°`);
   }
+  if (TOPE) { await nav.close(); srv.close(); return; }
   // Desde la capa 7 (cápsula, ligamentos y hueso): para la cápsula en los cóndilos y el colateral medial
   if (fotos) for (const a of ANGULOS.filter(x => x >= 30)) {
     await poner(a); await preparar({ capa: 7, vista: 'medial' });
@@ -736,6 +741,58 @@ function medir(G) {
   return res;
 }
 
+// ───────────────────────── Tope del pliegue ─────────────────────────
+// Por vértice, la mayor fracción del pliegue (0–1, en octavos) con la que no queda dentro del fémur, la tibia, el
+// peroné ni un menisco, ni a menos de MARGEN mm de ellos, a ninguno de los ángulos; con un octavo de holgura y
+// suavizado con sus vecinos para que no haga escalones. El visor (entrena-3d.js) multiplica el pliegue por él.
+// Los vértices van en el orden del .glb publicado, así que hay que volver a generarlo si el .glb cambia: el archivo
+// guarda su SHA-256 y un test unitario lo comprueba.
+async function generarTope(G) {
+  const { piezas, poses } = G, A0 = ANGULOS[0], MARGEN = 0.5, CONTRA = ['femur', 'tibia', 'perone', 'menisco_medial', 'menisco_lateral'];
+  const salida = {}, resumen = [], propios = {};
+  const arboles = Object.fromEntries(ANGULOS.filter(a => poses[a].pliegue.act > 0).map(a => [a, CONTRA.map(h => { const P = piezas[h].con[a], c = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]; for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { if (P[i + k] < c[k]) c[k] = P[i + k] - MARGEN; if (P[i + k] > c[3 + k]) c[3 + k] = P[i + k] + MARGEN; } return { A: arbol(P, piezas[h].idx), c }; })]));
+  const libre = (a, q) => { for (const { A, c } of arboles[a]) { if (q[0] < c[0] || q[0] > c[3] || q[1] < c[1] || q[1] > c[4] || q[2] < c[2] || q[2] > c[5]) continue; if (dentro(A, q) || distancia(A, q, MARGEN) < MARGEN) return false; } return true; };
+  for (const [id, p] of Object.entries(piezas)) {
+    if (!PIEZA[id] || p.rigida || p.forma || CONTRA.includes(id)) continue;
+    const n = p.con[A0].length / 3, k = new Float32Array(n).fill(1);
+    for (const a of Object.keys(arboles).map(Number)) {
+      const C = p.con[a], S = p.sin[a];
+      for (let i = 0; i < n; i++) {
+        const s = [S[3 * i], S[3 * i + 1], S[3 * i + 2]], d = [C[3 * i] - s[0], C[3 * i + 1] - s[1], C[3 * i + 2] - s[2]]; if (Math.hypot(...d) < 0.05) continue;
+        if (!k[i]) continue;   // posición con el pliegue entero = s + d (la captura se hace sin tope)
+        let mejor = 1; while (mejor > 0 && !libre(a, [s[0] + d[0] * mejor, s[1] + d[1] * mejor, s[2] + d[2] * mejor])) mejor -= 0.125;
+        if (mejor < 1) mejor = Math.max(0, mejor - 0.125);
+        if (mejor < k[i]) k[i] = mejor;
+      }
+    }
+    // suavizado: cada vértice, como mucho la media de sus vecinos (dos vueltas), soldando por posición
+    const P0 = p.con[A0], clave = i => `${Math.round(P0[3 * i] * 20)},${Math.round(P0[3 * i + 1] * 20)},${Math.round(P0[3 * i + 2] * 20)}`, grupo = new Map(), de = new Int32Array(n);
+    for (let i = 0; i < n; i++) { const c = clave(i); if (!grupo.has(c)) grupo.set(c, grupo.size); de[i] = grupo.get(c); }
+    const vec = Array.from({ length: grupo.size }, () => new Set()); for (let t = 0; t < p.idx.length; t += 3) for (let x = 0; x < 3; x++) { const u = de[p.idx[t + x]], v = de[p.idx[t + (x + 1) % 3]]; if (u !== v) { vec[u].add(v); vec[v].add(u); } }
+    let kg = new Float32Array(grupo.size).fill(1); for (let i = 0; i < n; i++) if (k[i] < kg[de[i]]) kg[de[i]] = k[i];
+    for (let vuelta = 0; vuelta < 2; vuelta++) { const nuevo = Float32Array.from(kg); for (let g = 0; g < kg.length; g++) { if (!vec[g].size) continue; let m = 0; for (const v of vec[g]) m += kg[v]; nuevo[g] = Math.min(kg[g], m / vec[g].size + 0.25); } kg = nuevo; }
+    propios[id] = Float32Array.from({ length: n }, (_, i) => kg[de[i]]);
+  }
+  // Las capas de encima heredan el tope de lo que tienen debajo, para plegarse igual y no cruzarse (sin esto los
+  // gemelos, frenados junto a la tibia, salían por la fascia crural, y la grasa por la piel): cada vértice toma
+  // el menor tope de los vértices frenados a menos de RADIO mm (en reposo), subiendo en línea recta hasta 1 a RADIO.
+  const RADIO = +arg('radio', 20), celdas = new Map(), cel = (x, y, z) => `${Math.floor(x / RADIO)},${Math.floor(y / RADIO)},${Math.floor(z / RADIO)}`;
+  for (const [id, k] of Object.entries(propios)) { const P = piezas[id].con[A0]; for (let i = 0; i < k.length; i++) if (k[i] < 1) { const c = cel(P[3 * i], P[3 * i + 1], P[3 * i + 2]); (celdas.get(c) || celdas.set(c, []).get(c)).push(P[3 * i], P[3 * i + 1], P[3 * i + 2], k[i]); } }
+  for (const [id, k] of Object.entries(propios)) {
+    const P = piezas[id].con[A0], n = k.length, bytes = new Uint8Array(n); let tocados = 0;
+    for (let i = 0; i < n; i++) {
+      let m = k[i]; const x = P[3 * i], y = P[3 * i + 1], z = P[3 * i + 2], cx = Math.floor(x / RADIO), cy = Math.floor(y / RADIO), cz = Math.floor(z / RADIO);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) { const l = celdas.get(`${cx + a},${cy + b},${cz + c}`); if (!l) continue; for (let j = 0; j < l.length; j += 4) { if (l[j + 3] >= m) continue; const d = Math.hypot(l[j] - x, l[j + 1] - y, l[j + 2] - z); if (d < RADIO) { const v = l[j + 3] + (1 - l[j + 3]) * d / RADIO; if (v < m) m = v; } } }
+      bytes[i] = Math.round(255 * m); if (bytes[i] < 255) tocados++;
+    }
+    if (tocados) { salida[id] = Buffer.from(bytes).toString('base64'); resumen.push(`${id} ${tocados}/${n}`); }
+  }
+  const { createHash } = await import('node:crypto');
+  const glb = createHash('sha256').update(fs.readFileSync(path.join(RAIZ, M.archivo))).digest('hex');
+  fs.writeFileSync(path.resolve(TOPE), JSON.stringify({ nota: 'Tope del pliegue del hueco poplíteo por vértice (0–255), en el orden de los vértices de rodilla.glb. Lo escribe tools/modelo-3d/medir-flexion.mjs --tope; volver a generarlo si cambia el .glb.', glb, margenMm: MARGEN, angulos: ANGULOS, piezas: salida }) + '\n');
+  console.log('tope del pliegue:', resumen.join(', '));
+}
+
 // ───────────────────────── Informe ─────────────────────────
 function informe(res, comp) {
   const L = [], an = res.angulos.filter(a => a !== res.angulos[0]), mm2 = (n, paso = res.paso) => Math.round(n * paso * paso);
@@ -794,6 +851,7 @@ function informe(res, comp) {
 fs.mkdirSync(SALIDA, { recursive: true });
 if (!tiene('reusar')) await capturarTodo();
 const G = leerGeo();
+if (TOPE) { await generarTope(G); process.exit(0); }
 const comp = comprobar(G);
 fs.writeFileSync(path.join(SALIDA, 'comprobacion.json'), JSON.stringify(comp, null, 1));
 const peorIoU = Math.min(...comp.map(c => c.iou));

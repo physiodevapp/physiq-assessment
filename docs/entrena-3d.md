@@ -1598,6 +1598,57 @@ lista de teclas de Vista) y en el móvil mantener pulsada una pieza 550 ms (`PUL
 levantarlo antes. Es un atajo: el enlace de la ficha sigue igual. El lienzo ya no abre el menú contextual del
 navegador. Smoke `entrena-3d` (pulsación larga con toques reales por CDP) y `entrena-3d-teclas` (R).
 
+### El pliegue ya no mete la cápsula en los cóndilos ni los músculos en el hueso (usuario, 2026-12-06; pendiente de su revisión)
+
+El usuario veía la cápsula articular atravesando los cóndilos femorales al flexionar. Medido con
+`tools/modelo-3d/medir-flexion.mjs` (`docs/entrena-3d-medicion-flexion.md`, H9): lo hacía el pliegue del hueco
+poplíteo, que empuja hacia su plano sin saber dónde están los huesos. Los tests de «nada atraviesa la tibia» cuentan
+sin pliegue y daban 0. Dos cambios, los dos en el visor (el `.glb` no cambia):
+
+- **Lo articular hondo no se pliega** (`HONDAS_SIN_PLIEGUE`, `entrena-3d.js`, igual que `TUBOS_SIN_PLIEGUE`): cápsula,
+  LCM profundo, ligamentos poplíteos arqueado y oblicuo, popliteofibular, plica medial, grasa de Hoffa, ligamento
+  meniscopatelar, los dos retináculos y las bursas del semimembranoso y de los gemelos. Van pegados al hueso, por
+  dentro de los músculos.
+- **Lo demás se pliega hasta su tope** (`modelos/rodilla-pliegue.json`, 104 KB, un byte por vértice): la mayor
+  fracción del pliegue, en octavos y con un octavo de holgura, con la que ese vértice no queda dentro del fémur, la
+  tibia, el peroné ni un menisco, ni a menos de 0,5 mm de ellos, a ningún ángulo de 35 a 140°. Las capas de encima
+  heredan el tope de lo que tienen debajo a menos de 20 mm (subiendo en línea recta hasta el pliegue entero), para
+  plegarse igual. El visor lo aplica a través de `aRotula` (el sombreador ya multiplica el pliegue por `1 − aRotula`),
+  así que el sombreador no cambia. Lo escribe la propia herramienta de medida, leyendo la geometría del visor:
+  `node tools/modelo-3d/medir-flexion.mjs --salida <carpeta> --tope modelos/rodilla-pliegue.json` (14 s). Va en el
+  orden de los vértices del `.glb` publicado y guarda su SHA-256: **tras reexportar el modelo hay que volver a
+  generarlo** (el test unitario falla si no). Si el archivo falta, el pliegue va entero.
+
+Vértices nuevos dentro del hueso (respecto al reposo), antes → después, a 46 / 60 / 92 / 120 / 140°:
+
+| | Antes | Después |
+|---|---|---|
+| Cápsula en el fémur | 348 / 361 / 371 / 377 / 439 | 0 / 1 / 5 / 7 / 10 |
+| Cápsula en la tibia | 1 / 5 / 9 / 82 / 151 | 1 / 5 / 11 / 14 / 11 |
+| LCM profundo en el fémur | 24 / 22 / 15 / 8 / 4 | 0 |
+| Semimembranoso en el fémur | 1 / 1 / 81 / 83 / 98 | 0 / 1 / 0 / 0 / 0 |
+| Gemelo medial en la tibia | 0 / 0 / 0 / 83 / 205 | 0 |
+| Gemelo lateral, plantar y poplíteo en la tibia (140°) | 102, 153 y 98 | 0 |
+| Gemelo medial en el menisco medial | 0 / 0 / 2 / 63 / 44 | 0 |
+| Safena menor en la tibia (140°) | 155 | 0 |
+| Sóleo y peroneo largo en el peroné (140°) | 131 y 70 | 0 |
+| Todo lo que entra en un hueso o un menisco | 815 / 912 / 1230 / 2170 / 5973 | 157 / 267 / 441 / 776 / 2038 |
+
+Lo que queda dentro del hueso no es del pliegue (pesos o formas): la geniculada media en el menisco lateral (823 a
+140°), la geniculada superior medial y el tendón del cuádriceps en el fémur (138 y 128), los ligamentos poplíteos en
+la tibia, la grasa subcutánea en la tibia (59) y los gemelos en el cóndilo al final (24 y 21 a 140°).
+
+**Precio, medido:** donde el tope frena el pliegue, muslo y pierna vuelven a cruzarse por dentro. Los pares que no
+son de hueso suben poco hasta 92° (4150 → 4445 vértices) y más a 140° (11 030 → 14 935); los gemelos tienen más triángulos
+vueltos (medial 481 → 721 y lateral 397 → 571 a 140°) y asoman algo más por la fascia crural (gemelo medial +60 a
++160 mm² según el ángulo, sumadas doce vistas), aunque el total que asoma por la fascia baja o queda igual (92°: 4304
+→ 3879 mm²; 140°: 2599 → 2313) y los huecos por los que se ve lo de debajo se reducen (140°: 434 → 266 mm²). Con la
+piel puesta no cambia nada medible; la piel vuelta sube un 5 % (313 → 330 a 140°) y «Pegado al hueso» no cambia.
+
+Probado y descartado: el tope sin llevarlo a las capas de encima (los gemelos salían por la fascia crural, +250 a
++380 mm², y la grasa por la piel a 60–92°, +100 mm²); llevarlo a 30 mm en vez de 20 (asoma algo menos por la fascia,
+pero la piel vuelta sube un 17 %).
+
 ### Vasos poplíteos sin aplanarse en la flexión (2026-12-05)
 
 El usuario vio la arteria poplítea aplanada como una cinta a 123° (y la vena igual). No era un aplanado del corte: con

@@ -1,6 +1,7 @@
 // Entrena · «Anatomía 3D» (entrena-3d.js, docs/entrena-3d.md): el modelo de la rodilla, sus datos
 // (data/modelo3d.js), la lógica pura (lib/modelo3d.js), three.js copiado y las licencias.
 // Se ejecuta desde tests/unit.js.
+import { createHash } from 'node:crypto';
 import { assert, leer, test } from './comun.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -1065,4 +1066,33 @@ test('anatomía 3D: los vasos y nervios hondos del hueco poplíteo no se pliegan
   const piezas = new Set(MODELOS_3D.rodilla.piezas.map(p => p.id));
   for (const id of ids) assert(piezas.has(id), 'no es pieza del modelo: ' + id);
   assert(/if \(TUBOS_SIN_PLIEGUE\.has\(m\.name\)\) ro\.fill\(1\)/.test(src), 'los tubos de la lista deben quedar fuera del pliegue (aRotula = 1)');
+});
+
+test('anatomía 3D: lo articular hondo no se pliega y el resto se pliega hasta su tope (el pliegue metía la cápsula en los cóndilos y los gemelos en la tibia)', () => {
+  // Usuario, 2026-12-06 (docs/entrena-3d-medicion-flexion.md, H9): con el pliegue del sombreador la cápsula dejaba
+  // 348–439 vértices nuevos dentro del fémur de 46 a 140° (0–10 sin pliegue), y los gemelos, el plantar y el poplíteo
+  // entraban en la tibia a 120–140°. Los tests de «nada atraviesa la tibia» cuentan sin pliegue; lo pintado se mide
+  // con tools/modelo-3d/medir-flexion.mjs.
+  const src = leer('entrena-3d.js'), m = src.match(/HONDAS_SIN_PLIEGUE = new Set\(\[([^\]]*)\]\)/);
+  assert(m, 'falta HONDAS_SIN_PLIEGUE en entrena-3d.js');
+  const ids = [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
+  assert(ids.join() === 'capsula,lcm_profundo,popliteo_arqueado,popliteo_oblicuo,popliteofibular,plica_medial,grasa_hoffa,meniscopatelar,retinaculo_medial,retinaculo_lateral,bursa_gemelo_medial,bursa_gemelo_lateral,bursa_semimembranoso', 'lista cambiada: ' + ids.join());
+  const porId = Object.fromEntries(MODELOS_3D.rodilla.piezas.map(p => [p.id, p]));
+  for (const id of ids) assert(porId[id], 'no es pieza del modelo: ' + id);
+  // Solo lo que va bajo los músculos (capas 7–8) o delante de la rodilla (retináculos): nunca un músculo ni una fascia de detrás
+  for (const id of ids) assert(porId[id].capa >= 7 || /^retinaculo_/.test(id), 'solo piezas hondas: ' + id);
+  assert(/if \(HONDAS_SIN_PLIEGUE\.has\(m\.name\)\) ro\.fill\(1\)/.test(src), 'las piezas de la lista deben quedar fuera del pliegue (aRotula = 1)');
+  // El tope por vértice va en el orden de los vértices del .glb publicado: si el .glb cambia hay que volver a generarlo
+  const tope = JSON.parse(readFileSync(fileURLToPath(new URL('../../modelos/rodilla-pliegue.json', import.meta.url)), 'utf8'));
+  assert.equal(tope.glb, createHash('sha256').update(readFileSync(fileURLToPath(new URL('../../modelos/rodilla.glb', import.meta.url)))).digest('hex'),
+    'modelos/rodilla-pliegue.json es de otro rodilla.glb: node tools/modelo-3d/medir-flexion.mjs --salida <carpeta> --tope modelos/rodilla-pliegue.json');
+  const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
+  for (const [id, b64] of Object.entries(tope.piezas)) {
+    assert(mallas[id]?.isSkinnedMesh, 'el tope solo va en piezas con piel: ' + id);
+    assert.equal(Buffer.from(b64, 'base64').length, mallas[id].geometry.attributes.position.count, 'un tope por vértice en ' + id);
+  }
+  for (const id of ['gemelo_medial', 'gemelo_lateral', 'plantar', 'popliteo', 'soleo', 'semimembranoso']) assert(tope.piezas[id], 'falta el tope de ' + id);
+  assert(/1 - \(1 - ro\[i\]\) \* tope\[i\] \/ 255/.test(src), 'el visor aplica el tope a través de aRotula');
+  const despliegue = leer('.github', 'workflows', 'deploy-to-hub.yml');
+  assert(despliegue.includes('modelos/rodilla-pliegue.json'), 'rodilla-pliegue.json se despliega con el modelo');
 });

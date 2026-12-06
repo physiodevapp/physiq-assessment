@@ -109,6 +109,17 @@ triángulos vueltos y «Pegado al hueso»):
 con él a 60 / 92 / 120 / 140°. Un arreglo no debería empeorarlas; las del 2026-12-03 quedan como lo mejor que ha dado
 el modelo, no como el punto de partida.
 
+## Arreglos hechos desde la medición
+
+Las tablas de abajo son la medición del 2026-12-06 **antes** de ningún arreglo. Cada arreglo, con su antes y después:
+
+- **Paso 1 (2026-12-06, pendiente de revisión del usuario): H9.** Lo articular hondo fuera del pliegue y un tope del
+  pliegue por vértice. Cápsula en el fémur: 348–439 vértices → 0–10; gemelos, plantar, poplíteo y safena menor en la
+  tibia: 0; gemelo medial en el menisco: 0; todo lo que entra en hueso o menisco a 140°: 5973 → 2038 (lo que queda es
+  de los pesos, no del pliegue). Precio: más cruce interno entre músculos a 140° y gemelos con más triángulos
+  vueltos. Detalle en `docs/entrena-3d.md`, «El pliegue ya no mete la cápsula en los cóndilos…». De paso, el nervio
+  peroneo común dentro del gemelo lateral (H11) baja de 142 / 203 a 81 / 89 vértices a 120 / 140°.
+
 ## Hallazgos, por lo que se ve en el móvil
 
 Áreas en mm² de la proyección (rayos × paso², o píxeles × 0,39 mm²). «Resto n» = el número de la lista de restos que

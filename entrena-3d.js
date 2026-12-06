@@ -162,8 +162,11 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const controles = new OrbitControls(camara, canvas);
   controles.enableDamping = false; controles.rotateSpeed = 0.8; controles.screenSpacePanning = true;
 
-  const [gltf, puntos] = await Promise.all([cargador().loadAsync(M.archivo),
-    fetch(M.puntos).then(r => { if (!r.ok) throw new Error('puntos ' + r.status); return r.json(); })]);
+  // El tope del pliegue (modelos/<región>-pliegue.json, lo escribe tools/modelo-3d/medir-flexion.mjs --tope): por
+  // vértice, cuánto pliegue admite sin entrar en un hueso o un menisco. Si falta, el pliegue va entero.
+  const [gltf, puntos, topePliegue] = await Promise.all([cargador().loadAsync(M.archivo),
+    fetch(M.puntos).then(r => { if (!r.ok) throw new Error('puntos ' + r.status); return r.json(); }),
+    fetch(M.archivo.replace(/\.glb$/, '-pliegue.json')).then(r => r.ok ? r.json() : null).catch(() => null)]);
   const mallas = {};
   gltf.scene.traverse(o => {
     if (!o.isMesh) return;
@@ -213,6 +216,12 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const LIG_MALLA = new Set(['lcm_superficial', 'lle', 'lca', 'lcp']);
   const LIG_CURVOS = new Set(['lca', 'lcp']);
   const PLIEGUE_DESDE = 30, PLIEGUE_HASTA = 45, TUBOS_SIN_PLIEGUE = new Set(['arteria_poplitea', 'vena_poplitea', 'nervio_tibial', 'nervio_peroneo_comun']);
+  // Lo articular hondo tampoco se pliega (usuario, 2026-12-06: la cápsula atravesaba los cóndilos al flexionar). Va
+  // pegado al hueso, por dentro de los músculos, y el pliegue lo empujaba hacia el plano del hueco poplíteo a través
+  // del fémur (cápsula: 348 vértices nuevos dentro del fémur a 46° y 439 a 140°, hasta 16 mm; sin pliegue, 0–10) y de
+  // la tibia. Medido con tools/modelo-3d/medir-flexion.mjs (docs/entrena-3d-medicion-flexion.md, H9).
+  const HONDAS_SIN_PLIEGUE = new Set(['capsula', 'lcm_profundo', 'popliteo_arqueado', 'popliteo_oblicuo', 'popliteofibular', 'plica_medial', 'grasa_hoffa', 'meniscopatelar', 'retinaculo_medial', 'retinaculo_lateral', 'bursa_gemelo_medial', 'bursa_gemelo_lateral', 'bursa_semimembranoso']);
+  const deBase64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
   const PLIEGUE = { uPliegueActivo: { value: 0 }, uPliegue: { value: new THREE.Vector4() }, uPliegueAtras: { value: new THREE.Vector4() }, uPliegueAncho: { value: 0.005 } };
   // Cuánto lo mueve la tibia (0 muslo, 1 pierna): su peso en seg_tibia y la fracción de los huesos intermedios.
   // Un tendón con formas intermedias (tools/modelo-3d/envolventes.mjs), mientras su forma está puesta, gira lo que
@@ -235,6 +244,12 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // común desde 120–130° (usuario, 2026-12-05). Los superficiales siguen plegándose: sin pliegue, la safena
     // menor sale de la piel desde 110° (medido con las aristas de cada tubo contra la piel plegada).
     if (TUBOS_SIN_PLIEGUE.has(m.name)) ro.fill(1);
+    if (HONDAS_SIN_PLIEGUE.has(m.name)) ro.fill(1);
+    // Lo demás (músculos, fascias, grasa, piel, vasos superficiales) se pliega hasta su tope: la fracción del
+    // pliegue con la que ese vértice no entra en el fémur, la tibia, el peroné ni un menisco a ningún ángulo. El
+    // sombreador multiplica el pliegue por 1 − aRotula, así que el tope entra ahí y no cambia el sombreador.
+    const tope = topePliegue?.piezas?.[m.name] && deBase64(topePliegue.piezas[m.name]);
+    if (tope && tope.length === n) for (let i = 0; i < n; i++) ro[i] = 1 - (1 - ro[i]) * tope[i] / 255;
     g.setAttribute('aTibia', new THREE.BufferAttribute(t, 1));
     g.setAttribute('aRotula', new THREE.BufferAttribute(ro, 1));
     if (!conFormas.includes(m)) continue;

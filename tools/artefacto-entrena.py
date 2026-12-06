@@ -21,7 +21,7 @@ import base64, json, os, re, shutil, sys
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 SALIDA = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else sys.exit('Uso: python3 tools/artefacto-entrena.py <carpeta>')
 EXTRA = ['entrena.html', 'entrena.svg', 'entrena.webmanifest', 'icons/entrena-192.png',
-         'modelos/rodilla-puntos.json', 'modelos/rodilla-inserciones.json', 'modelos/LICENCIA.txt']
+         'modelos/rodilla-puntos.json', 'modelos/rodilla-inserciones.json', 'modelos/rodilla-pliegue.json', 'modelos/LICENCIA.txt']
 IMPORT = re.compile(r"""(?:from|import)\s*\(?\s*['"](\.[^'"]+)['"]""")
 
 def modulos(inicio):
