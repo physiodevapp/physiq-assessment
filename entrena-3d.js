@@ -205,10 +205,13 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // en los 3 cm antes del eje) y desde 30° de flexión. Lo que mezcla muslo y pierna a partes iguales no se
   // mueve. (Antes se probó recortar las piezas con el plano, que dejaba huecos; llevarlas de golpe a él, que
   // dejaba láminas planas, y no pintar la cara de dentro, que no quitaba el ruido en una vista oblicua.)
-  // Ligamentos del movimiento que se ven con su forma anatómica (coloreada por su tensión, a lo largo de la recta de su
-  // tubo: formaLigamento) en vez del tubo (usuario, 2026-12-05). Solo los colaterales: los cruzados de Z-Anatomy son
-  // curvos (con un gancho en el fémur) y siguiendo la recta hacían una S a 60–140°; siguen como tubos.
-  const LIG_MALLA = new Set(['lcm_superficial', 'lle']);
+  // Ligamentos del movimiento que se ven con su forma anatómica (coloreada por su tensión) en vez del tubo. Los
+  // colaterales, casi rectos, a lo largo de la recta de su tubo (formaLigamento; usuario, 2026-12-05). Los cruzados de
+  // Z-Anatomy son curvos (su línea central se aparta hasta 9 mm de la recta) y así hacían una S a 60–140°, y con la
+  // piel del modelo se arrugaban desde 60°: siguen su propia línea central curva, con cada extremo unido a su hueso
+  // (formaCruzado; usuario, 2026-12-06).
+  const LIG_MALLA = new Set(['lcm_superficial', 'lle', 'lca', 'lcp']);
+  const LIG_CURVOS = new Set(['lca', 'lcp']);
   const PLIEGUE_DESDE = 30, PLIEGUE_HASTA = 45, TUBOS_SIN_PLIEGUE = new Set(['arteria_poplitea', 'vena_poplitea', 'nervio_tibial', 'nervio_peroneo_comun']);
   const PLIEGUE = { uPliegueActivo: { value: 0 }, uPliegue: { value: new THREE.Vector4() }, uPliegueAtras: { value: new THREE.Vector4() }, uPliegueAncho: { value: 0.005 } };
   // Cuánto lo mueve la tibia (0 muslo, 1 pierna): su peso en seg_tibia y la fracción de los huesos intermedios.
@@ -449,6 +452,61 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     f.name = 'forma:' + lig; f.raycast = () => {}; f.renderOrder = 5; f.userData.geoGuardada = true;
     return f;
   }
+  // Cruzados (LIG_CURVOS): cada vértice guarda su t sobre la recta entre los centros de inserción (femoral, t = 0;
+  // tibial, t = 1) y su separación de la línea central del ligamento en reposo (C, la media de sus vértices en
+  // franjas de t, suavizada). En la pose, la línea central es una curva de Hermite entre sus extremos, cada uno
+  // movido con su hueso y con la tangente que tenía girada con él, más lo que la línea de reposo se apartaba de su
+  // propia Hermite (así en reposo sale idéntica); la separación de cada vértice gira del giro del fémur al de la
+  // tibia, repartido por t, y se alinea con la tangente de la curva. Los extremos van rígidos con su hueso, el
+  // gancho femoral incluido, y el LCA se retuerce al flexionar porque la tibia gira respecto al fémur.
+  const restoCruz = new Map();
+  function formaCruzado(lig, ins, giros, color) {
+    const [hA, hB] = Object.keys(ins);
+    const V = (...a) => new THREE.Vector3(...a);
+    if (!restoCruz.has(lig)) {
+      const m = mallas[lig], g = m.geometry, pos = g.attributes.position, n = pos.count;
+      const A0 = V(...ins[hA].centro), D0 = V(...ins[hB].centro).sub(A0), L2 = D0.lengthSq();
+      const t = new Float32Array(n), P = [];
+      for (let i = 0; i < n; i++) { const v = V().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); P.push(v); t[i] = v.clone().sub(A0).dot(D0) / L2; }
+      // Línea central: media por franjas de t, suavizada dos veces (1-2-1)
+      const NB = 14, tmin = Math.min(...t), tmax = Math.max(...t), franjas = Array.from({ length: NB }, () => ({ n: 0, c: V(), t: 0 }));
+      for (let i = 0; i < n; i++) { const b = Math.min(NB - 1, Math.floor((t[i] - tmin) / (tmax - tmin) * NB)); franjas[b].n++; franjas[b].c.add(P[i]); franjas[b].t += t[i]; }
+      let nodos = franjas.filter(f => f.n).map(f => ({ t: f.t / f.n, c: f.c.divideScalar(f.n) }));
+      for (let k = 0; k < 2; k++) nodos = nodos.map((x, i) => i === 0 || i === nodos.length - 1 ? x : { t: x.t, c: nodos[i - 1].c.clone().add(x.c.clone().multiplyScalar(2)).add(nodos[i + 1].c).multiplyScalar(0.25) });
+      const t0 = nodos[0].t, t1 = nodos[nodos.length - 1].t;
+      const C = tt => { tt = Math.min(t1, Math.max(t0, tt)); let i = 1; while (i < nodos.length - 1 && nodos[i].t < tt) i++; const a = nodos[i - 1], b = nodos[i], f = (tt - a.t) / (b.t - a.t || 1); return a.c.clone().lerp(b.c, f); };
+      const dC = tt => { const h = (t1 - t0) / 200; return C(Math.min(t1, tt + h)).sub(C(Math.max(t0, tt - h))).normalize(); };
+      // Hermite de reposo entre los extremos de C, y lo que C se aparta de ella
+      const T0 = dC(t0), T1 = dC(t1), E0 = C(t0), E1 = C(t1);
+      const MUESTRAS = 40, S = Array.from({ length: MUESTRAS + 1 }, (_, k) => t0 + (t1 - t0) * k / MUESTRAS);
+      const hermite = (p0, p1, m0, m1, u) => { const u2 = u * u, u3 = u2 * u; return p0.clone().multiplyScalar(2 * u3 - 3 * u2 + 1).add(m0.clone().multiplyScalar(u3 - 2 * u2 + u)).add(p1.clone().multiplyScalar(-2 * u3 + 3 * u2)).add(m1.clone().multiplyScalar(u3 - u2)); };
+      const k = E1.distanceTo(E0), resid = S.map((tt, j) => C(tt).sub(hermite(E0, E1, T0.clone().multiplyScalar(k), T1.clone().multiplyScalar(k), j / MUESTRAS)));
+      const tan = S.map(dC);
+      const muestra = new Uint16Array(n), off = new Float32Array(3 * n);
+      for (let i = 0; i < n; i++) { const j = Math.round((Math.min(t1, Math.max(t0, t[i])) - t0) / (t1 - t0) * MUESTRAS); muestra[i] = j; const o = P[i].clone().sub(C(S[j])); off.set([o.x, o.y, o.z], 3 * i); }
+      const geo = new THREE.BufferGeometry(); geo.setIndex(g.index); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * n), 3));
+      restoCruz.set(lig, { n, S, t0, t1, E0, E1, T0, T1, resid, tan, muestra, off, geo, MUESTRAS, hermite });
+    }
+    const R = restoCruz.get(lig), MA = matrizGiros(giros[hA]), MB = matrizGiros(giros[hB]);
+    const qA = new THREE.Quaternion().setFromRotationMatrix(MA), qB = new THREE.Quaternion().setFromRotationMatrix(MB);
+    const P0 = R.E0.clone().applyMatrix4(MA), P1 = R.E1.clone().applyMatrix4(MB), k = P1.distanceTo(P0);
+    const M0 = R.T0.clone().applyQuaternion(qA).multiplyScalar(k), M1 = R.T1.clone().applyQuaternion(qB).multiplyScalar(k);
+    // Peso del giro de la tibia a lo largo del ligamento: 0 en el extremo femoral, 1 en el tibial
+    const peso = j => { const u = j / R.MUESTRAS, x = Math.min(1, Math.max(0, (u - 0.1) / 0.8)); return x * x * (3 - 2 * x); };
+    const q = [], curva = [];
+    for (let j = 0; j <= R.MUESTRAS; j++) { const qj = new THREE.Quaternion().slerpQuaternions(qA, qB, peso(j)); q.push(qj); curva.push(R.hermite(P0, P1, M0, M1, j / R.MUESTRAS).add(R.resid[j].clone().applyQuaternion(qj))); }
+    const giro = curva.map((c, j) => { const d = curva[Math.min(R.MUESTRAS, j + 1)].clone().sub(curva[Math.max(0, j - 1)]).normalize(); return new THREE.Quaternion().setFromUnitVectors(R.tan[j].clone().applyQuaternion(q[j]), d).multiply(q[j]); });
+    const arr = R.geo.attributes.position.array, o = new THREE.Vector3();
+    for (let i = 0; i < R.n; i++) {
+      const j = R.muestra[i];
+      o.set(R.off[3 * i], R.off[3 * i + 1], R.off[3 * i + 2]).applyQuaternion(giro[j]).add(curva[j]);
+      arr[3 * i] = o.x; arr[3 * i + 1] = o.y; arr[3 * i + 2] = o.z;
+    }
+    R.geo.attributes.position.needsUpdate = true; R.geo.computeVertexNormals(); R.geo.computeBoundingSphere();
+    const f = new THREE.Mesh(R.geo, new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
+    f.name = 'forma:' + lig; f.raycast = () => {}; f.renderOrder = 5; f.userData.geoGuardada = true;
+    return f;
+  }
   function posarMovimiento() {
     const giros = poseHuesos(MOV.mov, MOV.angulo, puntos, movimientos), gTibia = matrizGiros(giros.tibia);
     for (const [s, b] of Object.entries(ESQ)) {
@@ -478,7 +536,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       const toque = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 1, 8), new THREE.MeshBasicMaterial({ visible: false }));
       toque.name = 'toque:' + lig; tubo.add(toque);
       grupoMov.add(tubo);
-      if (LIG_MALLA.has(lig) && mallas[lig]) grupoMov.add(formaLigamento(lig, ins, giros, colorLig(lig)));
+      if (LIG_MALLA.has(lig) && mallas[lig]) grupoMov.add((LIG_CURVOS.has(lig) ? formaCruzado : formaLigamento)(lig, ins, giros, colorLig(lig)));
     }
     // Un test: una flecha en la tuberosidad tibial hacia donde la mano lleva la tibia (decisión 7: las
     // manos del examinador como flechas, nunca un avatar).
@@ -1369,6 +1427,22 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // del esqueleto, en el sistema del modelo.
   caja.vertice = (id, i) => { const m = mallas[id]; m.updateMatrixWorld(true); m.skeleton?.update(); return m.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(m.matrixWorld).toArray().map(v => +v.toFixed(5)); };
   caja.piel = () => conPiel.map(m => m.name);
+  // Para las pruebas: cuántos vértices de la forma de un ligamento del movimiento quedan dentro de cada hueso
+  // (rayo en +x y paridad de cortes) y la distancia mínima entre las formas de dos ligamentos, en mm.
+  caja.formaDentro = (lig, huesos = ['femur', 'tibia']) => {
+    const f = grupoMov.getObjectByName('forma:' + lig); if (!f) return null;
+    const pos = f.geometry.attributes.position, rc = new THREE.Raycaster(), dir = new THREE.Vector3(1, 0, 0), v = new THREE.Vector3();
+    for (const h of huesos) { mallas[h].skeleton?.update(); mallas[h].updateMatrixWorld(true); }
+    return Object.fromEntries(huesos.map(h => { let n = 0; const m = mallas[h], lado = m.material.side; m.material.side = THREE.DoubleSide;
+      for (let i = 0; i < pos.count; i += 2) { v.fromBufferAttribute(pos, i); rc.set(v, dir); if (rc.intersectObject(m, false).length % 2) n++; }
+      m.material.side = lado; return [h, n]; }));
+  };
+  caja.distanciaFormas = (a, b) => {
+    const fa = grupoMov.getObjectByName('forma:' + a)?.geometry.attributes.position, fb = grupoMov.getObjectByName('forma:' + b)?.geometry.attributes.position; if (!fa || !fb) return null;
+    let d = Infinity; const u = new THREE.Vector3(), w = new THREE.Vector3();
+    for (let i = 0; i < fa.count; i += 3) { u.fromBufferAttribute(fa, i); for (let j = 0; j < fb.count; j += 3) d = Math.min(d, u.distanceTo(w.fromBufferAttribute(fb, j))); }
+    return +(d * 1000).toFixed(1);
+  };
   caja.formas = () => Object.fromEntries(conFormas.map(m => [m.name, [...m.morphTargetInfluences]]));
   // Para las pruebas: el vértice más bajo y el más alto de una pieza en reposo (índices).
   caja.extremos = id => { const p = mallas[id].geometry.attributes.position; let lo = 0, hi = 0; for (let i = 1; i < p.count; i++) { if (p.getY(i) < p.getY(lo)) lo = i; if (p.getY(i) > p.getY(hi)) hi = i; } return [lo, hi]; };

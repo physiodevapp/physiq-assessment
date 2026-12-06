@@ -1623,9 +1623,36 @@ alargamiento. Mostrar su malla de Z-Anatomy con la piel lineal no sirve: a 120�
 recta de reposo entre inserciones y su separación de ella; en la pose va al mismo t de la recta posada (se estira con
 ella) con la separación girada del giro de un hueso al del otro, repartido por t, y alineada con la recta. El tubo
 sigue midiendo el largo, dando el color y recibiendo los toques, sin pintarse. Solo los colaterales (`LIG_MALLA`): los
-cruzados de Z-Anatomy son curvos, con un gancho en el fémur, y siguiendo la recta hacían una S a 60–140°; siguen como
-tubos (pendiente: una forma propia para ellos). Smoke `entrena-3d-movimiento` (forma con el magenta de elegido, tubo
-sin pintar, LCA como tubo). Pendiente de revisión del usuario.
+cruzados de Z-Anatomy son curvos, con un gancho en el fémur, y siguiendo la recta hacían una S a 60–140°; tienen su
+propio método desde el 2026-12-06 (abajo, «Cruzados con su forma anatómica en el movimiento»). Smoke
+`entrena-3d-movimiento` (forma con el magenta de elegido, tubo sin pintar). Pendiente de revisión del usuario.
+
+### Cruzados con su forma anatómica en el movimiento (usuario, 2026-12-06; pendiente de su revisión)
+
+El usuario preguntó si los cruzados podían tener en el movimiento el mismo diseño que fuera de él. Probado antes, con
+capturas a 0–140°: (1) el método de los colaterales los retorcía (el gancho del LCA hacía un rizo junto al fémur);
+(2) la malla con la piel del modelo, tal cual, se arrugaba desde 60°. Medido: la línea central de cada cruzado se aparta
+hasta 9 mm (LCA) y 7 mm (LCP) de la recta entre sus centros de inserción.
+
+`formaCruzado()` (`entrena-3d.js`, `LIG_CURVOS`): cada vértice guarda su t sobre esa recta y su separación de la línea
+central de reposo (la media de los vértices en 14 franjas de t, suavizada). En la pose la línea central es una curva
+de Hermite entre sus extremos, cada uno movido con su hueso y con su tangente girada con él, más lo que la línea de
+reposo se apartaba de su propia Hermite (así en reposo sale idéntica); la separación de cada vértice gira del giro del
+fémur al de la tibia, repartido por t, y se alinea con la tangente de la curva. Los extremos van rígidos con su hueso
+(el gancho femoral incluido) y el LCA se retuerce al flexionar porque la tibia gira respecto al fémur. Igual que en los
+colaterales, el tubo sigue midiendo, dando el color (Kono 2020) y recibiendo los toques, sin pintarse; la forma es
+ilustrativa (una banda lisa, sin fascículos).
+
+- **Escala de las tangentes de los extremos**: probadas 0,3, 0,6 y 1 (× la distancia entre extremos). Se queda 1: es la
+  que menos los mete en el hueso (abajo); con menos, el tramo medio queda algo más recto pero el LCA entra en la tibia.
+- **Dentro del hueso** (`caja.formaDentro()`, prueba: vértices de muestra dentro del fémur y la tibia, rayo y paridad).
+  En reposo ya hay ~20 por hueso: las huellas de inserción, que Z-Anatomy dibuja metidas en él. Al flexionar, el LCA no
+  pasa de lo de reposo; el LCP mete como mucho 18 más en la tibia (de ~210 de muestra), donde se apoya en su borde
+  posterior. En el Lachman y el cajón posterior, nada más de lo de reposo. Smoke: como mucho 25 más a 60 y 140°.
+- **Entre ellos**: se tocan (distancia mínima 0,2–0,7 mm hasta 80°, 4–7 mm a 120–140°), como en la rodilla real, donde
+  se cruzan en contacto.
+
+
 
 ### Barras de desplazamiento redondeadas (2026-12-05)
 

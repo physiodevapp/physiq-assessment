@@ -8145,10 +8145,18 @@ async function checkEntrena3dMovimiento(browser, errors) {
     await page.touchscreen.tap(pt.x, pt.y); await page.waitForTimeout(250);
     const eT = await estado();
     // Los colaterales se ven con su forma anatómica (el tubo, invisible, mide y se toca) y la forma lleva su color:
-    // el magenta de elegido; los cruzados siguen como tubos (usuario, 2026-12-05)
+    // el magenta de elegido; los cruzados también, siguiendo su línea central curva (usuario, 2026-12-06), y al
+    // flexionar no se meten en el fémur ni en la tibia más que en reposo (sus huellas ya están dentro): como mucho
+    // 25 vértices de muestra más
     const formaLcm = eT.movimiento.formasLig.find(f => f.id === 'lcm_superficial'), tuboLcm = eT.movimiento.tubos.find(t => t.id === 'lcm_superficial'), tuboLca = eT.movimiento.tubos.find(t => t.id === 'lca');
-    const formasOk = eT.movimiento.formasLig.map(f => f.id).sort().join() === 'lcm_superficial,lle' && formaLcm.color === '#ff2bd6' && formaLcm.visible && !tuboLcm.pintado && tuboLca.pintado;
-    if (!formasOk) r.formasLigDetalle = { formas: eT.movimiento.formasLig, lcm: tuboLcm, lca: tuboLca };
+    const dentro = () => page.evaluate(() => { const c = document.querySelector('.visor-3d'); return { lca: c.formaDentro('lca'), lcp: c.formaDentro('lcp') }; });
+    await poner(0); await page.waitForTimeout(150); const dentro0 = await dentro();
+    const dentroMax = {};
+    for (const a of [60, 140]) { await poner(a); await page.waitForTimeout(150); const x = await dentro(); for (const l in x) for (const h in x[l]) dentroMax[l + '.' + h] = Math.max(dentroMax[l + '.' + h] || 0, x[l][h] - dentro0[l][h]); }
+    await poner(90); await page.waitForTimeout(150);
+    const formasOk = eT.movimiento.formasLig.map(f => f.id).sort().join() === 'lca,lcm_superficial,lcp,lle' && formaLcm.color === '#ff2bd6' && formaLcm.visible && !tuboLcm.pintado && !tuboLca.pintado
+      && Object.values(dentroMax).every(n => n <= 25);
+    if (!formasOk) r.formasLigDetalle = { formas: eT.movimiento.formasLig, lcm: tuboLcm, lca: tuboLca, dentro0, dentroMax };
     r.tocarTubo = formasOk && eT.elegida === 'lcm_superficial' && /LCM · Igual/.test(await page.textContent('#v3Elegida'))
       && eT.movimiento.tubos.find(t => t.id === 'lcm_superficial').color === '#ff2bd6';
     if (!r.tocarTubo) r.tocarTuboDetalle = { elegida: eT.elegida, pt };
