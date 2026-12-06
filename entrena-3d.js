@@ -31,6 +31,10 @@ const COLOR = {
 const OPACIDAD_FONDO = 0.14;
 // Color de la superficie de corte (cara interior): el del tejido, un 22 % más oscuro.
 const colorCorte = c => new THREE.Color(c).multiplyScalar(0.78); // huesos de fondo con «Solo esta capa»
+// Arterias y venas son huecas en sus cortes (tools/modelo-3d/vasos-huecos.mjs): su cara de dentro es la luz del
+// vaso, que se ve por el anillo de la pared, y va oscura (usuario, 2026-12-06).
+const VASOS_HUECOS = new Set(['arteria', 'vena']);
+const colorDentro = (tipo, c) => VASOS_HUECOS.has(tipo) ? new THREE.Color(c).multiplyScalar(0.22) : colorCorte(c);
 // Color de la pieza elegida: magenta, que no es el de ningún tejido (azul se confundía con las venas
 // y los meniscos; decisión del usuario, 2026-11). Igual en los dos temas.
 const COLOR_ELEGIDA = 0xff2bd6;
@@ -175,7 +179,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // esfera de recorte sería la de reposo, así que no se recorta (el modelo cabe entero en pantalla).
     if (o.isSkinnedMesh) o.frustumCulled = false;
     if (!op) {
-      const matDentro = new THREE.MeshBasicMaterial({ color: colorCorte(COLOR[p.tipo]), side: THREE.BackSide });
+      const matDentro = new THREE.MeshBasicMaterial({ color: colorDentro(p.tipo, COLOR[p.tipo]), side: THREE.BackSide });
       const dentro = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, matDentro) : new THREE.Mesh(o.geometry, matDentro);
       if (o.isSkinnedMesh) { dentro.bind(o.skeleton, o.bindMatrix); dentro.frustumCulled = false; }
       dentro.raycast = () => {}; // no se elige por dentro: el toque va a la pieza
@@ -779,7 +783,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         m.material.color.set(resaltada ? COLOR_ELEGIDA : b.color); m.material.emissive.set(resaltada ? COLOR_ELEGIDA : 0x000000); m.material.emissiveIntensity = resaltada ? 0.35 : 0;
         const op = fondo ? (fondoOpaco ? 1 : OPACIDAD_FONDO) : hueso ? (el && E.aislada ? 1 : huesoOpaco() ? 1 : OPACIDAD_HUESO_MOV) : apagada ? Math.min(b.opacidad, 0.18) : resalte ? Math.max(b.opacidad, 0.85) : b.opacidad;
         opacidad(m, op);
-        if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorCorte(resaltada ? COLOR_ELEGIDA : b.color)); }
+        if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorDentro(p.tipo, resaltada ? COLOR_ELEGIDA : b.color)); }
         continue;
       }
       const fondo = !LUGAR && piezaFondo(p, E), colorLugar = enLugar ? LUGAR.color.get(p.id) : null;
@@ -789,7 +793,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         const brilla = enLugar && !E.natural;
         m.material.color.set(c); m.material.emissive.set(brilla ? c : 0x000000); m.material.emissiveIntensity = brilla ? 0.35 : 0;
         opacidad(m, op);
-        if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorCorte(c)); }
+        if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorDentro(p.tipo, c)); }
         continue;
       }
       // Aislada, la pieza ya es la única a la vista: se ve con el color de su tejido, sin el magenta de la
@@ -800,7 +804,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       const op = fondo ? OPACIDAD_FONDO : apagada ? Math.min(b.opacidad, 0.18) : b.opacidad;
       opacidad(m, op);
       // El interior solo con la pieza opaca: translúcida (fondo, apagada) se vería a través de ella.
-      if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorCorte(resaltada ? COLOR_ELEGIDA : b.color)); }
+      if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorDentro(p.tipo, resaltada ? COLOR_ELEGIDA : b.color)); }
     }
     // Insignias: la capa desde la que se ve y si hay tejidos ocultos. Con una pieza aislada, capas y
     // tejidos no aplican: sus botones se apagan y su menú se cierra.

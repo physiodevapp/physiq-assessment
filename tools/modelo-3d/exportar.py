@@ -64,6 +64,8 @@
 #      hasta el polo inferior de la rótula (2026-12-04).
 #   7b2. Formas intermedias (morph targets) de los tendones que se doblan: piloto, el semimembranoso
 #      (tools/modelo-3d/envolventes.mjs).
+#   7b3. Arterias y venas huecas en sus cortes: la tapa de cada extremo pasa a ser un anillo (la pared) y el
+#      centro queda abierto (tools/modelo-3d/vasos-huecos.mjs).
 #   7c. Comprime el .glb con meshopt (tools/modelo-3d/comprimir.mjs; necesita node y npx).
 #   7. Escribe además modelos/rodilla-puntos.json: la posición de los
 #      puntos de referencia de PUNTOS (el extremo que toca la estructura de
@@ -1157,7 +1159,11 @@ con_formas = os.path.join(os.path.dirname(sin_comprimir), 'rodilla-con-formas.gl
 ajustado = os.path.join(os.path.dirname(sin_comprimir), 'rodilla-ajustada.glb')
 subprocess.run(['node', os.path.join(REPO, 'tools', 'modelo-3d', 'ajustes.mjs'), sin_comprimir, ajustado], check=True)
 subprocess.run(['node', os.path.join(REPO, 'tools', 'modelo-3d', 'envolventes.mjs'), ajustado, con_formas], check=True)
-subprocess.run(['node', os.path.join(REPO, 'tools', 'modelo-3d', 'comprimir.mjs'), con_formas, salida], check=True)
+# 7b3. Arterias y venas huecas en sus cortes: cada tapa pasa a ser un anillo (tools/modelo-3d/vasos-huecos.mjs,
+# docs/entrena-3d.md, «Vasos huecos en los cortes»).
+huecos = os.path.join(os.path.dirname(sin_comprimir), 'rodilla-vasos-huecos.glb')
+subprocess.run(['node', os.path.join(REPO, 'tools', 'modelo-3d', 'vasos-huecos.mjs'), con_formas, huecos], check=True)
+subprocess.run(['node', os.path.join(REPO, 'tools', 'modelo-3d', 'comprimir.mjs'), huecos, salida], check=True)
 json.dump(puntos, open(os.path.join(REPO, 'modelos', 'rodilla-puntos.json'), 'w'), indent=1)
 json.dump(inserciones, open(os.path.join(REPO, 'modelos', 'rodilla-inserciones.json'), 'w'), indent=1)
 tot = sum(len(o.data.polygons) for o in creados.values())

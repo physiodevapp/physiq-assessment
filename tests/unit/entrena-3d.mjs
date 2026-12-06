@@ -13,6 +13,7 @@ const PUNTOS = JSON.parse(readFileSync(fileURLToPath(new URL('../../modelos/rodi
 const raiz = fileURLToPath(new URL('../../', import.meta.url));
 const bin = ruta => new Uint8Array(readFileSync(raiz + ruta));
 const R = MODELOS_3D.rodilla;
+const { tapasDe, LUZ } = await import('../../tools/modelo-3d/vasos-huecos.mjs');
 
 test('anatomía 3D: cada malla del .glb es una pieza de data/modelo3d.js, y al revés', () => {
   const mallas = L.mallasGLB(bin(R.archivo));
@@ -75,7 +76,7 @@ function bordesGLB(buffer, grupos = {}) {
     return [k, grupos[k] ? sinPareja(A, bordes) : bordes.length]; }));
 }
 
-test('anatomía 3D: las piezas son volúmenes cerrados (no se ven huecas), salvo la cápsula, las fascias y la piel', () => {
+test('anatomía 3D: las piezas son volúmenes cerrados (no se ven huecas), salvo la cápsula, las fascias, la piel y los vasos', () => {
   // tools/modelo-3d/exportar.py tapa los cortes del recorte y del ligamento rotuliano y los extremos de
   // nervios y vasos. Las membranas (LAMINAS del script) se quedan abiertas a propósito. El gemelo medial
   // conserva dos agujeros de 3 aristas, de menos de 1 mm, que el exportador de glTF deja al quitar dos
@@ -85,10 +86,34 @@ test('anatomía 3D: las piezas son volúmenes cerrados (no se ven huecas), salvo
   // El cuádriceps y su tendón se cortan por la misma superficie ondulada sin tapa (tools/modelo-3d/ajustes.mjs,
   // cortar(…, tapar = false)): cada cabeza y el tendón están abiertos por ella y cierran juntos, borde con borde.
   const b = bordesGLB(bin(R.archivo), { cuadriceps: ['recto_femoral', 'vasto_intermedio', 'vasto_medial', 'vasto_lateral', 'tendon_cuadricipital'] });
-  const abiertas = Object.entries(b).filter(([id, n]) => n > 0 && !LAMINAS.includes(id) && n > (TOLERADAS[id] || 0));
+  // Arterias y venas, huecas en sus cortes a propósito (tools/modelo-3d/vasos-huecos.mjs): test de abajo.
+  const vaso = id => ['arteria', 'vena'].includes(R.piezas.find(p => p.id === id)?.tipo);
+  const abiertas = Object.entries(b).filter(([id, n]) => n > 0 && !LAMINAS.includes(id) && !vaso(id) && n > (TOLERADAS[id] || 0));
   assert.deepEqual(abiertas, [], 'piezas abiertas: vuelve a exportar con tools/modelo-3d/exportar.py');
   const py = leer('tools', 'modelo-3d', 'exportar.py');
   assert.ok(LAMINAS.every(id => py.includes(`'${id}'`)) && /LAMINAS = \{/.test(py), 'las mismas láminas que el script');
+});
+
+test('anatomía 3D: arterias y venas, huecas en sus cortes (una pared en anillo y la luz oscura); los nervios, macizos', () => {
+  // tools/modelo-3d/vasos-huecos.mjs (paso 7b3) cambia cada tapa de un vaso por un anillo con la proporción LUZ de su
+  // tejido; el visor pinta oscura la cara de dentro del tubo (colorDentro). Usuario, 2026-12-06.
+  const { json, vista } = glbPlano(bin(R.archivo));
+  const leerAcc = i => { const a = json.accessors[i], v = json.bufferViews[a.bufferView], dv = vista(a.bufferView), ini = a.byteOffset || 0;
+    const k = a.type === 'VEC3' ? 3 : 1, tam = { 5126: 4, 5125: 4, 5123: 2 }[a.componentType], paso = v.byteStride || tam * k;
+    const fn = { 5126: 'getFloat32', 5125: 'getUint32', 5123: 'getUint16' }[a.componentType];
+    return Float64Array.from({ length: a.count * k }, (_, q) => dv[fn](ini + Math.floor(q / k) * paso + (q % k) * tam, true)); };
+  const geo = id => { const n = json.nodes.find(x => x.name === id), pr = json.meshes[n.mesh].primitives[0]; return [leerAcc(pr.attributes.POSITION), leerAcc(pr.indices)]; };
+  const vasos = R.piezas.filter(p => p.tipo in LUZ);
+  assert.ok(vasos.length >= 14, 'los vasos de la rodilla');
+  const b = bordesGLB(bin(R.archivo));
+  for (const p of vasos) {
+    assert.equal(tapasDe(...geo(p.id)).length, 0, `${p.id}: le queda una tapa (repite el paso 7b3)`);
+    assert.ok(b[p.id] >= 2 * 12, `${p.id}: sin luz abierta en sus dos extremos`);
+  }
+  for (const p of R.piezas.filter(x => x.tipo === 'nervio')) assert.equal(b[p.id], 0, `${p.id}: los nervios no son huecos`);
+  assert.deepEqual(LUZ, { arteria: 0.7, vena: 0.85 });
+  assert.match(leer('entrena-3d.js'), /const colorDentro = \(tipo, c\) => VASOS_HUECOS\.has\(tipo\)/);
+  assert.match(leer('tools', 'modelo-3d', 'exportar.py'), /vasos-huecos\.mjs'\), con_formas, huecos\]/);
 });
 
 test('anatomía 3D: el pliegue del hueco poplíteo no aplasta lo que cuelga de la rótula', () => {

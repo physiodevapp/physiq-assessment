@@ -94,6 +94,7 @@ venv/bin/python tools/modelo-3d/exportar.py <Startup.blend> <carpeta del repo>
    de su tejido un 22 % más oscuro (`colorCorte()`), como una superficie de corte; las translúcidas
    (cápsula, fascias, bursas) siguen con las dos caras iguales. El corte muestra un color por
    estructura, no su interior (cortical y esponjosa, fascículos): el modelo original no lo trae.
+   Excepción: arterias y venas son huecas en sus cortes (paso 7b3, «Vasos huecos en los cortes», abajo).
 6. Escribe `modelos/rodilla.glb` y `modelos/rodilla-puntos.json` (15 etiquetas de Z-Anatomy y el
    centro de la inserción del ligamento rotuliano en la rótula). El `.glb` sale comprimido con
    meshopt (paso 7c; ver «Modelo comprimido», abajo).
@@ -1406,6 +1407,15 @@ A 127–138°, delante y abajo de la rótula se veía una mancha azul sobre la l
 ### Vasos y nervios que se abrían en la flexión (2026-12-04, pendiente de revisión del usuario)
 
 El usuario vio en el móvil la arteria geniculada inferior lateral, a 122°, ensanchada como una cinta. No era el pliegue del hueco poplíteo (sin él seguía igual): donde el tubo cruza el eje de la flexión, sus pesos cambiaban de fémur a tibia en pocos milímetros, hasta 0,66 de fracción de tibia entre vértices de la misma pieza, y los vértices de un mismo corte del tubo giraban ángulos distintos. Paso 3 de `tools/modelo-3d/ajustes.mjs`: en cada arteria, vena y nervio con piel, la fracción de tibia y el peso de la rótula de cada vértice pasan a ser la media gaussiana (`VASOS_SIGMA`, 8 mm) de su pieza, y se reparten otra vez en la cadena fémur → intermedios → tibia como en el exportador (la media de los pesos sueltos mezclaría fémur y tibia y hundiría el tubo hacia el eje). Así cada corte gira entero y la curva se reparte a lo largo de unos centímetros; a 122° la arteria queda como un tubo fino. Test: dos vértices de un vaso o nervio a menos de 3 mm no difieren en más de 0,15 de fracción de tibia (el modelo anterior no lo cumplía).
+
+### Vasos huecos en los cortes (usuario, 2026-12-06; pendiente de su revisión)
+
+El paso 5b tapaba también los vasos, así que en el corte del recorte y en el extremo de cada rama una arteria o una vena se veía maciza, como un cable. Ahora cada tapa de una arteria o una vena es un anillo, la pared, en el plano de la tapa, y el centro queda abierto: por él se ve la cara de dentro del tubo, que el visor pinta oscura (`colorDentro()` en `entrena-3d.js`: el color del tejido al 22 %, en vez del 78 % de las demás superficies de corte). Los nervios siguen macizos.
+
+- **Paso 7b3**, `tools/modelo-3d/vasos-huecos.mjs`, sobre el .glb sin comprimir, después de las formas (7b2) y antes de comprimir (7c); `exportar.py` lo encadena. Busca las tapas en cada pieza de tipo arteria o vena (`data/modelo3d.js`): un grupo de triángulos vecinos casi en un plano (cada uno a menos de ~11° de su vecino y a menos de ~14° de la normal media), sin vértices dentro, cerrado y en ángulo de al menos ~53° con todo lo de alrededor (las caras del tubo, de 12 lados, van a 30° entre sí). Con el modelo de hoy: 42 tapas en 14 vasos (dos por tubo; la geniculada media 10 y la superior medial 6, por sus ramas; la safena mayor 4). Cada vértice nuevo, el anillo de dentro, copia los pesos y la normal del vértice de la tapa del que sale, y su posición y sus desplazamientos de forma (la arteria y la vena poplíteas tienen formas) se acercan al centro de la tapa con la proporción de su tejido. Se puede repetir sin cambiar nada: un anillo tiene el borde de dentro abierto y no se toma por tapa. Esta vez se aplicó sobre el `.glb` publicado, descomprimido con `descomprimir.mjs`.
+- **Proporción de la luz** (`LUZ`): radio de la luz / radio del vaso, 0,7 en las arterias y 0,85 en las venas. **Ilustrativa, sin fuente medida**: solo dice que la pared de la arteria es más gruesa que la de la vena. Pendiente de decidir con el usuario si se busca una fuente (grosor de la pared de la poplítea y de sus venas) o se deja así.
+- Modelo: 1,47 → 1,48 MB (límite del test, 1,5 MB).
+- **Tests**: «volúmenes cerrados» deja fuera los vasos; uno nuevo comprueba que a ningún vaso le queda una tapa (`tapasDe()` del propio script), que cada uno tiene la luz abierta en sus dos extremos y que los nervios siguen cerrados. Captura desde arriba con la capa 6 sola: la femoral con su pared roja y la luz oscura; el nervio ciático, macizo.
 
 #### Arrastrar el hueso (usuario, 2026-12)
 
