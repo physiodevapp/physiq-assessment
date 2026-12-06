@@ -23,8 +23,8 @@
 // llevan hacia el centro de la tapa con la proporción de su tejido (LUZ). Va sobre el .glb sin comprimir.
 import { readFileSync, writeFileSync } from 'node:fs';
 
-// Radio de la luz / radio exterior del vaso. Proporción ilustrativa, sin fuente medida (pendiente de revisión del
-// usuario): la arteria con la pared más gruesa que la vena, como en cualquier atlas.
+// Radio de la luz / radio exterior del vaso. Proporción ilustrativa, sin fuente medida (se queda así, decisión del
+// usuario, 2026-12-06): la arteria con la pared más gruesa que la vena, como en cualquier atlas.
 export const LUZ = { arteria: 0.7, vena: 0.85 };
 const PLANO = 0.98, PLANO_GRUPO = 0.97, ANGULO = 0.6;
 
