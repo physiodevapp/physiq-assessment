@@ -377,6 +377,20 @@ Regla acordada con el usuario: un arreglo por paso; en cada uno medir antes y de
 las secciones de humo `entrena-3d*` (sin subir topes de pruebas ya existentes para que pasen), documentar aquí y en
 `docs/entrena-3d.md`, subir, y **parar hasta que el usuario lo revise en el móvil**.
 
+### Regla de relevo
+
+Pedida por el usuario a través de la sesión coordinadora (2026-12-06), para todas las sesiones de este plan:
+
+- Si la ventana de contexto pasa de un 50 % de uso (o antes, si se ve que el paso no cabe), no esperar a llenarla:
+  dejar el trabajo en un punto estable, actualizar este «Relevo» (estado exacto, qué falta, las cifras «antes» que ya
+  se tengan y cómo se regeneran), hacer commit y push, y avisar a la sesión coordinadora de que hace falta relevo y
+  con qué modelo. Ella lanza la sesión siguiente.
+- Al terminar un paso, aunque quede contexto: el aviso normal (qué cambió, antes → después, qué mirar en el móvil) y
+  parar.
+- Modelo recomendado por tipo de tarea: **Fable** para lo que cambia geometría, pesos, formas, exportador o el visor
+  3D, y para las mediciones; **Opus** para cambios acotados de interfaz o CSS (por ejemplo, la cabecera del inicio en
+  3D en pantalla ancha) y para documentación.
+
 ### Cifras de referencia de hoy (después del paso 3)
 
 - Comprobación de la pose: IoU mínimo de silueta 0,9936 (se exige ≥ 0,985).
