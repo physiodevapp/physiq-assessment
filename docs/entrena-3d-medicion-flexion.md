@@ -76,6 +76,39 @@ el de las cifras de «Piel»): piel 41 / 124 / 248 / 326 sin pliegue y 23 / 72 /
 94, 98); «Pegado al hueso» mediana 1,00, p10 1,00, 0,3 % (documento: 1,00 / 0,99 / 0,3 %). En el modelo de hoy el
 semimembranoso da 38 a 60° con el criterio del test (documento: 39).
 
+## Los dos controles que salen peor que lo documentado: es el modelo, no la medida (paso 0)
+
+Pasada la misma herramienta, con el mismo criterio, sobre el `.glb` de 14 commits (del 2026-12-03 a hoy; solo
+triángulos vueltos y «Pegado al hueso»):
+
+| Commit | Qué cambió en el modelo | «Pegado al hueso»: p10 · % bajo 0,8 | Piel vuelta con pliegue, 60 / 92 / 120 / 140° |
+|---|---|---|---|
+| `4836d7f` (12-03) | Capa de piel | 1,00 · 0,3 % | 23 / 72 / 146 / 179 |
+| `d4938db`, `e075f0d` (12-04) | Meshopt y formas; cuádriceps cortado | 1,00 · 0,2–0,3 % | 23 / 72 / 147 / 178 |
+| `caec86c` | Vasos que giran enteros (`VASOS_SIGMA`) | 0,98 · 1,8 % | 23 / 72 / 147 / 178 |
+| `309f572` | **Gemelos fuera del menisco, opción B** | **0,71 · 13,8 %** | **0 / 120 / 259 / 314** |
+| `689635c`, `dba6031`, `244282b` | Freno del fémur (4c) | 0,96 · 2,8–2,9 % | 0 / 92–93 / 230–238 / 275–281 |
+| `e52297d`, `3c2057a`, `c18ca0e` (12-05) | Grasa subcutánea y poplítea | 0,96–0,97 · 2,8–2,9 % | 22–25 / 151–156 / 235–254 / 295–317 |
+| `9e8a8d3` | **Nada atraviesa la tibia (4e)** | **0,90 · 6,2 %** | 17 / 145 / 246 / 313 |
+| `c2baa97`, `bd50d58` (hoy) | Vasos poplíteos; vasos huecos | 0,90 · 6,2–6,5 % | 17 / 145 / 246 / 313 |
+
+- **No se mide de otra forma.** En el modelo del 2026-12-03 salen las cifras del documento (0,3 %; 23 / 72 / 146 /
+  178). Las de `docs/entrena-3d.md` no se volvieron a medir después: «Pegado al hueso» lo imprime `exportar.py`
+  antes de `ajustes.mjs`, y la piel vuelta se midió una sola vez.
+- **«Pegado al hueso» empeoró en dos pasos**, los dos campos de pesos de `ajustes.mjs`: la opción B de los gemelos
+  (0,3 → 13,8 %, que el freno del fémur dejó en 2,9 %) y el paso 4e (2,9 → 6,2 %). Suben el peso de tibia de lo que
+  la tibia atravesaría, también de vértices pegados al fémur.
+- **La piel vuelta se dobló con la opción B** (72 → 120 a 92°; 179 → 314 a 140°) y desde entonces se mueve poco. La
+  grasa subcutánea la subió algo a 60–92°; el 4e no la cambió.
+- El mismo campo movió el doblez de sitio en los músculos (triángulos vueltos con pliegue a 140°, 12-03 → hoy):
+  semimembranoso 125 → 264, gemelo lateral 210 → 397, bíceps largo 72 → 304, fascia lata 15 → 119; gemelo medial 434
+  → 481; fascia crural 106 → 20.
+
+**Cifras de referencia desde ahora** (modelo de `048148e`, esta herramienta): «Pegado al hueso» mediana 1,00, p10
+0,89, 6,6 % por debajo de 0,8 (12 305 vértices); piel vuelta 60 / 270 / 389 / 502 sin pliegue y 17 / 145 / 246 / 313
+con él a 60 / 92 / 120 / 140°. Un arreglo no debería empeorarlas; las del 2026-12-03 quedan como lo mejor que ha dado
+el modelo, no como el punto de partida.
+
 ## Hallazgos, por lo que se ve en el móvil
 
 Áreas en mm² de la proyección (rayos × paso², o píxeles × 0,39 mm²). «Resto n» = el número de la lista de restos que
