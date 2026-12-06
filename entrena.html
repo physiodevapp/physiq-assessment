@@ -606,7 +606,9 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-ind-ojo { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: .74rem; font-weight: 600; color: var(--q); }
 .v3-ficha.v3-viendo { grid-template-columns: minmax(0, 1fr); }
 .v3-viendo-cab { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; margin-bottom: 4px; }
-.v3-viendo-cab .v3-de { margin: 0; }
+/* «Viendo · Urgencia» a la derecha: a la izquierda va la acción (volver), a la derecha el estado (usuario, 2026-12-06).
+   Regla para las cabeceras con un botón a la izquierda y un estado; en las listas el chip sigue delante del texto. */
+.v3-viendo-cab .v3-de { margin: 0 0 0 auto; text-align: right; }
 .v3-viendo .v3-volver { padding: 4px 12px; }
 .v3-volver { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v3-ind-der { background: var(--q); }

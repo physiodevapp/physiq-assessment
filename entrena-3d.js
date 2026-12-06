@@ -459,8 +459,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // propia Hermite (así en reposo sale idéntica); la separación de cada vértice gira del giro del fémur al de la
   // tibia, repartido por t, y se alinea con la tangente de la curva. Los extremos van rígidos con su hueso, el
   // gancho femoral incluido, y el LCA se retuerce al flexionar porque la tibia gira respecto al fémur.
-  const restoCruz = new Map();
-  function formaCruzado(lig, ins, giros, color) {
+  const restoCruz = new Map(), curvasPose = new Map();
+  function restoCruzado(lig, ins) {
     const [hA, hB] = Object.keys(ins);
     const V = (...a) => new THREE.Vector3(...a);
     if (!restoCruz.has(lig)) {
@@ -484,10 +484,21 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       const tan = S.map(dC);
       const muestra = new Uint16Array(n), off = new Float32Array(3 * n);
       for (let i = 0; i < n; i++) { const j = Math.round((Math.min(t1, Math.max(t0, t[i])) - t0) / (t1 - t0) * MUESTRAS); muestra[i] = j; const o = P[i].clone().sub(C(S[j])); off.set([o.x, o.y, o.z], 3 * i); }
+      // Grosor de cada sección: la mediana de la distancia de sus vértices a la línea central (sin lo que va a lo largo)
+      const dist = S.map(() => []);
+      for (let i = 0; i < n; i++) { const o = V(off[3 * i], off[3 * i + 1], off[3 * i + 2]), tj = tan[muestra[i]]; dist[muestra[i]].push(o.addScaledVector(tj, -o.dot(tj)).length()); }
+      const med = a => { if (!a.length) return null; a.sort((x, y) => x - y); return a[a.length >> 1]; };
+      let radio = dist.map(med); for (let j = 0; j < radio.length; j++) if (radio[j] == null) radio[j] = radio[j - 1] ?? radio.find(x => x != null);
       const geo = new THREE.BufferGeometry(); geo.setIndex(g.index); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * n), 3));
-      restoCruz.set(lig, { n, S, t0, t1, E0, E1, T0, T1, resid, tan, muestra, off, geo, MUESTRAS, hermite });
+      restoCruz.set(lig, { n, S, t0, t1, E0, E1, T0, T1, resid, tan, muestra, off, geo, MUESTRAS, hermite, radio, reposo: S.map(C) });
     }
-    const R = restoCruz.get(lig), MA = matrizGiros(giros[hA]), MB = matrizGiros(giros[hB]);
+    return restoCruz.get(lig);
+  }
+  // Línea central de un cruzado en la pose (y el giro de cada sección, antes de alinearlo con la curva)
+  function curvaCruzado(lig, ins, giros) {
+    const [hA, hB] = Object.keys(ins);
+    const R = restoCruzado(lig, ins);
+    const MA = matrizGiros(giros[hA]), MB = matrizGiros(giros[hB]);
     const qA = new THREE.Quaternion().setFromRotationMatrix(MA), qB = new THREE.Quaternion().setFromRotationMatrix(MB);
     const P0 = R.E0.clone().applyMatrix4(MA), P1 = R.E1.clone().applyMatrix4(MB), k = P1.distanceTo(P0);
     const M0 = R.T0.clone().applyQuaternion(qA).multiplyScalar(k), M1 = R.T1.clone().applyQuaternion(qB).multiplyScalar(k);
@@ -495,6 +506,36 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const peso = j => { const u = j / R.MUESTRAS, x = Math.min(1, Math.max(0, (u - 0.1) / 0.8)); return x * x * (3 - 2 * x); };
     const q = [], curva = [];
     for (let j = 0; j <= R.MUESTRAS; j++) { const qj = new THREE.Quaternion().slerpQuaternions(qA, qB, peso(j)); q.push(qj); curva.push(R.hermite(P0, P1, M0, M1, j / R.MUESTRAS).add(R.resid[j].clone().applyQuaternion(qj))); }
+    return { R, curva, q };
+  }
+  // Los dos cruzados no se meten el uno en el otro (usuario, 2026-12-06: se superponían de 30 a 80°). Donde sus líneas
+  // centrales quedan más cerca que la suma de sus grosores, más de lo que ya lo estaban en reposo (se tocan: en la
+  // rodilla real se cruzan en contacto), se apartan (el LCA más, REPARTO_LCA), repartido a lo largo del ligamento (gaussiana de
+  // 3 muestras) y nada en los extremos, que van con su hueso. Unas pasadas, hasta que no queda solape.
+  // El LCA se aparta el triple que el LCP: apartando la mitad cada uno, el LCP bajaba hacia la tibia a 30–60° (hasta 24
+  // vértices de muestra más dentro de ella que en reposo; así, como sin separarlos).
+  const REPARTO_LCA = 3, solapeReposo = new Map();
+  function separarCruzados(a, b) {
+    const ra = a.R.radio, rb = b.R.radio, N = a.curva.length;
+    if (!solapeReposo.has('x')) solapeReposo.set('x', a.R.reposo.map((pa, i) => b.R.reposo.map((pb, j) => Math.max(0, ra[i] + rb[j] - pa.distanceTo(pb)))));
+    const s0 = solapeReposo.get('x'), movil = i => { const u = i / (N - 1); return Math.min(1, Math.max(0, 4 * u * (1 - u) * 1.6 - 0.1)); };
+    const suavizar = d => d.map((_, i) => { const r = new THREE.Vector3(); let w = 0; for (let k = -6; k <= 6; k++) { const j = i + k; if (j < 0 || j >= N) continue; const g = Math.exp(-(k * k) / 18); r.addScaledVector(d[j], g); w += g; } return r.divideScalar(w); });
+    for (let pasada = 0; pasada < 8; pasada++) {
+      const da = a.curva.map(() => new THREE.Vector3()), db = b.curva.map(() => new THREE.Vector3()); let hay = false;
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const v = a.curva[i].clone().sub(b.curva[j]), d = v.length(), pen = ra[i] + rb[j] - d - s0[i][j];
+        if (pen <= 0 || d < 1e-6) continue;
+        hay = true; v.divideScalar(d);
+        const ma = movil(i) * REPARTO_LCA, mb = movil(j), tot = ma + mb || 1;
+        da[i].addScaledVector(v, pen * ma / tot); db[j].addScaledVector(v, -pen * mb / tot);
+      }
+      if (!hay) break;
+      const sa = suavizar(da), sb = suavizar(db);
+      a.curva.forEach((c, i) => c.addScaledVector(sa[i], movil(i))); b.curva.forEach((c, j) => c.addScaledVector(sb[j], movil(j)));
+    }
+  }
+  function formaCruzado(lig, ins, giros, color) {
+    const { R, curva, q } = curvasPose.get(lig) || curvaCruzado(lig, ins, giros);
     const giro = curva.map((c, j) => { const d = curva[Math.min(R.MUESTRAS, j + 1)].clone().sub(curva[Math.max(0, j - 1)]).normalize(); return new THREE.Quaternion().setFromUnitVectors(R.tan[j].clone().applyQuaternion(q[j]), d).multiply(q[j]); });
     const arr = R.geo.attributes.position.array, o = new THREE.Vector3();
     for (let i = 0; i < R.n; i++) {
@@ -525,6 +566,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const ligs = ligamentosMov(), e = esTest() ? {} : alargamientos(MOV.mov, MOV.angulo, puntos, Object.fromEntries(ligs), movimientos);
     MOV.alargamiento = e;
     const colorLig = lig => esTest() ? (!MOV.oculto && MOV.mov.carga.includes(lig) ? COLOR_CARGA : COLOR_SIN_CARGA) : colorAlargamiento(e[lig]);
+    curvasPose.clear();
+    for (const [lig, ins] of ligs) if (LIG_CURVOS.has(lig) && mallas[lig]) curvasPose.set(lig, curvaCruzado(lig, ins, giros));
+    if (curvasPose.size === 2) separarCruzados(...curvasPose.values());
     for (const [lig, ins] of ligs) {
       const [a, b] = Object.values(insercionesEnPose(ins, giros)).map(v => new THREE.Vector3(...v));
       const largo = a.distanceTo(b);
@@ -1436,6 +1480,14 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     return Object.fromEntries(huesos.map(h => { let n = 0; const m = mallas[h], lado = m.material.side; m.material.side = THREE.DoubleSide;
       for (let i = 0; i < pos.count; i += 2) { v.fromBufferAttribute(pos, i); rc.set(v, dir); if (rc.intersectObject(m, false).length % 2) n++; }
       m.material.side = lado; return [h, n]; }));
+  };
+  // Para las pruebas: cuántos vértices de muestra de la forma de un ligamento quedan dentro de la de otro.
+  caja.formaEnForma = (a, b) => {
+    const fa = grupoMov.getObjectByName('forma:' + a), fb = grupoMov.getObjectByName('forma:' + b); if (!fa || !fb) return null;
+    const pos = fa.geometry.attributes.position, rc = new THREE.Raycaster(), dir = new THREE.Vector3(1, 0, 0), v = new THREE.Vector3(), lado = fb.material.side;
+    fb.material.side = THREE.DoubleSide; let n = 0;
+    for (let i = 0; i < pos.count; i += 2) { v.fromBufferAttribute(pos, i); rc.set(v, dir); const h = []; THREE.Mesh.prototype.raycast.call(fb, rc, h); if (h.length % 2) n++; }
+    fb.material.side = lado; return n;
   };
   caja.distanciaFormas = (a, b) => {
     const fa = grupoMov.getObjectByName('forma:' + a)?.geometry.attributes.position, fb = grupoMov.getObjectByName('forma:' + b)?.geometry.attributes.position; if (!fa || !fb) return null;

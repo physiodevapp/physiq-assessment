@@ -1654,6 +1654,25 @@ ilustrativa (una banda lisa, sin fascículos).
 
 
 
+### Cruzados que se superponían (usuario, 2026-12-06, con captura a 73°; pendiente de su revisión)
+
+Con la forma anatómica en el movimiento, LCA y LCP se metían el uno en el otro de 30 a 80° (hasta 16 vértices de
+muestra de uno dentro del otro, frente a 3–5 en reposo, donde ya se tocan). `separarCruzados()` (`entrena-3d.js`):
+antes de construir las dos formas, donde sus líneas centrales quedan más cerca que la suma de sus grosores (la mediana
+de cada sección) y más de lo que ya lo estaban en reposo, se apartan; repartido a lo largo del ligamento (gaussiana de
+3 muestras), nada en los extremos (van con su hueso), hasta 8 pasadas. El LCA se aparta el triple que el LCP
+(`REPARTO_LCA`): a partes iguales el LCP bajaba hacia la tibia a 30–60° (hasta 24 vértices de muestra más dentro de
+ella que en reposo); así, como sin separarlos. Queda: como mucho 6 a 80° (lo de reposo), 0–3 en el resto; en reposo,
+idéntico. Prueba `caja.formaEnForma()`; smoke `entrena-3d-movimiento`: como mucho 8 de uno dentro del otro a 40, 60 y 80°.
+
+### «Viendo · Urgencia» a la derecha (usuario, 2026-12-06)
+
+En la ficha «Viendo», el estado («Viendo · Urgencia», «Derivación») va pegado a la derecha de su cabecera y «‹ <pieza>»
+a la izquierda: la acción a un lado, el estado al otro (`.v3-viendo-cab .v3-de`, `entrena.html`). Regla para las
+cabeceras con un botón a la izquierda y un estado (hoy solo esta). En las listas («Relacionado»: las preguntas de
+cribado) el chip sigue delante del texto, que es lo que deja ver de un vistazo cuáles son urgencias; las filas con ✕ a
+la derecha (ficha, pie del movimiento) no cambian. Smoke `entrena-3d`.
+
 ### Barras de desplazamiento redondeadas (2026-12-05)
 
 En menús, panel y ventanas de Entrena (`.v3-pop`, `.v3-panel-cuerpo`, `.hoja-sel` y su lista, `.dialogo-centro`,
