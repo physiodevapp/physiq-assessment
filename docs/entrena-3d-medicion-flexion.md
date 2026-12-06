@@ -187,6 +187,9 @@ L = reexportar con Blender. Cada una se puede medir antes y después con esta he
 
 ## Orden recomendado
 
+Escrito antes de recibir las observaciones del usuario; con ellas, el primero pasa a ser H9 (a) y el segundo los
+cruzados (ver «Observaciones del usuario en el móvil», abajo).
+
 1. **H4**, isquiotibiales por la fascia: es lo más grande que se ve en la vista de entrada (13 cm² de rojo vivo a 60°)
    y de 30 a 92°, el tramo que más se usa. Opción (a).
 2. **H9 (a)** y **H13 (a)**: dos cambios cortos del visor (piezas hondas sin pliegue; sin pliegue al aislar).
@@ -196,12 +199,37 @@ L = reexportar con Blender. Cada una se puede medir antes y después con esta he
 6. El test de «Pegado al hueso» y, si se quiere bajar, buscar qué paso dobló los triángulos vueltos de la piel.
 7. H10, H12 y H14, solo si se ven en el móvil.
 
-## Observaciones del usuario en el móvil
+## Observaciones del usuario en el móvil, cruzadas con lo medido
 
-No ha llegado ninguna durante la sesión, así que no hay nada que cruzar. Para la revisión: H1–H3 con «Piel» puesta a
-120–140° desde delante y por dentro; H4 al entrar en el movimiento, sin piel, de 40 a 90° mirando desde atrás; H5 a
-120–140° desde atrás y por fuera; H9 quitando capas hasta la 7 con «Hueso» opaco, desde atrás, a 60–90° (la cápsula
-hundida en los cóndilos).
+Llegaron por mensaje de la sesión que lanzó el encargo cuando la primera medida ya estaba subida; la herramienta se
+amplió para ellas (continuidad grado a grado de las formas de los ligamentos, cruces por aristas, cápsula por caras y
+capturas desde la capa 7).
+
+| Observación | ¿La explica la medida? | Cifras | Capturas |
+|---|---|---|---|
+| 1. Los cruzados ya no se superponen, pero **saltan de forma entre 39° y 49°** | **Sí.** El salto está entre 43 y 45° | Un vértice de la forma se mueve como máximo 0,5 mm por grado en el LCA y 0,8 en el LCP (mediana de 0 a 140°). De 43 a 44°, **6,8 mm el LCA y 3,4 mm el LCP**; de 44 a 45°, otros 3,2 mm el LCA. Fuera de 42–48° ningún paso pasa de 1,0 mm. Los colaterales no saltan (1,1 y 0,9 mm por grado, constantes). Ninguno dentro del otro de 0 a 140° | — (es un salto entre dos ángulos) |
+| 2. Vasos poplíteos | En parte | No atraviesan el fémur (0 aristas) ni, la vena, la tibia; la arteria roza la tibia con 2–3 aristas a 46, 120 y 140°. **A 140° cortan la piel por dentro del pliegue**: arteria 37 aristas, nervio tibial 66, peroneo común 76 (vena, 0); desde fuera no se ve (0 mm²). Plegado sobre sí mismos: 10 / 14 triángulos vueltos la vena y 5 / 8 la arteria a 92 / 120°, y **370 y 179 a 140°**. Safena menor: corta la piel a 120–140° (52 y 48 aristas) y la tibia a 140° (64 aristas, 155 vértices), solo con pliegue. No se midió a 80, 100, 110 ni 130° | `140-posterior-sin-piel.png` |
+| 3. Colateral medial «mal» en la flexión | Sí, tres cosas | **Superficial (su forma):** entra en el epicóndilo femoral, 8 / 24 / 40 / 43 vértices nuevos a 30 / 60 / 92 / 140°, hasta 3,2 mm (p95); en la tibia, hasta 16 vértices y 1,1 mm; no toca el menisco; corta la cápsula a 120–140° (4 y 9 aristas). **Se cruza con el profundo** el doble que en reposo de 30 a 60° (58 aristas; 25 en reposo). **Profundo:** el pliegue lo mete en el fémur de 46 a 92° (24 vértices, 4 mm; 0 sin pliegue). Además la forma es una banda recta entre inserciones, que en flexión queda como una barra por detrás del cóndilo | `60-medial-capa7.png`, `92-medial-capa7.png` |
+| 4. La cápsula atraviesa los cóndilos femorales | **Sí: es H9, y lo causa el pliegue** | Dentro del fémur, nuevo respecto al reposo (113 de 1671 vértices ya están dentro): 348 vértices a 46° y 439 a 140°; **sin pliegue, 0–10**. Por caras a 92°: lateral 100 (p95 14 mm, máx 16), posterior 133 (8,6), medial 106 (7,4), anterior 32 (4). Empieza entre 30 y 46°, justo donde entra el pliegue. En la tibia: 9 a 92°, 82 a 120° y 151 a 140°, casi todo posterior (hasta 10 mm); sin pliegue, 11–14 | `46-posterior-capa7.png`, `92-posterolateral-capa7.png`, `120-posterior-capa7.png` |
+
+**Cruzados: (a) o (b).** Recomiendo **(a)**, formas calculadas fuera del visor, ángulo a ángulo, como las de
+`envolventes.mjs`. El salto no es un defecto de ajuste sino de método: `separarCruzados()` resuelve cada ángulo desde
+cero y entre 43 y 45° cambia de solución (6,8 mm en un grado, trece veces lo normal). Calculadas fuera, cada ángulo
+puede partir de la solución del anterior y el visor solo mezcla dos formas vecinas, así que el movimiento por grado
+queda acotado por construcción; además ahorra los 3 ms por movimiento del deslizador. Coste: una sesión M y unos 100
+KB si van cada 10° (816 vértices × 14 formas). Límite: solo cubre la flexión; en el Lachman, los cajones y las
+rotaciones seguiría la forma calculada en el visor (donde no se han visto saltos, y no se han medido aquí). La opción
+(b), bandas sin retorcer, quita el salto con seguridad pero deshace lo que el usuario pidió el 2026-12-06 (el mismo
+diseño dentro y fuera del movimiento). No he medido cómo quedaría (a): la cifra a comprobar después es que ningún
+paso de un grado pase de 1 mm.
+
+**Con esto cambia el orden recomendado:** la observación 4 es lo que el usuario ya ve, y su arreglo es el más corto
+(H9 (a): sacar del pliegue la cápsula y las demás piezas articulares hondas, entre ellas el LCM profundo). Pasa a ser
+el **primer arreglo**; después los cruzados (a), y luego H4 y el resto como estaba. El LCM superficial en el
+epicóndilo necesita aparte que `formaLigamento()` se apoye en el hueso en vez de ir en línea recta.
+
+Sin observación del usuario todavía: H1–H3 (con «Piel», a 120–140°, desde delante y por dentro), H4 (al entrar en el
+movimiento, sin piel, de 40 a 90° desde atrás) y H5 (a 120–140° desde atrás y por fuera).
 
 ## Límites
 
@@ -213,7 +241,8 @@ hundida en los cóndilos).
   en los dos sentidos, pero no contra las piezas abiertas (fascias, cápsula, piel), que se miden con los rayos.
 - Las áreas de «delante de la fascia» dependen del margen de 15 mm y de la línea base de reposo por triángulo.
 - No se midió el ancho de los vasos (si se aplanan como una cinta) ni el parpadeo sin piel en píxeles (H8).
-- No hay capturas de H9: harían falta desde la capa 7 con el hueso opaco, y la herramienta saca las capas 1, 2 y 3.
+- Las capturas desde la capa 7 (H9, LCM) salen con el hueso translúcido, como lo pinta el visor al entrar ahí: la
+  cápsula hundida en el cóndilo se aprecia peor que con «Hueso» opaco.
 - Los extremos abiertos del recorte se excluyen con tapas sobre el borde de la piel y 12 mm de margen.
 - `node tests/unit.js`: 968 de 968 tras añadir la herramienta. No se ha tocado `modelos/`, `exportar.py`,
   `ajustes.mjs`, `envolventes.mjs`, `entrena-3d.js` ni `data/`.

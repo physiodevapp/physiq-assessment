@@ -48,6 +48,7 @@ const VISTAS_EXTRA = { anteromedial: [r2, 0, r2], posteroinferior: [0, -r2, -r2]
 const TODAS_VISTAS = { ...VISTAS, ...VISTAS_EXTRA };
 const FASCIAS = new Set(['fascia_lata', 'fascia_crural', 'fascia_poplitea', 'cintilla_iliotibial', 'retinaculo_medial', 'retinaculo_lateral']);
 const HUESOS = ['femur', 'tibia', 'perone', 'rotula'];
+const LIGAMENTOS_FORMA = ['lca', 'lcp', 'lcm_superficial', 'lle'];
 const GRUPO_CERRADO = { cuadriceps: ['recto_femoral', 'vasto_lateral', 'vasto_medial', 'vasto_intermedio', 'tendon_cuadricipital'] };
 
 // ───────────────────────── Geometría (mm) ─────────────────────────
@@ -383,6 +384,17 @@ async function capturarTodo() {
     }
     console.log(`capturado ${a}°`);
   }
+  // Desde la capa 7 (cápsula, ligamentos y hueso): para la cápsula en los cóndilos y el colateral medial
+  if (fotos) for (const a of ANGULOS.filter(x => x >= 30)) {
+    await poner(a); await preparar({ capa: 7, vista: 'medial' });
+    for (const vista of ['posterior', 'medial', 'posteromedial', 'posterolateral', 'anterior']) guardarPng(`${a}-${vista}-capa7.png`, (await page.evaluate(enPagina.foto, { dir: TODAS_VISTAS[vista], ...enc })).png);
+  }
+  // Continuidad: las formas de los cuatro ligamentos del movimiento, grado a grado
+  if (!tiene('sin-continuidad')) {
+    await preparar({ capa: 3, vista: 'medial' }); const serie = {};
+    for (let a = 0; a <= 140; a++) { await page.$eval('#v3MovRango', (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, a); await page.waitForTimeout(40); const c = await page.evaluate(enPagina.capturar, { fijos: false, solo: LIGAMENTOS_FORMA }); serie[a] = Object.fromEntries(c.mallas.filter(m => m.forma).map(m => [m.nombre, m.con])); }
+    fs.writeFileSync(path.join(dirGeo, 'continuidad.json'), JSON.stringify(serie)); console.log('capturada la continuidad de los ligamentos');
+  }
   fs.writeFileSync(path.join(dirGeo, 'comprobacion.json'), JSON.stringify(comprobacion));
   fs.writeFileSync(path.join(dirGeo, 'pixeles-piel.json'), JSON.stringify(pixeles));
   // Cada músculo con solo el juego «aislado», aislado desde su ficha (así el visor le pone sus formas aislado_*)
@@ -420,7 +432,7 @@ function leerGeo() {
     for (const m of c.mallas) { if (conForma.has(m.nombre) && !m.forma) continue; const p = piezas[m.nombre]; if (!p) continue; p.con[a] = deB64(m.con, Float32Array); p.sin[a] = deB64(m.sin, Float32Array); p.uTramo[a] = m.uTramo; }
   }
   for (const id of AISLADOS) for (const a of ANGULOS) { const f = path.join(dirGeo, `aislado-${id}-${a}.json`); if (!fs.existsSync(f)) continue; const m = JSON.parse(fs.readFileSync(f, 'utf8')).mallas[0]; piezas[id].aislado[a] = { con: deB64(m.con, Float32Array), sin: deB64(m.sin, Float32Array), influencias: m.influencias, uTramo: m.uTramo }; }
-  return { piezas, poses, comprobacion: fs.existsSync(path.join(dirGeo, 'comprobacion.json')) ? leer('comprobacion.json') : [], pixeles: fs.existsSync(path.join(dirGeo, 'pixeles-piel.json')) ? leer('pixeles-piel.json') : {} };
+  return { piezas, poses, comprobacion: fs.existsSync(path.join(dirGeo, 'comprobacion.json')) ? leer('comprobacion.json') : [], pixeles: fs.existsSync(path.join(dirGeo, 'pixeles-piel.json')) ? leer('pixeles-piel.json') : {}, continuidad: fs.existsSync(path.join(dirGeo, 'continuidad.json')) ? leer('continuidad.json') : null };
 }
 
 // Silueta de la geometría leída con la cámara del visor, contra la silueta del lienzo
@@ -543,6 +555,35 @@ function medir(G) {
     const G = arbol(piezas.grasa_subcutanea.con[a], piezas.grasa_subcutanea.idx), P = piezas.piel.con[a], av = areaVertices(piezas.piel, piezas.piel.con[A0]), hs = []; let a005 = 0, a03 = 0;
     for (let i = 0; i < P.length / 3; i++) { const h = distancia(G, [P[3 * i], P[3 * i + 1], P[3 * i + 2]], 5); hs.push(h); if (h < 0.05) a005 += av[i]; if (h < 0.3) a03 += av[i]; }
     res.holguraPielGrasa[a] = { p5: +pct(hs, 0.05).toFixed(3), mediana: +pct(hs, 0.5).toFixed(2), cm2Menos005: +(a005 / 100).toFixed(1), cm2Menos03: +(a03 / 100).toFixed(1) };
+  }
+  // 2c) Continuidad de las formas de los ligamentos: cuánto se mueve como máximo un vértice de un grado al siguiente
+  if (G.continuidad) {
+    res.continuidad = {};
+    for (const lig of LIGAMENTOS_FORMA) {
+      const pasos = [];
+      for (let a = 1; a <= 140; a++) { if (!G.continuidad[a]?.[lig] || !G.continuidad[a - 1]?.[lig]) continue; const P = deB64(G.continuidad[a][lig], Float32Array), Q = deB64(G.continuidad[a - 1][lig], Float32Array), ds = []; if (P.length !== Q.length) continue; for (let i = 0; i < P.length; i += 3) ds.push(Math.hypot(P[i] - Q[i], P[i + 1] - Q[i + 1], P[i + 2] - Q[i + 2])); pasos.push({ a, max: Math.max(...ds), p50: pct(ds, 0.5) }); }
+      if (!pasos.length) continue; const mx = pasos.map(x => x.max), med = pct(mx, 0.5);
+      res.continuidad[lig] = { medianaDelMaximo: +med.toFixed(2), p90: +pct(mx, 0.9).toFixed(2), peor: [...pasos].sort((x, y) => y.max - x.max).slice(0, 8).map(x => `${x.a - 1}→${x.a}°: ${x.max.toFixed(1)} mm (mediana de sus vértices ${x.p50.toFixed(1)})`), saltos: pasos.filter(x => x.max > 3 * med).map(x => x.a).join(', '), porGrado: pasos.map(x => +x.max.toFixed(2)) };
+    }
+  }
+  // 2d) Cruces por aristas: cuántas aristas de A cortan la superficie de B (sirve con B abierta: piel, cápsula)
+  {
+    const aristas = p => (p.aristas ??= (() => { const set = new Set(), out = []; for (let t = 0; t < p.idx.length; t += 3) for (let k = 0; k < 3; k++) { const a = p.idx[t + k], b = p.idx[t + (k + 1) % 3], c = a < b ? a * 1e6 + b : b * 1e6 + a; if (!set.has(c)) { set.add(c); out.push(a, b); } } return out; })());
+    const cruces = (idA, idB, a) => { const pa = piezas[idA], P = pa.con[a], B = arbol(piezas[idB].con[a], piezas[idB].idx), ar = aristas(pa); let n = 0; for (let e = 0; e < ar.length; e += 2) { const o = [P[3 * ar[e]], P[3 * ar[e] + 1], P[3 * ar[e] + 2]], d = [P[3 * ar[e + 1]] - o[0], P[3 * ar[e + 1] + 1] - o[1], P[3 * ar[e + 1] + 2] - o[2]], l = norma(d); if (l < 1e-6) continue; if (primerCorte(B, o, [d[0] / l, d[1] / l, d[2] / l], l)) n++; } return n; };
+    res.cruces = {};
+    for (const [idA, Bs] of [['arteria_poplitea', ['piel', 'tibia', 'femur', 'grasa_subcutanea']], ['vena_poplitea', ['piel', 'tibia', 'femur', 'grasa_subcutanea']], ['nervio_tibial', ['piel', 'tibia']], ['nervio_peroneo_comun', ['piel', 'tibia']], ['vena_safena_menor', ['piel', 'tibia']], ['lcm_superficial', ['capsula', 'menisco_medial', 'femur', 'tibia', 'lcm_profundo']], ['lcm_profundo', ['capsula', 'menisco_medial', 'femur', 'tibia']]])
+      for (const idB of Bs) { if (!piezas[idA] || !piezas[idB]) continue; res.cruces[`${idA} × ${idB}`] = Object.fromEntries(ANGULOS.map(a => [a, cruces(idA, idB, a)])); }
+  }
+  // 2e) La cápsula dentro del fémur y de la tibia, por cara (por su sitio en reposo), con y sin pliegue, nuevo respecto al reposo
+  {
+    res.capsula = {}; const p = piezas.capsula, P0 = p.con[A0], cara = i => { const az = Math.atan2(P0[3 * i] - pivote[0], P0[3 * i + 2] - pivote[2]) * 180 / Math.PI; return Math.abs(az) <= 45 ? 'anterior' : Math.abs(az) >= 135 ? 'posterior' : az > 0 ? 'medial' : 'lateral'; };
+    for (const h of ['femur', 'tibia']) {
+      const d0 = (() => { const B = arbol(piezas[h].con[A0], piezas[h].idx), out = new Uint8Array(P0.length / 3); for (let i = 0; i < out.length; i++) out[i] = dentro(B, [P0[3 * i], P0[3 * i + 1], P0[3 * i + 2]]) ? 1 : 0; return out; })();
+      res.capsula[h] = { reposo: d0.reduce((s, x) => s + x, 0), vertices: d0.length };
+      for (const a of ANGULOS) { if (a === A0) continue; const B = arbol(piezas[h].con[a], piezas[h].idx), fila = {};
+        for (const cual of ['con', 'sin']) { const P = p[cual][a]; for (let i = 0; i < P.length / 3; i++) { if (d0[i]) continue; const q = [P[3 * i], P[3 * i + 1], P[3 * i + 2]]; if (!dentro(B, q)) continue; const c = (fila[cara(i)] ??= { con: 0, sin: 0, prof: [] }); c[cual]++; if (cual === 'con') c.prof.push(distancia(B, q)); } }
+        res.capsula[h][a] = Object.fromEntries(Object.entries(fila).map(([k, c]) => [k, { con: c.con, sin: c.sin, profP95: r1(pct(c.prof, 0.95)), profMax: c.prof.length ? r1(Math.max(...c.prof)) : 0 }])); }
+    }
   }
   if (tiene('rapido')) return res;   // solo los triángulos vueltos y «Pegado al hueso» (para comparar con otro .glb)
   // 3) Interpenetración por pares: vértices de A dentro de B (cerrada), lo nuevo respecto al reposo
@@ -711,6 +752,9 @@ function informe(res, comp) {
   for (const [a, f] of Object.entries(res.aplastado)) L.push(`- ${a}°: ${Object.entries(f).sort((x, y) => y[1] - x[1]).slice(0, 12).map(([id, x]) => `${id} ${x}`).join(', ') || '—'}`);
   L.push('', '## Holgura entre la piel y la grasa subcutánea (mm; en reposo la piel va 1 mm por fuera)', '');
   for (const [a, h] of Object.entries(res.holguraPielGrasa)) L.push(`- ${a}°: mediana ${h.mediana}, p5 ${h.p5}; ${h.cm2Menos005} cm² de piel a menos de 0,05 mm de la grasa y ${h.cm2Menos03} cm² a menos de 0,3 mm`);
+  if (res.continuidad) { L.push('', '## Continuidad de las formas de los ligamentos (mm que se mueve como máximo un vértice por grado, 0–140°)', ''); for (const [lig, c] of Object.entries(res.continuidad)) L.push(`- ${lig}: mediana ${c.medianaDelMaximo}, p90 ${c.p90}. Peores pasos: ${c.peor.join('; ')}. Saltos (> 3 × la mediana) al llegar a: ${c.saltos || 'ninguno'}`); }
+  L.push('', '## Cruces por aristas (aristas de A que cortan la superficie de B)', '', `| A × B | ${res.angulos.map(a => a + '°').join(' | ')} |`, `|---|${res.angulos.map(() => '---').join('|')}|`); for (const [k, f] of Object.entries(res.cruces)) L.push(`| ${k} | ${res.angulos.map(a => f[a]).join(' | ')} |`);
+  L.push('', '## Cápsula dentro del hueso por cara (vértices nuevos con pliegue [sin pliegue], p95 / máx en mm)', ''); for (const h of ['femur', 'tibia']) { L.push(`- ${h} (en reposo ${res.capsula[h].reposo} de ${res.capsula[h].vertices}):`); for (const a of an) L.push(`  - ${a}°: ${Object.entries(res.capsula[h][a]).map(([k, c]) => `${k} ${c.con} [${c.sin}] ${c.profP95} / ${c.profMax}`).join('; ') || '—'}`); }
   L.push('', '## Músculos con solo juego «aislado»: triángulos vueltos (aislado sin pliegue / con pliegue · con todo a la vista, sin pliegue)', '', `| Músculo | ${an.map(a => a + '°').join(' | ')} |`, `|---|${an.map(() => '---').join('|')}|`);
   for (const [id, f] of Object.entries(res.vueltosAislado)) L.push(`| ${id} | ${an.map(a => f[a] ? `${f[a].aislado} / ${f[a].aisladoConPliegue} · ${f[a].todoALaVista}` : '').join(' | ')} |`);
   L.push('', '### Aislados: cara de dentro a la vista (mm² en la peor de las siete vistas, que va entre paréntesis; la columna de 0° es el reposo) y vértices dentro del hueso (con pliegue / sin pliegue)', '', `| Músculo | ${res.angulos.map(a => a + '°').join(' | ')} |`, `|---|${res.angulos.map(() => '---').join('|')}|`);
