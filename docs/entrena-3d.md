@@ -1658,12 +1658,21 @@ ilustrativa (una banda lisa, sin fascículos).
 
 Con la forma anatómica en el movimiento, LCA y LCP se metían el uno en el otro de 30 a 80° (hasta 16 vértices de
 muestra de uno dentro del otro, frente a 3–5 en reposo, donde ya se tocan). `separarCruzados()` (`entrena-3d.js`):
-antes de construir las dos formas, donde sus líneas centrales quedan más cerca que la suma de sus grosores (la mediana
-de cada sección) y más de lo que ya lo estaban en reposo, se apartan; repartido a lo largo del ligamento (gaussiana de
-3 muestras), nada en los extremos (van con su hueso), hasta 8 pasadas. El LCA se aparta el triple que el LCP
-(`REPARTO_LCA`): a partes iguales el LCP bajaba hacia la tibia a 30–60° (hasta 24 vértices de muestra más dentro de
-ella que en reposo); así, como sin separarlos. Queda: como mucho 6 a 80° (lo de reposo), 0–3 en el resto; en reposo,
-idéntico. Prueba `caja.formaEnForma()`; smoke `entrena-3d-movimiento`: como mucho 8 de uno dentro del otro a 40, 60 y 80°.
+antes de construir las dos formas, se apartan donde se meten; repartido a lo largo del ligamento (gaussiana de 3
+muestras), nada en los extremos (van con su hueso), hasta 12 pasadas.
+
+Segunda versión (usuario, 2026-12-06, con captura a 46°: «sigue superponiéndose»). La primera medía cada sección con
+un radio medio (la mediana de sus vértices) y dejaba el solape que la malla ya traía en reposo; la prueba solo miraba
+40, 60 y 80°, y a 46° quedaban 8 y 12 vértices de uno dentro del otro: el borde ancho del LCP, que un radio medio no
+alcanza. Ahora, para cada par de secciones, cuenta hasta dónde llega cada una hacia la otra (el vértice de la sección
+más adelantado en esa dirección, con la sección girada como se pinta, `girosSeccion()`), más medio milímetro de margen
+(`MARGEN_CRUCE`), y no tolera solape en reposo. El LCA se aparta el doble que el LCP (`REPARTO_LCA = 2`): a partes
+iguales, el LCP baja hacia la tibia a 40° (24 vértices de muestra más dentro de ella que en reposo); con el triple, el
+LCA sube hacia el fémur a 60° (14 más); con el doble, 22 y 9.
+
+Queda: ningún vértice de muestra de uno dentro del otro en ningún ángulo de 0 a 140° (también en reposo, que antes
+tenía 3–5). Unos 3 ms por movimiento del deslizador en un ordenador. Prueba `caja.formaEnForma()`; smoke
+`entrena-3d-movimiento`: como mucho 1 de uno dentro del otro a 0, 30, 40, 46, 50, 55, 60, 70 y 80°.
 
 ### «Viendo · Urgencia» a la derecha (usuario, 2026-12-06)
 

@@ -8155,10 +8155,10 @@ async function checkEntrena3dMovimiento(browser, errors) {
     for (const a of [60, 140]) { await poner(a); await page.waitForTimeout(150); const x = await dentro(); for (const l in x) for (const h in x[l]) dentroMax[l + '.' + h] = Math.max(dentroMax[l + '.' + h] || 0, x[l][h] - dentro0[l][h]); }
     // Los dos cruzados no se meten el uno en el otro (usuario, 2026-12-06): como mucho 8 vértices de muestra a 40, 60 y 80°
     const cruce = [];
-    for (const a of [40, 60, 80]) { await poner(a); await page.waitForTimeout(150); cruce.push(...await page.evaluate(() => { const c = document.querySelector('.visor-3d'); return [c.formaEnForma('lca', 'lcp'), c.formaEnForma('lcp', 'lca')]; })); }
+    for (const a of [0, 30, 40, 46, 50, 55, 60, 70, 80]) { await poner(a); await page.waitForTimeout(150); cruce.push(...await page.evaluate(() => { const c = document.querySelector('.visor-3d'); return [c.formaEnForma('lca', 'lcp'), c.formaEnForma('lcp', 'lca')]; })); }
     await poner(90); await page.waitForTimeout(150);
     const formasOk = eT.movimiento.formasLig.map(f => f.id).sort().join() === 'lca,lcm_superficial,lcp,lle' && formaLcm.color === '#ff2bd6' && formaLcm.visible && !tuboLcm.pintado && !tuboLca.pintado
-      && Object.values(dentroMax).every(n => n <= 25) && cruce.every(n => n <= 8);
+      && Object.values(dentroMax).every(n => n <= 25) && cruce.every(n => n <= 1);
     if (!formasOk) r.formasLigDetalle = { formas: eT.movimiento.formasLig, lcm: tuboLcm, lca: tuboLca, dentro0, dentroMax, cruce };
     r.tocarTubo = formasOk && eT.elegida === 'lcm_superficial' && /LCM · Igual/.test(await page.textContent('#v3Elegida'))
       && eT.movimiento.tubos.find(t => t.id === 'lcm_superficial').color === '#ff2bd6';

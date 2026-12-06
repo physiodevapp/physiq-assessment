@@ -489,8 +489,12 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       for (let i = 0; i < n; i++) { const o = V(off[3 * i], off[3 * i + 1], off[3 * i + 2]), tj = tan[muestra[i]]; dist[muestra[i]].push(o.addScaledVector(tj, -o.dot(tj)).length()); }
       const med = a => { if (!a.length) return null; a.sort((x, y) => x - y); return a[a.length >> 1]; };
       let radio = dist.map(med); for (let j = 0; j < radio.length; j++) if (radio[j] == null) radio[j] = radio[j - 1] ?? radio.find(x => x != null);
+      // Cada sección con lo que sus vértices se apartan de su punto de la línea central y su mayor distancia: para medir hasta dónde llega en una dirección (separarCruzados), no con un radio medio, que en
+      // un ligamento plano como el LCP se quedaba corto por los bordes.
+      const seccion = S.map(() => []), radioMax = S.map(() => 0);
+      for (let i = 0; i < n; i++) { const j = muestra[i], o = V(off[3 * i], off[3 * i + 1], off[3 * i + 2]); seccion[j].push(o); radioMax[j] = Math.max(radioMax[j], o.length()); }
       const geo = new THREE.BufferGeometry(); geo.setIndex(g.index); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * n), 3));
-      restoCruz.set(lig, { n, S, t0, t1, E0, E1, T0, T1, resid, tan, muestra, off, geo, MUESTRAS, hermite, radio, reposo: S.map(C) });
+      restoCruz.set(lig, { n, S, t0, t1, E0, E1, T0, T1, resid, tan, muestra, off, geo, MUESTRAS, hermite, radio, seccion, radioMax, reposo: S.map(C) });
     }
     return restoCruz.get(lig);
   }
@@ -508,24 +512,36 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     for (let j = 0; j <= R.MUESTRAS; j++) { const qj = new THREE.Quaternion().slerpQuaternions(qA, qB, peso(j)); q.push(qj); curva.push(R.hermite(P0, P1, M0, M1, j / R.MUESTRAS).add(R.resid[j].clone().applyQuaternion(qj))); }
     return { R, curva, q };
   }
-  // Los dos cruzados no se meten el uno en el otro (usuario, 2026-12-06: se superponían de 30 a 80°). Donde sus líneas
-  // centrales quedan más cerca que la suma de sus grosores, más de lo que ya lo estaban en reposo (se tocan: en la
-  // rodilla real se cruzan en contacto), se apartan (el LCA más, REPARTO_LCA), repartido a lo largo del ligamento (gaussiana de
-  // 3 muestras) y nada en los extremos, que van con su hueso. Unas pasadas, hasta que no queda solape.
-  // El LCA se aparta el triple que el LCP: apartando la mitad cada uno, el LCP bajaba hacia la tibia a 30–60° (hasta 24
-  // vértices de muestra más dentro de ella que en reposo; así, como sin separarlos).
-  const REPARTO_LCA = 3, solapeReposo = new Map();
+  // Los dos cruzados no se meten el uno en el otro (usuario, 2026-12-06: se superponían de 30 a 80°). Para cada par de
+  // secciones, hasta dónde llega cada una hacia la otra: el vértice de la sección más adelantado en esa dirección, con
+  // la sección girada como se pinta (girosSeccion). Si entre las dos llegan más allá de la distancia entre sus puntos de
+  // la línea central (más medio milímetro, MARGEN_CRUCE), se apartan, repartido a lo largo del ligamento (gaussiana de 3
+  // muestras) y nada en los extremos, que van con su hueso. Unas pasadas, hasta que no queda solape. Ni en reposo se
+  // meten: se tocan, como en la rodilla real.
+  // La primera versión medía cada sección con un radio medio y dejaba en reposo el solape que ya traía la malla: el
+  // borde ancho del LCP seguía entrando en el LCA a 45–60° (usuario, 2026-12-06, captura a 46°).
+  // El LCA se aparta el doble que el LCP (REPARTO_LCA): apartando lo mismo cada uno, el LCP baja hacia la tibia a 40°
+  // (24 vértices de muestra más dentro de ella que en reposo); apartando el triple, el LCA sube hacia el fémur a 60°
+  // (14 más). Con el doble, 22 y 9.
+  const REPARTO_LCA = 2, MARGEN_CRUCE = 0.0005;
+  const alcance = (R, j, q, dir) => { const d = dir.clone().applyQuaternion(q.clone().invert()); let m = 0; for (const o of R.seccion[j]) m = Math.max(m, o.dot(d)); return m; };
+  const solapeCruce = (a, b, i, j, A, B, qa, qb) => {
+    const v = A.clone().sub(B), d = v.length();
+    if (d < 1e-6 || d > a.radioMax[i] + b.radioMax[j] + MARGEN_CRUCE) return { pen: 0, v, d };
+    v.divideScalar(d);
+    return { pen: alcance(a, i, qa, v.clone().negate()) + alcance(b, j, qb, v) + MARGEN_CRUCE - d, v, d };
+  };
   function separarCruzados(a, b) {
-    const ra = a.R.radio, rb = b.R.radio, N = a.curva.length;
-    if (!solapeReposo.has('x')) solapeReposo.set('x', a.R.reposo.map((pa, i) => b.R.reposo.map((pb, j) => Math.max(0, ra[i] + rb[j] - pa.distanceTo(pb)))));
-    const s0 = solapeReposo.get('x'), movil = i => { const u = i / (N - 1); return Math.min(1, Math.max(0, 4 * u * (1 - u) * 1.6 - 0.1)); };
+    const N = a.curva.length;
+    const movil = i => { const u = i / (N - 1); return Math.min(1, Math.max(0, 4 * u * (1 - u) * 1.6 - 0.1)); };
     const suavizar = d => d.map((_, i) => { const r = new THREE.Vector3(); let w = 0; for (let k = -6; k <= 6; k++) { const j = i + k; if (j < 0 || j >= N) continue; const g = Math.exp(-(k * k) / 18); r.addScaledVector(d[j], g); w += g; } return r.divideScalar(w); });
-    for (let pasada = 0; pasada < 8; pasada++) {
+    for (let pasada = 0; pasada < 12; pasada++) {
       const da = a.curva.map(() => new THREE.Vector3()), db = b.curva.map(() => new THREE.Vector3()); let hay = false;
+      const ga = girosSeccion(a.R, a.curva, a.q), gb = girosSeccion(b.R, b.curva, b.q);
       for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-        const v = a.curva[i].clone().sub(b.curva[j]), d = v.length(), pen = ra[i] + rb[j] - d - s0[i][j];
+        const { pen, v, d } = solapeCruce(a.R, b.R, i, j, a.curva[i], b.curva[j], ga[i], gb[j]);
         if (pen <= 0 || d < 1e-6) continue;
-        hay = true; v.divideScalar(d);
+        hay = true;
         const ma = movil(i) * REPARTO_LCA, mb = movil(j), tot = ma + mb || 1;
         da[i].addScaledVector(v, pen * ma / tot); db[j].addScaledVector(v, -pen * mb / tot);
       }
@@ -534,9 +550,11 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       a.curva.forEach((c, i) => c.addScaledVector(sa[i], movil(i))); b.curva.forEach((c, j) => c.addScaledVector(sb[j], movil(j)));
     }
   }
+  // El giro de cada sección en la pose: el de sus huesos (q) más lo que hace falta para seguir la tangente de la curva.
+  const girosSeccion = (R, curva, q) => curva.map((c, j) => { const d = curva[Math.min(R.MUESTRAS, j + 1)].clone().sub(curva[Math.max(0, j - 1)]).normalize(); return new THREE.Quaternion().setFromUnitVectors(R.tan[j].clone().applyQuaternion(q[j]), d).multiply(q[j]); });
   function formaCruzado(lig, ins, giros, color) {
     const { R, curva, q } = curvasPose.get(lig) || curvaCruzado(lig, ins, giros);
-    const giro = curva.map((c, j) => { const d = curva[Math.min(R.MUESTRAS, j + 1)].clone().sub(curva[Math.max(0, j - 1)]).normalize(); return new THREE.Quaternion().setFromUnitVectors(R.tan[j].clone().applyQuaternion(q[j]), d).multiply(q[j]); });
+    const giro = girosSeccion(R, curva, q);
     const arr = R.geo.attributes.position.array, o = new THREE.Vector3();
     for (let i = 0; i < R.n; i++) {
       const j = R.muestra[i];
