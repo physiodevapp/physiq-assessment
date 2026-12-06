@@ -10,6 +10,7 @@ Herramienta: `tools/modelo-3d/medir-flexion.mjs` (no la carga la app, no se desp
 node tools/modelo-3d/medir-flexion.mjs --salida <carpeta fuera del repo>     # unos 6 min
 node tools/modelo-3d/medir-flexion.mjs --salida <carpeta> --reusar            # vuelve a medir sin navegador (3 min)
 node tools/modelo-3d/medir-flexion.mjs --salida <carpeta> --rapido            # solo comprobación, vueltos y «Pegado»
+node tools/modelo-3d/medir-flexion.mjs --salida <carpeta> --sin-tope --aislados popliteo --angulos 0,76   # una pieza aislada, con el pliegue entero
 ```
 
 Deja en la carpeta `informe.md` (todas las tablas, unas 800 líneas), `medicion.json`, `comprobacion.json`, la
@@ -274,6 +275,51 @@ epicóndilo necesita aparte que `formaLigamento()` se apoye en el hueso en vez d
 
 Sin observación del usuario todavía: H1–H3 (con «Piel», a 120–140°, desde delante y por dentro), H4 (al entrar en el
 movimiento, sin piel, de 40 a 90° desde atrás) y H5 (a 120–140° desde atrás y por fuera).
+
+## Revisión del paso 1 en el móvil (usuario, 2026-12-06)
+
+El usuario dio por buenos los cuatro puntos del paso 1 y mandó seis capturas con cinco cosas más. Ninguna la
+introduce el paso 1; tres son hallazgos nuevos (H15–H17), una confirma H4 y la última es una pregunta. Para medirlas
+la herramienta ganó tres cosas: hueso con hueso **por caras** (antes solo por vértices), `--aislados a,b` y
+`--sin-tope` (el visor con el pliegue entero, como antes del paso 1).
+
+| # | Qué vio | Dónde y cuándo | Qué sale al medir | ¿Es del paso 1? |
+|---|---|---|---|---|
+| H15 | **El cóndilo femoral parece hundirse en la meseta tibial** | 99°, lateral y posterolateral, capas hondas | **El hueso no entra en el hueso**: 0 cm² de fémur dentro de la tibia y de tibia dentro del fémur a 0, 35, 40, 50… 140° (superficie muestreada cada 1 mm; por vértices se quedaba corto, el fémur tiene 905 y la tibia 571). Lo que pasa es que **se cierra el hueco entre los dos** (no hay piezas de cartílago, así que ese hueco es lo único que los separa): en el lado lateral, 4,7 mm a 0°, 2,2 a 50°, 0,9 a 70°, **0,5 a 90°**, 1,0 a 100°, 2,0 a 120° y 3,3 a 140°; en el medial, 3,1 a 35°, 2,1 a 80°, **1,0 a 100–110°**, 2,7 a 140°. Y **el fémur sí entra en los meniscos**: en el lateral 0,25 cm² ya en reposo, 1,1 a 35°, **1,8 cm² y 2,3 mm de hondo a 70°**, 1,6 a 100°, 0,5 a 140°; en el medial casi nada hasta 40°, **0,56 cm² y 1,3 mm a 100°**, 0 a 140° | No. Huesos y meniscos son rígidos y el pliegue no los toca |
+| H16 | **El tendón de origen del poplíteo se arruga en acordeón** | 76°, lateral, poplíteo aislado con «Hueso» opaco | El acordeón **está igual sin pliegue alguno**: aristas dobladas en ángulo agudo, 41 en reposo y **98 a 76° sin pliegue**, 98 con el pliegue entero (antes del paso 1) y 102 con el paso 1. Viene de los pesos: los 39 vértices del origen van con el fémur, el vientre con la tibia y entre los dos solo hay 35 vértices; **49 aristas saltan más de 0,3 de peso de un vértice al siguiente y 17 más de 0,6** (p95 de la pendiente 0,17 por mm; una banda lineal de 40 mm da 0,025) | **No lo crea, pero ahora se ve.** Antes el pliegue arrastraba ese origen 6 mm de media (hasta 14,5) y metía 12 de sus 39 vértices en el cóndilo (17 a 93°, hasta 2,9 mm): quedaba aplastado y medio escondido en el hueso. Con el tope del paso 1 el pliegue lo mueve 0,5 mm de media, ninguno entra en el hueso, y el acordeón de los pesos queda a la vista |
+| H17 | **El extremo proximal del gemelo medial se ve cortado, con borde dentado** | 93°, gemelo medial aislado con «Hueso» opaco | El origen (502 vértices con peso de tibia < 0,3) **no lo mueve el pliegue ni antes ni después del paso 1: 0,0 mm**. El borde dentado es la malla de la inserción tal como viene, pegada al fémur, y es igual a 0°. Lo que cambia con la flexión es el tramo de paso (432 vértices): aristas dobladas 113 en reposo, **375 a 93° sin pliegue**, 360 con el pliegue entero y 382 con el paso 1. Es el músculo aislado doblándose solo con la piel lineal: sus formas `aislado_*` son todas `_hueso` (H13) | No. Mismo origen, y en el tramo de paso las tres cifras son equivalentes |
+
+**D. Isquiotibiales por la fascia a 109°, vista posteromedial: es H4.** Medido a 92° desde posteromedial, 464 mm² de
+semimembranoso y 740 de semitendinoso; a 120°, 306 y 248. Es lo que arregla el paso 3.
+
+**E. El gemelo se ve más aplanado al final de la flexión (131°, con piel, sobre los cortes).** Sí, es el pliegue: a
+partir de 30° aplasta contra el plano bisector lo que queda a menos de 5 mm de él, sin conservar el volumen, y a 131°
+la pantorrilla ya toca el muslo en toda su longitud, así que el aplastamiento llega hasta el corte. No se buscaba como
+efecto: es el precio de que la pantorrilla no atraviese el muslo. El paso 1 lo **redujo**, no lo creó: superficie de
+gemelo aplastada, medial 12,4 / 40,8 / 84,9 cm² a 92 / 120 / 140° antes y **0,6 / 14,1 / 46,6** después; lateral
+6,5 / 23,7 / 76,0 antes y **2,0 / 10,9 / 50,9** después. Para que no se aplane haría falta repartir el volumen hacia
+los lados (un abombamiento en el sombreador, proporcional a lo aplastado), que hoy no existe.
+
+**Causas y propuestas (no se arregla nada de esto ahora):**
+
+- **H15.** Lo confirma la bisagra: la tibia solo gira sobre el eje transepicondíleo, sin rodadura ni deslizamiento, y
+  los meniscos van fijos a la tibia. El cóndilo lateral no es un círculo alrededor de ese eje, y el hueco lateral pasa
+  de 4,7 a 0,5 mm. En la rodilla real el fémur rueda hacia atrás sobre la meseta, más en el lado lateral, y los
+  meniscos se van con él. Tres salidas: **(a)** un acoplamiento más en la flexión, como el `acercar` de la rótula:
+  la tibia se separa del fémur unos milímetros según el ángulo, lo justo para mantener el hueco; corto (S), pero es
+  una cifra nuestra, sin fuente. **(b)** rodadura hacia atrás con cifras publicadas (traslación posterior del contacto
+  por cóndilo y rotación interna acoplada) y meniscos que retroceden: es lo anatómico, pero exige una fuente leída y
+  revisión del usuario (regla de la Fase R), cambia la pose de la tibia y con ella todo lo ajustado a la bisagra
+  (pesos, formas, tope del pliegue, pruebas con cifras): L. **(c)** solo los meniscos: que cada uno se deslice hacia
+  atrás lo necesario para no entrar en el cóndilo, calculado ángulo a ángulo; quita los 1,8 cm² de menisco pero no
+  abre el hueco entre los huesos: S–M. Recomiendo decidirlo antes de dar por cerrados los cruzados: sus formas se
+  calculan para la pose de la tibia en cada ángulo y, si esa pose cambia, hay que volver a generarlas (es volver a
+  lanzar el guion, no rehacerlo).
+- **H16.** En `ajustes.mjs`, repartir el peso a lo largo del tendón del poplíteo (como en los vasos, media a lo largo
+  de la pieza) para que ninguna arista salte más de 0,1; o darle formas `flexion_*` como a los isquiotibiales. S–M.
+  Riesgo: el poplíteo volvió a estar fuera de la tibia con el tope del paso 1; hay que volver a generar el tope y medir.
+- **H17.** Es H13 (c): formas de doblado para el gemelo medial aislado. El borde dentado de la inserción es de la malla
+  de origen; alisarlo sería un retoque del exportador (S), solo estético.
 
 ## Límites
 

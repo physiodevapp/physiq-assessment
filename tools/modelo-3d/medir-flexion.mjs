@@ -8,6 +8,8 @@
 //        [--tope modelos/rodilla-pliegue.json]   escribe el tope del pliegue (ver generarTope); tras cambiar el .glb
 //        [--rapido]      solo la comprobación, los triángulos vueltos y «Pegado al hueso»
 //        [--paso 1.5]    separación de los rayos de «lo visible desde fuera», en mm
+//        [--aislados a,b]  aísla estas piezas en vez de los músculos con solo juego «aislado»
+//        [--sin-tope]    mide con el pliegue entero, sin modelos/rodilla-pliegue.json (el visor de antes del paso 1)
 //
 // Camino (a) del encargo: mide dentro del visor real. Abre Entrena en Chromium (swiftshader), entra en el movimiento
 // «Flexión de rodilla» y lee la geometría ya posada por el propio visor: huesos del esqueleto, piel lineal, formas
@@ -40,7 +42,8 @@ const PASO = +arg('paso', 1.5);
 const M = MODELOS_3D.rodilla, PIEZA = Object.fromEntries(M.piezas.map(p => [p.id, p]));
 const PUNTOS = JSON.parse(fs.readFileSync(path.join(RAIZ, 'modelos/rodilla-puntos.json'), 'utf8'));
 // Músculos con solo el juego «aislado» (resto 10 del encargo)
-const AISLADOS = Object.entries(M.envolventes).filter(([, e]) => e.soloAislado).map(([id]) => id);
+// (--aislados a,b: otras piezas, para mirar una en concreto)
+const AISLADOS = arg('aislados', null) ? String(arg('aislados', '')).split(',') : Object.entries(M.envolventes).filter(([, e]) => e.soloAislado).map(([id]) => id);
 // Vistas de los rayos: dirección desde el modelo hacia la cámara (x medial, y arriba, z anterior). En el repo solo
 // están nombradas cuatro de las «siete vistas» de la medida de la piel (2026-12-03); estas son las siete de aquí.
 const r2 = Math.SQRT1_2;
@@ -351,7 +354,7 @@ async function capturarTodo() {
   const nav = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await nav.newPage({ viewport: { width: 1000, height: 1500 }, deviceScaleFactor: 1 });
   page.on('pageerror', e => console.error('error en la página:', e.message));
-  if (TOPE) await page.route('**/*-pliegue.json', r => r.fulfill({ status: 404, body: '' }));   // el tope se calcula con el pliegue entero
+  if (TOPE || tiene('sin-tope')) await page.route('**/*-pliegue.json', r => r.fulfill({ status: 404, body: '' }));   // el tope se calcula con el pliegue entero
   await page.goto(`http://127.0.0.1:${srv.address().port}/entrena.html#rodilla`, { waitUntil: 'networkidle' });
   await page.click('[data-modo="anat3d"]');
   await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 120000 });
@@ -633,6 +636,27 @@ function medir(G) {
   }
   avance(''); console.log('interpenetración por pares: hecho');
 
+  // 3b) Hueso con hueso y fémur con meniscos, por caras: los huesos tienen pocos vértices (fémur 905, tibia 571) y
+  // contar vértices se queda corto. Se muestrea la superficie de A cada ~1 mm y se mira qué área queda dentro de B.
+  const muestras = id => (piezas[id].muestras ??= (() => { const p = piezas[id], B = [], W = []; const P0 = p.con[A0];
+    for (let t = 0; t < p.idx.length; t += 3) { const v = k => [P0[3 * p.idx[t + k]], P0[3 * p.idx[t + k] + 1], P0[3 * p.idx[t + k] + 2]], a = v(0), b = v(1), c = v(2);
+      const n = Math.max(1, Math.ceil(Math.max(norma(sub(b, a)), norma(sub(c, b)), norma(sub(c, a))))), w = norma(cruz(sub(b, a), sub(c, a))) / 2 / (n * n);
+      for (let i = 0; i < n; i++) for (let j = 0; j < n - i; j++) { B.push(t, (i + 1 / 3) / n, (j + 1 / 3) / n); W.push(w); if (i + j < n - 1) { B.push(t, (i + 2 / 3) / n, (j + 2 / 3) / n); W.push(w); } } }
+    return { B, W }; })());
+  const puntoDe = (id, a, k) => { const p = piezas[id], P = p.con[a], { B } = muestras(id), t = B[3 * k], u = B[3 * k + 1], v = B[3 * k + 2], x = j => p.idx[t + j] * 3; return [0, 1, 2].map(c => P[x(0) + c] * (1 - u - v) + P[x(1) + c] * u + P[x(2) + c] * v); };
+  res.huesos = {};
+  for (const [A, B] of [['femur', 'tibia'], ['tibia', 'femur'], ['femur', 'perone'], ['rotula', 'femur'], ['femur', 'menisco_lateral'], ['femur', 'menisco_medial']]) {
+    if (!piezas[A] || !piezas[B] || !cerrada[B]) continue; const fila = {}, { W } = muestras(A);
+    for (const a of ANGULOS) { const arb = arbolDe(B, a); let area = 0, prof = 0; for (let k = 0; k < W.length; k++) { const q = puntoDe(A, a, k); if (dentro(arb, q)) { area += W[k]; const d = distancia(arb, q); if (d > prof) prof = d; } } fila[a] = { cm2: +(area / 100).toFixed(2), profMax: r1(prof) }; }
+    res.huesos[`${A} en ${B}`] = fila;
+  }
+  // Holgura mínima entre el fémur y la tibia (no hay piezas de cartílago: es el hueco que se ve entre los dos)
+  { const fila = {}; for (const a of ANGULOS) { const F = arbolDe('femur', a), T = arbolDe('tibia', a), r = { medial: 99, lateral: 99 };
+      for (const [id, arb] of [['femur', T], ['tibia', F]]) { const P = piezas[id].con[a]; for (let i = 0; i < P.length; i += 3) { const d = distancia(arb, [P[i], P[i + 1], P[i + 2]], 15), k = P[i] > 10 ? 'medial' : 'lateral'; if (d < r[k]) r[k] = d; } }
+      fila[a] = { medial: r1(r.medial), lateral: r1(r.lateral) }; }
+    res.holguraFemurTibia = fila; }
+  console.log('hueso con hueso: hecho');
+
   // 4) Lo visible desde fuera: rayos paralelos desde las siete vistas (y cinco de más, aparte)
   const lazosPiel = bordes(piezas.piel.con[A0], piezas.piel.idx).lazos.filter(l => l.length > 10);
   res.lazosPiel = lazosPiel.map(l => l.length);
@@ -816,6 +840,11 @@ function informe(res, comp) {
   for (const [id, f] of Object.entries(res.vueltosAislado)) L.push(`| ${id} | ${an.map(a => f[a] ? `${f[a].aislado} / ${f[a].aisladoConPliegue} · ${f[a].todoALaVista}` : '').join(' | ')} |`);
   L.push('', '### Aislados: cara de dentro a la vista (mm² en la peor de las siete vistas, que va entre paréntesis; la columna de 0° es el reposo) y vértices dentro del hueso (con pliegue / sin pliegue)', '', `| Músculo | ${res.angulos.map(a => a + '°').join(' | ')} |`, `|---|${res.angulos.map(() => '---').join('|')}|`);
   for (const [id, f] of Object.entries(res.aislado)) L.push(`| ${id} | ${res.angulos.map(a => { if (!f[a]) return ''; const [v, n] = Object.entries(f[a].caraDentro).sort((x, y) => y[1] - x[1])[0]; const h = Object.entries(f[a].hueso).filter(([, x]) => x.conPliegue || x.sinPliegue).map(([k, x]) => `${k} ${x.conPliegue}/${x.sinPliegue}`).join(', '); return `${mm2(n)} (${v})${h ? '; ' + h : ''}`; }).join(' | ')} |`);
+  if (res.huesos) {
+    L.push('', '## Hueso con hueso y fémur con meniscos, por caras (cm² de la superficie de A dentro de B · profundidad máxima en mm)', '', `| A dentro de B | ${res.angulos.map(a => a + '°').join(' | ')} |`, `|---|${res.angulos.map(() => '---').join('|')}|`);
+    for (const [k, f] of Object.entries(res.huesos)) L.push(`| ${k} | ${res.angulos.map(a => f[a].cm2 ? `${f[a].cm2} · ${f[a].profMax}` : '0').join(' | ')} |`);
+    L.push(`| holgura mínima fémur–tibia, mm (medial / lateral) | ${res.angulos.map(a => `${res.holguraFemurTibia[a].medial} / ${res.holguraFemurTibia[a].lateral}`).join(' | ')} |`);
+  }
   L.push('', '## Interpenetración por pares (vértices de A dentro de B, nuevos respecto al reposo)', '', `| A dentro de B | En reposo | ${an.map(a => a + '°: nuevos [sin pliegue] · prof. máx / p95 mm · cm²').join(' | ')} | Zona |`, `|---|---|${an.map(() => '---').join('|')}|---|`);
   const peor = p => Math.max(...Object.values(p.porAngulo).map(x => x.nuevos * x.profP95));
   for (const p of [...res.pares].sort((a, b) => peor(b) - peor(a))) {

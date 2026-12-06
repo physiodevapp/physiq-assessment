@@ -602,7 +602,7 @@ sesión o por varias; revisión del usuario antes de `main` en cada paso marcado
 por lo que se ve en el móvil, regresiones, causas y orden propuesto de arreglos en
 `docs/entrena-3d-medicion-flexion.md`; se repite con `node tools/modelo-3d/medir-flexion.mjs --salida <carpeta>`.
 Plan aprobado por el usuario (2026-12-06), un arreglo por paso con su revisión en el móvil entre cada uno:
-(1) lo articular hondo fuera del pliegue y tope del pliegue por vértice — **hecho, pendiente de revisión**;
+(1) lo articular hondo fuera del pliegue y tope del pliegue por vértice — **hecho y revisado por el usuario en el móvil (2026-12-06)**; de esa revisión salen tres hallazgos sin arreglar, H15–H17 (el hueco entre fémur y tibia se cierra y el cóndilo entra en los meniscos, acordeón del tendón del poplíteo, gemelo medial aislado), con cifras y propuestas en el mismo documento;
 (2) formas de los cruzados calculadas fuera del visor; (3) isquiotibiales que asoman por la fascia de 30 a 92°.
 
 - [x] Decisiones 1–7 aceptadas por el usuario (2026-11-28)
