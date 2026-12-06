@@ -114,12 +114,18 @@ el modelo, no como el punto de partida.
 
 Las tablas de abajo son la medición del 2026-12-06 **antes** de ningún arreglo. Cada arreglo, con su antes y después:
 
-- **Paso 1 (2026-12-06, pendiente de revisión del usuario): H9.** Lo articular hondo fuera del pliegue y un tope del
+- **Paso 1 (2026-12-06, revisado por el usuario en el móvil): H9.** Lo articular hondo fuera del pliegue y un tope del
   pliegue por vértice. Cápsula en el fémur: 348–439 vértices → 0–10; gemelos, plantar, poplíteo y safena menor en la
   tibia: 0; gemelo medial en el menisco: 0; todo lo que entra en hueso o menisco a 140°: 5973 → 2038 (lo que queda es
   de los pesos, no del pliegue). Precio: más cruce interno entre músculos a 140° y gemelos con más triángulos
   vueltos. Detalle en `docs/entrena-3d.md`, «El pliegue ya no mete la cápsula en los cóndilos…». De paso, el nervio
   peroneo común dentro del gemelo lateral (H11) baja de 142 / 203 a 81 / 89 vértices a 120 / 140°.
+- **Paso 2 (2026-12-06, pendiente de revisión del usuario): el salto de los cruzados.** Sus formas en la flexión
+  salen de `modelos/rodilla-cruzados.json`, calculado fuera del visor ángulo a ángulo (`tools/modelo-3d/cruzados.mjs`).
+  Mayor movimiento de un vértice en un grado: LCA 6,8 → 0,9 mm, LCP 3,4 → 0,8 mm; ninguno dentro del otro; LCP en
+  la tibia 33 / 32 / 21 vértices a 46 / 60 / 92° → 0; LCA en el fémur 23 a 60° → 1 (3 a 120°, hasta 1,2 mm). Precio:
+  el LCA se aparta hasta 10,2 mm de su curva sin separar a 140°. Detalle en `docs/entrena-3d.md`, «Cruzados sin salto
+  entre 43 y 45°…».
 
 ## Hallazgos, por lo que se ve en el móvil
 

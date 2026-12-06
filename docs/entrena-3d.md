@@ -1727,6 +1727,55 @@ Queda: ningún vértice de muestra de uno dentro del otro en ningún ángulo de 
 tenía 3–5). Unos 3 ms por movimiento del deslizador en un ordenador. Prueba `caja.formaEnForma()`; smoke
 `entrena-3d-movimiento`: como mucho 1 de uno dentro del otro a 0, 30, 40, 46, 50, 55, 60, 70 y 80°.
 
+### Cruzados sin salto entre 43 y 45°: calculados fuera del visor, ángulo a ángulo (usuario, 2026-12-06; pendiente de su revisión)
+
+El usuario veía que los cruzados «saltaban de forma» entre 39 y 49°. Medido
+(`docs/entrena-3d-medicion-flexion.md`): de 43 a 44° un vértice del LCA se movía 6,8 mm y uno del LCP 3,4, cuando lo
+normal es 0,5 y 0,8 mm por grado. `separarCruzados()` resolvía cada ángulo desde cero y ahí cambiaba de solución: la
+curva sin separar del LCA atraviesa la del LCP hacia esos grados, y a partir de ahí el visor lo dejaba al otro lado
+(las rectas entre inserciones no se cruzan nunca: entre 8,9 y 13,1 mm de 0 a 140°, siempre del mismo lado).
+
+- **`tools/modelo-3d/cruzados.mjs`** abre el visor real en Chromium y recorre la flexión de 0 a 140°, grado a grado.
+  Cada ángulo parte de lo apartado en el anterior (aflojado un 10 %, para que no se quede puesto si deja de hacer
+  falta) y el propio `separarCruzados()` del visor termina de quitar el solape; así el LCA rodea siempre al LCP por
+  el mismo lado que en reposo. Después saca del hueso lo que al rodearlo queda dentro del fémur o la tibia (sin contar
+  las huellas de inserción, que ya lo están en reposo): empuja cada sección hacia su línea central, 0,3 mm por vuelta
+  y repartido a lo largo, hasta 8 vueltas, volviendo a separar tras cada una, y se queda la vuelta con menos dentro.
+- **`modelos/rodilla-cruzados.json`** (46 KB): cada 2°, cuánto se aparta cada uno de los 41 puntos de la línea central
+  de cada cruzado de su curva sin separar, en centésimas de milímetro. Lleva el SHA-256 del `.glb` (test).
+- **El visor** (`entrena-3d.js`, `cruzadoGuardado()`): en la flexión mezcla los dos ángulos vecinos del archivo y no
+  vuelve a separar; la forma se sigue construyendo como antes (`formaCruzado()`). En los tests (Lachman, cajones,
+  valgo y varo, rotaciones) parte de lo guardado para su flexión de base y termina de separar en el visor, así que al
+  entrar en un test los cruzados están como en la flexión a ese ángulo. Sin el archivo, calcula como antes.
+
+Medido antes → después (guion, grado a grado, y `medir-flexion.mjs`):
+
+| | Antes | Después |
+|---|---|---|
+| Mayor movimiento de un vértice en un grado, LCA | 6,8 mm (43→44°); 4 pasos de más de 1 mm | **0,9 mm** (101→102°); ninguno de más de 1 mm |
+| Ídem, LCP | 3,4 mm (43→44°) | **0,8 mm** |
+| Uno dentro del otro, 0–140° | 0 | 0 |
+| Vértices de muestra dentro de hueso, lo peor de 0 a 140° (nuevos respecto al reposo) | LCA en fémur 9, en tibia 3; LCP en tibia 23 | LCA 0 y 0; **LCP en tibia 2** |
+| Todos los vértices, a 46 / 60 / 92 / 120 / 140°: LCP en tibia | 33 / 32 / 21 / 7 / 2 (hasta 2,8 mm) | 0 / 0 / 0 / 1 / 1 |
+| Ídem, LCA en fémur | 11 / 23 / 0 / 0 / 5 (hasta 3,0 mm) | 0 / 1 / 1 / 3 / 2 (hasta 1,2 mm) |
+| Todos los pares con un cruzado (cápsula, poplíteos, meniscotibiales…), vértices nuevos a 30 / 60 / 92 / 140° | 62 / 128 / 124 / 219 | 12 / 35 / 70 / 173 |
+
+Lo demás del modelo no cambia (ningún otro par de la medición se mueve). Precio y límites:
+
+- Para seguir del mismo lado, el LCA se aparta de su curva sin separar hasta **10,2 mm a 140°** (5,1 a 60°) y el LCP
+  hasta 5,9; antes, 6,1 y 3,3 como mucho y nada desde 110°, pero porque lo había atravesado. En las capturas a 60, 100
+  y 140° la forma se ve igual de lisa que antes.
+- Una primera variante sin apartar del hueso quitaba el salto pero metía el LCA en el fémur a 120–140° (14 y 24
+  vértices, hasta 4,6 mm): por eso el segundo paso del guion.
+- Solo cubre la flexión. En los tests el visor sigue calculando, partiendo de lo guardado; ahí no se han visto saltos
+  y no se han medido grado a grado.
+- **Volver a lanzar el guion** (`node tools/modelo-3d/cruzados.mjs`, unos 2 min) si cambian `rodilla.glb`, las
+  inserciones, el eje o los acoplamientos de la flexión, o `separarCruzados()`. En particular, si se decide H15
+  (rodadura del fémur o separar la tibia), la pose de la tibia cambia y hay que regenerarlo.
+- Pruebas: unitaria «los cruzados de la flexión salen del archivo…» (archivo del `.glb` de hoy, extremos sin apartar,
+  cambio entre ángulos guardados ≤ 1 mm; hoy 0,73 el LCA y 0,33 el LCP). El tope de esa prueba se fijó con la variante
+  definitiva; con la primera (sin apartar del hueso) eran 0,37 y 0,17.
+
 ### «Viendo · Urgencia» a la derecha (usuario, 2026-12-06)
 
 En la ficha «Viendo», el estado («Viendo · Urgencia», «Derivación») va pegado a la derecha de su cabecera y «‹ <pieza>»

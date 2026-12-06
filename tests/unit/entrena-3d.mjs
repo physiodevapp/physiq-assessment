@@ -1096,3 +1096,31 @@ test('anatomía 3D: lo articular hondo no se pliega y el resto se pliega hasta s
   const despliegue = leer('.github', 'workflows', 'deploy-to-hub.yml');
   assert(despliegue.includes('modelos/rodilla-pliegue.json'), 'rodilla-pliegue.json se despliega con el modelo');
 });
+
+test('anatomía 3D: los cruzados de la flexión salen del archivo calculado ángulo a ángulo (saltaban 6,8 mm entre 43 y 44°)', () => {
+  // Usuario, 2026-12-06 (docs/entrena-3d-medicion-flexion.md): separarCruzados() resolvía cada ángulo desde cero y
+  // entre 43 y 45° cambiaba de solución. tools/modelo-3d/cruzados.mjs calcula cada ángulo partiendo del anterior y
+  // el visor solo mezcla los dos ángulos vecinos del archivo; el movimiento de la forma, grado a grado, lo mide ese guion.
+  const c = JSON.parse(readFileSync(fileURLToPath(new URL('../../modelos/rodilla-cruzados.json', import.meta.url)), 'utf8'));
+  assert.equal(c.glb, createHash('sha256').update(readFileSync(fileURLToPath(new URL('../../modelos/rodilla.glb', import.meta.url)))).digest('hex'),
+    'modelos/rodilla-cruzados.json es de otro rodilla.glb: node tools/modelo-3d/cruzados.mjs');
+  assert.deepEqual(Object.keys(c.ligamentos), ['lca', 'lcp']);
+  assert(c.paso > 0 && c.paso <= 5, 'un ángulo guardado cada pocos grados');
+  for (const [lig, b64] of Object.entries(c.ligamentos)) {
+    const buf = Buffer.from(b64, 'base64'), a = new Int16Array(buf.buffer, buf.byteOffset, buf.length / 2), n = c.puntos * 3, k = a.length / n;
+    assert.equal(k, 140 / c.paso + 1, lig + ': de 0 a 140°');
+    let salto = 0;
+    for (let i = 0; i < k; i++) {
+      // Los extremos van con su hueso: no se apartan
+      for (const j of [0, c.puntos - 1]) for (let q = 0; q < 3; q++) assert.equal(a[i * n + 3 * j + q], 0, `${lig}: el extremo no se aparta (${i * c.paso}°)`);
+      if (i) for (let j = 0; j < c.puntos; j++) salto = Math.max(salto, Math.hypot(a[i * n + 3 * j] - a[(i - 1) * n + 3 * j], a[i * n + 3 * j + 1] - a[(i - 1) * n + 3 * j + 1], a[i * n + 3 * j + 2] - a[(i - 1) * n + 3 * j + 2]));
+    }
+    // Centésimas de mm. Hoy, 0,73 mm (LCA) y 0,33 (LCP) entre dos ángulos guardados (2°); el salto antiguo eran 6,8 mm
+    // en un grado. La cifra que importa, que ningún vértice de la forma se mueva más de 1 mm por grado, la mide el guion.
+    assert(salto <= 100, `${lig}: lo apartado cambia ${salto / 100} mm entre dos ángulos guardados (tope 1)`);
+  }
+  const src = leer('entrena-3d.js');
+  assert(/if \(!hay \|\| esTest\(\) \|\| caja\.cruzadosPrevia\) separarCruzados\(/.test(src), 'en la flexión el visor usa lo guardado y no vuelve a separar');
+  assert(leer('.github', 'workflows', 'deploy-to-hub.yml').includes('modelos/rodilla-cruzados.json'), 'rodilla-cruzados.json se despliega con el modelo');
+  assert(leer('tools', 'artefacto-entrena.py').includes('modelos/rodilla-cruzados.json'), 'y va en la copia de prueba');
+});

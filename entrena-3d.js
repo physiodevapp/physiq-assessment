@@ -164,9 +164,10 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
 
   // El tope del pliegue (modelos/<región>-pliegue.json, lo escribe tools/modelo-3d/medir-flexion.mjs --tope): por
   // vértice, cuánto pliegue admite sin entrar en un hueso o un menisco. Si falta, el pliegue va entero.
-  const [gltf, puntos, topePliegue] = await Promise.all([cargador().loadAsync(M.archivo),
+  const [gltf, puntos, topePliegue, cruzadosGuardados] = await Promise.all([cargador().loadAsync(M.archivo),
     fetch(M.puntos).then(r => { if (!r.ok) throw new Error('puntos ' + r.status); return r.json(); }),
-    fetch(M.archivo.replace(/\.glb$/, '-pliegue.json')).then(r => r.ok ? r.json() : null).catch(() => null)]);
+    fetch(M.archivo.replace(/\.glb$/, '-pliegue.json')).then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(M.archivo.replace(/\.glb$/, '-cruzados.json')).then(r => r.ok ? r.json() : null).catch(() => null)]);
   const mallas = {};
   gltf.scene.traverse(o => {
     if (!o.isMesh) return;
@@ -539,6 +540,22 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // (24 vértices de muestra más dentro de ella que en reposo); apartando el triple, el LCA sube hacia el fémur a 60°
   // (14 más). Con el doble, 22 y 9.
   const REPARTO_LCA = 2, MARGEN_CRUCE = 0.0005;
+  // Cruzados en la flexión, calculados fuera del visor (usuario, 2026-12-06; tools/modelo-3d/cruzados.mjs →
+  // modelos/<región>-cruzados.json): separarCruzados() resolvía cada ángulo desde cero y entre 43 y 45° cambiaba de
+  // solución (la forma saltaba 6,8 mm en un grado). El archivo guarda, cada `paso` grados, cuánto se aparta cada punto
+  // de la línea central de cada cruzado de su curva sin separar (centésimas de mm), calculado de 0 a 140° partiendo
+  // cada ángulo de la solución del anterior; aquí solo se mezclan los dos ángulos vecinos. En los tests (Lachman,
+  // cajones, rotaciones…) se parte de lo guardado para su flexión de base y se termina de separar aquí.
+  const V3 = v => v.isVector3 ? v : new THREE.Vector3(v[0], v[1], v[2]);
+  const cruzadosDatos = (() => {
+    if (!cruzadosGuardados?.ligamentos) return null;
+    return Object.fromEntries(Object.entries(cruzadosGuardados.ligamentos).map(([l, t]) => { const a = new Int16Array(deBase64(t).buffer), n = cruzadosGuardados.puntos * 3; return [l, Array.from({ length: a.length / n }, (_, k) => Array.from({ length: cruzadosGuardados.puntos }, (_, j) => new THREE.Vector3(a[k * n + 3 * j], a[k * n + 3 * j + 1], a[k * n + 3 * j + 2]).multiplyScalar(1e-5)))]; }));
+  })();
+  const cruzadoGuardado = (lig, angulo) => {
+    const g = cruzadosDatos?.[lig]; if (!g || g.length < 2) return null;
+    const x = Math.min(g.length - 1, Math.max(0, angulo / cruzadosGuardados.paso)), i = Math.min(g.length - 2, Math.floor(x));
+    return g[i].map((v, j) => v.clone().lerp(g[i + 1][j], x - i));
+  };
   const alcance = (R, j, q, dir) => { const d = dir.clone().applyQuaternion(q.clone().invert()); let m = 0; for (const o of R.seccion[j]) m = Math.max(m, o.dot(d)); return m; };
   const solapeCruce = (a, b, i, j, A, B, qa, qb) => {
     const v = A.clone().sub(B), d = v.length();
@@ -601,7 +618,18 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const colorLig = lig => esTest() ? (!MOV.oculto && MOV.mov.carga.includes(lig) ? COLOR_CARGA : COLOR_SIN_CARGA) : colorAlargamiento(e[lig]);
     curvasPose.clear();
     for (const [lig, ins] of ligs) if (LIG_CURVOS.has(lig) && mallas[lig]) curvasPose.set(lig, curvaCruzado(lig, ins, giros));
-    if (curvasPose.size === 2) separarCruzados(...curvasPose.values());
+    if (curvasPose.size === 2) {
+      const base = new Map([...curvasPose].map(([l, c]) => [l, c.curva.map(v => v.clone())]));
+      // De dónde parte la separación: lo que ponga el guion que calcula el archivo (cruzadosPrevia), o lo guardado
+      // para este ángulo de flexión (en un test, el de su flexión de base).
+      const angulo = esTest() ? MOV.mov.base?.angulo : MOV.angulo;
+      const previa = caja.cruzadosPrevia || (angulo != null ? Object.fromEntries([...curvasPose.keys()].map(l => [l, cruzadoGuardado(l, angulo)])) : {});
+      const hay = [...curvasPose.keys()].every(l => previa[l]?.length === base.get(l).length);
+      if (hay) for (const [l, c] of curvasPose) c.curva.forEach((v, j) => v.add(V3(previa[l][j])));
+      // En la flexión, lo guardado es ya la solución: no se vuelve a calcular.
+      if (!hay || esTest() || caja.cruzadosPrevia) separarCruzados(...curvasPose.values());
+      MOV.cruzados = Object.fromEntries([...curvasPose].map(([l, c]) => [l, c.curva.map((v, j) => v.clone().sub(base.get(l)[j]).toArray())]));
+    }
     for (const [lig, ins] of ligs) {
       const [a, b] = Object.values(insercionesEnPose(ins, giros)).map(v => new THREE.Vector3(...v));
       const largo = a.distanceTo(b);
@@ -1528,6 +1556,22 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     for (let i = 0; i < fa.count; i += 3) { u.fromBufferAttribute(fa, i); for (let j = 0; j < fb.count; j += 3) d = Math.min(d, u.distanceTo(w.fromBufferAttribute(fb, j))); }
     return +(d * 1000).toFixed(1);
   };
+  // Para tools/modelo-3d/cruzados.mjs y las pruebas: cuánto se ha apartado cada punto de la línea central de cada
+  // cruzado en la pose de ahora (m), y si la flexión usa lo guardado.
+  caja.cruzados = () => MOV?.cruzados || null;
+  caja.cruzadosGuardados = () => !!cruzadosDatos;
+  // Para tools/modelo-3d/cruzados.mjs: por cada sección de la forma de un cruzado, cuántos de sus vértices quedan
+  // dentro de un hueso y hacia dónde habría que llevarla para sacarlos (de esos vértices hacia su línea central).
+  caja.cruzadoEnHueso = (lig, huesos = ['femur', 'tibia']) => {
+    const f = grupoMov.getObjectByName('forma:' + lig), R = restoCruz.get(lig), C = curvasPose.get(lig); if (!f || !R || !C) return null;
+    const pos = f.geometry.attributes.position, rc = new THREE.Raycaster(), dir = new THREE.Vector3(1, 0, 0), v = new THREE.Vector3();
+    const sec = C.curva.map(() => ({ n: 0, v: new THREE.Vector3() })), dentro = [];
+    for (const h of huesos) { const m = mallas[h], lado = m.material.side; m.skeleton?.update(); m.updateMatrixWorld(true); m.material.side = THREE.DoubleSide;
+      for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); rc.set(v, dir); if (rc.intersectObject(m, false).length % 2) { dentro.push(i); const j = R.muestra[i]; sec[j].n++; sec[j].v.add(C.curva[j]).sub(v); } }
+      m.material.side = lado; }
+    return { dentro, muestra: Array.from(R.muestra), secciones: sec.map(x => ({ n: x.n, v: x.v.toArray() })) };
+  };
+  caja.formaPuntos = lig => { const f = grupoMov.getObjectByName('forma:' + lig); return f ? Array.from(f.geometry.attributes.position.array) : null; };
   caja.formas = () => Object.fromEntries(conFormas.map(m => [m.name, [...m.morphTargetInfluences]]));
   // Para las pruebas: el vértice más bajo y el más alto de una pieza en reposo (índices).
   caja.extremos = id => { const p = mallas[id].geometry.attributes.position; let lo = 0, hi = 0; for (let i = 1; i < p.count; i++) { if (p.getY(i) < p.getY(lo)) lo = i; if (p.getY(i) > p.getY(hi)) hi = i; } return [lo, hi]; };
