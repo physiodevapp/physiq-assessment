@@ -1682,6 +1682,15 @@ cabeceras con un botón a la izquierda y un estado (hoy solo esta). En las lista
 cribado) el chip sigue delante del texto, que es lo que deja ver de un vistazo cuáles son urgencias; las filas con ✕ a
 la derecha (ficha, pie del movimiento) no cambian. Smoke `entrena-3d`.
 
+### «Ver ›» arriba a la derecha (usuario, 2026-12-06)
+
+En las tarjetas de «Relacionado», «Ver ›» iba centrado en vertical: en una pregunta de cribado larga (con sus banderas)
+quedaba en mitad del texto, lejos de la pregunta. Ahora va arriba a la derecha, a la altura de la primera línea
+(`.v3-ind-ojo`, `entrena.html`). Revisado el resto del visor: lo mismo pasaba con el ojo de cada fila de Estructuras y
+de «N ocultas» cuando el nombre ocupa dos líneas («Arteria geniculada superior lateral» a 360 px), que ahora va también
+arriba (`.v3-fila-c`, `align-items: flex-start`). No hay más acciones centradas junto a un texto que pueda crecer. Smoke
+`entrena-3d`: «Ver ›» a menos de 12 px del borde superior y del derecho de su tarjeta.
+
 ### Barras de desplazamiento redondeadas (2026-12-05)
 
 En menús, panel y ventanas de Entrena (`.v3-pop`, `.v3-panel-cuerpo`, `.hoja-sel` y su lista, `.dialogo-centro`,

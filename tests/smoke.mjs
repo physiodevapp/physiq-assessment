@@ -8411,12 +8411,14 @@ async function checkEntrena3d(browser, errors) {
     const relInd = await page.evaluate(() => {
       const p = document.querySelector('#v3Pop'), v = document.querySelector('.visor-3d').getBoundingClientRect(), b = p.getBoundingClientRect();
       return { tits: [...p.querySelectorAll('.v3-ind-tit')].map(t => t.textContent.replace(/\s+\d+$/, '').trim()), items: p.querySelectorAll('.v3-ind li').length,
-        dentro: b.left >= v.left && b.right <= v.right && b.top >= v.top && b.bottom <= v.bottom + 1, desborda: p.scrollWidth > p.clientWidth + 1 };
+        dentro: b.left >= v.left && b.right <= v.right && b.top >= v.top && b.bottom <= v.bottom + 1, desborda: p.scrollWidth > p.clientWidth + 1,
+        // «Ver ›» arriba a la derecha de su tarjeta, a la altura de la primera línea (usuario, 2026-12-06)
+        verArriba: [...p.querySelectorAll('.v3-ind-ver')].every(t => { const c = t.getBoundingClientRect(), o = t.querySelector('.v3-ind-ojo').getBoundingClientRect(); return o.top - c.top <= 12 && c.right - o.right <= 12; }) };
     });
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     const trasRel = await estado();
     r.relacionado = /Relacionado \(\d+\)/.test(relTxt) && relInd.tits.includes('Hipótesis con su sitio aquí') && relInd.tits.includes('Pasos del árbol que llevan aquí')
-      && relInd.items >= 5 && relInd.dentro && !relInd.desborda && trasRel.menu === null && trasRel.elegida === 'tibia';
+      && relInd.items >= 5 && relInd.dentro && !relInd.desborda && relInd.verArriba && trasRel.menu === null && trasRel.elegida === 'tibia';
     if (!r.relacionado) r.relacionadoDetalle = { relTxt, relInd, menu: trasRel.menu, elegida: trasRel.elegida };
     // Tocar una tarjeta la enseña en el modelo (el test de Ottawa: sus piezas, no el lugar de la hipótesis), con
     // «Viendo» y «‹ Tibia» abajo, dentro del visor y sin desbordar también con letra grande; «‹ Tibia», Atrás y Escape
