@@ -1222,6 +1222,23 @@ en la Fase R.
 - **Licencias**: Z-Anatomy obliga a publicar los derivados como CC BY-SA 4.0; un modelo de OpenSim con
   licencia incompatible no se publica derivado (solo para comprobar).
 - **Tiempo**: cada región son varias sesiones. El juego actual sigue funcionando entero mientras tanto.
+- **Dibujar anatomía por código** (prueba del 2026-12-06, pedida por el usuario; rama
+  `ccr-da1f5715-xcv24m`, carpeta `pruebas/nervio-3d/`, no fusionada en `main`): se dibujó por código el
+  nervio peroneo común, colocando su recorrido solo con huesos, bíceps femoral y los puntos óseos de
+  `modelos/rodilla-puntos.json`, sin leer el nervio de Z-Anatomy, y se midió contra él (líneas medias).
+  Umbrales fijados antes de medir: cabeza y cuello del peroné, máximo < 5 mm; resto, máximo < 10 mm. No
+  pasó ninguno: en el peroné, media 2,8 mm y máximo 7,1 mm (0–4 mm en el cuello mismo, donde el nervio va
+  pegado al hueso); en el hueco poplíteo, media 12,9 mm y máximo 18,1 mm (1,2–1,6 cm más lateral y unos
+  8 mm más superficial); la división del ciático, 4,5 cm más baja. El nervio dibujado parecía
+  anatómicamente razonable sin medirlo. Conclusión: las formas vienen de datos reales (Z-Anatomy); el
+  código solo dibuja lo que la fuente no tiene, rotulado «esquemática», con revisión del usuario y, si es
+  posible, solo donde la estructura va pegada al hueso. Límites: una estructura, un intento, una persona
+  de referencia. Al colocar los puntos se vio por error la altura total del nervio real; no se usó.
+- **Mezclar fuentes de personas distintas** (2026-12-06): TotalSegmentator (segmentación automática de
+  TAC; no se ha usado nunca en PhysiQ, licencia sin comprobar) daría huesos y músculos grandes de otra
+  persona, sin ligamentos, meniscos ni nervios periféricos. Encajarlos con las piezas de Z-Anatomy
+  añadiría diferencias entre personas del orden que midió la prueba anterior. En rodilla no se usa; como
+  mucho, para comparar, sin publicar derivados hasta comprobar su licencia y la del TAC.
 
 ## Pasos
 
