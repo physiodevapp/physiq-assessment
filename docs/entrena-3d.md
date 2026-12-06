@@ -1325,6 +1325,8 @@ Una cosa por sesión, en la rama `entrena-3d-meshopt`, cada una con su commit, s
 
 #### Cierre de rodilla (usuario, 2026-12-05: «implementa según tus recomendaciones lo que queda pendiente en rodilla»)
 
+**Medición de la flexión (2026-12-06, sin cambiar nada):** inventario medido de lo que se superpone mal de 0 a 140°, con sus regresiones, causas, propuestas y orden de arreglo, en `docs/entrena-3d-medicion-flexion.md` (herramienta `tools/modelo-3d/medir-flexion.mjs`, que mide dentro del visor real). Lo principal: con el pliegue aplicado, que es lo que se pinta, vuelven a entrar tejidos en la tibia, el fémur y el menisco (los tests cuentan sin pliegue), y sin piel el semitendinoso y el semimembranoso asoman por la fascia de 30 a 92°. Los arreglos, de uno en uno y con revisión del usuario en el móvil.
+
 Lo que queda para dar rodilla por terminada, por sesiones y en este orden; al acabar, solo falta la revisión final del usuario en el móvil:
 
 | # | Tarea | Cómo | Modelo / reparto |

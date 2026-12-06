@@ -1,0 +1,219 @@
+# Entrena 3D: medición de lo que se superpone mal al flexionar la rodilla (2026-12-06)
+
+Inventario medido de los fallos visuales de `modelos/rodilla.glb` durante la flexión. **No cambia el modelo, el
+exportador ni el visor**: los arreglos van después, de uno en uno y con revisión del usuario en el móvil. Rama de
+partida: `entrena-3d-meshopt` en `048148e` («Ver ›» y el ojo de las filas…), sin commits nuevos durante la medida.
+
+Herramienta: `tools/modelo-3d/medir-flexion.mjs` (no la carga la app, no se despliega). Para repetirla:
+
+```
+node tools/modelo-3d/medir-flexion.mjs --salida <carpeta fuera del repo>     # unos 6 min
+node tools/modelo-3d/medir-flexion.mjs --salida <carpeta> --reusar            # vuelve a medir sin navegador (3 min)
+node tools/modelo-3d/medir-flexion.mjs --salida <carpeta> --rapido            # solo comprobación, vueltos y «Pegado»
+```
+
+Deja en la carpeta `informe.md` (todas las tablas, unas 800 líneas), `medicion.json`, `comprobacion.json`, la
+geometría leída (`geo/`) y las capturas (`capturas/<ángulo>-<vista>-<capa>.png`). Las cifras de este documento salen
+de ese `informe.md`; las capturas no van al repo.
+
+## Método
+
+**Camino (a): se mide dentro del visor real.** Chromium (Playwright, `--use-angle=swiftshader`) abre Entrena,
+entra en «Flexión de rodilla» con todo a la vista y lee la geometría que el propio visor tiene posada: esqueleto,
+piel lineal, formas `flexion_*` (y `aislado_*` aislando cada músculo desde su ficha) y las formas de los cuatro
+ligamentos (`forma:lca`…). Sin tocar `entrena-3d.js`: la escena se alcanza colgándose de
+`Object3D.prototype.onBeforeRender`.
+
+- **El pliegue** vive en el sombreador y `getVertexPosition` no lo trae. La herramienta lo aplica con la misma cuenta,
+  leyendo del visor sus uniformes (`uPliegue`, `uPliegueAtras`, `uPliegueAncho`, `uPliegueActivo`), sus atributos
+  (`aTibia`, `aRotula`, `aTramo`) y el `uTramo` de cada material. Guarda cada pieza **con** y **sin** pliegue, y eso
+  permite atribuir cada fallo al pliegue o a los pesos.
+- **Ángulos:** 0, 30, 46, 60, 92, 120 y 140°. El reposo es la captura de 0°.
+- **Interpenetración por pares:** vértices de A dentro de B (paridad de cortes de un rayo, confirmada con dos más),
+  B cerrada; solo lo **nuevo respecto al reposo**, vértice a vértice. Profundidad = distancia a la superficie de B
+  (máxima y p95), área = la de los vértices metidos. Las cabezas del cuádriceps y su tendón entran como un solo
+  volumen. No entran como B las piezas abiertas: cápsula, fascias, cintilla, piel (y el gemelo medial, con 6 aristas
+  de borde).
+- **Triángulos dados la vuelta:** el criterio de `docs/entrena-3d.md` (normal posada contra la de reposo girada lo
+  que gira ese sitio). Entre corchetes, el criterio del test unitario del semimembranoso (fracción del tramo libre).
+- **Lo visible desde fuera, tres formas:**
+  1. *Rayos paralelos* cada 1,5 mm (0,5 mm con piel) desde siete vistas (anterior, posterior, medial, lateral,
+     posteromedial, posterolateral, anterolateral; en el repo solo estaban nombradas cuatro de las «siete» de la
+     medida del 2026-12-03) y cinco de más, aparte (anteromedial, posteroinferior, posterosuperior, inferomedial,
+     inferolateral). Con piel: el primer corte tiene que ser la cara de fuera de la piel. Capa 2 (grasa sin piel): lo
+     mismo con la grasa. Sin piel ni grasa (capa 3, **la vista con la que entra el visor**): una pieza de las capas
+     4–9 por delante de la fascia que la tapa (a menos de 15 mm), la cara de dentro de una pieza opaca, o algo de las
+     capas 5–9 como primero visto. No cuenta lo que ya se ve así en reposo (por triángulo, con dos anillos de
+     vecinos), ni lo que se ve por los extremos abiertos del recorte (tapas sobre el borde de la piel y 12 mm de
+     margen).
+  2. *Píxel a píxel en el lienzo del visor*, con piel: cuatro pasadas del propio visor (la escena; sin la piel; sin
+     la cara de dentro de la piel; sin unas tapas provisionales en los extremos). Donde quitar la piel no cambia el
+     píxel, se está viendo otra cosa. Es la única medida que ve el parpadeo entre capas casi coplanares.
+  3. *Cada músculo con solo juego «aislado»*, aislado: triángulos vueltos, cara de dentro a la vista y vértices dentro
+     del hueso.
+- **Controles:** «Pegado al hueso» (vértices con piel a menos de 2 mm de un hueso: peso en ese hueso), lo aplastado
+  contra el plano del pliegue y la holgura piel–grasa.
+
+### Comprobación de que la pose es la del visor
+
+La herramienta no mide si falla. Proyecta la geometría leída con la cámara del visor y compara su silueta con la del
+lienzo (42 siluetas: 7 ángulos × 3 vistas × con y sin piel). **IoU mínimo 0,9936, mediana 0,9955**; lo que difiere
+(360–620 px de 60 000–140 000) es el borde suavizado. Sin aplicar el pliegue la silueta sí cambia, así que la
+comprobación lo detecta:
+
+| Ángulo | Vista, capa | IoU | px distintos | IoU sin el pliegue | px distintos sin el pliegue |
+|---|---|---|---|---|---|
+| 46° | medial, sin piel | 0,9945 | 512 | 0,9920 | 743 |
+| 92° | medial, sin piel | 0,9942 | 500 | 0,9821 | 1555 |
+| 92° | medial, con piel | 0,9961 | 441 | 0,9920 | 910 |
+| 140° | medial, con piel | 0,9955 | 453 | 0,9728 | 2783 |
+| 140° | posterolateral, con piel | 0,9957 | 453 | 0,9806 | 2058 |
+| 140° | posterior, sin piel | 0,9936 | 423 | 0,9919 | 538 |
+
+**Y el criterio de «vueltos» es el del documento.** Pasada la herramienta sobre el modelo del 2026-12-03 (`4836d7f`,
+el de las cifras de «Piel»): piel 41 / 124 / 248 / 326 sin pliegue y 23 / 72 / 146 / 179 con él a 60 / 92 / 120 / 140°
+(el documento: 41 / 124 / 248 / 325 y 23 / 72 / 146 / 178); semimembranoso 56 / 82 / 94 / 98 (documento: 56, 80 a 90°,
+94, 98); «Pegado al hueso» mediana 1,00, p10 1,00, 0,3 % (documento: 1,00 / 0,99 / 0,3 %). En el modelo de hoy el
+semimembranoso da 38 a 60° con el criterio del test (documento: 39).
+
+## Hallazgos, por lo que se ve en el móvil
+
+Áreas en mm² de la proyección (rayos × paso², o píxeles × 0,39 mm²). «Resto n» = el número de la lista de restos que
+la sesión anterior ya conocía.
+
+### Con la piel puesta
+
+| # | Qué se ve | Zona | Ángulos | Cifras | ¿Conocido? | Capturas |
+|---|---|---|---|---|---|---|
+| H1 | Grasa amarilla a rayas a través de la piel | Pantorrilla medial junto al pliegue; línea en el pliegue | 140° (algo desde 92°) | Lienzo: 177 mm² en anteromedial a 140° y 14 en medial (0 a 120°). Geométricamente la piel sigue por fuera ahí (rayos: 0–1 mm²). Es coplanaridad: **95 cm² de piel a menos de 0,05 mm de la grasa a 140°** (12 cm² a 120°, 6 a 92°, 0 a 46°) | Resto 2, mayor de lo anotado | `140-anteromedial-con-piel.png`, `…-con-piel-marcado.png`, `140-medial-con-piel.png` |
+| H2 | Cara de dentro de la piel en el pliegue (rendija) | Pliegue posterior y posteromedial | 60–140° | Lienzo: 43 / 21 / 51 / 60 mm² en posterior a 60 / 92 / 120 / 140°; 36 / 63 / 66 en posteromedial a 92 / 120 / 140° (ruido en reposo: 0–15). Por la rendija ya no asoman la fascia crural ni la safena: 0 mm² destapados en medial a 120° | Resto 1, cambiado: ahora es la cara de dentro de la piel | `140-posteromedial-con-piel-marcado.png`, `140-posterior-con-piel-marcado.png` |
+| H3 | Grasa subcutánea por fuera de la piel | Muslo posterolateral y lateral | 92–140° | Rayos: 14 / 21 / 22 mm² en posterolateral a 92 / 120 / 140°; 39 / 51 en inferolateral a 120 / 140°; 9–10 en medial y lateral a 92°. En el lienzo: 14–17 y 27–41 mm² en esas dos vistas | Nuevo | `120-posterolateral-con-piel-marcado.png`, `140-inferolateral-con-piel-marcado.png` |
+
+Con la piel puesta no asoma ningún músculo, fascia ni vaso en ninguna de las 12 vistas (salvo 9 mm² de fascia lata
+en inferolateral a 140°). En la capa 2 (grasa sin piel) no asoma nada: 0 mm² en todas las vistas y ángulos, salvo 11
+mm² de fascia lata en inferolateral a 140°.
+
+### Sin piel, desde la capa de la fascia (la vista de entrada)
+
+| # | Qué se ve | Zona | Ángulos | Cifras | ¿Conocido? | Capturas |
+|---|---|---|---|---|---|---|
+| H4 | **Semitendinoso y semimembranoso en rojo vivo por delante de la fascia** | Cara posterior y posteromedial del muslo, sobre el hueco poplíteo | 30–92° (máximo a 60°); sigue en posteromedial hasta 140° | Posterior: 83 + 47 mm² (semimembranoso + semitendinoso) a 30°, 293 + 529 a 46°, **482 + 819 a 60°**, 0 a 92° (lo tapa el pliegue). Posteromedial: 464 + 740 a 92°, 306 + 248 a 120°, 270 a 140°. **No es el pliegue**: sin él, 452 + 803 a 60° | Nuevo. El documento decía que con las formas no asomaba nada nuevo | `46-posterior-sin-piel.png`, `60-posterior-sin-piel.png`, `60-posteromedial-sin-piel.png`, `92-posteromedial-sin-piel.png` |
+| H5 | Vetas rojas junto al bíceps y su cara de dentro | Cara posterolateral, muslo y rodilla | 120–140° (algo desde 92°) | Posterolateral: bíceps corto 574 mm² y largo 203 a 120°; 356 y 227 a 140°. Cara de dentro del bíceps largo: 72 mm² a 120°, 176 a 140°. El pliegue lo empeora: sin él, 232 y 167 a 120° | Resto 3, ahora medido | `120-posterolateral-sin-piel.png`, `140-posterolateral-sin-piel.png` |
+| H6 | Gemelos por delante de la fascia crural | Lateral: bajo la rodilla; medial: pantorrilla medial | 92–140° | Gemelo lateral 83 mm² en anterolateral a 92° (108 sin pliegue: es de los pesos). Gemelo medial 43 mm² en medial a 92° y 207 en anteromedial a 140° | Resto 10 | `92-anterolateral-sin-piel.png`, `140-anteromedial-sin-piel.png` |
+| H7 | Huecos pequeños por los que se ve lo de debajo | Lateral: junto al bíceps. Medial: en el pliegue | 120–140° | Lateral a 140°: bursa del bíceps 43 mm², vena poplítea 32, nervio tibial 23, peroneo común 11. Medial a 120°: tibia 68 y menisco medial 25. El cóndilo no vuelve a verse por fuera (fémur: 0 mm²); la cápsula, hasta 20 mm² en medial a 140° | El del menisco, conocido (a 103°). El lateral es lo que queda de la ventana posterolateral | `140-lateral-sin-piel.png`, `120-medial-sin-piel.png` |
+| H8 | Capas aplastadas en el mismo plano (pueden parpadear una a través de otra) | Plano del pliegue | 92–140° | A menos de 0,2 mm del plano a 140°: fascia crural 107 cm², gemelo medial 85, gemelo lateral 76, plantar 15 (a 120°: 46, 41 y 24; a 92°: 13, 12 y 7). No medido en píxeles | Resto 2 (misma causa) | — |
+
+Los otros cuatro músculos con solo juego «aislado» apenas asoman con todo a la vista: grácil ≤ 16 mm² y sartorio ≤
+11 mm² (posteromedial, 120–140°).
+
+### Por dentro (al quitar capas o con el hueso opaco)
+
+| # | Qué pasa | Ángulos | Cifras (vértices nuevos; entre corchetes, sin el pliegue) | ¿Conocido? |
+|---|---|---|---|---|
+| H9 | **El pliegue mete tejidos en los huesos.** Los tests unitarios cuentan sin pliegue y dan 0 | Cápsula desde 46°; músculos desde 92–120° | *En el fémur:* cápsula 348 → 439 de 46 a 140° [0–10], p95 8–10 mm, máx 16; semimembranoso 81 / 83 / 98 a 92 / 120 / 140° [0], p95 6–7 mm; semitendinoso 32–40 [0]; poplíteo arqueado 234 a 140° [0]; grasa poplítea 243 a 140° [5]; nervio safeno 68 a 46–60° [0]; plica medial 60 y grasa de Hoffa 62 a 46° [0]. *En la tibia:* gemelo medial 83 a 120° y 205 a 140° [0], p95 3–7 mm; gemelo lateral 102, plantar 153, poplíteo 98, popliteofibular 257, safena menor 155, geniculadas inferiores 179 y 365, todos a 140° [0]. *En el peroné a 140°:* sóleo 131, peroneo largo 70, gemelo lateral 57, bíceps 33–36 [0]. *Gemelo medial en el menisco medial:* 63 a 120°, 44 a 140° [0] | Nuevo. Solo estaba anotada la safena menor. Deja a medias «Nada atraviesa la tibia» y «Gemelos fuera del menisco» en lo que se pinta |
+| H10 | Lo que entra en el hueso también sin pliegue (pesos o formas) | 60–140° | Tendón del cuádriceps en el fémur 70 / 106 / 128 a 92 / 120 / 140°, p95 1,2–3,4 mm; geniculada superior medial en el fémur 56–138; poplíteo arqueado en la tibia 54–70 y oblicuo 24–33 desde 60°, p95 9–10 mm (ligamentos: fuera del paso 4e); menisco lateral en el fémur 15–25 de 30 a 92°, hasta 4 mm (va rígido con la tibia y la flexión es una bisagra); LCM superficial (su forma) en el fémur 40–43; gemelos en el fémur 19–23 a 140°; grasa subcutánea en la tibia 23 a 120° y 60 a 140° (98 con pliegue, p95 7 mm) | Grasa: resto 7 (es más que un roce). Plantar en el cóndilo, 8 a 140°: resto 6, igual. El resto, nuevo |
+| H11 | Qué se mete en el gemelo lateral | 120–140° | Nervio peroneo común 142 a 120° y 203 a 140° [44 y 84], p95 2 mm (20 en reposo). A 140° además: ligamento popliteofibular 112, bursa del bíceps 88, **la cabeza del peroné 61**, plantar 59, cápsula tibioperonea 53. Sin pliegue lo que más entra es otra cosa: grasa poplítea 775, bíceps largo 405, geniculada superior lateral 309, semimembranoso 172, bíceps corto 114 | Resto 4: la pieza es el nervio peroneo común (el peroneo largo, 0) |
+| H12 | Las dos cabezas del bíceps se cruzan entre sí | Desde 30° | Bíceps largo en el corto: 181 a 30°, 321 a 120°, p95 3–4 mm (38 en reposo) | Nuevo, menor |
+| H13 | Vasos y nervios poplíteos plegados al final | 140° | Vena poplítea 370 triángulos vueltos (18 % de su área; 14 a 120°), arteria 179, nervio tibial 147, peroneo común 144 | Conocido («a 140° no mejoran») |
+| H14 | Grasa de Hoffa y ligamento meniscopatelar se dan la vuelta | Desde 60° | Hoffa 71 / 130 / 153 / 162 vueltos a 60 / 92 / 120 / 140° (10–25 % de su área); meniscopatelar 15–30 %. Solo se ve en las capas 7–8 | Nuevo, menor |
+
+### Músculos aislados (resto 10)
+
+| Músculo | Triángulos vueltos aislado, 60 / 92 / 120 / 140° | Con todo a la vista (piel lineal) | Dentro del hueso, aislado (con pliegue / sin pliegue) | Cara de dentro a la vista |
+|---|---|---|---|---|
+| Grácil | 0 / 1 / 2 / 3 | 7 / 16 / 22 / 28 | 0 | Igual que en reposo |
+| Sartorio | 4 / 9 / 7 / 8 | 6 / 11 / 20 / 20 | 0–3 | 65–81 mm², como en reposo (70): es del modelo, no de la flexión |
+| Gemelo medial | **77 / 192 / 452 / 678** | 77 / 192 / 453 / 676 | Tibia 83 / 0 a 120° y 205 / 0 a 140°; fémur 53 / 0 a 140° | 252 mm² en posterior a 140° (27 en reposo) |
+| Gemelo lateral | 15 / 60 / 412 / 622 | 45 / 173 / 412 / 624 | **Peroné 50 / 50 a 30°, 99 / 153 a 60°, 109 / 157 a 92°**; tibia 50 / 126 a 92°, 102 / 0 a 140° | 108 mm² en lateral a 140° (0 en reposo) |
+| Bíceps largo | 8 / 11 / 15 / 88 | 26 / 108 / 225 / 360 | Peroné 36 / 0 a 140° | Igual que en reposo |
+
+- **El gemelo medial aislado no tiene formas que doblen**: sus siete formas son `aislado_<ángulo>_hueso` (la piel
+  lineal sacada del hueso). Aislado da los mismos triángulos vueltos que con todo a la vista. El documento esperaba
+  4 a 60° y 49 a 100°. Capturas: `120-medial-aislado-gemelo_medial.png`, `140-posterior-aislado-gemelo_medial.png`.
+- **El gemelo lateral aislado se mete en la cabeza del peroné** de 30 a 92°, también sin pliegue: el test «ninguna
+  forma lo mete en el fémur ni en la tibia» no mira el peroné. A 92° también queda en la tibia (126
+  vértices sin pliegue): el test comprueba cada forma a su ángulo, y 92° es una mezcla de las de 80 y 100°.
+  Captura: `92-lateral-aislado-gemelo_lateral.png`.
+- **Aislado, el pliegue sigue actuando** y es lo que mete los gemelos en la tibia y el fémur a 120–140°.
+
+## Lo ya arreglado: qué sigue bien y qué ha vuelto
+
+| Arreglo | Estado medido |
+|---|---|
+| Pliegue poplíteo | Sigue: con piel no asoma ningún músculo ni fascia. Coste nuevo: H1, H8 y H9 |
+| Ventana posterolateral a 120–140° | No ha vuelto: el cóndilo no se ve por fuera en ninguna vista. Quedan huecos de 11–43 mm² (H7) |
+| Piel y grasa subcutánea | Capa 2 limpia. **Triángulos de piel vueltos con pliegue: 17 / 145 / 246 / 313 a 60 / 92 / 120 / 140°, el doble que el 2026-12-03** (23 / 72 / 146 / 178). Ya eran 0 / 120 / 259 / 314 el 2026-12-04 (`021fb9e`), tras el campo de los gemelos. Se ven poco (H2) |
+| Envolventes | Semimembranoso 38 a 60° (tope 40). Semitendinoso 21 y bíceps corto 15 a 60°. Pero asoman por la fascia (H4) y el gemelo medial aislado se quedó sin formas |
+| Cuádriceps cortado, tendón y rotuliano | El grupo cierra (0 aristas de borde). El tendón entra en el fémur a 92–140° (H10) |
+| Gemelos fuera del menisco | Sin pliegue, 0. Con pliegue, 63 vértices a 120° (H9) |
+| Fémur fuera del plantar y del gemelo lateral | Sin pliegue: plantar 8 y gemelo lateral 23 a 140°. Con pliegue: 30 y 49 |
+| Nada atraviesa la tibia (4e) | Sin pliegue se cumple (salvo grasa subcutánea, safeno y los dos ligamentos poplíteos). **Con pliegue no** (H9) |
+| Bursas prerrotulianas | No aparecen como primero visto en ninguna vista anterior, 92–140° |
+| Vasos y nervios a 122° | No medido su ancho (cinta); sus triángulos vueltos son pocos hasta 120° (geniculada inferior lateral 32 con pliegue) |
+| Cruzados | Ningún vértice de uno dentro del otro de 0 a 140°. El LCP entra en la tibia hasta 33 vértices más que en reposo (30–60°), como estaba anotado |
+| Grasa del hueco poplíteo | En reposo ya queda por delante de la fascia en 240 mm² (vista posterior). Con pliegue entra en el fémur (243 a 140°) |
+| **«Pegado al hueso»** | **Mediana 1,00, p10 0,89, 6,6 % por debajo de 0,8** (documento: 0,99 y 0,3 %). El 2026-12-04 era p10 0,71 y 13,8 %. El exportador imprime ese informe antes de `ajustes.mjs`, así que no vio lo que cambiaron los campos de pesos de los pasos 4–4e |
+
+### Los diez restos conocidos
+
+| Resto | Hoy |
+|---|---|
+| 1. Rendija medial de la piel | Ya no asoman fascia ni safena. Se ve la cara de dentro de la piel, 51–66 mm² (H2) |
+| 2. Línea fina en el pliegue | Sigue, y a 140° son rayas de grasa sobre la pantorrilla medial, hasta 177 mm² (H1) |
+| 3. Vetas rojas junto al bíceps | Siguen: hasta 574 + 203 mm² a 120° (H5) |
+| 4. Peroneo común en el gemelo lateral | 142 a 120° con pliegue, 44 sin él (antes 194). Es el nervio (H11) |
+| 5. Semimembranoso a 60° | 38 triángulos vueltos (criterio del test) |
+| 6. Plantar en el cóndilo a 140° | 8 sin pliegue, 30 con él |
+| 7. Grasa subcutánea y tibia | 29 vértices a 120° y 98 a 140°, hasta 7 mm; bajo la piel |
+| 8. Nervio safeno | 115 en reposo y 10 más desde 30° (no desde 60°). Con pliegue entra además en el fémur: 68 a 46–60° |
+| 9. Isquiotibiales y gemelos en la tibia con piel lineal | Resuelto sin pliegue (0). Con pliegue vuelven los gemelos (H9) y 18 vértices del semitendinoso a 140° |
+| 10. Músculos con solo juego «aislado» | Tabla de arriba y H6 |
+
+## Causas y propuestas
+
+Coste: S = una sesión corta en el visor; M = una sesión con `ajustes.mjs` o `envolventes.mjs` (11 s por prueba);
+L = reexportar con Blender. Cada una se puede medir antes y después con esta herramienta.
+
+| Para | Causa probable | Propuesta | Coste | Riesgo |
+|---|---|---|---|---|
+| H4 | Los pesos, no el pliegue. Desde el paso 4e el semimembranoso y el semitendinoso se ajustan dentro de su pieza y la fascia de encima va con el campo general: giran distinto y el músculo la cruza. Sus formas `flexion_*` solo garantizan «no más fuera que la piel lineal», que ya está fuera | **(a)** En `envolventes.mjs`, que la condición bajo la fascia sea absoluta (1,5 mm por dentro aunque la piel lineal esté fuera) y recalcular las formas de los dos, hasta 90° si hace falta. **(b)** En `ajustes.mjs`, tras 4e, acercar los pesos del músculo a los de la fascia donde la cruza | M | (a) Puede devolver el codo al semimembranoso a 60° (hay test) y sube el peso unos 50–80 KB. (b) Puede deshacer el 4e (tibia) |
+| H9, H11, parte de H5 | El pliegue empuja hacia el plano bisector sin saber dónde están los huesos, ni las piezas que no se pliegan (los vasos hondos) | **(a)** Sacar del pliegue las piezas articulares hondas, como ya se hizo con los vasos (`TUBOS_SIN_PLIEGUE`): cápsula, poplíteos arqueado y oblicuo, popliteofibular, plica, Hoffa, LCM profundo, retináculos. **(b)** Para los músculos, un tope por vértice: cuánto pliegue admite antes de entrar en el fémur, la tibia o el peroné; calculado al cargar o en un `.json` junto al modelo | (a) S. (b) M | (a) Bajo: van bajo los músculos. (b) Donde se frene el pliegue, muslo y pierna vuelven a cruzarse por dentro; hay que mirar que no asome por la fascia |
+| H1, H8, H2 | El pliegue comprime con una exponencial: lo que cruzó el plano 30 mm queda a micras, y piel, grasa y fascia acaban coplanares | **(a)** Que cada capa se aplaste contra un plano algo distinto (la piel en el plano, la grasa 0,3 mm más adentro, la fascia 0,6…), con un uniforme por material. **(b)** Más barato y solo para piel–grasa: `polygonOffset` en la grasa | (a) S–M. (b) S | (a) Bajo; cambia el sombreador del pliegue y el exportador lo reproduce en el paso 6d. (b) Muy bajo, pero no arregla H8 |
+| H13 del gemelo medial, aislados | `envolventes.mjs` vacía todas las formas desde el primer ángulo en que la forma deja más triángulos vueltos que la piel lineal (con 2 de margen); tras el 4e eso pasa ya a 20°. El pliegue sigue activo con una pieza aislada. `FUERA_HUESO` no mira el peroné | **(a)** Sin pliegue mientras hay una pieza aislada: no hay con qué chocar. **(b)** Añadir el peroné a `FUERA_HUESO` y al test. **(c)** Decidir por el total del recorrido, no por el primer ángulo | (a) S. (b) y (c) M | (a) Bajo. (c) Revisar las capturas aisladas del gemelo medial |
+| H5 | Pesos de la cara posterolateral más el pliegue: el bíceps cruza la fascia lata y la cintilla, y se le ve la cara de dentro | Tras el tope de H9, volver a medir. Si sigue: formas `flexion_*` del bíceps corto más allá de 40° con la condición absoluta de H4 | M | La ventana posterolateral (120–140°) es la misma zona |
+| H3, H6, H7 | Pesos de la piel y la grasa en el muslo posterolateral; gemelos con piel lineal | Volver a medir después de H4 y H9. Lo que quede, en el ajuste de la piel (paso 6d) | L | Reexportar |
+| H10 | El tendón del cuádriceps va con la rótula y el fémur no sabe de él; los ligamentos poplíteos quedaron fuera del 4e | Sacar del hueso por ángulo, como hacen las formas `_hueso`, o incluir los dos ligamentos en el 4e | M | Bajo |
+| Control | El informe «Pegado al hueso» sale antes de `ajustes.mjs` | Un test unitario sobre el `.glb` final con el tope de hoy (p10 ≥ 0,85, ≤ 8 % por debajo de 0,8), para que no empeore sin verlo | S | Ninguno |
+
+## Orden recomendado
+
+1. **H4**, isquiotibiales por la fascia: es lo más grande que se ve en la vista de entrada (13 cm² de rojo vivo a 60°)
+   y de 30 a 92°, el tramo que más se usa. Opción (a).
+2. **H9 (a)** y **H13 (a)**: dos cambios cortos del visor (piezas hondas sin pliegue; sin pliegue al aislar).
+3. **H1**: capas separadas en el plano del pliegue (o `polygonOffset` como paso previo).
+4. **H9 (b)**: tope del pliegue junto al hueso para los músculos; después, volver a medir H5, H6, H7 y H11.
+5. **H13 (b) y (c)**: peroné en `FUERA_HUESO` y formas del gemelo medial aislado.
+6. El test de «Pegado al hueso» y, si se quiere bajar, buscar qué paso dobló los triángulos vueltos de la piel.
+7. H10, H12 y H14, solo si se ven en el móvil.
+
+## Observaciones del usuario en el móvil
+
+No ha llegado ninguna durante la sesión, así que no hay nada que cruzar. Para la revisión: H1–H3 con «Piel» puesta a
+120–140° desde delante y por dentro; H4 al entrar en el movimiento, sin piel, de 40 a 90° mirando desde atrás; H5 a
+120–140° desde atrás y por fuera; H9 quitando capas hasta la 7 con «Hueso» opaco, desde atrás, a 60–90° (la cápsula
+hundida en los cóndilos).
+
+## Límites
+
+- Las medidas de rayos son paralelas y desde 12 direcciones; el visor tiene perspectiva y gira libre. Un hueco
+  estrecho puede verse desde una dirección que no está aquí.
+- H1 se mide en el lienzo de swiftshader. Es un parpadeo de profundidad entre capas casi coplanares: en el móvil
+  puede verse más, menos o en otro sitio, según su tarjeta gráfica.
+- La interpenetración cuenta vértices: una pieza de malla gruesa que atraviesa a otra fina puede contar poco. Se mide
+  en los dos sentidos, pero no contra las piezas abiertas (fascias, cápsula, piel), que se miden con los rayos.
+- Las áreas de «delante de la fascia» dependen del margen de 15 mm y de la línea base de reposo por triángulo.
+- No se midió el ancho de los vasos (si se aplanan como una cinta) ni el parpadeo sin piel en píxeles (H8).
+- No hay capturas de H9: harían falta desde la capa 7 con el hueso opaco, y la herramienta saca las capas 1, 2 y 3.
+- Los extremos abiertos del recorte se excluyen con tapas sobre el borde de la piel y 12 mm de margen.
+- `node tests/unit.js`: 968 de 968 tras añadir la herramienta. No se ha tocado `modelos/`, `exportar.py`,
+  `ajustes.mjs`, `envolventes.mjs`, `entrena-3d.js` ni `data/`.
