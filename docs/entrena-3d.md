@@ -2125,6 +2125,191 @@ mm de su margen: en Z-Anatomy el menisco descansa sobre el hueso, y en algún pu
 son gruesas (144 y 236 vértices): el hundimiento es por vértice. Los ligamentos meniscotibiales, el transverso y la
 cápsula no se han tocado. Solo actúa en el movimiento.
 
+### Tests sin hueso dentro de hueso (H18, paso 5 del plan de cierre, 2026-12-07; pendiente de revisión del usuario)
+
+Al medir el cartílago salió que en tres tests el hueso que se mueve entraba en el de enfrente: cajón posterior a 90°
+desde 4 mm (1,9 mm de fémur en la tibia con 14 mm), rotación de la tibia a 90° en sus extremos (0,5 mm) y
+deslizamiento lateral de la rótula a 30° desde 7,5 mm (2,3 mm en el borde lateral de la tróclea con 15 mm).
+
+**Por qué no se acorta el recorrido.** Era la salida más corta, y falsearía los datos: las marcas con fuente del
+cajón posterior están en 8, 9,8, 12 y 15,4 mm (Wilebski 2026; Briese 2025) y las de la rótula en 9,3 y 13,8 mm
+(Bhimani 2022); cortar el deslizador donde el hueso toca (4 y 7,5 mm) las dejaría fuera.
+
+**Qué se hace.** Un hueso no entra en otro: al desplazarse, resbala sobre él. Cada uno de esos tres tests lleva en
+`data/movimientos3d.js` una tabla `separa: { direccion, tabla: [[valor, mm]…] }`: lo que el hueso que se mueve se
+aparta, en su propio sistema y antes de que la flexión de base lo gire —la tibia hacia distal, la rótula hacia
+anterior (sube por la carilla lateral de la tróclea)—, para quedar a 0,2 mm del de enfrente. `poseHuesos()`
+(`lib/movimiento3d.js`) lo suma como un desplazamiento más, así que lo siguen el visor, los meniscos, el colateral
+medial, los cruzados y la flecha sin más cambios. La calcula `tools/modelo-3d/separar-tests.mjs` (sin navegador, 1,5
+min; muestrea la superficie de cada hueso y de su cartílago, y deja un punto de cada dos con lo más que piden sus
+vecinos, para que la recta entre dos puntos nunca se quede corta). **La cifra del test no cambia** (los mm o grados
+del deslizador y sus marcas); la separación es **del modelo, no de una fuente**, y lo dice el comentario de los datos.
+
+| Test | Entraba | Se aparta, como mucho | Holgura mínima después |
+|---|---|---|---|
+| Cajón posterior a 90° | 1,90 mm | 2,2 mm hacia distal (desde 1 mm de traslación) | 0,23 mm |
+| Rotación de la tibia a 90° | 0,52 mm | 0,8 mm hacia distal (interna desde −5°, externa desde 3,5°) | 0,22 mm |
+| Deslizamiento lateral de la rótula a 30° | 2,28 mm | 2,7 mm hacia anterior (desde 5 mm) | 0,27 mm |
+
+Los otros seis tests no la necesitan (holgura mínima: Lachman 2,4 mm; cajón anterior 0,4; valgo a 0° 0,2 —la del
+reposo—; valgo y varo a 30° 2,8; rotación a 30° 1,3). Regenerados después `rodilla-meniscos.json` y
+`rodilla-colateral.json` (miden contra los huesos ya posados); el `.glb`, el tope del pliegue y los cruzados no
+cambian. De paso, en el cajón posterior el cóndilo deja de entrar en los meniscos (1,5 → 0,19 mm).
+
+**Pruebas.** «tests sin hueso dentro de hueso» (los tres llevan `separa`, ≤ 3 mm, holgura ≥ 0,1 mm, y sin ella el
+hueso vuelve a entrar; `problemasMovimiento()` rechaza una tabla mal formada); la del cartílago en los tests ya no
+lleva conocidos: ningún par entra en ningún test; la de los meniscos en los tests, tampoco. **Si cambian
+`rodilla.glb`, la flexión o el recorrido de un test, volver a lanzar `separar-tests.mjs`** y después `meniscos.mjs` y
+`colateral.mjs`.
+
+### Criterio de cierre de la rodilla: «suficientemente bueno», con cifras (2026-12-07)
+
+Acordado con el usuario el 2026-12-06 y fijado aquí con la medición final (`tools/modelo-3d/medir-flexion.mjs`, 7
+ángulos, 12 direcciones de vista; método en `docs/entrena-3d-medicion-flexion.md`). Los topes viven en
+`tools/modelo-3d/criterio-rodilla.mjs` (`CRITERIO`): la medición completa los evalúa sola, añade la tabla al final de
+su `informe.md` y, con `--criterio`, sale con error si algo los pasa.
+
+**Tiene que estar bien, de 0 a 120°**, en la vista de entrada (desde la fascia) y con piel, desde anterior,
+posterior, medial, lateral, las cuatro oblicuas y cuatro vistas desde arriba y desde abajo; y en los nueve tests a
+su ángulo. Medido al cerrar → tope:
+
+| Qué | 30° | 46° | 60° | 92° | 120° | 140° (sin tope) |
+|---|---|---|---|---|---|---|
+| Hueso o cartílago dentro del de enfrente, cm² (tope 0, también a 140°) | 0 | 0 | 0 | 0 | 0 | 0 |
+| Fémur o su cartílago dentro de un menisco, cm² (tope 0,05) | 0 | 0,01 | 0 | 0,01 | 0 | 0 |
+| LCA, LCP, LCM superficial o LLE dentro de un hueso: vértices · mm del peor par (tope 6 · 2) | 1 · 0,2 | 2 · 0,6 | 2 · 0,9 | 4 · 1,5 | 5 · 1,7 | 6 · 1,7 |
+| Una pieza por delante de su fascia, en una vista, mm² | 18 → 90 | 56 → 90 | 77 → 90 | 72 → 90 | 254 → 280 | 230 |
+| Todo lo que asoma por la fascia, 12 vistas, mm² | 108 → 130 | 315 → 350 | 623 → 690 | 767 → 850 | 1152 → 1270 | 1301 |
+| Una pieza honda (capas 5–9) como lo primero que se ve, en una vista, mm² (tope 85) | 11 | 29 | 74 | 47 | 27 | 43 |
+| Cara de dentro de una pieza a la vista, en una vista, mm² | 2 → 5 | 2 → 5 | 0 → 5 | 2 → 5 | 25 → 30 | 38 |
+| Con piel: se ve otra cosa a través de ella, en una vista, mm² del lienzo | 0 → 2 | 0 → 2 | 0 → 2 | 7 → 10 | 27 → 35 | 177 |
+| Piel: triángulos dados la vuelta | 0 → 5 | 0 → 5 | 25 → 35 | 161 → 180 | 262 → 290 | 330 |
+
+Y sin ángulo: mayor movimiento de un vértice de un ligamento dibujado en un grado, 1,13 mm (tope 1,3) y **ningún
+salto**; «Pegado al hueso», 6,9 % (tope 8 %); la pose medida coincide con la del visor (IoU ≥ 0,985; hoy 0,9936).
+**En los tests:** ningún hueso ni cartílago dentro del de enfrente (holgura ≥ 0,1 mm), cóndilo en los meniscos ≤ 0,15
+mm en los valores guardados, LCM superficial ≤ 0,5 mm más dentro que en reposo de fémur, tibia, menisco medial y
+porción profunda, y cruzados sin saltos ni uno dentro del otro.
+
+**Cómo leer los topes.** Los de «dentro de» (hueso, menisco, ligamentos, saltos) son el criterio tal cual: cero o
+casi. Los de superficie **no dicen que por debajo no se vea nada**: son lo medido al cerrar con un 10 % de margen,
+para que ningún cambio posterior lo empeore sin que alguien lo decida. Hasta 92° lo mayor que asoma por la fascia es
+una mancha de 77 mm² (el equivalente a 9 × 9 mm, repartida en motas) de gemelo medial desde arriba y atrás; a 120°
+quedan dos excepciones que superan eso y van a «Límites»: el bíceps largo desde posterolateral (254 mm²) y el
+gemelo medial desde anteromedial (149 mm²). No subir un tope para que pase: se arregla, o se documenta el límite
+nuevo y lo aprueba el usuario.
+
+**Qué lo vigila.**
+
+| Qué | Dónde |
+|---|---|
+| Todo lo de la tabla (necesita navegador, 8–10 min) | `node tools/modelo-3d/medir-flexion.mjs --salida <carpeta fuera del repo> --criterio` tras cualquier cambio del `.glb`, de los pesos, del pliegue o de la pose |
+| Hueso y cartílago, flexión cada 5° y cada test en 9 valores | unitarias «cartílago articular — en toda la flexión…» y «… en los tests tampoco…» |
+| Tests sin hueso en hueso (`separa`) | unitaria «tests sin hueso dentro de hueso» |
+| Meniscos, flexión y tests | unitarias «meniscos amoldados…» |
+| Colateral medial | unitaria «el colateral medial rodea el hueso…» y humo `entrena-3d-movimiento` (30, 51, 90, 129 y 140°) |
+| Cruzados sin salto | unitaria de `rodilla-cruzados.json` y `cruzados.mjs --comprobar` |
+| Músculos junto a su fascia (pesos) | unitaria «los isquiotibiales… giran con la fascia que los tapa» |
+| Nada dentro del hueso en reposo; formas 0,5 mm fuera del hueso | unitarias «nada se mete en el hueso» y de las formas |
+| Los archivos por ángulo son del `.glb` publicado | cuatro unitarias con su SHA-256 (pliegue, cruzados, colateral, meniscos) |
+| La función del criterio | unitaria «criterio de cierre de la rodilla» |
+
+Lo de superficie (asomar por la fascia, piel) no tiene prueba unitaria: depende del visor real y del sombreador; lo
+vigila la medición con `--criterio`.
+
+### Límites conocidos de la rodilla (2026-12-07)
+
+Lo que **no** se arregla con esta técnica (mallas estáticas de Z-Anatomy, pesos por distancia a tres huesos, un
+pliegue en el sombreador y una bisagra con acoplamientos) y qué haría falta. El usuario decide en su revisión si
+alguno merece otra ronda.
+
+| Límite | Cuánto | Causa | Qué haría falta |
+|---|---|---|---|
+| **Los meniscos no retroceden** al flexionar ni conservan volumen; el hueco fémur–tibia se cierra (lateral, 0,5 mm a 92°) | Publicado: 5–9 mm hacia atrás de 0 a 40° (Chen 2014) | La rodilla es una bisagra: el fémur no rueda hacia atrás. Deslizar solo el menisco mete más el cóndilo (medido) | Rodadura del fémur con cifras publicadas (opción b de H15): fuente leída, rehacer cartílago, cruzados, colateral, meniscos y los ajustes hechos a la bisagra |
+| **Ligamentos poplíteos arqueado y oblicuo dentro de la tibia** desde 60° | 54–70 y 24–33 vértices, hasta 10–11 mm | Van con la piel lineal sin pliegue y casi todo su peso es del fémur; la meseta posterior gira a través de ellos. No se ven en la vista de entrada (capa honda): con el hueso opaco, desaparecen dentro de la tibia | Meterlos en el reparto del paso 4e de `ajustes.mjs` (reexportar) o calcular su forma por ángulo fuera del visor, como el LCM |
+| Bíceps largo por delante de la fascia a 120° | 254 mm² desde posterolateral, 90 desde abajo y lateral | Mitad pesos, mitad pliegue (paso 4 del cierre: seis variantes probadas) | Formas por ángulo calculadas con el pliegue puesto |
+| Gemelos: asoman por la fascia crural y se aplanan al final | Medial 99–149 mm² a 120°, 230 a 140°; lateral 63–99 | El pliegue aplasta contra un plano y no conserva el volumen | Simulación de tejido blando (Blender) horneada en formas por ángulo |
+| A 130–140°: grasa a través de la piel, capas casi coplanares que parpadean, vasos y safena menor que cortan la piel por dentro del pliegue, geniculada media dentro del menisco lateral | 177 mm² con piel desde anteromedial a 140°; 822 vértices | Lo mismo | Lo mismo. Aceptado por el criterio |
+| Cruce interno entre músculos que no se ve desde fuera, y triángulos vueltos del semimembranoso, bíceps y gemelos a 92–140° | Hasta 722 triángulos (gemelo medial, 140°) | Precio de los pasos 1, 3 y 4: quitar lo que asomaba lo llevó dentro | Aceptado por el criterio |
+| LLE recto (su forma es la recta entre inserciones) | 5 vértices y 1,7 mm en el fémur a 120° | No se le ha hecho lo del LCM | `colateral.mjs` para el LLE |
+| El LCM roza lo que le pasa por encima y su extremo femoral se separa del epicóndilo al final | Hasta 2,3 mm (grácil); 4,1 mm | Precio de sacarlo del hueso | — |
+| La cápsula entra en fémur y tibia | Hasta 14 vértices, 3,6 mm | Malla abierta con piel lineal | Forma por ángulo |
+| Compartimento lateral con 4,7 mm de hueco en reposo y medial con 0,3 | — | Los huesos de Z-Anatomy no son coherentes entre compartimentos; no se ha movido ninguno | Recolocar la tibia o el fémur (rehace todo) |
+| Cartílago: el cuarto inferior de la rótula sin cartílago y el reparto por tercios son nuestros | — | Chen 2022 da grosores, no límites | Fuente para el límite articular de la rótula |
+| La separación de los tres tests (`separa`) es del modelo | ≤ 2,7 mm | Bisagra sin rodadura: el hueco está casi cerrado a 90° | Con la rodadura, recalcular |
+| Piezas aisladas en ángulos extremos (gemelo medial sin formas de doblado, gemelo lateral aislado dentro del peroné de 30 a 92°, acordeón del tendón del poplíteo: H13, H16, H17) | — | El pliegue actúa también sobre una pieza aislada; pesos que saltan en una arista | Aceptado por el criterio |
+| Bordes de malla de origen de Z-Anatomy; un vértice del extensor largo de los dedos dentro de la tibia en reposo | — | Modelo de origen | Paso 7a de `ajustes.mjs` al reexportar |
+| Todo se mide en swiftshader, con rayos paralelos, a 7 ángulos y 12 direcciones; los tests solo en lo que mira cada herramienta (hueso, cartílago, meniscos, LCM, cruzados), no lo que asoma por la fascia | — | — | Las capturas del usuario mandan |
+
+### Lecciones para las siguientes articulaciones (para el repositorio aparte; la siguiente, el hombro)
+
+Lo aprendido en la rodilla, ordenado para empezar otra articulación sin repetirlo. El detalle de cada punto está en
+las secciones de este documento que se citan.
+
+**Antes de tocar nada**
+
+1. **Escribir el criterio de «suficientemente bueno» antes del primer arreglo**, con sus dos mitades: qué tiene que
+   estar bien (rango útil, vistas, capas de entrada, tests) y qué se acepta como límite (extremos del rango, piezas
+   aisladas, lo que no se ve). En la rodilla llegó al final y antes de él cada arreglo abría el siguiente.
+2. **La herramienta de medición, desde el primer movimiento** (`medir-flexion.mjs`): lee la geometría ya posada del
+   visor real, comprueba su silueta contra el lienzo antes de medir y da cifras por ángulo y vista. Sin ella no se
+   distingue un arreglo de un traslado del problema. Guardar siempre el `medicion.json` de antes y comparar dos
+   archivos con el mismo guion. Medir también los tests, no solo el movimiento principal (H18 llevaba semanas ahí).
+3. **Medir el modelo de origen antes de diseñar:** ¿los huesos están a distancia de cartílago o ya en contacto?, ¿son
+   coherentes los compartimentos?, ¿qué piezas son abiertas?, ¿qué trae el inventario (cartílago, cápsula, rodete)?
+   En la rodilla el cartílago no cabía «encima» y hubo que hacerlo hacia dentro del hueso. En el hombro: mirar
+   primero el hueco glenohumeral, el rodete y el espacio subacromial.
+4. **Decidir la cinemática con fuente antes de ajustar tejidos a ella.** Aquí se ajustó todo a una bisagra y la
+   rodadura ya no se puede añadir sin rehacer cartílago, ligamentos, meniscos y pesos. En el hombro el ritmo
+   escapulohumeral y la traslación de la cabeza son parte del movimiento: fijarlos al principio.
+
+**Al construir**
+
+5. **Cartílago desde el inicio**, como pieza rígida de su hueso, y con él el contacto (hueso con hueso, cartílago
+   con cartílago) como primera prueba unitaria de cada movimiento y de cada test.
+6. **Pesos compartidos entre lo que se tapa:** un músculo y la fascia (o la piel) que lo cubre tienen que salir del
+   mismo campo de pesos; si cada pieza se reparte por su cuenta, a 90–120° unos milímetros de diferencia la sacan
+   por delante («Los isquiotibiales giran con su fascia», «Los dos bíceps giran con su fascia»).
+7. **Ligamentos y estructuras intraarticulares: por ángulo y fuera del visor.** La piel lineal no sirve para una
+   banda que va de un hueso a otro. Lo que funcionó: una herramienta que abre el visor (o usa `poseHuesos()` sin
+   navegador), calcula la forma en cada valor partiendo del anterior, la saca del hueso con un margen, la alisa sin
+   bajar de lo necesario y la guarda en un JSON pequeño que el visor solo interpola (`cruzados.mjs`,
+   `colateral.mjs`, `meniscos.mjs`, `separar-tests.mjs`). Calcular en el visor ángulo a ángulo daba saltos.
+8. **Cada archivo calculado lleva la huella del modelo** y una prueba que falla si no coincide; y un orden de
+   regeneración escrito (aquí: separa → meniscos → pliegue → cruzados → colateral). Lo que va por vértice depende
+   del orden que deja `gltfpack`: se regenera siempre que cambia el `.glb`.
+9. **Un solo motor de pose** (`poseHuesos()`) para el visor, las herramientas y las pruebas. Gracias a eso el arreglo
+   de H18 fueron una tabla en los datos y cuatro líneas.
+10. **Lo que no viene de una fuente se rotula** («dibujado por PhysiQ», «del modelo, no de una fuente») en el nombre
+    de la pieza, en la ficha o en el comentario de los datos, y queda «pendiente de revisión del usuario».
+11. **No acortar un recorrido ni mover una marca con fuente para tapar un defecto del modelo.**
+
+**Al arreglar**
+
+12. **Un arreglo por paso, medición completa antes y después, y el precio escrito** (qué empeora). Casi todos los
+    arreglos de pesos pasaron parte del problema a otra pieza; saberlo es lo que permite parar.
+13. **Medir la hipótesis antes de construir el arreglo.** `meniscos.mjs --deslizar` costó segundos y demostró que la
+    opción elegida en el plan empeoraba el resultado.
+14. **Probar variantes en paralelo en copias del repo** fuera de él, cada una con su `.glb` y su medición.
+15. **No subir el tope de una prueba para que pase**; los «conocidos» se anotan con su hallazgo y se quitan al
+    arreglarlo (así se cerró H18).
+16. **Reexportar desde Blender no es reproducible byte a byte** entre sesiones: para cambiar pesos de pocas piezas,
+    trasplantarlos al modelo publicado (`trasplantar-pesos.mjs`) y comprobar que lo demás no cambia.
+
+**Qué se descartó y por qué** (para no volver a probarlo): formas por ángulo calculadas sin el pliegue puesto (el
+pliegue vive en el sombreador y las fascias se hunden 10–40 mm sin él); deslizar o sacar los meniscos como bloque;
+cartílago como capa encima del hueso; el pliegue también en lo articular hondo (metía la cápsula en los cóndilos);
+calcular los cruzados dentro del visor en cada ángulo; contar vértices para medir hueso con hueso (el fémur tiene
+905: se muestrea la superficie); el signo de «dentro» solo por la cara más cercana (falla junto a los bordes: se
+confirma con rayos); acortar el recorrido de un test. La lista completa, con cifras, en
+`docs/entrena-3d-medicion-flexion.md`, «Probado y descartado».
+
+**Lo que la técnica no da** (decidir al principio si se acepta o se cambia de técnica): conservación de volumen en
+un pliegue, contacto entre tejidos blandos y deslizamiento entre capas. Para eso hace falta simular en Blender y
+hornear formas por ángulo para todos los tejidos; en el hombro, con más grados de libertad, las formas por ángulo
+se multiplican (elevación × plano × rotación), así que conviene elegir pocos movimientos con fuente y hornear solo
+esos.
+
 ### Pendiente: la cabecera del inicio en 3D en pantalla ancha (usuario, 2026-12-06; sin arreglar)
 
 El usuario ve la cabecera de Entrena apelmazada en una pantalla que no es de móvil: «Créditos» montado y cortado

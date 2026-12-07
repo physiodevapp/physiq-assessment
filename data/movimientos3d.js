@@ -16,6 +16,7 @@
 //     fuente: '<clave de data/referencias.js>', fuenteTexto, nota? }
 //   Test (traslación): { id, nombre, tipo: 'traslacion', articulacion, mueve, direccion: 'anterior',
 //     unidad: 'mm', rango, referencia, base: { movimiento, angulo }, carga: [<ligamento que carga>],
+//     separa?: { direccion, tabla: [[valor, mm]…] },   // contacto: lo que se aparta para no entrar en el otro hueso
 //     marcas?: [{ valor, texto }], freno?: '<freno sin pieza en el modelo, con carga: []>',
 //     resaltar?: [<pieza sin tubo que se pinta en magenta>],
 //     flechaEn?: '<punto de la flecha; por defecto, la tuberosidad tibial>', fuente, fuenteTexto, nota }
@@ -92,6 +93,9 @@ export const MOVIMIENTOS_3D = {
       id: 'cajon_posterior', plano: 'sagital', nombre: 'Cajón posterior a 90°', tipo: 'traslacion', articulacion: 'rodilla',
       mueve: ['tibia', 'perone'], direccion: 'posterior', unidad: 'mm',
       rango: [0, 16], referencia: 0,
+      // `separa` (H18, 2026-12-07; pendiente de revisión del usuario): lo que el hueso se aparta para no entrar en el de
+      // enfrente. Del modelo, no de una fuente: tools/modelo-3d/separar-tests.mjs. No cambia la cifra del test.
+      separa: { direccion: 'distal', tabla: [[0, 0], [1, 0.1], [2, 0.3], [3, 0.4], [4, 0.8], [5, 1.1], [6, 1.2], [7, 1.5], [8, 1.7], [9, 1.8], [10, 2], [11, 2], [12, 2.2], [13, 2.2], [14, 2.2], [15, 2.2], [16, 2.1]] },
       base: { movimiento: 'flexion', angulo: 90 },
       carga: ['lcp'],
       marcas: [{ valor: 8, texto: 'radiografía de estrés: rotura completa del LCP' }, { valor: 9.8, texto: 'LCP cortado en cadáver' }, { valor: 12, texto: 'radiografía: más, lesión combinada' }, { valor: 15.4, texto: 'LCP y complejo posteromedial cortados' }],
@@ -107,6 +111,7 @@ export const MOVIMIENTOS_3D = {
       id: 'glide_rotula', plano: 'frontal', nombre: 'Deslizamiento lateral de la rótula a 30°', tipo: 'traslacion', articulacion: 'rodilla',
       mueve: ['rotula'], direccion: 'lateral', unidad: 'mm', flechaEn: 'polo_inferior_rotula',
       rango: [0, 15], referencia: 0,
+      separa: { direccion: 'anterior', tabla: [[0, 0], [4.69, 0], [5.63, 0.3], [6.56, 0.6], [7.5, 0.9], [8.44, 1.1], [9.38, 1.3], [10.31, 1.6], [11.25, 1.8], [12.19, 2.1], [13.13, 2.3], [14.06, 2.6], [15, 2.7]] },
       base: { movimiento: 'flexion', angulo: 30 },
       carga: [], freno: 'Ligamento patelofemoral medial (no está en el modelo)', resaltar: ['retinaculo_medial'],
       marcas: [{ valor: 9.3, texto: 'rodilla intacta en cadáver (22 N)' }, { valor: 13.8, texto: 'ligamento patelofemoral medial cortado' }],
@@ -160,6 +165,7 @@ export const MOVIMIENTOS_3D = {
       id: 'rotacion_90', plano: 'transversal', nombre: 'Rotación de la tibia a 90°', tipo: 'rotacion', articulacion: 'rodilla',
       mueve: ['tibia', 'perone'], unidad: '°',
       rango: [-10, 17], referencia: 0,
+      separa: { direccion: 'distal', tabla: [[-10, 0.8], [-8.31, 0.7], [-6.63, 0.4], [-4.94, 0.1], [-3.25, 0], [1.81, 0], [3.5, 0.1], [5.19, 0.2], [6.88, 0.3], [8.56, 0.4], [15.31, 0.4], [17, 0.3]] },
       base: { movimiento: 'flexion', angulo: 90 },
       carga: ['lcm_superficial', 'lca'],
       marcas: [{ valor: -9.3, texto: 'interna sin LCA' }, { valor: -4, texto: 'interna, rodilla sana' }, { valor: 10, texto: 'externa, rodilla sana' }, { valor: 16.8, texto: 'externa sin LCA' }],

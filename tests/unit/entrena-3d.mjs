@@ -737,8 +737,12 @@ test('motor de movimiento: deslizamiento lateral de la rótula — solo la rótu
   assert(m && m.mueve.join() === 'rotula' && !m.carga.length && m.freno && PUNTOS[m.flechaEn], 'test de la rótula, con su freno en texto y su flecha');
   assert(m.resaltar?.length && m.resaltar.every(id => R.piezas.some(p => p.id === id)), 'lo que resalta son piezas del modelo (el retináculo medial)');
   const p = PUNTOS.polo_inferior_rotula, g0 = MV.poseHuesos(m, 0, PUNTOS, lista), g = MV.poseHuesos(m, 10, PUNTOS, lista);
-  const a = MV.aplicarGiros(p, g0.rotula), b = MV.aplicarGiros(p, g.rotula);
+  // Sin la separación por contacto (`separa`, H18) son exactamente los 10 mm; con ella, además sube por la tróclea
+  // (perpendicular a lo lateral, menos de 3 mm): la cifra del deslizador no cambia.
+  const a = MV.aplicarGiros(p, g0.rotula), b = MV.aplicarGiros(p, MV.poseHuesos({ ...m, separa: undefined }, 10, PUNTOS, lista).rotula), c = MV.aplicarGiros(p, g.rotula);
   assert(Math.abs(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) - 0.010) < 1e-6 && b[0] < a[0], 'la rótula se mueve 10 mm hacia lateral (−X en la rodilla derecha)');
+  const extra = [c[0] - b[0], c[1] - b[1], c[2] - b[2]], lat = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  assert(Math.hypot(...extra) < 0.003 && Math.abs(extra[0] * lat[0] + extra[1] * lat[1] + extra[2] * lat[2]) < 1e-9, 'lo que se aparta por contacto es perpendicular al deslizamiento y pequeño');
   const t = PUNTOS.tuberosidad_tibial;
   assert.deepEqual(MV.aplicarGiros(t, g.tibia), MV.aplicarGiros(t, g0.tibia), 'la tibia no se mueve');
 });
@@ -1245,12 +1249,42 @@ const contactoCart = await CART.contacto(mundoCart);
 test('anatomía 3D: cartílago articular — en toda la flexión (0–140°, cada 5°) ningún cartílago entra en el de enfrente ni en su hueso', () => {
   for (const [par, fila] of Object.entries(contactoCart.pares)) assert.ok(!fila.flexion, `${par}: ${JSON.stringify(fila.flexion)}`);
 });
-test('anatomía 3D: cartílago articular — en los tests solo entra donde ya entraba el hueso (cajón posterior, rotación a 90° y deslizamiento de la rótula; hallazgo H18, conocido)', () => {
-  const CONOCIDOS = { cajon_posterior: 2.0, rotacion_90: 0.7, glide_rotula: 2.4 };   // mm de hueso en hueso; no subir: se quitan cuando se arregle H18
-  for (const [par, fila] of Object.entries(contactoCart.pares)) {
-    for (const mov of Object.keys(fila)) assert.ok(mov in CONOCIDOS, `${par}: entra también en ${mov} (${JSON.stringify(fila[mov])})`);
-    if (/ en (femur|tibia|rotula)$/.test(par)) for (const [mov, x] of Object.entries(fila)) assert.ok(x.profMax_mm <= CONOCIDOS[mov], `${par}, ${mov}: ${x.profMax_mm} mm (conocido: ${CONOCIDOS[mov]})`);
+test('anatomía 3D: cartílago articular — en los tests tampoco entra ningún cartílago en el de enfrente ni en su hueso (H18, arreglado con `separa`: cajón posterior, rotación a 90° y deslizamiento de la rótula)', () => {
+  for (const [par, fila] of Object.entries(contactoCart.pares)) assert.deepEqual(fila, {}, `${par}: ${JSON.stringify(fila)}`);
+});
+// H18: el hueso que se mueve se aparta lo justo (tools/modelo-3d/separar-tests.mjs → `separa` en data/movimientos3d.js)
+const SEP = await import('../../tools/modelo-3d/separar-tests.mjs'), sepE = await SEP.preparar();
+test('anatomía 3D: tests sin hueso dentro de hueso — los tres que lo tenían llevan `separa`, pequeña, del hueso correcto, y sin ella el hueso vuelve a entrar', () => {
+  const con = MOVIMIENTOS_3D.rodilla.filter(m => m.separa);
+  assert.deepEqual(con.map(m => m.id).sort(), ['cajon_posterior', 'glide_rotula', 'rotacion_90']);
+  for (const m of con) { const [a, b] = m.rango, hueso = m.mueve.includes('tibia') ? 'tibia' : 'rotula'; let peor = Infinity, sin = Infinity;
+    assert.equal(m.separa.direccion, SEP.DIRECCION[hueso], m.id);
+    assert.ok(Math.max(...m.separa.tabla.map(x => x[1])) <= 3, `${m.id}: se aparta más de 3 mm`);
+    for (let k = 0; k <= 8; k++) { const v = a + (b - a) * k / 8; peor = Math.min(peor, sepE.holgura(m, v).mm); sin = Math.min(sin, sepE.holgura({ ...m, separa: undefined }, v).mm); }
+    assert.ok(peor >= 0.1, `${m.id}: holgura mínima ${peor.toFixed(2)} mm con el hueso de enfrente`);
+    assert.ok(sin < -0.4, `${m.id}: sin separar entraba (${sin.toFixed(2)} mm)`);
   }
+  // la cifra del test no cambia: el punto de la flecha se mueve en su dirección lo que marca el deslizador
+  const cp = MOVIMIENTOS_3D.rodilla.find(m => m.id === 'cajon_posterior'), g = MV.poseHuesos(cp, 10, PUNTOS, MOVIMIENTOS_3D.rodilla).tibia.filter(x => x.desplazar);
+  assert.deepEqual(g.map(x => x.desplazar.map(c => +(c * 1000).toFixed(2))), [[0, 0, -10], [0, -2, 0]]);
+  assert.ok(MV.problemasMovimiento({ ...cp, separa: { direccion: 'distal', tabla: [[0, 0.5], [16, 1]] } }, { puntos: PUNTOS, huesos: ['tibia', 'perone'], registro: { [cp.fuente]: {} }, todos: MOVIMIENTOS_3D.rodilla, ligamentos: ['lcp'] }).some(x => /separación/.test(x)), 'una separación que no vale 0 en la referencia se rechaza');
+});
+// Criterio de cierre de la rodilla (tools/modelo-3d/criterio-rodilla.mjs): función pura sobre el medicion.json
+const CRIT = await import('../../tools/modelo-3d/criterio-rodilla.mjs');
+test('anatomía 3D: criterio de cierre de la rodilla — los topes van por bandas hasta 120° (hueso con hueso y saltos, hasta 140°) y la evaluación falla cuando algo los pasa', () => {
+  for (const [k, c] of Object.entries(CRIT.CRITERIO)) { const hs = c.topes.map(t => t[0]); assert.ok(c.que && hs.every((h, i) => !i || h > hs[i - 1]) && [120, 140].includes(hs.at(-1)), k); }
+  assert.deepEqual(CRIT.CRITERIO.huesoEnHueso.topes, [[140, 0]]);
+  const base = () => ({ angulos: [0, 92, 120, 140], paso: 1.5, vistas: ['posterior'], vistasExtra: [], visible: { sinPiel: { '92|posterior': { asomaFascia: { gemelo_medial: { nuevos: 30 } }, hondo: {}, caraDentro: {} }, '140|posterior': { asomaFascia: { gemelo_medial: { nuevos: 400 } } } } },
+    pixelesPiel: {}, vueltos: { piel: { 92: { conPliegue: 100 } } }, huesos: { 'femur en tibia': { 92: { cm2: 0 } }, 'cartilago_tibia en menisco_lateral': { 92: { cm2: 2.9 } } },
+    pares: [{ a: 'lle', b: 'femur', porAngulo: { 120: { nuevos: 5, profMax: 1.7 } } }, { a: 'popliteo_arqueado', b: 'tibia', porAngulo: { 92: { nuevos: 68, profMax: 10 } } }], continuidad: { lca: { p90: 0.6, porGrado: [0.5, 0.9], saltos: [] } }, pegado: { pctBajo08: 6.9 } });
+  assert.ok(CRIT.evaluar(base()).ok, JSON.stringify(CRIT.evaluar(base()).filas.filter(f => !f.ok)));   // 67,5 mm² a 92°; 900 a 140° no tiene tope
+  const falla = (cambia, regla) => { const m = base(); cambia(m); const e = CRIT.evaluar(m); assert.ok(!e.ok && e.filas.some(f => !f.ok && f.regla === regla), regla); };
+  falla(m => { m.visible.sinPiel['92|posterior'].asomaFascia.gemelo_medial.nuevos = 60; }, 'fasciaPieza');
+  falla(m => { m.huesos['femur en tibia'][92].cm2 = 0.01; }, 'huesoEnHueso');
+  falla(m => { m.pares[0].porAngulo[120].profMax = 2.5; }, 'ligamentoEnHuesoMm');
+  falla(m => { m.continuidad.lca.saltos = [44]; }, 'saltoLigamento');
+  falla(m => { m.pegado.pctBajo08 = 9; }, 'pegadoAlHueso');
+  assert.ok(/Se cumple/.test(CRIT.tablaCriterio(base())) && leer('tools', 'modelo-3d', 'medir-flexion.mjs').includes('criterio-rodilla.mjs'));
 });
 
 // ---------- Meniscos que se amoldan al cóndilo (tools/modelo-3d/meniscos.mjs; paso 4 del cierre de la rodilla, 2026-12-07) ----------
@@ -1277,8 +1311,8 @@ test('anatomía 3D: meniscos amoldados — en la flexión el cóndilo, con su ca
     const d = MEN.dentroDe(menE.M[id], menE.F, menE.hacer, g, menEn('flexion', id, a)); assert.ok(d.prof <= 0.15, `${id} a ${a}°: el cóndilo queda ${d.prof.toFixed(2)} mm dentro`); }
   assert.ok(antes > 4, `sin amoldar entraba ${antes.toFixed(1)} mm`);
 });
-test('anatomía 3D: meniscos amoldados — en los tests tampoco entra, salvo donde el hueso ya entra en el hueso (cajón posterior, H18)', () => {
-  const CONOCIDOS = { cajon_posterior: 1.6 };   // mm; no subir: se quita cuando se arregle H18
+test('anatomía 3D: meniscos amoldados — en los tests tampoco entra (el cajón posterior, donde el hueso entraba en el hueso, ya tampoco: H18)', () => {
+  const CONOCIDOS = {};
   for (const [mov, g] of Object.entries(menG)) { if (mov === 'flexion') continue; const n = g.filas[MEN.MENISCOS[0]].length;
     for (let k = 0; k < n; k++) for (const id of MEN.MENISCOS) { const v = g.desde + k * g.paso, d = MEN.dentroDe(menE.M[id], menE.F, menE.hacer, menGiros(mov, v), menEn(mov, id, v));
       assert.ok(d.prof <= (CONOCIDOS[mov] ?? 0.15), `${mov} ${v.toFixed(1)}, ${id}: ${d.prof.toFixed(2)} mm dentro`); } }

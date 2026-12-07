@@ -9,6 +9,7 @@
 //        [--rapido]      solo la comprobación, los triángulos vueltos y «Pegado al hueso»
 //        [--paso 1.5]    separación de los rayos de «lo visible desde fuera», en mm
 //        [--aislados a,b]  aísla estas piezas en vez de los músculos con solo juego «aislado»
+//        [--criterio]    sale con 2 si la medición completa no cumple el criterio de cierre (criterio-rodilla.mjs)
 //        [--sin-tope]    mide con el pliegue entero, sin modelos/rodilla-pliegue.json (el visor de antes del paso 1)
 //
 // Camino (a) del encargo: mide dentro del visor real. Abre Entrena en Chromium (swiftshader), entra en el movimiento
@@ -890,5 +891,8 @@ console.log(`comprobación de la pose: IoU mínimo ${peorIoU} en ${comp.length} 
 if (comp.length && peorIoU < 0.985) { console.error('La geometría leída no coincide con lo que pinta el visor (IoU < 0,985): no se mide. Mira comprobacion.json'); process.exit(2); }
 const res = medir(G);
 fs.writeFileSync(path.join(SALIDA, 'medicion.json'), JSON.stringify(res));
-if (!tiene('rapido')) fs.writeFileSync(path.join(SALIDA, 'informe.md'), informe(res, comp));
+// Criterio de cierre de la rodilla (criterio-rodilla.mjs): va al final del informe; con --criterio, sale con 2 si no se cumple
+const { evaluar, tablaCriterio } = await import('./criterio-rodilla.mjs'), completa = !tiene('rapido') && ANGULOS.join() === '0,30,46,60,92,120,140';
+if (!tiene('rapido')) fs.writeFileSync(path.join(SALIDA, 'informe.md'), informe(res, comp) + (completa ? '\n' + tablaCriterio(res) : ''));
 console.log('Hecho:', path.join(SALIDA, 'informe.md'));
+if (completa) { const c = evaluar(res); console.log(c.ok ? 'Criterio de cierre: se cumple' : 'Criterio de cierre: NO se cumple → ' + c.filas.filter(f => !f.ok).map(f => `${f.regla} a ${f.angulo}°: ${f.valor} > ${f.tope}`).join('; ')); if (!c.ok && tiene('criterio')) process.exit(2); }
