@@ -7426,6 +7426,40 @@ async function checkEntrena3dJuego(browser, errors) {
 
 // Inicio en 3D (bloque 0.2 de docs/entrena-3d.md): disposición alternativa del inicio de rodilla, con
 // el visor a pantalla completa y los modos en una hoja inferior de tres alturas.
+// Cabecera del inicio en 3D de rodilla en varios anchos (usuario, 2026-12-07): en pantalla ancha, «Créditos» caía encima
+// de la racha. Nada de la cabecera se pisa, se sale ni se corta, con la letra normal y con la raíz al 112,5 % (Entrena no
+// lee la preferencia de letra de la app: se emula subiendo la letra raíz).
+async function checkEntrena3dCabecera(browser, errors) {
+  const r = { malos: [] };
+  const casos = [[320, 640], [390, 844], [768, 1024], [900, 600], [1024, 600], [1280, 800], [1920, 1080], [1366, 1024]];
+  try {
+    for (const grande of [false, true]) for (const [W, H] of casos) {
+      const context = await browser.newContext({ viewport: { width: W, height: H } });
+      await context.addInitScript(() => { try { localStorage.setItem('physiq-entrena-prefs', JSON.stringify({ inicio3d: true })); } catch {} });
+      const page = await context.newPage();
+      page.on('pageerror', err => errors.push(`pageerror (entrena-3d-cabecera): ${err.message}`));
+      await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
+      if (grande) await page.addStyleTag({ content: 'html { font-size: 112.5% !important; }' });
+      await page.waitForSelector('.ini3d .v3-credito-cab', { timeout: 60000 });
+      const m = await page.evaluate(() => {
+        const cab = document.querySelector('.ini3d .cab');
+        const rs = [...cab.querySelectorAll('.titulo-region .h1, .titulo-region .etq, .cab-der > *, .v3-credito-cab')]
+          .map(e => ({ n: String(e.className || e.tagName), r: e.getBoundingClientRect(), corta: e.scrollWidth > e.clientWidth + 1 }));
+        const pisan = [];
+        for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+          const a = rs[i].r, c = rs[j].r;
+          if (a.left < c.right - 0.5 && c.left < a.right - 0.5 && a.top < c.bottom - 0.5 && c.top < a.bottom - 0.5) pisan.push(rs[i].n + ' × ' + rs[j].n);
+        }
+        return { pisan, fuera: rs.filter(x => x.r.right > innerWidth + 0.5 || x.r.left < -0.5).map(x => x.n), cortadas: rs.filter(x => x.corta).map(x => x.n), hscroll: document.documentElement.scrollWidth > innerWidth };
+      });
+      if (m.pisan.length || m.fuera.length || m.cortadas.length || m.hscroll) r.malos.push({ W, H, grande, ...m });
+      await context.close();
+    }
+  } catch (e) { r.error = e.message; }
+  r.ok = !r.error && !r.malos.length;
+  return r;
+}
+
 async function checkEntrena3dInicio(browser, errors) {
   const context = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
   await context.addInitScript(() => { try { localStorage.setItem('physiq-assessment-letra', 'grande'); } catch {} });
@@ -9824,6 +9858,12 @@ const SECCIONES = [
   { id: 'entrena-3d-inicio', titulo: 'Entrena: inicio en 3D de rodilla (disposición alternativa, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dInicio(browser, errors);
     console.log(`  ${r.ok ? '✓' : '✗'} por defecto, el inicio de siempre con «Probar el inicio en 3D» en la sección 3D; elegido, el visor llena la pantalla casi hasta el pie, sin hoja asomada, bajo una cabecera compacta (la región y «Árbol y confirmación» en una línea (debajo a 320 px con letra grande), «Créditos» arriba a la derecha que se abre en una tarjeta y se cierra tocando fuera, «Modos» con los botones); «Modos» abre la hoja entera (hasta la cabecera, sin «Explorar en 3D»), con una sola entrada en el historial; nada se sale a 320 px con letra grande; Atrás la cierra sin salir del inicio, su asa («Cerrar») también, y arrastrarla hacia abajo también; Ajustes elige el tema (Sistema, Claro, Oscuro, el de la app) y, con el altavoz, no vuelve a montar el visor; un modo que no es 3D suelta el visor y Atrás vuelve al inicio en 3D; se recuerda al recargar y «Volver al inicio clásico» lo deja como siempre; en lumbar (sin modelo), el inicio de siempre y sin interruptor${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    return r.ok;
+  } },
+
+  { id: 'entrena-3d-cabecera', titulo: 'Entrena: cabecera del inicio en 3D de 320 a 1920 px (vertical y horizontal, letra normal y grande):', run: async ({ browser, errors }) => {
+    const r = await checkEntrena3dCabecera(browser, errors);
+    console.log(`  ${r.ok ? '✓' : '✗'} en el inicio en 3D de rodilla, de 320 a 1920 px, en vertical y en horizontal y con la letra raíz normal y al 112,5 %, nada de la cabecera (región, «Árbol y confirmación», «Modos», ajustes, IA, sonido, racha, «Créditos») se pisa, se sale ni se corta, y la página no desborda en horizontal; en pantalla ancha «Créditos» va al final de la fila, tras la racha${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

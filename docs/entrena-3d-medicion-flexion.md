@@ -729,8 +729,8 @@ siguientes articulaciones». No hacer más arreglos de la rodilla sin que él lo
   estaba en el modelo publicado: la prueba «nada se mete en el hueso» miraba uno de cada tres vértices y no lo veía;
   ahora los mira todos y lo lleva anotado como conocido. Se quita con el paso 7a de `ajustes.mjs` (reexportar).
 - Una prueba unitaria de «Pegado al hueso» sobre el `.glb` final, que hoy no existe (6,8 %; el tope propuesto era 8 %).
-- **La cabecera del inicio en 3D en pantalla ancha**: «Créditos» queda encima de la racha (`docs/entrena-3d.md`,
-  «Pendiente: la cabecera del inicio en 3D en pantalla ancha»). No es de la flexión; se apunta aquí para no perderlo.
+- ~~La cabecera del inicio en 3D en pantalla ancha~~: arreglada (2026-12-07; `docs/entrena-3d.md`, «La cabecera del
+  inicio en 3D en pantalla ancha»).
 
 ### Lo que convendría saber al empezar de cero
 

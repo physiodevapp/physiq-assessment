@@ -943,6 +943,11 @@ body.con-ini3d .version-aviso { bottom: calc(16px + env(safe-area-inset-bottom, 
   .hoja3d[data-altura="asomada"] { display: none; }
   .ini3d .cab-der { flex: none; }
   .ini3d .cab-der .ini3d-modos { margin-right: 0; }
+  /* La cabecera va en una línea: «Créditos» deja de flotar arriba a la derecha (caía encima de la racha) y pasa a ser
+     el último elemento de la fila, tras la racha (usuario, 2026-12-06; arreglado 2026-12-07). */
+  .ini3d .titulo-region { padding-right: 0; }
+  .ini3d .cab-der { margin-left: auto; }
+  .ini3d .v3-credito-cab { position: static; order: 3; align-self: center; padding: 4px 4px 4px 8px; }
   .hoja3d:not([data-altura="asomada"]) ~ * .hoja3d-velo, .hoja3d-velo:has(+ .hoja3d:not([data-altura="asomada"])) { display: block; position: fixed; inset: 0; z-index: 20; background: var(--scrim); }
   .hoja3d-tirador { display: none; }
   .hoja3d-asa { touch-action: auto; padding-top: 12px; border-bottom: 1px solid var(--border); }

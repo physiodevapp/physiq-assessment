@@ -2379,25 +2379,17 @@ hornear formas por ángulo para todos los tejidos; en el hombro, con más grados
 se multiplican (elevación × plano × rotación), así que conviene elegir pocos movimientos con fuente y hornear solo
 esos.
 
-### Pendiente: la cabecera del inicio en 3D en pantalla ancha (usuario, 2026-12-06; sin arreglar)
+### La cabecera del inicio en 3D en pantalla ancha (usuario, 2026-12-06; arreglada 2026-12-07, pendiente de su revisión)
 
-El usuario ve la cabecera de Entrena apelmazada en una pantalla que no es de móvil: «Créditos» montado y cortado
-junto a los iconos (ajustes, IA, sonido) y a «Modos · Reto pendiente». Medido con Playwright en el inicio en 3D de
-rodilla, de 320 a 1920 px de ancho:
-
-- **Ocurre en toda la disposición ancha** (`MQ_ANCHO_3D`: desde 1024 px en horizontal), no en un tramo intermedio:
-  medido igual a 1040, 1100, 1280, 1600 y 1920 px. Ahí la cabecera va en una sola línea (44 px de alto) y
-  `.v3-credito-cab`, que está en posición absoluta arriba a la derecha (52 px de ancho), cae **encima de la racha**
-  (`.racha`, 56 px, el último elemento de `.cab-der`): se leen los dos textos mezclados. «Modos», ajustes, IA y sonido
-  no se pisan entre sí.
-- **Por debajo de 1024 px, o en vertical a cualquier ancho** (cabecera en dos líneas, 90 px), no se pisa nada: «Créditos»
-  queda en la primera línea, a la derecha del título, y los botones en la segunda. De 320 a 420 px «Créditos» cae
-  dentro de la caja del título, sobre su relleno derecho de 84 px, sin tapar texto.
-- No se ha medido con la letra grande, ni con una racha de dos o tres cifras, ni con «Reto hecho»; tampoco la
-  cabecera del inicio clásico ni la de las partidas, que no llevan «Créditos».
-
-Para otra sesión: en la disposición ancha, dejar sitio a «Créditos» en la fila (como un elemento más de `.cab-der`, o
-con un relleno a la derecha igual a su ancho), y repasar ahí la barra del panel lateral del visor con la letra grande.
+En la disposición ancha (`MQ_ANCHO_3D`: desde 1024 px en horizontal) la cabecera va en una sola línea, y
+`.v3-credito-cab`, en posición absoluta arriba a la derecha, caía **encima de la racha**: se leían los dos textos
+mezclados (medido igual de 1024 a 1920 px; por debajo de 1024 o en vertical la cabecera va en dos líneas y no se pisaba
+nada). Arreglo, solo dentro de esa disposición (`entrena.html`): «Créditos» deja de flotar y pasa a ser el último
+elemento de la fila, tras la racha (`position: static; order: 3`), la región pierde el relleno derecho que le reservaba
+sitio y el grupo de botones se pega a la derecha (`margin-left: auto`). Los otros anchos y el inicio clásico (que no
+lleva «Créditos») no cambian. Comprobado con Playwright de 320 a 1920 px, en vertical y en horizontal, con la letra
+raíz normal y al 112,5 % (Entrena no lee la preferencia «Aa» de la app, así que la letra grande se emula subiendo la
+letra raíz): nada de la cabecera se pisa, se sale ni se corta. Smoke `entrena-3d-cabecera` (falla sin el arreglo).
 
 ### «Viendo · Urgencia» a la derecha (usuario, 2026-12-06)
 
