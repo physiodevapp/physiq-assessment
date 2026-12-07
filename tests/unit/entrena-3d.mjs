@@ -1157,3 +1157,31 @@ test('anatomía 3D: los cruzados de la flexión salen del archivo calculado áng
   assert(leer('.github', 'workflows', 'deploy-to-hub.yml').includes('modelos/rodilla-cruzados.json'), 'rodilla-cruzados.json se despliega con el modelo');
   assert(leer('tools', 'artefacto-entrena.py').includes('modelos/rodilla-cruzados.json'), 'y va en la copia de prueba');
 });
+test('anatomía 3D: el colateral medial rodea el hueso con lo calculado fuera del visor (la banda recta cortaba el cóndilo y la tibia)', () => {
+  // Usuario, 2026-12-06 (capturas a 51 y 129°): en el movimiento el LCM superficial era una banda recta entre sus
+  // inserciones; cortaba el cóndilo medial (hasta 3,5 mm) y la tibia, y la porción profunda quedaba por delante.
+  // tools/modelo-3d/colateral.mjs calcula, por movimiento y valor, cuánto se aparta hacia fuera cada tramo de la banda
+  // para quedar por fuera del fémur, la tibia, el menisco medial y la porción profunda; el visor solo lo lee.
+  const c = JSON.parse(readFileSync(fileURLToPath(new URL('../../modelos/rodilla-colateral.json', import.meta.url)), 'utf8'));
+  assert.equal(c.glb, createHash('sha256').update(bin(R.archivo)).digest('hex'),
+    'modelos/rodilla-colateral.json es de otro rodilla.glb: node tools/modelo-3d/colateral.mjs');
+  assert.deepEqual(Object.keys(c.movimientos), ['lcm_superficial']);
+  const movs = c.movimientos.lcm_superficial;
+  // Todos los movimientos de la rodilla, los tests incluidos (valgo, varo, cajones, rotaciones…)
+  assert.deepEqual(Object.keys(movs).sort(), MOVIMIENTOS_3D.rodilla.map(m => m.id).sort());
+  for (const m of MOVIMIENTOS_3D.rodilla) {
+    const g = movs[m.id], buf = Buffer.from(g.datos, 'base64'), a = new Int16Array(buf.buffer, buf.byteOffset, buf.length / 2), k = a.length / c.puntos;
+    assert.equal(g.desde, m.rango[0], m.id + ': desde el principio de su recorrido');
+    assert(Math.abs(g.desde + (k - 1) * g.paso - m.rango[1]) < 1e-3, m.id + ': hasta el final');
+    assert(a.every(x => x >= 0 && x <= 800), m.id + ': siempre hacia fuera y nunca más de 8 mm');
+    // Centésimas de mm entre dos valores guardados: sin saltos (hoy, como mucho 0,5 mm)
+    let salto = 0; for (let i = 1; i < k; i++) for (let j = 0; j < c.puntos; j++) salto = Math.max(salto, Math.abs(a[i * c.puntos + j] - a[(i - 1) * c.puntos + j]));
+    assert(salto <= 100, `${m.id}: lo apartado cambia ${salto / 100} mm entre dos valores guardados (tope 1)`);
+    // En reposo la banda es la del modelo: no se aparta
+    if (m.id === 'flexion') assert(a.subarray(0, c.puntos).every(x => x === 0), 'a 0° la banda no se aparta');
+  }
+  const src = leer('entrena-3d.js');
+  assert(/formaLigamento\(lig, ins, giros, colorLig\(lig\), colateralAparta\(lig\)\)/.test(src), 'el visor aparta la banda con lo guardado');
+  assert(leer('.github', 'workflows', 'deploy-to-hub.yml').includes('modelos/rodilla-colateral.json'), 'rodilla-colateral.json se despliega con el modelo');
+  assert(leer('tools', 'artefacto-entrena.py').includes('modelos/rodilla-colateral.json'), 'y va en la copia de prueba');
+});

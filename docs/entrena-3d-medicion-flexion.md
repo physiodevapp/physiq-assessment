@@ -196,6 +196,19 @@ Las tablas de abajo son la medición del 2026-12-06 **antes** de ningún arreglo
   comprobación de la pose (IoU mínimo 0,9936). **Queda:** unos 250 mm² de bíceps largo a 120° desde posterolateral,
   en motas junto al pliegue (65 de 113 rayos salen también sin el pliegue). Variantes probadas y descartadas, en el
   «Relevo». Detalle en `docs/entrena-3d.md`, «Los dos bíceps giran con su fascia».
+- **Paso 5 (2026-12-07, segundo del plan de cierre; pendiente de revisión del usuario): el colateral medial.** La
+  banda del LCM superficial, que el visor pintaba recta entre sus inserciones, rodea ahora el hueso: cada tramo se
+  aparta hacia fuera lo que diga `modelos/rodilla-colateral.json`, calculado fuera del visor por movimiento y valor
+  (`tools/modelo-3d/colateral.mjs`; flexión y los nueve tests). Vértices nuevos dentro a 30 / 46 / 60 / 92 / 120 / 140°:
+  LCM superficial en el fémur 8 / 14 / 24 / 40 / 41 / 43 → **0**; en la tibia 0 / 1 / 5 / 10 / 14 / 16 → **0**; en la
+  porción profunda 12 / 19 / 10 / 1 / 1 / 3 → 1 / 0 / 0 / 0 / 0 / 0 (y la profunda en la superficial, 4 / 6 / 4 / 2 / 1 / 0 →
+  0 / 1 / 0 / 0 / 0 / 0). Por tramo, lo peor de más que en reposo: 3,5 mm de fémur, 1,5 de tibia y 4,0 de porción
+  profunda → 0; en los tests, hasta 5,6 mm de tibia → 0 (0,2 mm de fémur en la rotación a 90°). **Precio:** la banda
+  se aparta hasta 4,3 mm y su extremo femoral hasta 4,1 (queda algo separado del epicóndilo en vez de hundido); roza
+  más lo que le pasa por encima: grácil 8 / 11 / 12 / 10 / 6 / 5 → 23 / 29 / 37 / 31 / 32 / 32 vértices (hasta 2,3 mm),
+  sartorio 0 / 0 / 0 / 0 / 11 / 19 → 0 / 0 / 0 / 21 / 28 / 18, semimembranoso 35 → 50 a 92°, retináculo medial hasta 19;
+  asoma por la fascia 2–9 mm² a 120–140° desde medial. Lo demás, igual. Detalle en `docs/entrena-3d.md`, «El colateral
+  medial rodea el hueso».
 
 ## Hallazgos, por lo que se ve en el móvil
 
@@ -397,7 +410,7 @@ los lados (un abombamiento en el sombreador, proporcional a lo aplastado), que h
 - **H17.** Es H13 (c): formas de doblado para el gemelo medial aislado. El borde dentado de la inserción es de la malla
   de origen; alisarlo sería un retoque del exportador (S), solo estético.
 
-## Relevo (2026-12-07, tras el paso 4: paso 1 del plan de cierre)
+## Relevo (2026-12-07, tras los pasos 1 y 2 del plan de cierre)
 
 Para una sesión que no ha visto la conversación en la que se hizo esto. Rama `claude/medicion-flexion-1796558884`.
 
@@ -411,8 +424,8 @@ Para una sesión que no ha visto la conversación en la que se hizo esto. Rama `
 | 2 | Cruzados sin salto, calculados fuera del visor (`modelos/rodilla-cruzados.json`) | Hecho y **revisado por el usuario en el móvil** (flexión y tests: sin saltos ni cruces) |
 | 3 | Semimembranoso y semitendinoso que asomaban por la fascia de 30 a 120° (H4) | Hecho y **dado por bueno por el usuario** («salvo que ahora se nota el bíceps femoral al flexionar») |
 | 4 (cierre 1) | Los dos bíceps que asomaban por la fascia a 92–140° (H5) | Hecho, **pendiente de revisión del usuario (al final del plan)** |
-| cierre 2 | Colateral medial: la porción profunda por delante de la superficial y el LCM dentro del hueso | **Sin empezar** |
-| cierre 3 | Cartílago articular (fémur, meseta tibial, rótula) | Sin empezar |
+| 5 (cierre 2) | Colateral medial: la banda superficial rodea el hueso y la porción profunda queda debajo (`modelos/rodilla-colateral.json`) | Hecho, **pendiente de revisión del usuario (al final del plan)**; pregunta abierta para él: la «zona púrpura» de su captura 3 no se identifica |
+| cierre 3 | Cartílago articular (fémur, meseta tibial, rótula) | **Sin empezar** |
 | cierre 4 | H15 opción (c): meniscos que se deslizan hacia atrás | Sin empezar |
 | cierre 5 | Medición final, criterio de «suficientemente bueno» con cifras, límites y lecciones | Sin empezar |
 
@@ -476,13 +489,15 @@ Pedida por el usuario a través de la sesión coordinadora (2026-12-06), para to
 | `… --sin-fotos`, `--sin-continuidad`, `--paso 1.5` | Sin capturas; sin la serie grado a grado de los ligamentos; separación de los rayos | — |
 | `… --salida <carpeta> --tope modelos/rodilla-pliegue.json` | Escribe el tope del pliegue por vértice | 14 s |
 | `node tools/modelo-3d/cruzados.mjs` | Escribe `modelos/rodilla-cruzados.json` y lo comprueba grado a grado | unos 2 min |
+| `node tools/modelo-3d/colateral.mjs` (`--comprobar` solo comprueba) | Escribe `modelos/rodilla-colateral.json` (LCM superficial, flexión y tests) y lo comprueba antes/después | unos 5 min |
 | `node tools/modelo-3d/cruzados.mjs --comprobar [--sin-archivo]` | Solo comprueba (con `--sin-archivo`, el visor calculando desde cero, como antes del paso 2) | 1 min |
 | `node tools/modelo-3d/ajustes.mjs <rodilla-sin-comprimir.glb> <ajustada.glb>` | Los ajustes del paso 7a sobre el exportado sin comprimir | **5,5 min** (no 11 s) |
 | `node tools/modelo-3d/trasplantar-pesos.mjs <publicado descomprimido> <ajustada.glb> <salida.glb> a,b` | Trae al modelo publicado solo los pesos de esas piezas | 1 s |
 | `node tools/modelo-3d/envolventes.mjs <entrada> <salida> --solo a,b` | Rehace solo las formas de esas piezas | 10 s |
 
-**Si cambia `modelos/rodilla.glb`, regenerar por este orden:** `rodilla-pliegue.json` (`--tope`) y después
-`rodilla-cruzados.json`. Dos pruebas unitarias fijan el SHA-256 del `.glb` en cada archivo y fallan si no se hace.
+**Si cambia `modelos/rodilla.glb`, regenerar por este orden:** `rodilla-pliegue.json` (`--tope`), después
+`rodilla-cruzados.json` y `rodilla-colateral.json` (`colateral.mjs`; mide contra huesos, menisco medial y porción
+profunda ya posados). Tres pruebas unitarias fijan el SHA-256 del `.glb` en cada archivo y fallan si no se hace.
 `rodilla-cruzados.json` se regenera también si cambian las inserciones, el eje o los acoplamientos de la flexión, o
 `separarCruzados()`.
 
@@ -532,23 +547,29 @@ usuario en el móvil y no se puede comprobar desde aquí que se haya construido.
   Para probar variantes sin tocar el repo: un guion que importa `ajustar()` y le pasa `campo4e` y `sigueFascia`
   (tres a la vez, unos 6 min), y una copia del repo por variante (`git ls-files | tar`) con su `.glb` para lanzar
   `medir-flexion.mjs` desde ella (tres mediciones a la vez, unos 11 min).
+- **Paso 5 (colateral medial).** La primera versión (extremos de la banda sin apartar, con una «ventana» del 6 %; 8
+  pasos por test y la flexión cada 2°; tolerancia de reposo con cualquier pieza y no con cada una) dejaba la punta
+  tibial 5,6 mm dentro de la tibia en el cajón posterior y 2,5 en el varo, 0,3–0,8 mm dentro de la porción profunda
+  en la flexión y 1,1–1,3 mm de tibia en las rotaciones; se cambiaron las tres cosas a la vez. Humo: `entrena-3d`
+  falló una vez en «pulsación larga» con las seis secciones 3D a la vez y pasa sola; no es de este cambio (sensible
+  a la carga de la máquina).
 - **Medición.** `WebGLRenderer.prototype.render` no se puede enganchar (es propiedad de instancia): se usa
   `Object3D.prototype.onBeforeRender`. Contar vértices de hueso dentro de hueso se queda corto (el fémur tiene 905):
   se muestrea la superficie cada 1 mm.
 
-### Paso siguiente: el colateral medial (paso 2 del plan de cierre; sin empezar)
+### Paso siguiente: el cartílago articular (paso 3 del plan de cierre; sin empezar)
 
-Del encargo, con las capturas 2 y 3 del usuario (`docs/encargos/capturas-cierre-rodilla/` en la rama
-`ccr-6f05e0a2-i1hynl`): (1) la porción profunda del LCM pasa de repente por delante de la superficial a partir de
-cierto ángulo (captura 2, unos 51°); anatómicamente va siempre por debajo, pegada a la cápsula y al menisco medial;
-(2) el LCM atraviesa la tibia en ciertos ángulos (captura 3, 129°, LCM seleccionado); ya medido: «su forma es una
-banda recta y entra en el epicóndilo (hasta 43 vértices, 3,2 mm)»; (3) el usuario pregunta si es normal la porción
-profunda en flexión en una «zona púrpura» de su captura 3: si al mirarla no se identifica esa zona, decirlo en el
-aviso para preguntarle. Propuesta del encargo: calcular las dos porciones juntas fuera del visor y por ángulo, como
-los cruzados (`tools/modelo-3d/cruzados.mjs`), con la profunda siempre bajo la superficial y ninguna dentro del
-hueso; incluir los tests de valgo y varo. No toca el `.glb` (son formas del visor), así que no hay que reexportar.
-Nada de esto está empezado ni medido en esta sesión; el «antes» es la medición completa de hoy (se relanza en unos
-8 min).
+Del encargo: añadir el cartílago del fémur (cóndilos y tróclea), la meseta tibial y la cara posterior de la rótula.
+Primero mirar si Z-Anatomy lo trae (preferible, con su licencia: el `Startup.blend` está en `Z-Anatomy.zip` del
+repositorio `Z-Anatomy/Models-of-human-anatomy`; se clona y se abre con `pip install bpy==5.2.5`, como en el paso 3);
+si no, dibujarlo PhysiQ como capa de grosor anatómico sobre el hueso (**con fuente leída para el grosor**) y
+nombrarlo como dibujado por PhysiQ, igual que la plica y la piel. Pieza rígida con su hueso, en su capa y sistema,
+con ficha y clave de anatomía si procede; marcado «pendiente de revisión del usuario». Es el primer paso del plan
+que **cambia el exportador y añade piezas**: aquí sí se publica un reexportado o se injertan las piezas nuevas en el
+`.glb` publicado (decidir cuál; el reexportado ya no sale igual que el publicado en 16 piezas, ver «Cambiar pesos…»
+arriba). Después: tope del pliegue, cruzados y colateral regenerados, y medir que cartílago contra cartílago no se
+interpenetran de 0 a 140° ni en los tests (la holgura fémur–tibia lateral baja a 0,5 mm a 92°: con cartílago de
+2–3 mm por lado se van a tocar; es la entrada al paso 4, los meniscos y H15). Nada de esto está empezado.
 
 ### Hallazgos que quedan para después
 
@@ -563,7 +584,8 @@ Nada de esto está empezado ni medido en esta sesión; el «antes» es la medici
 - **H6–H7**, piel y grasa del muslo posterolateral; de H5 quedan las motas del bíceps largo a 120° (unos 250 mm²).
 - Precio del paso 4 por recuperar: la geniculada superior lateral dentro del bíceps corto en flexión (y a la vista,
   27 mm² a 120°); el corto se da más la vuelta a 120–140°; la bolsa del gemelo lateral dentro del corto.
-- **LCM superficial**: su forma es una banda recta y entra en el epicóndilo (hasta 43 vértices, 3,2 mm).
+- Precio del paso 5 por recuperar: la banda del LCM roza el grácil, el sartorio y el semimembranoso (hasta 2,3 mm) y
+  su extremo femoral queda hasta 4 mm separado del epicóndilo al final de la flexión. El LLE sigue recto (no medido).
 - **Vasos poplíteos y safena menor a 140°**: cortan la piel por dentro del pliegue y se pliegan sobre sí mismos.
 - **Gemelos aplanados** al final de la flexión: el pliegue no conserva el volumen.
 - Precio del paso 1 por recuperar: más cruce interno entre músculos a 140° y más triángulos vueltos en los gemelos.

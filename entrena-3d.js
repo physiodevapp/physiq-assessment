@@ -164,10 +164,11 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
 
   // El tope del pliegue (modelos/<región>-pliegue.json, lo escribe tools/modelo-3d/medir-flexion.mjs --tope): por
   // vértice, cuánto pliegue admite sin entrar en un hueso o un menisco. Si falta, el pliegue va entero.
-  const [gltf, puntos, topePliegue, cruzadosGuardados] = await Promise.all([cargador().loadAsync(M.archivo),
+  const [gltf, puntos, topePliegue, cruzadosGuardados, colateralGuardado] = await Promise.all([cargador().loadAsync(M.archivo),
     fetch(M.puntos).then(r => { if (!r.ok) throw new Error('puntos ' + r.status); return r.json(); }),
     fetch(M.archivo.replace(/\.glb$/, '-pliegue.json')).then(r => r.ok ? r.json() : null).catch(() => null),
-    fetch(M.archivo.replace(/\.glb$/, '-cruzados.json')).then(r => r.ok ? r.json() : null).catch(() => null)]);
+    fetch(M.archivo.replace(/\.glb$/, '-cruzados.json')).then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(M.archivo.replace(/\.glb$/, '-colateral.json')).then(r => r.ok ? r.json() : null).catch(() => null)]);
   const mallas = {};
   gltf.scene.traverse(o => {
     if (!o.isMesh) return;
@@ -443,8 +444,26 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // posada (se estira con ella) con la separación girada lo que gira ese tramo: del giro de un hueso al del otro,
   // repartido por t, más lo que falta para alinearse con la recta. Con la piel lineal, los colaterales y los
   // cruzados se abrían en abanico a mucha flexión. La mecánica (largo, color) sigue siendo la del tubo.
+  // El colateral medial, además, rodea el hueso (usuario, 2026-12-06: la banda recta cortaba el cóndilo y la tibia,
+  // y la porción profunda quedaba por delante de la superficial): cada punto de su recta se aparta hacia fuera
+  // (hacia medial, perpendicular a la recta) lo que diga modelos/<región>-colateral.json para ese movimiento y ese
+  // valor, calculado fuera del visor (tools/modelo-3d/colateral.mjs): lo justo para quedar por fuera del fémur, la
+  // tibia, el menisco medial y la porción profunda. Sin archivo, la banda va recta, como antes.
+  const colateralDatos = (() => {
+    if (!colateralGuardado?.movimientos) return null;
+    const N = colateralGuardado.puntos, r = {};
+    for (const [lig, movs] of Object.entries(colateralGuardado.movimientos)) r[lig] = Object.fromEntries(Object.entries(movs).map(([id, m]) => { const a = new Int16Array(deBase64(m.datos).buffer);
+      return [id, { desde: m.desde, paso: m.paso, filas: Array.from({ length: a.length / N }, (_, k) => Float32Array.from(a.subarray(k * N, (k + 1) * N), x => x * 1e-5)) }]; }));
+    return r;
+  })();
+  const colateralAparta = lig => {
+    if (caja.colateralPrevia) return caja.colateralPrevia[lig] || null;
+    const g = colateralDatos?.[lig]?.[MOV.mov.id]; if (!g || g.filas.length < 2) return null;
+    const x = Math.min(g.filas.length - 1, Math.max(0, (MOV.angulo - g.desde) / g.paso)), i = Math.min(g.filas.length - 2, Math.floor(x)), k = x - i;
+    return g.filas[i].map((v, j) => v + (g.filas[i + 1][j] - v) * k);
+  };
   const restoLig = new Map();
-  function formaLigamento(lig, ins, giros, color) {
+  function formaLigamento(lig, ins, giros, color, aparta = null) {
     const [hA, hB] = Object.keys(ins);
     if (!restoLig.has(lig)) {
       const m = mallas[lig], g = m.geometry, pos = g.attributes.position, n = pos.count;
@@ -457,12 +476,17 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const R = restoLig.get(lig), P = insercionesEnPose(ins, giros), A = new THREE.Vector3(...P[hA]), B = new THREE.Vector3(...P[hB]), D = B.clone().sub(A), dn = D.clone().normalize();
     const qA = new THREE.Quaternion().setFromRotationMatrix(matrizGiros(giros[hA])), qB = new THREE.Quaternion().setFromRotationMatrix(matrizGiros(giros[hB]));
     const arr = R.geo.attributes.position.array, q = new THREE.Quaternion(), giro = new THREE.Quaternion(), d = new THREE.Vector3(), o = new THREE.Vector3();
+    // Hacia fuera: el lado del ligamento (medial o lateral), perpendicular a la recta
+    const fuera = new THREE.Vector3(Math.sign(R.A0.x) || 1, 0, 0); fuera.addScaledVector(dn, -fuera.dot(dn)).normalize();
+    const K = aparta ? aparta.length - 1 : 0;
     for (let i = 0; i < R.n; i++) {
       const ti = R.t[i], tc = Math.min(1, Math.max(0, ti));
       q.slerpQuaternions(qA, qB, tc); d.copy(R.D0).applyQuaternion(q).normalize(); giro.setFromUnitVectors(d, dn).multiply(q);
       o.set(R.off[3 * i], R.off[3 * i + 1], R.off[3 * i + 2]).applyQuaternion(giro).add(A).addScaledVector(D, ti);
+      if (aparta) { const x = tc * K, j = Math.min(K - 1, Math.floor(x)); o.addScaledVector(fuera, aparta[j] + (aparta[j + 1] - aparta[j]) * (x - j)); }
       arr[3 * i] = o.x; arr[3 * i + 1] = o.y; arr[3 * i + 2] = o.z;
     }
+    R.fuera = fuera;
     R.geo.attributes.position.needsUpdate = true; R.geo.computeVertexNormals(); R.geo.computeBoundingSphere();
     const f = new THREE.Mesh(R.geo, new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
     f.name = 'forma:' + lig; f.raycast = () => {}; f.renderOrder = 5; f.userData.geoGuardada = true;
@@ -641,7 +665,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       const toque = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 1, 8), new THREE.MeshBasicMaterial({ visible: false }));
       toque.name = 'toque:' + lig; tubo.add(toque);
       grupoMov.add(tubo);
-      if (LIG_MALLA.has(lig) && mallas[lig]) grupoMov.add((LIG_CURVOS.has(lig) ? formaCruzado : formaLigamento)(lig, ins, giros, colorLig(lig)));
+      if (LIG_MALLA.has(lig) && mallas[lig]) grupoMov.add(LIG_CURVOS.has(lig) ? formaCruzado(lig, ins, giros, colorLig(lig)) : formaLigamento(lig, ins, giros, colorLig(lig), colateralAparta(lig)));
     }
     // Un test: una flecha en la tuberosidad tibial hacia donde la mano lleva la tibia (decisión 7: las
     // manos del examinador como flechas, nunca un avatar).
@@ -1570,6 +1594,22 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); rc.set(v, dir); if (rc.intersectObject(m, false).length % 2) { dentro.push(i); const j = R.muestra[i]; sec[j].n++; sec[j].v.add(C.curva[j]).sub(v); } }
       m.material.side = lado; }
     return { dentro, muestra: Array.from(R.muestra), secciones: sec.map(x => ({ n: x.n, v: x.v.toArray() })) };
+  };
+  // Para tools/modelo-3d/colateral.mjs y las pruebas: poner un movimiento y su valor sin pasar por el menú; si la
+  // banda del colateral usa lo guardado; y, por cada uno de `puntos` tramos de la forma de un ligamento recto,
+  // cuánto le falta para quedar por fuera de cada pieza de `obstaculos` (m; negativo, la holgura): desde 30 mm por
+  // fuera de cada vértice se mira hacia dentro y se toma la primera superficie.
+  caja.movimiento = async (id, valor) => { const i = movimientos.findIndex(m => m.id === id); if (i < 0) return false; if (!MOV || MOV.i !== i) await entrarMovimiento(i); if (valor != null) ponerValor(valor); return true; };
+  caja.colateralGuardado = () => !!colateralDatos;
+  caja.colateralNecesita = (lig, obstaculos, puntos = 25) => {
+    const f = grupoMov.getObjectByName('forma:' + lig), R = restoLig.get(lig); if (!f || !R?.fuera) return null;
+    const pos = f.geometry.attributes.position, rc = new THREE.Raycaster(), v = new THREE.Vector3(), dentro = R.fuera.clone().negate(), L = 0.03; rc.far = L + 0.02;
+    const r = Object.fromEntries(obstaculos.map(h => [h, new Array(puntos).fill(-0.02)]));
+    for (const h of obstaculos) { const m = mallas[h]; if (!m) continue; const lado = m.material.side, vis = m.visible; m.skeleton?.update(); m.updateMatrixWorld(true); m.material.side = THREE.DoubleSide; m.visible = true;
+      for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).addScaledVector(R.fuera, L); rc.set(v, dentro); const c = rc.intersectObject(m, false)[0]; if (!c) continue;
+        const j = Math.round(Math.min(1, Math.max(0, R.t[i])) * (puntos - 1)); r[h][j] = Math.max(r[h][j], L - c.distance); }
+      m.material.side = lado; m.visible = vis; }
+    return r;
   };
   caja.formaPuntos = lig => { const f = grupoMov.getObjectByName('forma:' + lig); return f ? Array.from(f.geometry.attributes.position.array) : null; };
   caja.formas = () => Object.fromEntries(conFormas.map(m => [m.name, [...m.morphTargetInfluences]]));

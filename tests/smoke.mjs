@@ -8156,10 +8156,18 @@ async function checkEntrena3dMovimiento(browser, errors) {
     // Los dos cruzados no se meten el uno en el otro (usuario, 2026-12-06): como mucho 8 vértices de muestra a 40, 60 y 80°
     const cruce = [];
     for (const a of [0, 30, 40, 46, 50, 55, 60, 70, 80]) { await poner(a); await page.waitForTimeout(150); cruce.push(...await page.evaluate(() => { const c = document.querySelector('.visor-3d'); return [c.formaEnForma('lca', 'lcp'), c.formaEnForma('lcp', 'lca')]; })); }
+    // El colateral medial rodea el hueso (usuario, 2026-12-06, capturas a 51 y 129°: la banda recta cortaba el cóndilo
+    // y la tibia y quedaba por detrás de la porción profunda): con modelos/rodilla-colateral.json, ningún tramo de la
+    // banda queda más de 0,5 mm más por dentro del fémur, la tibia, el menisco medial o la porción profunda que en reposo
+    const OBST_LCM = ['femur', 'tibia', 'menisco_medial', 'lcm_profundo'];
+    const necesitaLcm = () => page.evaluate(o => { const c = document.querySelector('.visor-3d'); return { guardado: c.colateralGuardado(), n: c.colateralNecesita('lcm_superficial', o) }; }, OBST_LCM);
+    await poner(0); await page.waitForTimeout(150); const lcm0 = await necesitaLcm(); let lcmPeor = 0;
+    for (const a of [30, 51, 90, 129, 140]) { await poner(a); await page.waitForTimeout(150); const x = await necesitaLcm(); for (const h of OBST_LCM) x.n[h].forEach((v, j) => { lcmPeor = Math.max(lcmPeor, v - Math.max(0, lcm0.n[h][j])); }); }
+    const lcmOk = lcm0.guardado && lcmPeor <= 0.0005;
     await poner(90); await page.waitForTimeout(150);
     const formasOk = eT.movimiento.formasLig.map(f => f.id).sort().join() === 'lca,lcm_superficial,lcp,lle' && formaLcm.color === '#ff2bd6' && formaLcm.visible && !tuboLcm.pintado && !tuboLca.pintado
-      && Object.values(dentroMax).every(n => n <= 25) && cruce.every(n => n <= 1);
-    if (!formasOk) r.formasLigDetalle = { formas: eT.movimiento.formasLig, lcm: tuboLcm, lca: tuboLca, dentro0, dentroMax, cruce };
+      && Object.values(dentroMax).every(n => n <= 25) && cruce.every(n => n <= 1) && lcmOk;
+    if (!formasOk) r.formasLigDetalle = { formas: eT.movimiento.formasLig, lcm: tuboLcm, lca: tuboLca, dentro0, dentroMax, cruce, lcmGuardado: lcm0.guardado, lcmPeorMm: +(lcmPeor * 1000).toFixed(2) };
     r.tocarTubo = formasOk && eT.elegida === 'lcm_superficial' && /LCM · Igual/.test(await page.textContent('#v3Elegida'))
       && eT.movimiento.tubos.find(t => t.id === 'lcm_superficial').color === '#ff2bd6';
     if (!r.tocarTubo) r.tocarTuboDetalle = { elegida: eT.elegida, pt };

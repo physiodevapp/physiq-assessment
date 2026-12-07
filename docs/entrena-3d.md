@@ -1919,6 +1919,62 @@ tapa»): junto a la fascia, con un margen de 0,05, bíceps corto 100 de 183 → 
 dentro del tope de 30. `node tests/unit.js`: 971 de 971; humo `entrena-3d`, `-inicio`, `-teclas`, `-movimiento`,
 `-juego` y `-tests`.
 
+### El colateral medial rodea el hueso (usuario, 2026-12-06, capturas a 51 y 129°; pendiente de su revisión)
+
+El usuario, con las capas articulares a la vista y el hueso opaco: a partir de unos 51° la porción profunda del LCM
+«pasa de repente por delante» de la superficial, y a 129° el LCM «atraviesa la tibia».
+
+**Causa.** En el movimiento, el visor pinta el LCM superficial con su forma anatómica a lo largo de la **recta** entre
+sus inserciones (`formaLigamento`): su extremo femoral gira con esa recta (más de 100° al final de la flexión) y la
+banda corta el cóndilo medial y el borde de la tibia. La porción profunda va con la piel del modelo, pegada a la
+cápsula; la que se hundía era la superficial, y por eso la profunda quedaba «delante». Medido por tramo de la banda
+(lo que queda por dentro de cada pieza, de más que en reposo): fémur hasta 3,5 mm, tibia 1,5 mm y porción profunda
+4,0 mm en la flexión; en los tests, hasta 5,6 mm de tibia (cajón posterior) y 4,5 (rotación a 90°).
+
+**Qué cambia.** Como los cruzados, se calcula fuera del visor: `tools/modelo-3d/colateral.mjs` abre el visor real y,
+en cada valor de cada movimiento (la flexión grado a grado; cada test en 16 pasos de su recorrido: Lachman, cajones,
+valgo a 0 y 30°, varo, rotaciones, deslizamiento de la rótula), mide por cada uno de 25 tramos de la banda cuánto le
+falta para quedar por fuera del fémur, la tibia, el menisco medial y la porción profunda (desde 30 mm por fuera de
+cada vértice, hacia dentro, la primera superficie). Lo que pasa de lo que ya tenía en reposo con esa pieza (las
+huellas de inserción) es lo que el tramo se aparta hacia fuera —hacia medial, perpendicular a la recta—, con 0,3 mm
+de margen, alisado a lo largo de la banda y entre valores vecinos sin bajar nunca de lo necesario. Queda en
+`modelos/rodilla-colateral.json` (20 KB, centésimas de mm); el visor solo lo lee e interpola (`colateralAparta()`).
+Sin archivo, la banda va recta, como antes. No cambian el `.glb`, el tubo que mide el ligamento, su color ni su
+longitud: es solo la forma que se pinta. Fuera del movimiento el LCM es la malla del modelo, sin cambios.
+
+**Medido antes → después** (`node tools/modelo-3d/colateral.mjs --comprobar`, lo peor de cada recorrido, mm por dentro
+de fémur / tibia / menisco medial / porción profunda de más que en reposo): flexión 3,5 / 1,5 / 0 / 4,0 → 0 / 0 / 0 / 0;
+Lachman 0 / 2,2 / 0 / 0,5 → 0; cajón anterior 2,0 / 3,8 / 0 / 2,5 → 0; cajón posterior 2,5 / 5,6 / 0 / 3,1 → 0; valgo a
+0° 0 / 2,4 / 0 / 0,5 → 0; valgo a 30° 0,5 / 3,8 / 0 / 1,6 → 0; varo a 30° 0,3 / 2,5 / 0 / 2,2 → 0; rotación a 90° 4,0 /
+4,5 / 0 / 2,7 → 0,2 / 0 / 0 / 0; rotación a 30° 0,5 / 2,2 / 0 / 1,0 → 0. Con la medición completa de la flexión
+(vértices nuevos dentro, a 30 / 46 / 60 / 92 / 120 / 140°): LCM superficial en el fémur 8 / 14 / 24 / 40 / 41 / 43 → 0;
+en la tibia 0 / 1 / 5 / 10 / 14 / 16 → 0; en la porción profunda 12 / 19 / 10 / 1 / 1 / 3 → 1 / 0 / 0 / 0 / 0 / 0. El mayor
+movimiento de un vértice de la banda en un grado no cambia (1,13 mm, el de su extremo tibial al girar).
+
+**Precio.** La banda se aparta como mucho 4,3 mm en la flexión (5,9 en el cajón posterior) y **sus extremos también**
+(el femoral hasta 4,1 mm al final de la flexión): en vez de hundirse en el epicóndilo, la inserción queda algo
+separada de él. Al ir más por fuera roza más lo que le pasa por encima: grácil (8–12 vértices → 23–37, hasta 2,3
+mm), sartorio desde 90° (hasta 28 vértices, 1,6 mm), semimembranoso (35 → 50 a 92°) y retináculo medial (hasta 19,
+0,4 mm); y en la vista de entrada asoma por la fascia 2–9 mm² a 120–140° desde medial. Nada más cambia en la
+medición (piel, lo que se ve con piel, «Pegado al hueso», cruzados).
+
+**Lo que pregunta el usuario sobre la porción profunda («zona púrpura» de su captura a 129°).** En la captura no se
+identifica ninguna zona púrpura (se ven el LCM en gris, las bolsas en azul y la cápsula translúcida): queda
+preguntarle cuál es. La porción profunda no se ha tocado: va con la piel lineal y sin pliegue, y en la medición no
+entra en hueso (1 vértice en el fémur a 140°).
+
+**Probado y descartado.** La primera versión dejaba los extremos sin apartar (una «ventana» del 6 % en cada punta,
+para que la inserción se viera unida), guardaba 8 pasos por test y la flexión cada 2°, y toleraba en cada tramo lo
+que tenía en reposo con *cualquier* pieza (y no con cada una). Quedaban: la punta tibial 5,6 mm dentro de la tibia
+en el cajón posterior y 2,5 en el varo; 0,3–0,8 mm dentro de la porción profunda en la flexión; y 1,1–1,3 mm de
+tibia en las rotaciones. Las tres cosas se cambiaron a la vez; no se midió cuánto aporta cada una.
+
+**Pruebas.** Unitaria «el colateral medial rodea el hueso…» (huella del `.glb`, todos los movimientos, siempre hacia
+fuera y ≤ 8 mm, sin saltos entre valores guardados, 0 en reposo, el archivo se despliega). Humo
+`entrena-3d-movimiento`: con el archivo, a 30, 51, 90, 129 y 140° ningún tramo queda más de 0,5 mm más por dentro de
+esas cuatro piezas que en reposo. `node tests/unit.js`: 972 de 972. **Si cambia `rodilla.glb`, las inserciones, la
+flexión o los tests de `data/movimientos3d.js`, volver a lanzar `colateral.mjs`** (unos 5 min con su comprobación).
+
 ### Pendiente: la cabecera del inicio en 3D en pantalla ancha (usuario, 2026-12-06; sin arreglar)
 
 El usuario ve la cabecera de Entrena apelmazada en una pantalla que no es de móvil: «Créditos» montado y cortado
