@@ -936,6 +936,10 @@ body.con-ini3d .version-aviso { bottom: calc(16px + env(safe-area-inset-bottom, 
 .ini3d .titulo-region .h1 { font-size: 1.45rem; }
 .ini3d .cab-der { flex: 1 1 auto; justify-content: flex-end; }
 .ini3d .cab-der .ini3d-modos { margin-right: auto; }
+/* La fila de botones no puede ser más ancha que la cabecera: con letra grande a 320 px (Modos, tres botones y la
+   racha) medía 304 px en 288 y la racha se salía de la pantalla (CI, 2026-12-07). Si no cabe, lo último baja de línea. */
+.ini3d .cab-der { flex-wrap: wrap; row-gap: 6px; min-width: 0; max-width: 100%; }
+@media (max-width: 340px) { .ini3d .cab-der { column-gap: 4px; } .ini3d .ini3d-modos { padding-inline: 8px; } .ini3d .racha { padding-inline: 6px; } }
 @media (min-width: 1024px) and (orientation: landscape) {
   .ini3d { padding-bottom: 16px; }
   .hoja3d { inset: 0; margin: auto; width: min(1040px, calc(100vw - 64px)); max-width: none; height: min(82dvh, 820px) !important;

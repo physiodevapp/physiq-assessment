@@ -2802,7 +2802,13 @@ async function checkGuiaCambios(browser, errors) {
   r.fechaSinSalirseDelMargen = await page.evaluate(() => innerWidth === 320 && [...document.querySelectorAll('#cambiadas-cuaderno-completo, #cambiadas-cuaderno-completo *')]
     .every(el => el.getBoundingClientRect().right <= 320 - 12));
   await fecha.fill('');
-  r.fechaVacia = await page.waitForFunction(() => /Si lo imprimiste después del|Ninguna hoja ha cambiado desde el/.test(document.querySelector('[data-copia-res="cuaderno-completo"]')?.textContent || ''), null, { timeout: 3000 }).then(() => true, () => false);
+  // Sin fecha, el texto depende de si la lista u orden de hojas cambió en los últimos 30 días (DIAS_RECIENTE de
+  // guia.js): entonces se cuenta desde esa fecha; si no, desde hace 30 días (CI, 2026-12-07: la prueba solo
+  // admitía la primera forma y falló al pasar 30 días desde ordenFecha)
+  const ordenReciente = (Date.now() - new Date(`${ordenC}T12:00:00`).getTime()) / 864e5 <= 30;
+  const vaciaRe = ordenReciente ? 'Si lo imprimiste después del|Ninguna hoja ha cambiado desde el' : 'Basta con sustituir|Ninguna hoja ha cambiado en los últimos';
+  r.fechaVacia = await page.waitForFunction(re => new RegExp(re).test(document.querySelector('[data-copia-res="cuaderno-completo"]')?.textContent || ''), vaciaRe, { timeout: 3000 }).then(() => true, () => false);
+  if (!r.fechaVacia) r.fechaVaciaDetalle = { ordenC, ordenReciente, texto: (await page.textContent('[data-copia-res="cuaderno-completo"]')).slice(0, 200) };
   // «cuaderno v.» de la portada: exacta (versión de cada hoja), borra la fecha; la actual está al día;
   // una desconocida lo dice. Y el QR de la portada (?c=) abre ese cuaderno con la lista ya hecha
   const { hojasCambiadasEnCopia } = await import(new URL('./lib/cambios-hojas.js', new URL('../', import.meta.url)).href);
@@ -7450,9 +7456,13 @@ async function checkEntrena3dCabecera(browser, errors) {
           const a = rs[i].r, c = rs[j].r;
           if (a.left < c.right - 0.5 && c.left < a.right - 0.5 && a.top < c.bottom - 0.5 && c.top < a.bottom - 0.5) pisan.push(rs[i].n + ' × ' + rs[j].n);
         }
-        return { pisan, fuera: rs.filter(x => x.r.right > innerWidth + 0.5 || x.r.left < -0.5).map(x => x.n), cortadas: rs.filter(x => x.corta).map(x => x.n), hscroll: document.documentElement.scrollWidth > innerWidth };
+        // Además, nada sobresale de la caja de la cabecera (aunque quepa en el margen lateral): con otras fuentes, lo
+        // que hoy sobresale unos píxeles se sale de la pantalla (CI, 2026-12-07: la racha a 320 px con letra grande)
+        const cb = cab.getBoundingClientRect();
+        const sobresalen = rs.filter(x => x.r.right > cb.right + 0.5 || x.r.left < cb.left - 0.5).map(x => x.n);
+        return { pisan, fuera: rs.filter(x => x.r.right > innerWidth + 0.5 || x.r.left < -0.5).map(x => x.n), sobresalen, cortadas: rs.filter(x => x.corta).map(x => x.n), hscroll: document.documentElement.scrollWidth > innerWidth };
       });
-      if (m.pisan.length || m.fuera.length || m.cortadas.length || m.hscroll) r.malos.push({ W, H, grande, ...m });
+      if (m.pisan.length || m.fuera.length || m.sobresalen.length || m.cortadas.length || m.hscroll) r.malos.push({ W, H, grande, ...m });
       await context.close();
     }
   } catch (e) { r.error = e.message; }
@@ -9863,7 +9873,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d-cabecera', titulo: 'Entrena: cabecera del inicio en 3D de 320 a 1920 px (vertical y horizontal, letra normal y grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dCabecera(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} en el inicio en 3D de rodilla, de 320 a 1920 px, en vertical y en horizontal y con la letra raíz normal y al 112,5 %, nada de la cabecera (región, «Árbol y confirmación», «Modos», ajustes, IA, sonido, racha, «Créditos») se pisa, se sale ni se corta, y la página no desborda en horizontal; en pantalla ancha «Créditos» va al final de la fila, tras la racha${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} en el inicio en 3D de rodilla, de 320 a 1920 px, en vertical y en horizontal y con la letra raíz normal y al 112,5 %, nada de la cabecera (región, «Árbol y confirmación», «Modos», ajustes, IA, sonido, racha, «Créditos») se pisa, se sale de la pantalla ni de la caja de la cabecera ni se corta (si la fila de botones no cabe, lo último baja de línea), y la página no desborda en horizontal; en pantalla ancha «Créditos» va al final de la fila, tras la racha${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

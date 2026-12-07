@@ -2391,6 +2391,13 @@ lleva «Créditos») no cambian. Comprobado con Playwright de 320 a 1920 px, en 
 raíz normal y al 112,5 % (Entrena no lee la preferencia «Aa» de la app, así que la letra grande se emula subiendo la
 letra raíz): nada de la cabecera se pisa, se sale ni se corta. Smoke `entrena-3d-cabecera` (falla sin el arreglo).
 
+La CI encontró después lo mismo en la cabecera **estrecha**: a 320 px con letra grande la fila de botones (Modos, tres
+botones y la racha) medía 304 px en un hueco de 288; en local sobresalía sobre el margen lateral, y con las fuentes del
+runner la racha se salía de la pantalla. Arreglo: esa fila ya no puede ser más ancha que la cabecera y, si no cabe, lo
+último baja de línea (`flex-wrap`); a 340 px o menos los huecos y rellenos se estrechan (4, 8 y 6 px) para que con la
+letra normal siga cabiendo en una línea. Con la letra grande a 320 px la racha baja a una segunda línea. La prueba
+comprueba ahora además que nada sobresale de la caja de la cabecera, no solo de la pantalla, y falla sin el arreglo.
+
 ### «Viendo · Urgencia» a la derecha (usuario, 2026-12-06)
 
 En la ficha «Viendo», el estado («Viendo · Urgencia», «Derivación») va pegado a la derecha de su cabecera y «‹ <pieza>»
