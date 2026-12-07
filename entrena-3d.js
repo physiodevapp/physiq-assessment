@@ -1419,6 +1419,11 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
 
   // Tocar sin arrastrar = elegir lo primero que hay bajo el dedo.
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+  // Las matrices de mundo (piezas, huesos del movimiento y cámara) solo se ponen al día al pintar, que va en el
+  // siguiente requestAnimationFrame. Con el hilo ocupado ese fotograma se retrasa, y un toque justo después de mover el
+  // deslizador o la cámara lanzaba el rayo contra la pose anterior: no daba en el ligamento y elegía el hueso de detrás
+  // (CI, 2026-12-07). Antes de cada rayo o proyección, al día.
+  const alDia = () => { escena.updateMatrixWorld(); camara.updateMatrixWorld(); };
   let ini = null, ultimo = null, largo = null;
   // Mantener pulsado con el dedo sobre una pieza la elige y abre su «Relacionado» (usuario, 2026-12-05); es un
   // atajo: el enlace de la ficha sigue ahí. Se cancela al mover el dedo, con un segundo dedo o al levantarlo antes.
@@ -1426,7 +1431,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const pulsacionLarga = () => {
     const l = largo; largo = null; if (!l || juego || VISTA) return;
     const r = canvas.getBoundingClientRect();
-    ptr.set(((l.x - r.left) / r.width) * 2 - 1, -((l.y - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, camara);
+    ptr.set(((l.x - r.left) / r.width) * 2 - 1, -((l.y - r.top) / r.height) * 2 + 1); alDia(); ray.setFromCamera(ptr, camara);
     const vis = Object.values(mallas).filter(m => m.visible && !m.userData.fondo && m.material.opacity > 0.2);
     const hit = MOV ? toqueMovimiento(vis) : ray.intersectObjects(vis, false)[0];
     if (!hit) return;
@@ -1450,12 +1455,14 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (mov > TOQUE_PX) return;
     const r = canvas.getBoundingClientRect();
     ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ptr, camara);
+    alDia(); ray.setFromCamera(ptr, camara);
     if (juego) return tocarJuego(e);
     const vis = Object.values(mallas).filter(m => m.visible && !m.userData.fondo && (!E.elegida || m.name === E.elegida || m.material.opacity > 0.2));
     const hit = MOV ? toqueMovimiento(vis) : ray.intersectObjects(vis, false)[0];
-    // Doble toque: girar alrededor de ese punto (y dejarlo elegido, sin alternar).
-    const ahora = performance.now();
+    // Doble toque: girar alrededor de ese punto (y dejarlo elegido, sin alternar). Se mide con la hora del toque
+    // (e.timeStamp), no con la de proceso: con el hilo ocupado (un móvil lento pintando el modelo) dos toques
+    // separados se procesaban seguidos y contaban como doble, o al revés (CI, 2026-12-07).
+    const ahora = e.timeStamp || performance.now();
     const doble = ultimo && ahora - ultimo.t < DOBLE_TOQUE_MS && Math.hypot(e.clientX - ultimo.x, e.clientY - ultimo.y) < 30;
     ultimo = doble ? null : { t: ahora, x: e.clientX, y: e.clientY };
     const id = hit && (hit.object.name.startsWith('toque:') ? hit.object.name.slice(6) : hit.object.name);
@@ -1486,7 +1493,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const marcaMalla = esfera(0.0045, COLOR_MARCA.puesta, 1); marcaMalla.visible = false; escena.add(marcaMalla);
   const huesos = Object.values(mallas).filter(m => pieza(M, m.name)?.tipo === 'hueso');
   function tocarJuego(e) {
-    const ahora = performance.now();
+    const ahora = e.timeStamp || performance.now();   // la hora del toque, como en Explorar
     const doble = ultimo && ahora - ultimo.t < DOBLE_TOQUE_MS && Math.hypot(e.clientX - ultimo.x, e.clientY - ultimo.y) < 30;
     ultimo = doble ? null : { t: ahora, x: e.clientX, y: e.clientY };
     // Bloqueado con el lugar resaltado (corrigiendo, o el sitio de ¿Qué sale aquí?): tocar fuera del modelo
@@ -1532,12 +1539,12 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   };
   const segmentosArrastre = m => new Set(m.mueve.flatMap(s => s === 'tibia' ? ['seg_tibia', 'seg_medio_75', 'seg_medio_50'] : ['seg_' + s]));
   const invertirGiros = g => [...g].reverse().map(x => x.desplazar ? { desplazar: x.desplazar.map(c => -c) } : { ...x, grados: -x.grados });
-  const pantalla = (p, r) => { const v = new THREE.Vector3(...p).project(camara); return [(v.x + 1) / 2 * r.width, (1 - v.y) / 2 * r.height]; };
+  const pantalla = (p, r) => { alDia(); const v = new THREE.Vector3(...p).project(camara); return [(v.x + 1) / 2 * r.width, (1 - v.y) / 2 * r.height]; };
   function cogerHueso(e) {
     if (!MOV || juego || animTest || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const r = canvas.getBoundingClientRect();
     ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ptr, camara);
+    alDia(); ray.setFromCamera(ptr, camara);
     // Con una pieza aislada, los huesos de fondo no se eligen al tocarlos, pero sí se arrastran: mover la tibia
     // no es elegirla (usuario, 2026-12-05: aislado el sartorio, la tibia solo se movía con el deslizador).
     const vis = Object.values(mallas).filter(m => m.visible && (m.userData.fondo || m.material.opacity > 0.2));
@@ -1665,6 +1672,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // Para las pruebas: dónde cae en pantalla el centro de una pieza visible.
   caja.proyectar = id => {
     const m = mallas[id]; if (!m || !m.visible) return null;
+    alDia();
     const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
@@ -1747,7 +1755,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // Para las pruebas: el segmento del esqueleto bajo un punto de la pantalla (el que decide si arrastrar mueve el hueso).
   caja.segmentoEn = (x, y) => {
     const r = canvas.getBoundingClientRect();
-    ptr.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, camara);
+    ptr.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1); alDia(); ray.setFromCamera(ptr, camara);
     const vis = Object.values(mallas).filter(m => m.visible && !m.userData.fondo && m.material.opacity > 0.2);
     for (const m of vis) if (m.isSkinnedMesh && !m.boundingSphere) { m.skeleton.update(); m.computeBoundingSphere(); }
     const h = ray.intersectObjects(vis, false)[0]; return h ? segmentoDe(h) || 'fijo' : null;
@@ -1756,6 +1764,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // Para las pruebas: poner capa, «Solo esta» y una vista fija sin pasar por los menús.
   caja.preparar = ({ capa = ENTRADA, soloCapa = false, vista = 'anterior', sistemas = null } = {}) => { Object.assign(E, { capa, soloCapa }); if (sistemas) E.sistemas = new Set(sistemas); ponerVista(vista); pintar(); };
   caja.proyectarPunto = v => {
+    alDia();
     const c = new THREE.Vector3(...v).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };

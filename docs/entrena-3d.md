@@ -2479,3 +2479,19 @@ o «… cómo lo pinta el test» (`pistaFicha()`). Revisado el resto: los tejido
 (`resaltar`, el retináculo medial) sí se ven en el color de su tejido al tocar fuera, así que conservan la pista de
 siempre. Con la ficha del movimiento desplegada («Más ▾»), tocar fuera la pliega **y** hace lo que dice su pista (antes
 solo la plegaba, y la pista mentía también ahí). Smoke `entrena-3d-movimiento` (`pista`).
+
+### Doble toque medido con la hora del toque (2026-12-07)
+
+El visor decidía si dos toques eran un doble toque (`DOBLE_TOQUE_MS`, 350 ms, y menos de 30 px) con `performance.now()`
+al procesar cada toque. Con el hilo principal ocupado (el modelo pintándose en un móvil lento, o el runner de la CI
+cargado) dos toques separados se procesaban seguidos y contaban como doble, y un doble de verdad podía procesarse
+separado y contar como dos sueltos: la CI falló así tres veces el mismo día (`entrena-3d-movimiento`, `entrena-3d`).
+Ahora se mide con `e.timeStamp`, la hora en que llegó el toque, en Explorar y en los modos con puntos. Las pruebas
+de humo hacen el doble toque con `dobleToque3d()` (CDP `Input.dispatchTouchEvent` con `timestamp`, dos toques a
+80 ms), y lo asíncrono que sigue a un «Atrás», a un gesto de borde o a un cambio de tamaño se espera por condición
+(`waitForFunction`), no por un tiempo fijo.
+Además, antes de cada rayo o proyección el visor pone al día las matrices de mundo de escena y cámara (`alDia()`):
+three.js solo las actualiza al pintar, en el siguiente `requestAnimationFrame`, y un toque justo después de mover el
+deslizador o la cámara podía lanzarse contra la pose anterior. Y en las pruebas, un punto de la pantalla se calcula
+justo antes de tocarlo: tocar un elemento de una lista hace que Playwright desplace la página para verlo, y unas
+coordenadas calculadas antes ya no caen en la pieza (el LCM se movió 23 px y el toque eligió el fémur de detrás).

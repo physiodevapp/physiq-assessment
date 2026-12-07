@@ -7183,6 +7183,17 @@ async function checkLetra(browser, errors) {
 // (por software). three.js y el modelo solo se piden al entrar en el modo.
 let TOTAL3D = 0;
 // Modos con puntos de la anatomía 3D (paso 5): ¿Dónde está?, ¿Qué sale aquí?, Del árbol al cuerpo.
+// Doble toque en el visor 3D con la hora de cada toque fijada (CDP, Input.dispatchTouchEvent con `timestamp`): el visor
+// mide el doble toque con e.timeStamp, así que los dos toques quedan a 80 ms aunque el runner cargado los entregue o los
+// procese más separados (CI, 2026-12-07: dos touchscreen.tap seguidos a veces se tomaban como dos toques sueltos).
+async function dobleToque3d(page, x, y) {
+  const cdp = await page.context().newCDPSession(page);
+  const t = Date.now() / 1000;
+  for (const [type, dt] of [['touchStart', 0], ['touchEnd', 0.03], ['touchStart', 0.08], ['touchEnd', 0.11]])
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }], timestamp: t + dt });
+  await cdp.detach();
+}
+
 async function checkEntrena3dJuego(browser, errors) {
   const context = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
@@ -7241,10 +7252,22 @@ async function checkEntrena3dJuego(browser, errors) {
     const tocado = await tocarSitio(h1);
     const activo = await page.$eval('[data-acc="comprobar-3d"]', b => !b.disabled);
     const intentosAcierto = tocarSitio.ultimo;
+    // Al acertar, la corrección dura 1,4 s y pasa sola a la siguiente: con el navegador cargado, sondear el selector
+    // podía llegar tarde y no verla nunca (CI, 2026-12-07). Un MutationObserver puesto antes del clic toma el estado en
+    // el momento en que aparece.
+    await page.evaluate(() => {
+      window.__j3 = null;
+      const p = document.getElementById('j3Panel');
+      const o = new MutationObserver(() => {
+        if (window.__j3 || !document.querySelector('.j3-bien, .aviso-mal')) return;
+        window.__j3 = { e: document.querySelector('.visor-3d').estado(), puntos: parseInt(document.querySelector('.marcador').textContent), panel: p.textContent.trim().slice(0, 200) };
+        o.disconnect();
+      });
+      o.observe(document.body, { childList: true, subtree: true });
+    });
     await page.click('[data-acc="comprobar-3d"]');
-    await page.waitForSelector('.j3-bien, .aviso-mal', { timeout: 5000 });
-    const e1 = await estado(), puntos = await page.$eval('.marcador', el => parseInt(el.textContent));
-    const panel1 = await page.$eval('#j3Panel', el => el.textContent.trim().slice(0, 200));
+    await page.waitForFunction(() => !!window.__j3, null, { timeout: 5000 });
+    const { e: e1, puntos, panel: panel1 } = await page.evaluate(() => window.__j3);
     if (await page.$('.aviso-mal [data-acc="siguiente-3d"]')) await page.click('[data-acc="siguiente-3d"]');
     await page.waitForFunction(() => /^2\//.test(document.querySelector('.barra-juego .centro .progreso')?.textContent || ''), null, { timeout: 5000 });
     const e2 = await estado();
@@ -7262,11 +7285,12 @@ async function checkEntrena3dJuego(browser, errors) {
     // Corrigiendo, tocar fuera del modelo enseña el lugar en su color real, y otro toque lo vuelve a resaltar
     {
       const cv = await page.$eval('.visor-3d canvas', el => el.getBoundingClientRect().toJSON());
+      await page.evaluate(() => { window.__pu = []; const c = document.querySelector('.visor-3d canvas'); for (const t of ['pointerdown', 'pointerup', 'pointercancel']) c.addEventListener(t, e => window.__pu.push(t[7] + Math.round(e.timeStamp)), true); });
       const fuera = () => page.touchscreen.tap(cv.x + 6, cv.y + 6);
       await fuera(); await page.waitForTimeout(250); const n1 = await estado();
       await page.waitForTimeout(400); await fuera(); await page.waitForTimeout(250); const n2 = await estado();
       r.colorReal = n1.natural === true && n2.natural === false && n1.marca === '#ff3b30' && n1.lugar !== null && /color real/.test(aviso);
-      if (!r.colorReal) r.colorRealDetalle = { n1: n1.natural, n2: n2.natural, marca: n1.marca };
+      if (!r.colorReal) r.colorRealDetalle = { n1: n1.natural, n2: n2.natural, marca: n1.marca, bloq: [n1.bloqueado, n2.bloqueado], lugar: n1.lugar, cv, encima: await page.evaluate(c => { const e = document.elementFromPoint(c.x + 6, c.y + 6); return e && (e.tagName + '.' + e.className); }, cv), cuenta: await page.evaluate(() => window.__pu) };
     }
     for (let k = 0; k < 2; k++) {
       await page.click('[data-acc="siguiente-3d"]'); await page.waitForSelector('#j3Panel [data-acc="comprobar-3d"]');
@@ -7978,7 +8002,12 @@ async function checkEntrena3dTests(browser, errors) {
     const dq = await page.evaluate(() => ({ hid: document.getElementById('j3Preg').dataset.hid, n: document.querySelectorAll('[data-q3]').length, lugar: document.querySelector('.visor-3d').estado().lugar, mov: document.querySelector('.visor-3d').estadoTest() }));
     const buena = await page.$(`[data-q3][data-hid="${dq.hid}"]`);
     r.dequien = dq.n === 4 && !!dq.hid && !!((dq.lugar && dq.lugar.length) || dq.mov) && !!buena;
-    if (buena) { await buena.tap(); await page.waitForTimeout(300); r.dequien = r.dequien && !!(await page.$('#j3Panel .j3-bien')); }
+    // El acierto se ve 1,4 s y pasa solo: se anota al aparecer (MutationObserver), no tras una espera fija
+    if (buena) {
+      await page.evaluate(() => { window.__bien = false; const o = new MutationObserver(() => { if (document.querySelector('#j3Panel .j3-bien')) { window.__bien = true; o.disconnect(); } }); o.observe(document.body, { childList: true, subtree: true }); });
+      await buena.tap();
+      r.dequien = r.dequien && await page.waitForFunction(() => window.__bien, null, { timeout: 5000 }).then(() => true, () => false);
+    }
     if (!r.dequien) r.dequienDetalle = { dq };
     // Caso: al acabar, «Repasar el camino en 3D» recorre sus pasos con ‹ ›
     await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
@@ -8297,9 +8326,17 @@ async function checkEntrena3dMovimiento(browser, errors) {
       if (!r.pista) r.pistaDetalle = { pistaLig, pistaHueso, opAntes, n: [eN.natural, eN.elegida, eN.opacidadFemur, eN.colorElegida], s: [eS.elegida, eS.opacidadFemur] };
       // Lo que sigue (Aislar) parte del LCM elegido: se comprueba en vez de suponerlo
       if ((await estado()).elegida) await page.click('#v3Elegida [data-v3="soltar"]');
-      await page.touchscreen.tap(pt.x, pt.y);
+      // El punto se recalcula justo antes de tocar: tocar en la lista hace que Playwright desplace la página para
+      // ver el elemento (más con el menú aún animándose), y las coordenadas de antes ya no caen en el LCM (CI, 2026-12-07)
+      const ptL = await page.evaluate(() => { const v = document.querySelector('.visor-3d'); const t = v.estado().movimiento.tubos.find(x => x.id === 'lcm_superficial'); return v.proyectarPunto(t.centro); });
+      await page.touchscreen.tap(ptL.x, ptL.y);
       r.pista = r.pista && await page.waitForFunction(() => document.querySelector('.visor-3d').estado().elegida === 'lcm_superficial', null, { timeout: 5000 }).then(() => true, () => false);
-      if (!r.pista) r.pistaDetalle = { ...(r.pistaDetalle || {}), vuelta: (await estado()).elegida };
+      if (!r.pista) {
+        const eV = await estado(), tuboV = eV.movimiento?.tubos.find(t => t.id === 'lcm_superficial');
+        const ptAhora = tuboV ? await page.evaluate(c => document.querySelector('.visor-3d').proyectarPunto(c), tuboV.centro) : null;
+        const encima = await page.evaluate(p => { const e = document.elementFromPoint(p.x, p.y); return e && (e.tagName + '.' + e.className); }, ptL);
+        r.pistaDetalle = { ...(r.pistaDetalle || {}), vuelta: eV.elegida, pt: ptL, ptAhora, camAntes: eT.camara, camAhora: eV.camara, angulo: eV.movimiento?.angulo, encima, menu: eV.menu, natural: eV.natural };
+      }
     }
     if (eT.elegida) {
       await page.click('#v3Elegida [data-v3="aislar"]'); await page.waitForTimeout(150);
@@ -8585,7 +8622,7 @@ async function checkEntrena3d(browser, errors) {
     await page.click('[data-v3="volver-indice"]'); await page.waitForTimeout(250);
     const v1 = await estado();
     await page.click('[data-v3-ver="t:ro11:0"]'); await page.waitForSelector('#v3Elegida .v3-viendo');
-    await page.goBack(); await page.waitForTimeout(300);
+    await page.goBack(); await page.waitForFunction(() => !document.querySelector('.visor-3d')?.estado().viendo, null, { timeout: 5000 }).catch(() => {});
     const v2 = await estado(), sigueVisor = !!(await page.$('.visor-3d'));
     await page.click('[data-v3-ver="t:ro11:0"]'); await page.waitForSelector('#v3Elegida .v3-viendo');
     await page.keyboard.press('Escape'); await page.waitForTimeout(250);
@@ -8678,8 +8715,8 @@ async function checkEntrena3d(browser, errors) {
     const objetivo0 = (await estado()).objetivo;
     // El fémur: tras el primer toque la ficha (nombre arriba, botones en fila debajo) puede tapar la tibia.
     const pt2 = await page.evaluate(() => document.querySelector('.visor-3d').proyectar('femur'));
-    await page.touchscreen.tap(pt2.x, pt2.y); await page.waitForTimeout(80); await page.touchscreen.tap(pt2.x, pt2.y);
-    await page.waitForTimeout(200);
+    await dobleToque3d(page, pt2.x, pt2.y);
+    await page.waitForFunction(o => { const e = document.querySelector('.visor-3d').estado(); return e.elegida === 'femur' && JSON.stringify(e.objetivo) !== o; }, JSON.stringify(objetivo0), { timeout: 5000 }).catch(() => {});
     const e2 = await estado();
     r.dobleToque = e2.elegida === 'femur' && JSON.stringify(e2.objetivo) !== JSON.stringify(objetivo0);
     // La línea de gestos se oculta con su ✕ y no vuelve al entrar otra vez (se guarda en las preferencias de Entrena)
@@ -8746,7 +8783,7 @@ async function checkEntrena3d(browser, errors) {
     await toque('touchStart', vx); for (const x of [40, 80, 120, 160]) await toque('touchMove', vx + x); await toque('touchEnd');
     await page.waitForTimeout(300);
     r.borde = await page.$('.visor-3d').then(Boolean);
-    await page.goBack(); await page.waitForTimeout(300);
+    await page.goBack(); await page.waitForFunction(() => !!document.querySelector('[data-modo="anat3d"]') && !document.querySelector('.visor-3d'), null, { timeout: 5000 }).catch(() => {});
     r.atras = await page.$('[data-modo="anat3d"]').then(Boolean) && !(await page.$('.visor-3d'));
   } catch (e) { r.error = e.message; }
   r.fallidas = fallidas;
@@ -8806,18 +8843,19 @@ async function checkEntrena(browser, errors) {
     }
     await c('[data-modo="hoja"]'); await c('[data-nivel="1"]'); r.hoja = (await page.$$('[data-hueco]')).length > 0; await c('[data-acc="inicio"]');
     // Atrás
-    await c('[data-modo="flechas"]'); await page.goBack(); await page.waitForTimeout(250);
+    // Atrás llega con popstate, después: se espera a la condición (CI, 2026-12-07), no a un tiempo fijo
+    await c('[data-modo="flechas"]'); await page.goBack(); await page.waitForFunction(() => !!document.querySelector('[data-modo="flechas"]'), null, { timeout: 5000 }).catch(() => {});
     r.atras = await enInicio() && /\/entrena(\.html)?(#|$)/.test(page.url());   // serve quita el .html
     await c('[data-modo="flechas"]'); await c('[data-acc="ayuda"]');
     const abierta = !!(await page.$('.velo'));
-    await page.goBack(); await page.waitForTimeout(250);
+    await page.goBack(); await page.waitForFunction(() => !document.querySelector('.velo'), null, { timeout: 5000 }).catch(() => {});
     r.atrasVentana = abierta && !(await page.$('.velo')) && !!(await page.$('.barra-juego'));
-    await page.goBack(); await page.waitForTimeout(250);
+    await page.goBack(); await page.waitForFunction(() => !!document.querySelector('[data-modo="flechas"]'), null, { timeout: 5000 }).catch(() => {});
     r.atrasDos = await enInicio();
     // Cerrar con su botón no deja entradas sueltas: tras abrir y cerrar varias veces, un Atrás vuelve al inicio
     await c('[data-modo="flechas"]');
     for (let i = 0; i < 3; i++) { await c('[data-acc="ayuda"]'); await c('.velo [data-x="cerrar"]'); }
-    await page.goBack(); await page.waitForTimeout(250);
+    await page.goBack(); await page.waitForFunction(() => !!document.querySelector('[data-modo="flechas"]'), null, { timeout: 5000 }).catch(() => {});
     r.sinEntradasSueltas = await enInicio();
     // Deslizar desde el borde
     const desliza = (x0, x1) => page.evaluate(([x0, x1]) => {
@@ -8827,7 +8865,7 @@ async function checkEntrena(browser, errors) {
     await c('[data-modo="enpaso"]');
     await desliza(80, 230); const lejos = !(await enInicio());
     await desliza(8, 60); const corto = !(await enInicio());
-    await desliza(8, 170);
+    await desliza(8, 170); await page.waitForFunction(() => !!document.querySelector('[data-modo="flechas"]'), null, { timeout: 5000 }).catch(() => {});
     r.deslizar = lejos && corto && await enInicio();
     // Asa de las hojas inferiores: arrastrar poco la deja; arrastrar hacia abajo la cierra (y gasta su entrada)
     // A ritmo de dedo (30 ms por paso), para que un arrastre corto no cuente como gesto rápido
@@ -8844,6 +8882,7 @@ async function checkEntrena(browser, errors) {
     const conAsa = !!(await page.$('.hoja-sel .asa'));
     await page.waitForTimeout(300); await arrastraHoja(30); const quieta = !!(await page.$('.velo'));
     await page.waitForTimeout(300); await arrastraHoja(160);
+    await page.waitForFunction(() => !document.querySelector('.velo') && !!document.querySelector('[data-modo="flechas"]'), null, { timeout: 5000 }).catch(() => {});
     // Cada touchmove del arrastre cancela el gesto del navegador (si no, «tirar para recargar» lo cortaba en Android)
     const sinGestoNativo = await page.evaluate(() => window._arrastreCancelado === true);
     r.asa = conAsa && quieta && sinGestoNativo && !(await page.$('.velo')) && await enInicio();
