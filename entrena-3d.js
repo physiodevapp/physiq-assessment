@@ -1045,7 +1045,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         m.visible = !tubo && !ocultos(MOV.mov).includes(p.id) && (fondo || resalte || piezaVisible(p, E)); m.userData.fondo = fondo && !fondoOpaco;
         const el = E.elegida === p.id, resaltada = (el && (!E.aislada || E.aislada !== p.id) || resalte) && !E.natural, apagada = E.elegida && !el && !E.aislada && !hueso && !resalte;
         m.material.color.set(resaltada ? COLOR_ELEGIDA : b.color); m.material.emissive.set(resaltada ? COLOR_ELEGIDA : 0x000000); m.material.emissiveIntensity = resaltada ? 0.35 : 0;
-        const op = fondo ? (fondoOpaco ? 1 : OPACIDAD_FONDO) : hueso ? (el && E.aislada ? 1 : huesoOpaco() ? 1 : OPACIDAD_HUESO_MOV) : apagada ? Math.min(b.opacidad, 0.18) : resalte ? Math.max(b.opacidad, 0.85) : b.opacidad;
+        // Tocar fuera con un hueso (o su cartílago) elegido lo enseña opaco y en su color, como fuera del movimiento
+        // (usuario, 2026-12-07: translúcido, la pista «en su color» engañaba); los demás huesos siguen como estaban.
+        const op = fondo ? (fondoOpaco ? 1 : OPACIDAD_FONDO) : hueso ? (el && (E.aislada || E.natural) ? 1 : huesoOpaco() ? 1 : OPACIDAD_HUESO_MOV) : apagada ? Math.min(b.opacidad, 0.18) : resalte ? Math.max(b.opacidad, 0.85) : b.opacidad;
         opacidad(m, op);
         if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorDentro(p.tipo, resaltada ? COLOR_ELEGIDA : b.color)); }
         continue;
@@ -1196,6 +1198,15 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     <button class="v3-ficha-btn v3-ocultas-n" data-v3-menu="ocultas" aria-haspopup="true" aria-expanded="${menu === 'ocultas'}" title="Elegir cuáles volver a mostrar">${E.ocultas.length === 1 ? '1 oculta' : E.ocultas.length + ' ocultas'} ▾</button>
     <button class="v3-ficha-btn" data-v3="mostrar-ultima" title="Volver a mostrar ${esc(pieza(M, E.ocultas.at(-1))?.nombre || '')} (Mayús + H)">Mostrar última</button>
     ${E.ocultas.length > 1 ? '<button class="v3-ficha-btn" data-v3="mostrar-ocultas">Todas</button>' : ''}</div>`;
+  // Qué hace tocar fuera, dicho como es (usuario, 2026-12-07). En el movimiento, un ligamento con tubo no tiene «su
+  // color»: lleva el de la escala de alargamiento (o el del test), y eso es lo que se ve al soltar el magenta.
+  function pistaFicha(pz) {
+    const tubo = MOV && tubosIds().has(pz.id);
+    if (E.natural) return tubo ? 'Toca fuera otra vez para soltarlo' : 'Toca fuera otra vez para soltarla';
+    if (tubo) return esTest() ? 'Toca fuera para ver cómo lo pinta el test' : 'Toca fuera para ver su color en la escala';
+    if (MOV && esHueso(pz) && !huesoOpaco()) return 'Toca fuera para verla opaca y en su color';
+    return 'Toca fuera para verla en su color';
+  }
   function fichaPiezaHTML(pz, { mas = '' } = {}) {
       const an = pz.anatomia ? enlacesAnatomia({ anatomia: [pz.anatomia] }) : [];
       const rel = indice ? indice(pz.id).n : 0;
@@ -1205,7 +1216,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         ${pz.nota ? `<p class="v3-de v3-nota-pieza">${esc(pz.nota)}</p>` : ''}
         ${tubo ? `<p class="v3-de" id="v3EstadoLig" data-prefijo="Ahora: ">Ahora: ${esc(estadoLig(pz.id))}</p>` : ''}
         ${LUGAR?.etiquetas.get(pz.id) ? `<p class="v3-de">De: ${LUGAR.etiquetas.get(pz.id).map(esc).join(' · ')}</p>` : ''}
-        ${E.aislada ? '' : `<p class="v3-pista-ficha">${ICONO.toque}<span>${E.natural ? 'Toca fuera otra vez para soltarla' : 'Toca fuera para verla en su color'}</span></p>`}
+        ${E.aislada ? '' : `<p class="v3-pista-ficha">${ICONO.toque}<span>${pistaFicha(pz)}</span></p>`}
         ${rel ? `<button class="v3-rel" data-v3-menu="indice" title="Relacionado (tecla R; en el móvil, mantén pulsada la pieza)" aria-haspopup="true" aria-expanded="${menu === 'indice'}">Relacionado (${rel}) ›</button>` : ''}
         ${an.map(e => `<p class="anat"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" title="Abrir en Kenhub${e.ingles ? ' (sin versión en español)' : ''}${e.nota ? ' · ' + esc(e.nota) : ''}">Anatomía en Kenhub${e.ingles ? ' <span class="anat-en">EN</span>' : ''} ↗</a></p>`).join('')}</div>
         ${botonesFicha()}${mas}
@@ -1334,7 +1345,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // sus colores) se ve primero en su color real, con lo demás aún en transparente; otro toque fuera suelta
   // la pieza (o, con lugares y sin pieza, vuelve a sus colores).
   const tocarFuera = () => {
-    if (fichaMas && MOV && !ancho) { fichaMas = false; return pintar(); }
+    // Con la ficha del movimiento desplegada, tocar fuera la pliega y hace lo que dice su pista (usuario, 2026-12-07).
+    if (fichaMas && MOV && !ancho) fichaMas = false;
     if (E.elegida && !E.aislada && !E.natural) { E.natural = true; return pintar(); }
     if (E.elegida) return elegir(null);
     if (LUGAR) { E.natural = !E.natural; return pintar(); }

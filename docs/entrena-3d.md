@@ -2176,7 +2176,7 @@ cartílago tibial que roza la cara inferior de los meniscos (2,9 y 0,9 cm² a to
 mm de su margen: en Z-Anatomy el menisco descansa sobre el hueso, y en algún punto dentro de él).
 
 **Límites.** No conserva el volumen (el menisco se aplasta, no rebosa hacia fuera). No retrocede (arriba): el
-usuario lo aceptó como límite por ahora en su revisión en el móvil (2026-12-07); hay un experimento de rodadura del fémur en marcha en la rama `claude/rodadura-rodilla` (fase 1: versión simple con Rajagopal 2016, con punto de decisión); si sale bien, este límite cambiará. Las mallas
+usuario lo aceptó como límite por ahora en su revisión en el móvil (2026-12-07); la rodadura queda aparcada (decisión del usuario, 2026-12-07): la fase 1 del experimento (rama `claude/rodadura-rodilla`, commit 448c52d) queda como base, y la rodadura por cóndilo y la rotación automática de la tibia, pendientes para el motor de articulaciones no bisagra del hombro («Límites conocidos de la rodilla»). Las mallas
 son gruesas (144 y 236 vértices): el hundimiento es por vértice. Los ligamentos meniscotibiales, el transverso y la
 cápsula no se han tocado. Solo actúa en el movimiento.
 
@@ -2277,11 +2277,19 @@ vigila la medición con `--criterio`.
 Lo que **no** se arregla con esta técnica (mallas estáticas de Z-Anatomy, pesos por distancia a tres huesos, un
 pliegue en el sombreador y una bisagra con acoplamientos) y qué haría falta. El usuario los dio todos por
 buenos en su revisión en el móvil (2026-12-07), con dos matices: la fuente del límite articular de la rótula (abajo) y
-la rodadura, que se está probando en la rama `claude/rodadura-rodilla`.
+la rodadura.
+
+**Rodadura aparcada (decisión del usuario, 2026-12-07).** La fase 1 del experimento (rama `claude/rodadura-rodilla`,
+commit 448c52d) queda como base: probó la traslación del fémur de Rajagopal 2016 y vio que **no es una rodadura** (va
+sobre todo en sentido proximal y hacia atrás al final de la flexión), y que los tejidos aguantaron hasta 5 mm. La
+rodadura por cóndilo y la rotación automática de la tibia (el mecanismo de atornillamiento) quedan pendientes, para
+hacerlas con el motor de articulaciones no bisagra que hará falta para el hombro, con fuentes de resonancia en
+rodillas vivas. Mientras, la rodilla sigue siendo una bisagra con acoplamientos, y los límites de la tabla que dicen
+«bisagra sin rodadura» siguen en pie.
 
 | Límite | Cuánto | Causa | Qué haría falta |
 |---|---|---|---|
-| **Los meniscos no retroceden** al flexionar ni conservan volumen; el hueco fémur–tibia se cierra (lateral, 0,5 mm a 92°) | Publicado: 5–9 mm hacia atrás de 0 a 40° (Chen 2014) | La rodilla es una bisagra: el fémur no rueda hacia atrás. Deslizar solo el menisco mete más el cóndilo (medido) | Rodadura del fémur con cifras publicadas (opción b de H15): fuente leída, rehacer cartílago, cruzados, colateral, meniscos y los ajustes hechos a la bisagra. Aceptado por el usuario como límite por ahora (2026-12-07); hay un experimento de rodadura del fémur en marcha en la rama `claude/rodadura-rodilla` (fase 1: versión simple con Rajagopal 2016, con punto de decisión); si sale bien, este límite cambiará |
+| **Los meniscos no retroceden** al flexionar ni conservan volumen; el hueco fémur–tibia se cierra (lateral, 0,5 mm a 92°) | Publicado: 5–9 mm hacia atrás de 0 a 40° (Chen 2014) | La rodilla es una bisagra: el fémur no rueda hacia atrás. Deslizar solo el menisco mete más el cóndilo (medido) | Rodadura del fémur con cifras publicadas (opción b de H15): fuente leída, rehacer cartílago, cruzados, colateral, meniscos y los ajustes hechos a la bisagra. Aceptado por el usuario como límite por ahora (2026-12-07); la rodadura queda aparcada (decisión del usuario, 2026-12-07): la fase 1 del experimento (rama `claude/rodadura-rodilla`, commit 448c52d) queda como base, y la rodadura por cóndilo y la rotación automática de la tibia, pendientes para el motor de articulaciones no bisagra del hombro («Límites conocidos de la rodilla») |
 | **Ligamentos poplíteos arqueado y oblicuo dentro de la tibia** desde 60° | 54–70 y 24–33 vértices, hasta 10–11 mm | Van con la piel lineal sin pliegue y casi todo su peso es del fémur; la meseta posterior gira a través de ellos. No se ven en la vista de entrada (capa honda): con el hueso opaco, desaparecen dentro de la tibia | Meterlos en el reparto del paso 4e de `ajustes.mjs` (reexportar) o calcular su forma por ángulo fuera del visor, como el LCM |
 | Bíceps largo por delante de la fascia a 120° | 254 mm² desde posterolateral, 90 desde abajo y lateral | Mitad pesos, mitad pliegue (paso 4 del cierre: seis variantes probadas) | Formas por ángulo calculadas con el pliegue puesto |
 | Gemelos: asoman por la fascia crural y se aplanan al final | Medial 99–149 mm² a 120°, 230 a 140°; lateral 63–99 | El pliegue aplasta contra un plano y no conserva el volumen | Simulación de tejido blando (Blender) horneada en formas por ángulo |
@@ -2318,6 +2326,11 @@ las secciones de este documento que se citan.
 4. **Decidir la cinemática con fuente antes de ajustar tejidos a ella.** Aquí se ajustó todo a una bisagra y la
    rodadura ya no se puede añadir sin rehacer cartílago, ligamentos, meniscos y pesos. En el hombro el ritmo
    escapulohumeral y la traslación de la cabeza son parte del movimiento: fijarlos al principio.
+   La rodadura quedó aparcada (2026-12-07): el experimento mostró que la traslación de Rajagopal 2016 no es una
+   rodadura. **Para el hombro hará falta un motor de articulaciones no bisagra** (traslación y rotación acopladas
+   por fuentes de resonancia en articulaciones vivas, no de modelos musculoesqueléticos), y con él volver a la
+   rodilla: rodadura por cóndilo y rotación automática de la tibia, partiendo de la fase 1 de la rama
+   `claude/rodadura-rodilla` (commit 448c52d).
 
 **Al construir**
 
@@ -2452,3 +2465,18 @@ al final), `leyendaCierra` (tocar fuera cierra la lista sin salir), `fichaMas` (
 ángulo con la ficha abierta, «Menos ▴» devuelve el foco) y `recuerda` (volver a entrar trae el deslizamiento de la rótula
 a 13 mm; otro toque sale). Comprobado además a mano a 320, 360 y 390 px en vertical y en horizontal (844 × 390, 667 ×
 375), con letra normal y grande: nada cortado y el deslizador dentro del visor con la ficha desplegada.
+
+### «Toca fuera para verla en su color» dice la verdad en el movimiento (usuario, 2026-12-07; pendiente de su revisión)
+
+En el movimiento los huesos y su cartílago van translúcidos (salvo con «Hueso» pulsado), así que tocar fuera dejaba el
+fémur elegido translúcido y la pista «Toca fuera para verla en su color» engañaba (captura del usuario: fémur a 75°).
+Elegido: **tocar fuera enseña el hueso elegido opaco y en su color**, como fuera del movimiento (una sola condición en
+`pintar()`: el hueso elegido con `E.natural` va a opacidad 1; los demás huesos siguen como estaban y otro toque fuera lo
+suelta). Se eligió esto y no la pista «Pulsa «Hueso»…» porque tocar fuera ya significa «ver la pieza tal cual» en todo
+el visor, y «Hueso» cambia todos los huesos a la vez. La pista lo dice: «Toca fuera para verla opaca y en su color».
+Los ligamentos con tubo (los cuatro de la escala) no tienen «su color» en el movimiento: al soltar el magenta llevan el
+color de la escala de alargamiento o, en un test, el del test; su pista dice «Toca fuera para ver su color en la escala»
+o «… cómo lo pinta el test» (`pistaFicha()`). Revisado el resto: los tejidos blandos y lo que un test resalta
+(`resaltar`, el retináculo medial) sí se ven en el color de su tejido al tocar fuera, así que conservan la pista de
+siempre. Con la ficha del movimiento desplegada («Más ▾»), tocar fuera la pliega **y** hace lo que dice su pista (antes
+solo la plegaba, y la pista mentía también ahí). Smoke `entrena-3d-movimiento` (`pista`).
