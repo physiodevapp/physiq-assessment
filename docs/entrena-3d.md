@@ -1857,7 +1857,7 @@ largo de los dedos dentro de la tibia, 95 mm por debajo de la interlínea, que *
 queda anotado en la prueba como conocido; se quita con el paso 7a de `ajustes.mjs` en un reexportado. `node
 tests/unit.js`: 971 de 971; humo `entrena-3d`, `-inicio`, `-teclas`, `-movimiento`, `-juego` y `-tests`.
 
-### Los dos bíceps giran con su fascia (usuario, 2026-12-06, tras el paso 3; pendiente de su revisión)
+### Los dos bíceps giran con su fascia (usuario, 2026-12-06, tras el paso 3; revisado por el usuario en el móvil (2026-12-07))
 
 Tras dar por buenos los isquiotibiales mediales, el usuario: «ahora se nota el bíceps femoral al flexionar» (captura
 posterolateral en flexión profunda: una franja roja junto al pliegue, a través de la fascia). Era H5 de la medición:
@@ -1919,7 +1919,7 @@ tapa»): junto a la fascia, con un margen de 0,05, bíceps corto 100 de 183 → 
 dentro del tope de 30. `node tests/unit.js`: 971 de 971; humo `entrena-3d`, `-inicio`, `-teclas`, `-movimiento`,
 `-juego` y `-tests`.
 
-### El colateral medial rodea el hueso (usuario, 2026-12-06, capturas a 51 y 129°; pendiente de su revisión)
+### El colateral medial rodea el hueso (usuario, 2026-12-06, capturas a 51 y 129°; revisado por el usuario en el móvil (2026-12-07))
 
 El usuario, con las capas articulares a la vista y el hueso opaco: a partir de unos 51° la porción profunda del LCM
 «pasa de repente por delante» de la superficial, y a 129° el LCM «atraviesa la tibia».
@@ -1975,7 +1975,7 @@ fuera y ≤ 8 mm, sin saltos entre valores guardados, 0 en reposo, el archivo se
 esas cuatro piezas que en reposo. `node tests/unit.js`: 972 de 972. **Si cambia `rodilla.glb`, las inserciones, la
 flexión o los tests de `data/movimientos3d.js`, volver a lanzar `colateral.mjs`** (unos 5 min con su comprobación).
 
-### Cartílago articular (usuario, 2026-12-06; paso 3 del plan de cierre; pendiente de su revisión)
+### Cartílago articular (usuario, 2026-12-06; paso 3 del plan de cierre; revisado por el usuario en el móvil (2026-12-07))
 
 El usuario pidió añadir el cartílago del fémur (cóndilos y tróclea), de las mesetas tibiales y de la cara posterior
 de la rótula. Hecho el 2026-12-07 con `tools/modelo-3d/cartilago.mjs`. Tres piezas nuevas (93 en total):
@@ -2057,10 +2057,11 @@ es el lugar de una hipótesis. Se elige, se aísla y se oculta como cualquier pi
 
 **Límites y pendiente.** El hueco fémur–tibia lateral en reposo (4,8 mm) queda sin cartílago que lo llene: el modelo
 no es coherente entre compartimentos y no se ha movido ningún hueso. La regla del cuarto inferior de la rótula
-necesita fuente. El reparto por tercios es nuestro. Pendiente de revisión del usuario en el móvil (ver el aviso del
-paso 3).
+necesita fuente: sería Grelsamer, Proctor y Bazos 1994 (Am J Sports Med 22(1):61-6, doi 10.1177/036354659402200111), pendiente
+de que el usuario aporte el PDF o un texto de anatomía. El reparto por tercios es nuestro. Revisado por el usuario en
+el móvil (2026-12-07), que lo dio por bueno con esa fuente pendiente.
 
-### Meniscos que se amoldan al cóndilo (H15, paso 4 del plan de cierre, 2026-12-07; pendiente de revisión del usuario)
+### Meniscos que se amoldan al cóndilo (H15, paso 4 del plan de cierre, 2026-12-07; revisado por el usuario en el móvil (2026-12-07))
 
 El plan de cierre elegía para H15 la opción (c): que los meniscos se deslizaran hacia atrás lo justo para que el
 cóndilo, ya con su cartílago, no entrara en ellos. **Medido antes de hacerlo, no funciona con este modelo**, y se ha
@@ -2121,11 +2122,12 @@ dentro del menisco lateral a 140° (822 vértices), la cápsula en fémur y tibi
 cartílago tibial que roza la cara inferior de los meniscos (2,9 y 0,9 cm² a todos los ángulos, como mucho los 0,15
 mm de su margen: en Z-Anatomy el menisco descansa sobre el hueso, y en algún punto dentro de él).
 
-**Límites.** No conserva el volumen (el menisco se aplasta, no rebosa hacia fuera). No retrocede (arriba). Las mallas
+**Límites.** No conserva el volumen (el menisco se aplasta, no rebosa hacia fuera). No retrocede (arriba): el
+usuario lo aceptó como límite por ahora en su revisión en el móvil (2026-12-07); hay un experimento de rodadura del fémur en marcha en la rama `claude/rodadura-rodilla` (fase 1: versión simple con Rajagopal 2016, con punto de decisión); si sale bien, este límite cambiará. Las mallas
 son gruesas (144 y 236 vértices): el hundimiento es por vértice. Los ligamentos meniscotibiales, el transverso y la
 cápsula no se han tocado. Solo actúa en el movimiento.
 
-### Tests sin hueso dentro de hueso (H18, paso 5 del plan de cierre, 2026-12-07; pendiente de revisión del usuario)
+### Tests sin hueso dentro de hueso (H18, paso 5 del plan de cierre, 2026-12-07; revisado por el usuario en el móvil (2026-12-07))
 
 Al medir el cartílago salió que en tres tests el hueso que se mueve entraba en el de enfrente: cajón posterior a 90°
 desde 4 mm (1,9 mm de fémur en la tibia con 14 mm), rotación de la tibia a 90° en sus extremos (0,5 mm) y
@@ -2220,12 +2222,13 @@ vigila la medición con `--criterio`.
 ### Límites conocidos de la rodilla (2026-12-07)
 
 Lo que **no** se arregla con esta técnica (mallas estáticas de Z-Anatomy, pesos por distancia a tres huesos, un
-pliegue en el sombreador y una bisagra con acoplamientos) y qué haría falta. El usuario decide en su revisión si
-alguno merece otra ronda.
+pliegue en el sombreador y una bisagra con acoplamientos) y qué haría falta. El usuario los dio todos por
+buenos en su revisión en el móvil (2026-12-07), con dos matices: la fuente del límite articular de la rótula (abajo) y
+la rodadura, que se está probando en la rama `claude/rodadura-rodilla`.
 
 | Límite | Cuánto | Causa | Qué haría falta |
 |---|---|---|---|
-| **Los meniscos no retroceden** al flexionar ni conservan volumen; el hueco fémur–tibia se cierra (lateral, 0,5 mm a 92°) | Publicado: 5–9 mm hacia atrás de 0 a 40° (Chen 2014) | La rodilla es una bisagra: el fémur no rueda hacia atrás. Deslizar solo el menisco mete más el cóndilo (medido) | Rodadura del fémur con cifras publicadas (opción b de H15): fuente leída, rehacer cartílago, cruzados, colateral, meniscos y los ajustes hechos a la bisagra |
+| **Los meniscos no retroceden** al flexionar ni conservan volumen; el hueco fémur–tibia se cierra (lateral, 0,5 mm a 92°) | Publicado: 5–9 mm hacia atrás de 0 a 40° (Chen 2014) | La rodilla es una bisagra: el fémur no rueda hacia atrás. Deslizar solo el menisco mete más el cóndilo (medido) | Rodadura del fémur con cifras publicadas (opción b de H15): fuente leída, rehacer cartílago, cruzados, colateral, meniscos y los ajustes hechos a la bisagra. Aceptado por el usuario como límite por ahora (2026-12-07); hay un experimento de rodadura del fémur en marcha en la rama `claude/rodadura-rodilla` (fase 1: versión simple con Rajagopal 2016, con punto de decisión); si sale bien, este límite cambiará |
 | **Ligamentos poplíteos arqueado y oblicuo dentro de la tibia** desde 60° | 54–70 y 24–33 vértices, hasta 10–11 mm | Van con la piel lineal sin pliegue y casi todo su peso es del fémur; la meseta posterior gira a través de ellos. No se ven en la vista de entrada (capa honda): con el hueso opaco, desaparecen dentro de la tibia | Meterlos en el reparto del paso 4e de `ajustes.mjs` (reexportar) o calcular su forma por ángulo fuera del visor, como el LCM |
 | Bíceps largo por delante de la fascia a 120° | 254 mm² desde posterolateral, 90 desde abajo y lateral | Mitad pesos, mitad pliegue (paso 4 del cierre: seis variantes probadas) | Formas por ángulo calculadas con el pliegue puesto |
 | Gemelos: asoman por la fascia crural y se aplanan al final | Medial 99–149 mm² a 120°, 230 a 140°; lateral 63–99 | El pliegue aplasta contra un plano y no conserva el volumen | Simulación de tejido blando (Blender) horneada en formas por ángulo |
@@ -2235,7 +2238,7 @@ alguno merece otra ronda.
 | El LCM roza lo que le pasa por encima y su extremo femoral se separa del epicóndilo al final | Hasta 2,3 mm (grácil); 4,1 mm | Precio de sacarlo del hueso | — |
 | La cápsula entra en fémur y tibia | Hasta 14 vértices, 3,6 mm | Malla abierta con piel lineal | Forma por ángulo |
 | Compartimento lateral con 4,7 mm de hueco en reposo y medial con 0,3 | — | Los huesos de Z-Anatomy no son coherentes entre compartimentos; no se ha movido ninguno | Recolocar la tibia o el fémur (rehace todo) |
-| Cartílago: el cuarto inferior de la rótula sin cartílago y el reparto por tercios son nuestros | — | Chen 2022 da grosores, no límites | Fuente para el límite articular de la rótula |
+| Cartílago: el cuarto inferior de la rótula sin cartílago y el reparto por tercios son nuestros | — | Chen 2022 da grosores, no límites | Fuente para el límite articular de la rótula: sería Grelsamer, Proctor y Bazos 1994 (Am J Sports Med 22(1):61-6, doi 10.1177/036354659402200111), pendiente de que el usuario aporte el PDF o un texto de anatomía |
 | La separación de los tres tests (`separa`) es del modelo | ≤ 2,7 mm | Bisagra sin rodadura: el hueco está casi cerrado a 90° | Con la rodadura, recalcular |
 | Piezas aisladas en ángulos extremos (gemelo medial sin formas de doblado, gemelo lateral aislado dentro del peroné de 30 a 92°, acordeón del tendón del poplíteo: H13, H16, H17) | — | El pliegue actúa también sobre una pieza aislada; pesos que saltan en una arista | Aceptado por el criterio |
 | Bordes de malla de origen de Z-Anatomy; un vértice del extensor largo de los dedos dentro de la tibia en reposo | — | Modelo de origen | Paso 7a de `ajustes.mjs` al reexportar |

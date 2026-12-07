@@ -157,7 +157,7 @@ Las tablas de abajo son la medición del 2026-12-06 **antes** de ningún arreglo
   se ve con piel, cápsula en el fémur, cruzados (el archivo regenerado es idéntico salvo la huella del `.glb`), hueso
   con hueso y la comprobación de la pose (IoU mínimo 0,9936). Detalle en `docs/entrena-3d.md`, «Los isquiotibiales
   giran con su fascia».
-- **Paso 4 (2026-12-06, primero del plan de cierre; pendiente de revisión del usuario): H5, los dos bíceps por la
+- **Paso 4 (2026-12-06, primero del plan de cierre; revisado por el usuario en el móvil (2026-12-07)): H5, los dos bíceps por la
   fascia.** El usuario, tras el paso 3: «ahora se nota el bíceps femoral al flexionar». Misma causa que H4, y se
   arregla igual, en los pesos (paso 4e de `ajustes.mjs`): al bíceps corto le llega también el campo
   (`CAMPO_4E_TAMBIEN`) y los dos bíceps no giran menos que la fascia que tienen pegada (`SIGUE_FASCIA`, que ahora
@@ -196,7 +196,7 @@ Las tablas de abajo son la medición del 2026-12-06 **antes** de ningún arreglo
   comprobación de la pose (IoU mínimo 0,9936). **Queda:** unos 250 mm² de bíceps largo a 120° desde posterolateral,
   en motas junto al pliegue (65 de 113 rayos salen también sin el pliegue). Variantes probadas y descartadas, en el
   «Relevo». Detalle en `docs/entrena-3d.md`, «Los dos bíceps giran con su fascia».
-- **Paso 5 (2026-12-07, segundo del plan de cierre; pendiente de revisión del usuario): el colateral medial.** La
+- **Paso 5 (2026-12-07, segundo del plan de cierre; revisado por el usuario en el móvil (2026-12-07)): el colateral medial.** La
   banda del LCM superficial, que el visor pintaba recta entre sus inserciones, rodea ahora el hueso: cada tramo se
   aparta hacia fuera lo que diga `modelos/rodilla-colateral.json`, calculado fuera del visor por movimiento y valor
   (`tools/modelo-3d/colateral.mjs`; flexión y los nueve tests). Vértices nuevos dentro a 30 / 46 / 60 / 92 / 120 / 140°:
@@ -423,11 +423,11 @@ Para una sesión que no ha visto la conversación en la que se hizo esto. Rama `
 | 1 | Lo articular hondo fuera del pliegue y tope del pliegue por vértice (`modelos/rodilla-pliegue.json`) | Hecho y **revisado por el usuario en el móvil** |
 | 2 | Cruzados sin salto, calculados fuera del visor (`modelos/rodilla-cruzados.json`) | Hecho y **revisado por el usuario en el móvil** (flexión y tests: sin saltos ni cruces) |
 | 3 | Semimembranoso y semitendinoso que asomaban por la fascia de 30 a 120° (H4) | Hecho y **dado por bueno por el usuario** («salvo que ahora se nota el bíceps femoral al flexionar») |
-| 4 (cierre 1) | Los dos bíceps que asomaban por la fascia a 92–140° (H5) | Hecho, **pendiente de revisión del usuario (al final del plan)** |
-| 5 (cierre 2) | Colateral medial: la banda superficial rodea el hueso y la porción profunda queda debajo (`modelos/rodilla-colateral.json`) | Hecho, **pendiente de revisión del usuario (al final del plan)**; pregunta abierta para él: la «zona púrpura» de su captura 3 no se identifica |
-| 6 (cierre 3) | Cartílago articular (fémur, mesetas tibiales, rótula): tres piezas dibujadas por PhysiQ (`tools/modelo-3d/cartilago.mjs`), 93 en total | Hecho, **pendiente de revisión del usuario (al final del plan)** |
-| 7 (cierre 4) | H15: los meniscos **se amoldan** al cóndilo por ángulo (`modelos/rodilla-meniscos.json`, `tools/modelo-3d/meniscos.mjs`); deslizarlos hacia atrás, que era la opción (c), empeoraba la entrada del cóndilo (medido) | Hecho, **pendiente de revisión del usuario (al final del plan)** |
-| 8 (cierre 5) | Medición final; H18 arreglado (`separa` en tres tests, `tools/modelo-3d/separar-tests.mjs`); criterio de «suficientemente bueno» con cifras (`tools/modelo-3d/criterio-rodilla.mjs`); «Límites conocidos de la rodilla» y «Lecciones para las siguientes articulaciones» en `docs/entrena-3d.md` | Hecho, **pendiente de la revisión final del usuario en el móvil** (lista abajo) |
+| 4 (cierre 1) | Los dos bíceps que asomaban por la fascia a 92–140° (H5) | Hecho y **revisado por el usuario en el móvil (2026-12-07)** |
+| 5 (cierre 2) | Colateral medial: la banda superficial rodea el hueso y la porción profunda queda debajo (`modelos/rodilla-colateral.json`) | Hecho y **revisado por el usuario en el móvil (2026-12-07)**; pregunta abierta para él: la «zona púrpura» de su captura 3 no se identifica |
+| 6 (cierre 3) | Cartílago articular (fémur, mesetas tibiales, rótula): tres piezas dibujadas por PhysiQ (`tools/modelo-3d/cartilago.mjs`), 93 en total | Hecho y **revisado por el usuario en el móvil (2026-12-07)**; el cuarto inferior de la rótula sin cartílago sigue sin fuente leída (sería Grelsamer, Proctor y Bazos 1994 (Am J Sports Med 22(1):61-6, doi 10.1177/036354659402200111), pendiente de que el usuario aporte el PDF o un texto de anatomía) |
+| 7 (cierre 4) | H15: los meniscos **se amoldan** al cóndilo por ángulo (`modelos/rodilla-meniscos.json`, `tools/modelo-3d/meniscos.mjs`); deslizarlos hacia atrás, que era la opción (c), empeoraba la entrada del cóndilo (medido) | Hecho y **revisado por el usuario en el móvil (2026-12-07)**; que no retrocedan, aceptado como límite por ahora: hay un experimento de rodadura del fémur en marcha en la rama `claude/rodadura-rodilla` (fase 1: versión simple con Rajagopal 2016, con punto de decisión); si sale bien, este límite cambiará |
+| 8 (cierre 5) | Medición final; H18 arreglado (`separa` en tres tests, `tools/modelo-3d/separar-tests.mjs`); criterio de «suficientemente bueno» con cifras (`tools/modelo-3d/criterio-rodilla.mjs`); «Límites conocidos de la rodilla» y «Lecciones para las siguientes articulaciones» en `docs/entrena-3d.md` | Hecho y **revisado por el usuario en el móvil (2026-12-07)**: todo dado por bueno, también los límites propuestos (lista abajo) |
 
 Desde el 2026-12-06 hay un **plan de cierre** acordado con el usuario: `docs/encargos/entrena-3d-cierre-rodilla.md`
 en la rama `ccr-6f05e0a2-i1hynl` (`git fetch origin ccr-6f05e0a2-i1hynl && git show
@@ -485,6 +485,14 @@ Vista previa: https://claude-medicion-flexion-1796558884-physiq-assessment.edu-g
    (gemelos aplastados, grasa a través de la piel, parpadeo en el pliegue), los ligamentos poplíteos arqueado y
    oblicuo dentro de la tibia desde 60° (capa honda, hueso opaco, vista posterior), el LLE recto y las piezas
    aisladas en ángulos extremos.
+
+**Revisión del usuario (2026-12-07).** Lo revisó en el móvil y lo dio todo por bueno (pasos 1 a 5, criterio, límites
+y lecciones), también los límites del punto 9. Dos matices:
+
+- **Cartílago de la rótula (punto 5):** el cuarto inferior sin cartílago sigue **sin fuente leída**. La fuente sería
+  Grelsamer, Proctor y Bazos 1994 (Am J Sports Med 22(1):61-6, doi 10.1177/036354659402200111); pendiente de que el usuario aporte
+  el PDF o un texto de anatomía.
+- **Meniscos que no retroceden (punto 6):** aceptado como límite por ahora. Hay un experimento de rodadura del fémur en marcha en la rama `claude/rodadura-rodilla` (fase 1: versión simple con Rajagopal 2016, con punto de decisión); si sale bien, este límite cambiará.
 
 ### Cifras del cierre (paso 8; medición completa final del 2026-12-07)
 
@@ -652,15 +660,16 @@ usuario en el móvil y no se puede comprobar desde aquí que se haya construido.
 
 ### Paso siguiente
 
-El plan de cierre está terminado. Falta **la revisión del usuario en el móvil** («Qué revisar en el móvil», arriba);
-de ella puede salir otra ronda (la rodadura, los ligamentos poplíteos, el LLE) o el visto bueno. Después, lo
-previsto: sacar Entrena 3D a un repositorio aparte y empezar el hombro con `docs/entrena-3d.md`, «Lecciones para las
+El plan de cierre está terminado y **revisado por el usuario en el móvil (2026-12-07)**: visto bueno a todo, con los
+dos matices de «Qué revisar en el móvil» (fuente del cartílago de la rótula; la rodadura, en prueba en
+`claude/rodadura-rodilla`). Después, lo previsto: sacar Entrena 3D a un repositorio aparte y empezar el hombro con `docs/entrena-3d.md`, «Lecciones para las
 siguientes articulaciones». No hacer más arreglos de la rodilla sin que él lo pida.
 
 ### Hallazgos que quedan para después
 
 - **H15, lo que queda tras el paso 7:** el cóndilo ya no entra en los meniscos (se amoldan), pero el hueco fémur–tibia
-  sigue cerrándose (lateral, 0,5 mm a 92°) y los meniscos no retroceden. Lo que sigue es texto de antes del paso 7.
+  sigue cerrándose (lateral, 0,5 mm a 92°) y los meniscos no retroceden. El usuario lo aceptó como límite por ahora
+  (2026-12-07); hay un experimento de rodadura del fémur en marcha en la rama `claude/rodadura-rodilla` (fase 1: versión simple con Rajagopal 2016, con punto de decisión); si sale bien, este límite cambiará. Lo que sigue es texto de antes del paso 7.
 - **Ligamentos poplíteos arqueado y oblicuo** (son ligamentos de la cápsula posterior, no los vasos) **dentro de la tibia** desde 60° (hasta 70 y 33 vértices, 10–11 mm) y **geniculada
   media dentro del menisco lateral** a 140° (822 vértices): medidos en los pasos 6 y 7, sin tocar. En el paso 8 se valoró arreglar los ligamentos y se dejó como límite documentado: no se ven en la vista de entrada, y el arreglo es de pesos (reexportar con Blender, trasplantar, regenerar los cuatro archivos y volver a medir) o una herramienta nueva por ángulo, ninguno corto.
 - **H15, el hueco entre fémur y tibia se cierra y el cóndilo entra en los meniscos.** Decisión del usuario pendiente:
@@ -697,10 +706,10 @@ siguientes articulaciones». No hacer más arreglos de la rodilla sin que él lo
 
 ### Lo que convendría saber al empezar de cero
 
-- Meniscos (paso 7): revisará en el móvil, en el movimiento con «Hueso» translúcido y en la capa 8, que el cóndilo apoye en el menisco sin atravesarlo de 30 a 120° y en los tests, y que no le choque que el menisco no retroceda.
-- Cartílago (paso 6): revisará en el móvil lo del aviso de ese paso (capa 9 en reposo, ficha, movimiento, aislar).
-- El usuario dio por bueno el paso 3. El paso 4 lo revisará al final del plan: sin piel, de 90 a 140°, desde
-  posterolateral y desde arriba y atrás (su captura 1); y los dos bíceps aislados a 60–140°.
+- El usuario dio por bueno el paso 3 y, el 2026-12-07, todo el plan de cierre (pasos 4 a 8) en el móvil, límites
+  incluidos. Matices: meniscos que no retroceden, aceptado como límite por ahora (rodadura en prueba en
+  `claude/rodadura-rodilla`); cuarto inferior de la rótula sin cartílago, sin fuente leída (pendiente del PDF de
+  Grelsamer, Proctor y Bazos 1994).
 - H15: el plan de cierre elegía la opción (c), meniscos que se deslizan; medida, no sirve con la bisagra y se hizo que se amolden (paso 7). Si el usuario quiere que además retrocedan, hace falta la rodadura (opción b).
 - Los tests (Lachman, cajones, valgo y varo, rotaciones) no están medidos grado a grado; solo la flexión. En ellos
   los dos músculos siguen a la tibia con los pesos nuevos: no se ha medido si asoman.
