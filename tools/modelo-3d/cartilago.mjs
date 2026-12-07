@@ -144,6 +144,9 @@ function dentroEnvolvente(h, x, z) { let d = Infinity; for (let i = 0; i < h.len
 // Interpola tres valores (en 1/6, 1/2 y 5/6 del recorrido)
 const tercios = (u, a, b, c) => u <= 1 / 6 ? a : u >= 5 / 6 ? c : u < 0.5 ? a + (b - a) * (u - 1 / 6) * 3 : b + (c - b) * (u - 0.5) * 3;
 
+// Geometría compartida con tools/modelo-3d/meniscos.mjs
+export const GEO = { sub, dot, cruz, unit, mas, pt, cercaTri, rejilla, soldar };
+
 // Lector de mallas en el sistema del modelo a partir de una escena de three.js ya cargada
 export const mundoDeEscena = (THREE, escena) => id => { let o = null; escena.traverse(x => { if (x.isMesh && x.name === id) o = x; }); if (!o) throw new Error(`${id}: no está en el .glb`);
   const p = o.geometry.attributes.position, P = [], v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); P.push(v.x, v.y, v.z); } return { P, idx: Array.from(o.geometry.index.array) }; };

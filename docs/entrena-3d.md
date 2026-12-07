@@ -2060,6 +2060,71 @@ no es coherente entre compartimentos y no se ha movido ningún hueso. La regla d
 necesita fuente. El reparto por tercios es nuestro. Pendiente de revisión del usuario en el móvil (ver el aviso del
 paso 3).
 
+### Meniscos que se amoldan al cóndilo (H15, paso 4 del plan de cierre, 2026-12-07; pendiente de revisión del usuario)
+
+El plan de cierre elegía para H15 la opción (c): que los meniscos se deslizaran hacia atrás lo justo para que el
+cóndilo, ya con su cartílago, no entrara en ellos. **Medido antes de hacerlo, no funciona con este modelo**, y se ha
+hecho otra cosa con el mismo fin y el mismo mecanismo (un archivo por ángulo calculado fuera del visor).
+
+**Por qué no se deslizan** (`node tools/modelo-3d/meniscos.mjs --deslizar`; mm de cóndilo dentro del menisco, lo peor):
+
+| Menisco lateral | quieto | atrás 3 / 6 / 9 mm | hacia fuera 2 / 4 / 6 mm |
+|---|---|---|---|
+| 30° | 2,7 | 3,4 / 3,9 / 4,6 | 1,3 / 0,1 / 0,0 |
+| 60° | 4,2 | 4,7 / 5,2 / 5,6 | 2,8 / 1,4 / 0,0 |
+| 90° | 4,6 | 5,3 / 5,9 / 6,3 | 3,2 / 1,8 / 0,4 |
+| 120° | 2,8 | 3,3 / 3,9 / 4,5 | 1,4 / 0,3 / 0,0 |
+
+(El medial, igual pero menor: 2,7 mm a 90° quieto, 2,8–3,2 hacia atrás, 0,2 con 6 mm hacia fuera.) La rodilla del
+modelo es una bisagra: el fémur no rueda hacia atrás, el hueco fémur–tibia se cierra (lateral, 0,5 mm a 92°) y el
+cóndilo se hunde en vertical en la cuña del menisco. Llevar el menisco hacia atrás pone bajo el cóndilo una parte
+más gruesa de la cuña y lo empeora a todos los ángulos; lo que lo quitaría es sacarlo 5–6 mm hacia fuera, más que
+el desplazamiento radial publicado (Chen 2014, leído entero: 1,75 ± 0,18 mm el medial y 2,02 ± 0,26 el lateral de 0
+a 40°; Vedi 1999, solo el resumen: 3,3–3,7 mm de 0 a 90°) y con aspecto de menisco extruido. Que el menisco
+retroceda con la flexión es anatomía cierta (Chen 2014: de 0 a 40°, sin carga, cuerno anterior y posterior 5,96 y
+4,76 mm el medial, 8,98 y 6,68 el lateral; Van Oevelen 2024, leído entero: máximos de 4,5–6,5 mm entre 30 y 90° con
+carga simulada), pero acompaña a la rodadura del fémur, que este modelo no tiene: aquí dejaría los cuernos
+posteriores colgando por detrás de la meseta con el cóndilo todavía encima del centro. Queda como límite, con H15 (b).
+
+**Qué se ha hecho.** Las dos fuentes leídas dicen además que el menisco no se mueve como un bloque: se deforma (el
+diámetro anteroposterior se acorta, la altura cambia). Eso sí se puede calcular por ángulo: `tools/modelo-3d/
+meniscos.mjs` (sin navegador: los meniscos van rígidos con la tibia y la pose sale de `poseHuesos()`) escribe
+`modelos/rodilla-meniscos.json` (72 KB): por movimiento y valor (la flexión cada 2°, cada test que mueve la tibia en
+9 valores), cuánto **baja cada vértice hacia la meseta**, en vertical en el sistema de la tibia, para quedar 0,25 mm
+por fuera del hueso del fémur (0,15 de su cartílago más 0,1 de holgura; 0,15 en medio de una cara), sin pasar nunca
+de 0,1 mm por encima de la cara inferior del propio menisco. Un byte por vértice, en unidades de 0,05 mm. El
+contorno, los cuernos y la cara inferior no se mueven: el menisco no cambia de sitio, se le hunde la cara de arriba
+donde apoya el cóndilo. El visor (`amoldarMeniscos()`) lo interpola entre los dos valores guardados y mueve los
+vértices de la malla en cada pose; al salir del movimiento vuelve la malla de reposo. El deslizamiento de la rótula
+usa la flexión de su ángulo de base. No cambia `rodilla.glb` (no hay que regenerar pliegue, cruzados ni colateral),
+pero el archivo va por vértice: **hay que regenerarlo si cambia el `.glb`** (una prueba fija su SHA-256).
+
+**Resultado** (la herramienta lo comprueba grado a grado con lo guardado, interpolando como el visor):
+
+- Flexión, 0–140°: cóndilo dentro del menisco medial 2,7 mm (89 muestras) → 0,06 (2); lateral 4,7 (274) → 0,05 (2).
+  Mayor cambio de un vértice entre dos grados: 0,28 y 0,50 mm (sin saltos).
+- Tests: Lachman 1,9 → 0,07 mm; cajón anterior 4,6 → 0,10; valgo a 0° y 30° y varo a 30°, 2,0–3,6 → 0,00; rotación a
+  90° 4,9 → 0,07 y a 30° 3,2 → 0,04. **Cajón posterior: 6,7 → 1,5 mm** (medial 5,0 → 1,3): es donde el hueso entra en
+  el hueso (H18) y no queda sitio.
+- Lo que más baja un vértice: 7,3 mm (un cuerno posterior al final de la flexión y en los cajones).
+
+**Medición completa después** (`medir-flexion.mjs`, que lee del visor la malla ya amoldada; frente a la del paso 3):
+fémur dentro del menisco lateral 0,25 / 0,94 / 1,41 / 1,71 / 1,59 / 1,1 / 0,52 cm² de 0 a 140° → 0 en todos; del
+medial, hasta 0,56 → 0; el cartílago del fémur, hasta 2,88 y 0,8 cm² → 0,01 como mucho. Vértices de los meniscos
+dentro del fémur: de 25 (4,3 mm) y 9 (2,5 mm) a ninguno. Todo lo que entra en hueso o menisco: 89 / 142 / 252 / 525 /
+808 / 1955 → 40 / 60 / 141 / 393 / 708 / 1901 vértices. Por fuera nada cambia (lo que asoma por la fascia, la piel, las
+holguras, IoU 0,9936). Lo que pedía mirar el plan: la cápsula dentro de los meniscos baja un poco (lateral a 92 / 120 /
+140°: 32 / 46 / 32 vértices → 26 / 29 / 12); los ligamentos meniscotibiales, el transverso y el músculo poplíteo no
+aparecen (menos de 3 vértices a cualquier ángulo, antes y después). Sin cambio y para el cierre: los ligamentos
+poplíteos arqueado y oblicuo dentro de la tibia desde 60° (hasta 70 y 33 vértices, 10–11 mm), la geniculada media
+dentro del menisco lateral a 140° (822 vértices), la cápsula en fémur y tibia (hasta 14 vértices, 3,6 mm), y el
+cartílago tibial que roza la cara inferior de los meniscos (2,9 y 0,9 cm² a todos los ángulos, como mucho los 0,15
+mm de su margen: en Z-Anatomy el menisco descansa sobre el hueso, y en algún punto dentro de él).
+
+**Límites.** No conserva el volumen (el menisco se aplasta, no rebosa hacia fuera). No retrocede (arriba). Las mallas
+son gruesas (144 y 236 vértices): el hundimiento es por vértice. Los ligamentos meniscotibiales, el transverso y la
+cápsula no se han tocado. Solo actúa en el movimiento.
+
 ### Pendiente: la cabecera del inicio en 3D en pantalla ancha (usuario, 2026-12-06; sin arreglar)
 
 El usuario ve la cabecera de Entrena apelmazada en una pantalla que no es de móvil: «Créditos» montado y cortado

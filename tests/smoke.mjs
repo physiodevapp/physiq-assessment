@@ -8000,6 +8000,10 @@ async function checkEntrena3dMovimiento(browser, errors) {
     const cart = await page.evaluate(() => { const v = document.querySelector('.visor-3d'); return ['cartilago_femur', 'cartilago_tibia', 'cartilago_rotula', 'femur', 'tibia', 'rotula'].map(id => v.pintada(id)); });
     r.cartilago = cart.every(x => x && x.visible && !x.fondo) && [0, 1, 2].every(k => cart[k].opacidad === cart[k + 3].opacidad);
     if (!r.cartilago) r.cartilagoDetalle = cart;
+    // Meniscos amoldados al cóndilo (2026-12-07): a 90° el visor ha bajado vértices de los dos con lo guardado
+    const men = await page.evaluate(() => { const v = document.querySelector('.visor-3d'); return { guardados: v.meniscosGuardados(), movidos: v.meniscosMovidos() }; });
+    r.meniscos = men.guardados === 2 && men.movidos.menisco_medial > 0 && men.movidos.menisco_lateral > 0;
+    if (!r.meniscos) r.meniscosDetalle = men;
     // Leyenda (bloque 0.4b): una fila de chips sobre el deslizador, plegada al entrar (usuario, 2026-12-04); «Leyenda» la abre y la pliega
     const plegada = e2;
     await page.tap('.v3-mov-pie [data-v3="leyenda"]'); await page.waitForTimeout(150);

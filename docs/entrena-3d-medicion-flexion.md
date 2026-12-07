@@ -410,7 +410,7 @@ los lados (un abombamiento en el sombreador, proporcional a lo aplastado), que h
 - **H17.** Es H13 (c): formas de doblado para el gemelo medial aislado. El borde dentado de la inserción es de la malla
   de origen; alisarlo sería un retoque del exportador (S), solo estético.
 
-## Relevo (2026-12-07, tras los pasos 1, 2 y 3 del plan de cierre)
+## Relevo (2026-12-07, tras los pasos 1 a 4 del plan de cierre)
 
 Para una sesión que no ha visto la conversación en la que se hizo esto. Rama `claude/medicion-flexion-1796558884`.
 
@@ -426,7 +426,7 @@ Para una sesión que no ha visto la conversación en la que se hizo esto. Rama `
 | 4 (cierre 1) | Los dos bíceps que asomaban por la fascia a 92–140° (H5) | Hecho, **pendiente de revisión del usuario (al final del plan)** |
 | 5 (cierre 2) | Colateral medial: la banda superficial rodea el hueso y la porción profunda queda debajo (`modelos/rodilla-colateral.json`) | Hecho, **pendiente de revisión del usuario (al final del plan)**; pregunta abierta para él: la «zona púrpura» de su captura 3 no se identifica |
 | 6 (cierre 3) | Cartílago articular (fémur, mesetas tibiales, rótula): tres piezas dibujadas por PhysiQ (`tools/modelo-3d/cartilago.mjs`), 93 en total | Hecho, **pendiente de revisión del usuario (al final del plan)** |
-| cierre 4 | H15 opción (c): meniscos que se deslizan hacia atrás | Sin empezar |
+| 7 (cierre 4) | H15: los meniscos **se amoldan** al cóndilo por ángulo (`modelos/rodilla-meniscos.json`, `tools/modelo-3d/meniscos.mjs`); deslizarlos hacia atrás, que era la opción (c), empeoraba la entrada del cóndilo (medido) | Hecho, **pendiente de revisión del usuario (al final del plan)** |
 | cierre 5 | Medición final, criterio de «suficientemente bueno» con cifras, límites y lecciones | Sin empezar |
 
 Desde el 2026-12-06 hay un **plan de cierre** acordado con el usuario: `docs/encargos/entrena-3d-cierre-rodilla.md`
@@ -454,6 +454,19 @@ Pedida por el usuario a través de la sesión coordinadora (2026-12-06), para to
 - Modelo recomendado por tipo de tarea: **Fable** para lo que cambia geometría, pesos, formas, exportador o el visor
   3D, y para las mediciones; **Opus** para cambios acotados de interfaz o CSS (por ejemplo, la cabecera del inicio en
   3D en pantalla ancha) y para documentación.
+
+### Cifras del paso 7 (meniscos amoldados): antes → después, misma medición completa
+
+- Fémur dentro del menisco lateral, de 0 a 140°: 0,25 / 0,94 / 1,41 / 1,71 / 1,59 / 1,1 / 0,52 cm² → 0 en todos; del
+  medial, hasta 0,56 → 0. Cartílago del fémur en los meniscos: hasta 2,88 y 0,8 cm² → 0,01 como mucho.
+- Todo lo que entra en hueso o menisco a 30 / 46 / 60 / 92 / 120 / 140° (guion de esta sesión): 89 / 142 / 252 / 525 /
+  808 / 1955 → 40 / 60 / 141 / 393 / 708 / 1901.
+- Por fuera, nada: fascia 108 / 315 / 623 / 767 / 1152 / 1301 mm², piel, holguras e IoU (0,9936), idénticos.
+- La herramienta, grado a grado: cóndilo con su cartílago dentro del menisco lateral 4,7 → 0,05 mm y del medial 2,7 →
+  0,06 en la flexión; tests ≤ 0,1 mm salvo el cajón posterior (6,7 → 1,5 mm; H18).
+- `node tests/unit.js`: 981 de 981. Humo `entrena` y las seis `entrena-3d*`, en verde.
+- Estas son las cifras de referencia vigentes para el paso 5 (con la medición guardada fuera del repo: hay que
+  lanzarla una vez para tener el «antes»).
 
 ### Cifras del paso 6 (cartílago): antes → después, misma medición completa
 
@@ -508,14 +521,15 @@ Pedida por el usuario a través de la sesión coordinadora (2026-12-06), para to
 | `node tools/modelo-3d/cruzados.mjs` | Escribe `modelos/rodilla-cruzados.json` y lo comprueba grado a grado | unos 2 min |
 | `node tools/modelo-3d/colateral.mjs` (`--comprobar` solo comprueba) | Escribe `modelos/rodilla-colateral.json` (LCM superficial, flexión y tests) y lo comprueba antes/después | unos 5 min |
 | `node tools/modelo-3d/descomprimir.mjs modelos/rodilla.glb <a.glb>` → `node tools/modelo-3d/cartilago.mjs <a.glb> <b.glb>` → `node tools/modelo-3d/comprimir.mjs <b.glb> modelos/rodilla.glb` | Vuelve a dibujar el cartílago sobre el modelo publicado (sustituye sus tres piezas) e imprime el contacto en la flexión y en los tests | 1 min |
+| `node tools/modelo-3d/meniscos.mjs` (`--comprobar` solo comprueba; `--deslizar` mide el deslizamiento rígido descartado) | Escribe `modelos/rodilla-meniscos.json` (cuánto baja cada vértice de cada menisco, por movimiento y valor) y lo comprueba grado a grado; sin navegador | 1,5 min |
 | `node tools/modelo-3d/cruzados.mjs --comprobar [--sin-archivo]` | Solo comprueba (con `--sin-archivo`, el visor calculando desde cero, como antes del paso 2) | 1 min |
 | `node tools/modelo-3d/ajustes.mjs <rodilla-sin-comprimir.glb> <ajustada.glb>` | Los ajustes del paso 7a sobre el exportado sin comprimir | **5,5 min** (no 11 s) |
 | `node tools/modelo-3d/trasplantar-pesos.mjs <publicado descomprimido> <ajustada.glb> <salida.glb> a,b` | Trae al modelo publicado solo los pesos de esas piezas | 1 s |
 | `node tools/modelo-3d/envolventes.mjs <entrada> <salida> --solo a,b` | Rehace solo las formas de esas piezas | 10 s |
 
-**Si cambia `modelos/rodilla.glb`, regenerar por este orden:** `rodilla-pliegue.json` (`--tope`), después
+**Si cambia `modelos/rodilla.glb`, regenerar por este orden:** `rodilla-meniscos.json` (`meniscos.mjs`; va por vértice), `rodilla-pliegue.json` (`--tope`), después
 `rodilla-cruzados.json` y `rodilla-colateral.json` (`colateral.mjs`; mide contra huesos, menisco medial y porción
-profunda ya posados). Tres pruebas unitarias fijan el SHA-256 del `.glb` en cada archivo y fallan si no se hace.
+profunda ya posados). Cuatro pruebas unitarias fijan el SHA-256 del `.glb` en cada archivo y fallan si no se hace.
 `rodilla-cruzados.json` se regenera también si cambian las inserciones, el eje o los acoplamientos de la flexión, o
 `separarCruzados()`.
 
@@ -581,38 +595,37 @@ usuario en el móvil y no se puede comprobar desde aquí que se haya construido.
   meniscos en reposo también limita ese margen. *Signo de «dentro» por la cara más cercana:* falla junto al borde de
   la cáscara (un vértice «3,6 mm dentro»); se confirma con rayos. `gltfpack` reordena los vértices de todas las piezas:
   para comparar dos `.glb` hay que hacerlo como conjuntos, y el tope del pliegue se regenera siempre.
+- **Paso 7 (meniscos).** *Deslizarlos hacia atrás (la opción c del plan):* con la bisagra, mete más el cóndilo a todos
+  los ángulos (lateral a 90°: 4,6 mm quieto, 5,3 / 5,9 / 6,3 con 3 / 6 / 9 mm hacia atrás). *Sacarlos hacia fuera:* lo
+  quita con 6 mm (lateral) y 4–6 (medial), más que lo publicado (Chen 2014: unos 2 mm a 40°) y con aspecto de extrusión.
+  *El signo de «dentro» por rayos en la exploración:* 10 min; por la cara más cercana del fémur, 1 min. Tabla y
+  razones en `docs/entrena-3d.md`, «Meniscos que se amoldan al cóndilo».
 - **Medición.** `WebGLRenderer.prototype.render` no se puede enganchar (es propiedad de instancia): se usa
   `Object3D.prototype.onBeforeRender`. Contar vértices de hueso dentro de hueso se queda corto (el fémur tiene 905):
   se muestrea la superficie cada 1 mm.
 
-### Paso siguiente: los meniscos que se deslizan (paso 4 del plan de cierre, H15 opción c; sin empezar)
+### Paso siguiente: el cierre (paso 5 del plan; sin empezar)
 
-Del encargo: que los meniscos se deslicen hacia atrás lo justo para que el cóndilo (ahora con cartílago) no entre en
-ellos, calculado por ángulo fuera del visor como los cruzados y contrastado con lo publicado; después, medir cápsula,
-ligamentos meniscotibiales y poplíteo. Punto de partida medido: el cartílago del fémur dentro del menisco lateral
-0,3 / 1,4 / 2,3 / 2,9 / 2,7 / 1,8 / 0,5 cm² y del medial 0,08 / 0,03 / 0,15 / 0,33 / 0,8 / 0,38 / 0 de 0 a 140°.
-Los meniscos y sus ligamentos son piezas rígidas hijas de `seg_tibia`; el visor tendría que moverlas por ángulo
-(un archivo como `rodilla-cruzados.json`).
+Del encargo: medición completa final; fijar en `docs/entrena-3d.md` el criterio de «suficientemente bueno» con cifras
+(umbrales medibles con `medir-flexion.mjs` y, donde sea razonable, pruebas que fallen si vuelve a pasar); sección
+«Límites conocidos de la rodilla» y sección «Lecciones para las siguientes articulaciones»; actualizar la Fase R de
+`MIGRATION_PLAN.md` (no se ha tocado en los pasos 3 y 4). Modelo: Opus si solo es documentación y medición con las
+herramientas que hay; Fable si hay que tocar geometría. Material que ya está escrito y conviene recoger ahí:
 
-Bibliografía ya buscada (2026-12-07, con las herramientas de PubMed; cifras en mm, hacia atrás sobre la tibia):
-
-- **Leídas enteras en PMC:** Chen 2014 (*J Orthop Surg Res* 9:65, PMC4237875, doi 10.1186/s13018-014-0065-8; 30
-  rodillas sanas, RM de 0,2 T sin carga, 0→40°, tabla 6: medial, cuerno anterior 5,96 ± 1,88 y posterior 4,76 ± 1,40;
-  lateral, 8,98 ± 2,13 y 6,68 ± 1,71; la tabla no cuadra del todo consigo misma y las cifras son altas para 40°) y
-  Van Oevelen 2024 (*Sci Rep* 14:8829, PMC11024146, doi 10.1038/s41598-024-59265-3; 11 sanos, RM de 3 T con 25 kg de
-  carga simulada, 0/30/60/90°, tabla 4, máximo de la media punto a punto en 3D sobre un menisco modelado: medial
-  4,47 / 6,24 / 5,31 a 30 / 60 / 90°; lateral 3,64 / 5,35 / 6,51; el cuerno posterior medial «relativamente estable»).
-- **Solo el resumen** (no usar sus cifras como leídas): Vedi 1999 (*J Bone Joint Surg Br* 81:37–41; 0→90° en carga:
-  medial 7,1 anterior y 3,9 posterior; lateral 9,5 y 5,6), Yao 2008 (doi 10.1002/jor.20553; hasta 139°: lateral
-  8,2 ± 3,2, medial 3,3 ± 1,5) y la revisión de Scholes 2015, que califica de baja la calidad de estos estudios y solo
-  da por sólido que el lateral se traslada más que el medial.
-- Lo que dicen las dos leídas y condiciona el diseño: el menisco no se mueve como un bloque (el cuerno anterior
-  retrocede más que el posterior, el diámetro anteroposterior se acorta), el lateral es más móvil que el medial, y
-  por encima de 90° no hay cifra leída entera. Un deslizamiento rígido «lo justo para no entrar en el cóndilo» se
-  puede contrastar con esas cifras como techo (¿lo que necesita la bisagra cabe en lo publicado?), no reproducirlas.
+- Límites nuevos de los pasos 3 y 4: el menisco no retrocede ni conserva volumen (necesitaría la rodadura, H15 b); el
+  hueco lateral en reposo sin cartílago; H18 (hueso en hueso en tres tests); el cuarto inferior de la rótula sin fuente.
+- Lecciones nuevas: medir si el hueso de origen trae ya la superficie articular antes de añadir cartílago (aquí los
+  meniscos tocaban el hueso); medir la hipótesis de un arreglo antes de construirlo (`--deslizar` costó 6 s y cambió
+  el diseño); todo lo que va por vértice depende del orden que deja `gltfpack`; los tests también hay que medirlos.
+- La bibliografía del deslizamiento meniscal (Chen 2014 y Van Oevelen 2024 leídos enteros; Vedi 1999 y Yao 2008 solo
+  en resumen) está en `docs/entrena-3d.md`, «Meniscos que se amoldan al cóndilo».
 
 ### Hallazgos que quedan para después
 
+- **H15, lo que queda tras el paso 7:** el cóndilo ya no entra en los meniscos (se amoldan), pero el hueco fémur–tibia
+  sigue cerrándose (lateral, 0,5 mm a 92°) y los meniscos no retroceden. Lo que sigue es texto de antes del paso 7.
+- **Poplíteos arqueado y oblicuo dentro de la tibia** desde 60° (hasta 70 y 33 vértices, 10–11 mm) y **geniculada
+  media dentro del menisco lateral** a 140° (822 vértices): medidos en los pasos 6 y 7, sin tocar.
 - **H15, el hueco entre fémur y tibia se cierra y el cóndilo entra en los meniscos.** Decisión del usuario pendiente:
   (a) separar la tibia unos milímetros según el ángulo (corto, cifra nuestra sin fuente); (b) rodadura hacia atrás con
   cifras publicadas y meniscos que retroceden (lo anatómico; fuente leída, revisión del usuario y rehacer lo ajustado a
@@ -647,10 +660,11 @@ Bibliografía ya buscada (2026-12-07, con las herramientas de PubMed; cifras en 
 
 ### Lo que convendría saber al empezar de cero
 
+- Meniscos (paso 7): revisará en el móvil, en el movimiento con «Hueso» translúcido y en la capa 8, que el cóndilo apoye en el menisco sin atravesarlo de 30 a 120° y en los tests, y que no le choque que el menisco no retroceda.
 - Cartílago (paso 6): revisará en el móvil lo del aviso de ese paso (capa 9 en reposo, ficha, movimiento, aislar).
 - El usuario dio por bueno el paso 3. El paso 4 lo revisará al final del plan: sin piel, de 90 a 140°, desde
   posterolateral y desde arriba y atrás (su captura 1); y los dos bíceps aislados a 60–140°.
-- H15: el plan de cierre elige la opción (c), meniscos que se deslizan, después del cartílago (pasos 3 y 4).
+- H15: el plan de cierre elegía la opción (c), meniscos que se deslizan; medida, no sirve con la bisagra y se hizo que se amolden (paso 7). Si el usuario quiere que además retrocedan, hace falta la rodadura (opción b).
 - Los tests (Lachman, cajones, valgo y varo, rotaciones) no están medidos grado a grado; solo la flexión. En ellos
   los dos músculos siguen a la tibia con los pesos nuevos: no se ha medido si asoman.
 - Todo se ha medido en swiftshader, con rayos paralelos desde 12 direcciones y a siete ángulos: lo que el usuario ve

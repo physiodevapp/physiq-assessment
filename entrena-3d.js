@@ -164,11 +164,12 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
 
   // El tope del pliegue (modelos/<región>-pliegue.json, lo escribe tools/modelo-3d/medir-flexion.mjs --tope): por
   // vértice, cuánto pliegue admite sin entrar en un hueso o un menisco. Si falta, el pliegue va entero.
-  const [gltf, puntos, topePliegue, cruzadosGuardados, colateralGuardado] = await Promise.all([cargador().loadAsync(M.archivo),
+  const [gltf, puntos, topePliegue, cruzadosGuardados, colateralGuardado, meniscosGuardados] = await Promise.all([cargador().loadAsync(M.archivo),
     fetch(M.puntos).then(r => { if (!r.ok) throw new Error('puntos ' + r.status); return r.json(); }),
     fetch(M.archivo.replace(/\.glb$/, '-pliegue.json')).then(r => r.ok ? r.json() : null).catch(() => null),
     fetch(M.archivo.replace(/\.glb$/, '-cruzados.json')).then(r => r.ok ? r.json() : null).catch(() => null),
-    fetch(M.archivo.replace(/\.glb$/, '-colateral.json')).then(r => r.ok ? r.json() : null).catch(() => null)]);
+    fetch(M.archivo.replace(/\.glb$/, '-colateral.json')).then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(M.archivo.replace(/\.glb$/, '-meniscos.json')).then(r => r.ok ? r.json() : null).catch(() => null)]);
   const mallas = {};
   gltf.scene.traverse(o => {
     if (!o.isMesh) return;
@@ -462,6 +463,37 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const x = Math.min(g.filas.length - 1, Math.max(0, (MOV.angulo - g.desde) / g.paso)), i = Math.min(g.filas.length - 2, Math.floor(x)), k = x - i;
     return g.filas[i].map((v, j) => v + (g.filas[i + 1][j] - v) * k);
   };
+  // Meniscos que se amoldan al cóndilo (H15; paso 4 del cierre de la rodilla, 2026-12-07, pendiente de revisión del
+  // usuario): con la bisagra del modelo el cóndilo se hundía hasta 4,7 mm en el menisco lateral y 2,7 en el medial.
+  // Deslizarlos hacia atrás, que era el plan, lo empeora (medido: tools/modelo-3d/meniscos.mjs --deslizar); lo que
+  // se calcula fuera del visor, por movimiento y valor, es cuánto baja cada vértice hacia la meseta (en vertical,
+  // en el sistema de la tibia) para quedar por fuera del cóndilo: modelos/<región>-meniscos.json, un byte por
+  // vértice. El contorno, los cuernos y la cara inferior no se mueven. Sin archivo, o fuera del movimiento, la malla
+  // de reposo. Un test que no mueve la tibia (el deslizamiento de la rótula) usa la flexión de su ángulo de base.
+  const meniscosDatos = (() => {
+    if (!meniscosGuardados?.movimientos) return null;
+    const r = {};
+    for (const [id, m] of Object.entries(meniscosGuardados.movimientos)) r[id] = { desde: m.desde, paso: m.paso, filas: Object.fromEntries(Object.entries(m.datos).map(([p, b]) => { const a = deBase64(b), n = meniscosGuardados.piezas[p];
+      return [p, Array.from({ length: a.length / n }, (_, k) => a.subarray(k * n, (k + 1) * n))]; })) };
+    return r;
+  })();
+  const restoMenisco = new Map();
+  if (meniscosDatos) for (const [p, n] of Object.entries(meniscosGuardados.piezas)) {
+    const m = mallas[p], pos = m?.geometry.attributes.position; if (!pos || pos.isInterleavedBufferAttribute || pos.count !== n) continue;
+    m.updateMatrixWorld(true);
+    restoMenisco.set(p, { base: Float32Array.from(pos.array), abajo: new THREE.Vector3(0, -1, 0).transformDirection(m.matrixWorld.clone().invert()), puesto: false });
+  }
+  function amoldarMeniscos() {
+    let g = null, valor = 0;
+    if (MOV && meniscosDatos && !caja.meniscosSinAmoldar) { g = meniscosDatos[MOV.mov.id]; valor = MOV.angulo; if (!g && MOV.mov.base) { g = meniscosDatos[MOV.mov.base.movimiento]; valor = MOV.mov.base.angulo; } }
+    for (const [p, r] of restoMenisco) {
+      const f = g?.filas[p], pos = mallas[p].geometry.attributes.position;
+      if (!f || f.length < 2) { if (r.puesto) { pos.array.set(r.base); pos.needsUpdate = true; r.puesto = false; } continue; }
+      const x = Math.min(f.length - 1, Math.max(0, (valor - g.desde) / g.paso)), i = Math.min(f.length - 2, Math.floor(x)), k = x - i, u = meniscosGuardados.unidad / 1000;
+      for (let j = 0; j < pos.count; j++) { const d = (f[i][j] + (f[i + 1][j] - f[i][j]) * k) * u; pos.array[3 * j] = r.base[3 * j] + r.abajo.x * d; pos.array[3 * j + 1] = r.base[3 * j + 1] + r.abajo.y * d; pos.array[3 * j + 2] = r.base[3 * j + 2] + r.abajo.z * d; }
+      pos.needsUpdate = true; r.puesto = true; mallas[p].geometry.boundingSphere = null; mallas[p].geometry.boundingBox = null;
+    }
+  }
   const restoLig = new Map();
   function formaLigamento(lig, ins, giros, color, aparta = null) {
     const [hA, hB] = Object.keys(ins);
@@ -634,6 +666,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     for (const m of conPiel) { m.boundingSphere = null; m.boundingBox = null; }
     ponerFormas(giroFlexion(gTibia));
     ponerPliegue(gTibia);
+    amoldarMeniscos();
     vaciar(grupoMov);
     // El color: en un giro, cuánto se alarga cada ligamento según la fuente; en un test, la estructura que
     // carga (en magenta) y las demás en gris.
@@ -742,7 +775,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   }
   function salirMovimiento() {
     if (!MOV) return;
-    MOV = null; vaciar(grupoMov); PLIEGUE.uPliegueActivo.value = 0; ponerFormas(0);
+    MOV = null; vaciar(grupoMov); PLIEGUE.uPliegueActivo.value = 0; ponerFormas(0); amoldarMeniscos();
     for (const b of Object.values(ESQ)) { b.matrix.copy(b.userData.reposo); b.matrix.decompose(b.position, b.quaternion, b.scale); b.matrixAutoUpdate = true; }
     gltf.scene.updateMatrixWorld(true);
     for (const m of conPiel) { m.boundingSphere = null; m.boundingBox = null; }
@@ -1603,6 +1636,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // fuera de cada vértice se mira hacia dentro y se toma la primera superficie.
   caja.movimiento = async (id, valor) => { const i = movimientos.findIndex(m => m.id === id); if (i < 0) return false; if (!MOV || MOV.i !== i) await entrarMovimiento(i); if (valor != null) ponerValor(valor); return true; };
   caja.colateralGuardado = () => !!colateralDatos;
+  // Meniscos amoldados: si usa lo guardado y cuántos vértices de cada uno están ahora fuera de su sitio de reposo
+  caja.meniscosGuardados = () => restoMenisco.size;
+  caja.meniscosMovidos = () => Object.fromEntries([...restoMenisco].map(([p, r]) => { const a = mallas[p].geometry.attributes.position.array; let n = 0; for (let j = 0; j < a.length; j += 3) if (a[j] !== r.base[j] || a[j + 1] !== r.base[j + 1] || a[j + 2] !== r.base[j + 2]) n++; return [p, n]; }));
   caja.colateralNecesita = (lig, obstaculos, puntos = 25) => {
     const f = grupoMov.getObjectByName('forma:' + lig), R = restoLig.get(lig); if (!f || !R?.fuera) return null;
     const pos = f.geometry.attributes.position, rc = new THREE.Raycaster(), v = new THREE.Vector3(), dentro = R.fuera.clone().negate(), L = 0.03; rc.far = L + 0.02;

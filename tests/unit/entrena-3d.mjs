@@ -1252,3 +1252,34 @@ test('anatomía 3D: cartílago articular — en los tests solo entra donde ya en
     if (/ en (femur|tibia|rotula)$/.test(par)) for (const [mov, x] of Object.entries(fila)) assert.ok(x.profMax_mm <= CONOCIDOS[mov], `${par}, ${mov}: ${x.profMax_mm} mm (conocido: ${CONOCIDOS[mov]})`);
   }
 });
+
+// ---------- Meniscos que se amoldan al cóndilo (tools/modelo-3d/meniscos.mjs; paso 4 del cierre de la rodilla, 2026-12-07) ----------
+const MEN = await import('../../tools/modelo-3d/meniscos.mjs');
+const menE = await MEN.preparar(), menJ = JSON.parse(readFileSync(fileURLToPath(new URL('../../modelos/rodilla-meniscos.json', import.meta.url)), 'utf8')), menG = MEN.leerArchivo(menJ);
+const menEn = (mov, pieza, valor) => { const g = menG[mov], f = g.filas[pieza], x = Math.min(f.length - 1, Math.max(0, (valor - g.desde) / g.paso)), i = Math.min(f.length - 2, Math.floor(x)), k = x - i; return f[i].map((v, j) => v + (f[i + 1][j] - v) * k); };
+const menGiros = (mov, valor) => menE.poseHuesos(menE.todos.find(m => m.id === mov), valor, menE.puntos, menE.todos).tibia;
+test('anatomía 3D: meniscos amoldados — el archivo es del .glb publicado, va por vértice, se despliega y el visor lo aplica en cada pose y lo quita al salir', () => {
+  assert.equal(menJ.glb, createHash('sha256').update(bin(R.archivo)).digest('hex'), 'modelos/rodilla-meniscos.json es de otro rodilla.glb: node tools/modelo-3d/meniscos.mjs');
+  for (const id of MEN.MENISCOS) assert.equal(menJ.piezas[id], menE.M[id].n, `${id}: un byte por vértice`);
+  assert.deepEqual(Object.keys(menJ.movimientos).sort(), MOVIMIENTOS_3D.rodilla.filter(m => m.mueve.includes('tibia')).map(m => m.id).sort(), 'la flexión y cada test que mueve la tibia');
+  const src = leer('entrena-3d.js');
+  assert(/ponerPliegue\(gTibia\);\s+amoldarMeniscos\(\);/.test(src) && /ponerFormas\(0\); amoldarMeniscos\(\);/.test(src), 'el visor amolda en cada pose y vuelve al reposo al salir del movimiento');
+  assert(leer('.github', 'workflows', 'deploy-to-hub.yml').includes('modelos/rodilla-meniscos.json') && leer('tools', 'artefacto-entrena.py').includes('modelos/rodilla-meniscos.json'), 'se despliega con el modelo y va en la copia de prueba');
+});
+test('anatomía 3D: meniscos amoldados — solo baja la cara de arriba: nunca por debajo de la cara inferior del propio menisco, y el contorno no se mueve', () => {
+  for (const [mov, g] of Object.entries(menG)) for (const id of MEN.MENISCOS) { const suelo = menE.M[id].suelo;
+    for (const fila of g.filas[id]) for (let i = 0; i < fila.length; i++) assert.ok(fila[i] <= suelo[i] + MEN.UNIDAD_MM + 1e-9, `${mov}, ${id}, vértice ${i}: baja ${fila[i]} mm y su suelo es ${suelo[i].toFixed(2)}`); }
+});
+test('anatomía 3D: meniscos amoldados — en la flexión el cóndilo, con su cartílago, deja de entrar en los meniscos (antes, hasta 4,7 mm en el lateral y 2,7 en el medial)', () => {
+  let antes = 0;
+  for (let a = 0; a <= 140; a += 5) for (const id of MEN.MENISCOS) { const g = menGiros('flexion', a);
+    antes = Math.max(antes, MEN.dentroDe(menE.M[id], menE.F, menE.hacer, g).prof);
+    const d = MEN.dentroDe(menE.M[id], menE.F, menE.hacer, g, menEn('flexion', id, a)); assert.ok(d.prof <= 0.15, `${id} a ${a}°: el cóndilo queda ${d.prof.toFixed(2)} mm dentro`); }
+  assert.ok(antes > 4, `sin amoldar entraba ${antes.toFixed(1)} mm`);
+});
+test('anatomía 3D: meniscos amoldados — en los tests tampoco entra, salvo donde el hueso ya entra en el hueso (cajón posterior, H18)', () => {
+  const CONOCIDOS = { cajon_posterior: 1.6 };   // mm; no subir: se quita cuando se arregle H18
+  for (const [mov, g] of Object.entries(menG)) { if (mov === 'flexion') continue; const n = g.filas[MEN.MENISCOS[0]].length;
+    for (let k = 0; k < n; k++) for (const id of MEN.MENISCOS) { const v = g.desde + k * g.paso, d = MEN.dentroDe(menE.M[id], menE.F, menE.hacer, menGiros(mov, v), menEn(mov, id, v));
+      assert.ok(d.prof <= (CONOCIDOS[mov] ?? 0.15), `${mov} ${v.toFixed(1)}, ${id}: ${d.prof.toFixed(2)} mm dentro`); } }
+});
