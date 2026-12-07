@@ -7287,7 +7287,7 @@ async function checkEntrena3dJuego(browser, errors) {
     await page.keyboard.press('Escape');
     const cerradoEsc = !(await page.$('.repaso3d')) && !!(await page.$('.repaso3d-btn'));
     await page.click('.repaso3d-btn'); await page.waitForSelector('.repaso3d .visor-3d[data-listo="1"]', { timeout: 60000 });
-    await page.goBack(); await page.waitForTimeout(300);
+    await page.goBack(); await page.waitForFunction(() => !document.querySelector('.repaso3d'), null, { timeout: 5000 }).catch(() => {});
     const cerradoAtras = !(await page.$('.repaso3d')) && !!(await page.$('.repaso3d-btn'));
     r.repaso = (er.lugar.length > 0 || er.zonasLugar > 0) && er.coloresLugar.join() === '#22c55e' && num1 === `1 de ${nRepaso}` && pasa && cerradoEsc && cerradoAtras;
     if (!r.repaso) r.repasoDetalle = { nRepaso, er: { lugar: er.lugar, zonas: er.zonasLugar, colores: er.coloresLugar }, num1, pasa, cerradoEsc, cerradoAtras };
@@ -7422,7 +7422,7 @@ async function checkEntrena3dJuego(browser, errors) {
     r.arbol = /Paso \S+ · .+ 1 de \d/.test(cab) && !(await page.$('.vidas'));
     if (!r.arbol) r.arbolDetalle = cab;
     // Atrás vuelve al inicio y suelta el visor
-    await page.goBack(); await page.waitForTimeout(300);
+    await page.goBack(); await page.waitForFunction(() => !!document.querySelector('[data-modo="arbol3d"]') && !document.querySelector('.visor-3d'), null, { timeout: 5000 }).catch(() => {});
     r.atras = !!(await page.$('[data-modo="arbol3d"]')) && !(await page.$('.visor-3d'));
   } catch (e) { r.error = e.message; }
   await context.close();
@@ -7855,10 +7855,14 @@ async function checkEntrena3dPanel(browser, errors) {
       if (!r.movimiento) r.movimientoDetalle = { a0: m0.movimiento?.angulo, a1: m1.movimiento?.angulo, el: m2.elegida, fichaMov };
       await page.click('#v3PanelMov [data-v3="salir-movimiento"]');
       // Más estrecho que 1024 px, sin recargar: vuelve el menú Estructuras y la ficha abajo
-      await page.setViewportSize({ width: 900, height: 800 }); await page.waitForTimeout(200);
+      // El visor cambia de disposición con el evento «change» de su matchMedia, que llega después: se espera a él y
+      // no a un tiempo fijo (CI, 2026-12-07: con el runner cargado, 200 ms no bastaban)
+      await page.setViewportSize({ width: 900, height: 800 });
+      await page.waitForFunction(() => !document.querySelector('.visor-3d').estado().panel && !!document.querySelector('#v3Elegida .v3-ficha'), null, { timeout: 5000 }).catch(() => {});
       const e8 = await estado();
       r.estrechar = !e8.panel && e8.herramientas.includes('lista') && await page.$eval('#v3Panel', el => el.hidden) && !!(await page.$('#v3Elegida .v3-ficha')) && !!(await page.$('.visor-3d > .v3-herr'));
-      await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(200);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.waitForFunction(() => document.querySelector('.visor-3d').estado().panel && !document.querySelector('#v3Elegida .v3-ficha'), null, { timeout: 5000 }).catch(() => {});
       r.ensanchar = (await estado()).panel && !(await page.$('#v3Elegida .v3-ficha'));
       // Inicio en 3D: también con el panel, y la hoja de modos bajo el visor, no bajo el panel
       await page.evaluate(() => { const k = 'physiq-entrena-prefs'; const v = JSON.parse(localStorage.getItem(k) || '{}'); v.inicio3d = true; localStorage.setItem(k, JSON.stringify(v)); });
@@ -7876,7 +7880,8 @@ async function checkEntrena3dPanel(browser, errors) {
       const trasEscape = !(await page.isVisible('#hoja3d'));
       await page.click('.ini3d-modos'); await page.mouse.click(1270, 790);
       const trasVelo = !(await page.isVisible('#hoja3d'));
-      await page.click('.ini3d-modos'); await page.goBack(); await page.waitForTimeout(200);
+      await page.click('.ini3d-modos'); await page.goBack();
+      await page.waitForFunction(() => !document.querySelector('#hoja3d') || getComputedStyle(document.querySelector('#hoja3d')).display === 'none' || document.querySelector('#hoja3d').dataset.altura === 'asomada', null, { timeout: 5000 }).catch(() => {});
       const trasAtras = !(await page.isVisible('#hoja3d')) && !!(await page.$('.ini3d .visor-3d'));
       r.inicio = (await estado()).panel && !cortan(v2, p2) && p2.w >= 320 && sinHoja && abierta && trasEscape && trasVelo && trasAtras;
       if (!r.inicio) r.inicioDetalle = { v2, p2, hoja, sinHoja, cols, abierta, trasEscape, trasVelo, trasAtras };
