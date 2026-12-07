@@ -497,7 +497,7 @@ Vista previa: https://claude-medicion-flexion-1796558884-physiq-assessment.edu-g
   rotación a 90° 0,52 → 0,22; deslizamiento de la rótula 2,28 → 0,27. Cóndilo en los meniscos en el cajón posterior
   1,5 → 0,19 mm. LCM en los tests, tras regenerar: 0 mm en todos salvo 0,2 mm de fémur en la rotación a 90° (igual
   que antes).
-- `node tests/unit.js`: 983 de 983.
+- `node tests/unit.js`: 983 de 983. Humo `entrena` y las seis `entrena-3d*`, en verde (en `entrena-3d-movimiento`, el cajón posterior comprueba ahora los 12 mm más los 2,2 mm que se aparta).
 
 ### Cifras del paso 7 (meniscos amoldados): antes → después, misma medición completa
 

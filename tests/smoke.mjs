@@ -8241,7 +8241,8 @@ async function checkEntrena3dMovimiento(browser, errors) {
     const tB = await page.evaluate(() => document.querySelector('.visor-3d').vertice('tibia', 0));
     const eCaj = await estado(), cCaj = Object.fromEntries(eCaj.movimiento.tubos.map(t => [t.id, t.color]));
     r.cajon = eCaj.movimiento.id === 'cajon_posterior' && cCaj.lcp === '#ff2bd6' && cCaj.lca === '#9ca3af' && (await page.textContent('#v3MovGrados')) === '12 mm'
-      && Math.abs(Math.hypot(tB[0] - tA[0], tB[1] - tA[1], tB[2] - tA[2]) - 0.012) < 1e-4 && /Wilebski 2026/.test(ley3) && /9,8 mm/.test(ley3) && !!tub0;
+      // 12 mm hacia posterior y, en perpendicular, los 2,2 mm que se aparta para no entrar en el fémur (`separa`, H18)
+      && Math.abs(Math.hypot(tB[0] - tA[0], tB[1] - tA[1], tB[2] - tA[2]) - Math.hypot(0.012, 0.0022)) < 1e-4 && /Wilebski 2026/.test(ley3) && /9,8 mm/.test(ley3) && !!tub0;
     if (!r.cajon) r.cajonDetalle = { cCaj, ley3: ley3.slice(0, 300), tA, tB };
     // Deslizamiento lateral de la rótula: el retináculo medial en magenta y su chip «Se estira» el primero
     await page.tap('.v3-herr [data-v3-menu="movimiento"]'); await page.waitForSelector('#v3Pop:not([hidden]) .v3-mov-escala');
