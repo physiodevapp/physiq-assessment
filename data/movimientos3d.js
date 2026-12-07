@@ -109,6 +109,8 @@ export const MOVIMIENTOS_3D = {
       // `separa` (H18, 2026-12-07; pendiente de revisión del usuario): lo que el hueso se aparta para no entrar en el de
       // enfrente. Del modelo, no de una fuente: tools/modelo-3d/separar-tests.mjs. No cambia la cifra del test.
       separa: { direccion: 'distal', tabla: [[0, 0], [1, 0.1], [2, 0.3], [3, 0.4], [4, 0.8], [5, 1.1], [6, 1.2], [7, 1.5], [8, 1.7], [9, 1.8], [10, 2], [11, 2], [12, 2.2], [13, 2.2], [14, 2.2], [15, 2.2], [16, 2.1]] },
+      // Con la rodadura experimental (?rodadura=1) la base del test es otra pose: su tabla (separar-tests.mjs con RODADURA=1)
+      separaRodadura: { direccion: 'distal', tabla: [[0, 0], [1, 0], [2, 0.3], [3, 0.6], [4, 0.8], [5, 1.1], [6, 1.2], [7, 1.3], [8, 1.5], [9, 1.5], [10, 1.7], [11, 1.7], [12, 1.7], [13, 1.7], [14, 1.6], [15, 1.5], [16, 1.4]] },
       base: { movimiento: 'flexion', angulo: 90 },
       carga: ['lcp'],
       marcas: [{ valor: 8, texto: 'radiografía de estrés: rotura completa del LCP' }, { valor: 9.8, texto: 'LCP cortado en cadáver' }, { valor: 12, texto: 'radiografía: más, lesión combinada' }, { valor: 15.4, texto: 'LCP y complejo posteromedial cortados' }],
@@ -179,6 +181,8 @@ export const MOVIMIENTOS_3D = {
       mueve: ['tibia', 'perone'], unidad: '°',
       rango: [-10, 17], referencia: 0,
       separa: { direccion: 'distal', tabla: [[-10, 0.8], [-8.31, 0.7], [-6.63, 0.4], [-4.94, 0.1], [-3.25, 0], [1.81, 0], [3.5, 0.1], [5.19, 0.2], [6.88, 0.3], [8.56, 0.4], [15.31, 0.4], [17, 0.3]] },
+      // Con la rodadura experimental (?rodadura=1) la base del test es otra pose: su tabla (separar-tests.mjs con RODADURA=1)
+      separaRodadura: { direccion: 'distal', tabla: [[-10, 0.9], [-8.31, 0.8], [-6.63, 0.6], [-4.94, 0.4], [-3.25, 0.1], [-1.56, 0], [17, 0]] },
       base: { movimiento: 'flexion', angulo: 90 },
       carga: ['lcm_superficial', 'lca'],
       marcas: [{ valor: -9.3, texto: 'interna sin LCA' }, { valor: -4, texto: 'interna, rodilla sana' }, { valor: 10, texto: 'externa, rodilla sana' }, { valor: 16.8, texto: 'externa sin LCA' }],
