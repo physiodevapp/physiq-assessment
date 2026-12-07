@@ -15,7 +15,7 @@ import { MeshoptDecoder } from './lib/vendor/three/addons/libs/meshopt_decoder.m
 import { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, OPACIDAD_3D as OPACIDAD } from './data/modelo3d.js';
 import { esHueso, estadoInicial3d, capaEntrada, fraccionEnvolvente, pesosFormas, angulosFormas, juegosFormas, piezaVisible, piezaFondo, piezasVisibles, piezaOcultaVisible, ocultarPieza, mostrarPieza, mostrarUltima, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
 import { enlacesAnatomia } from './lib/tests-4b.js';
-import { poseHuesos, ejeDesdePuntos, insercionesEnPose, alargamientos, colorAlargamiento, ESCALA_ALARGAMIENTO, DIRECCIONES, aplicarGiros, gruposMovimientos } from './lib/movimiento3d.js';
+import { poseHuesos, ejeDesdePuntos, insercionesEnPose, alargamientos, colorAlargamiento, ESCALA_ALARGAMIENTO, DIRECCIONES, aplicarGiros, gruposMovimientos, sufijoVariante } from './lib/movimiento3d.js';
 // El .glb va comprimido con meshopt (tools/modelo-3d/comprimir.mjs): el decodificador es el de three.js,
 // copiado sin cambios, sin red (wasm dentro del propio archivo).
 const cargador = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -166,10 +166,10 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // vértice, cuánto pliegue admite sin entrar en un hueso o un menisco. Si falta, el pliegue va entero.
   const [gltf, puntos, topePliegue, cruzadosGuardados, colateralGuardado, meniscosGuardados] = await Promise.all([cargador().loadAsync(M.archivo),
     fetch(M.puntos).then(r => { if (!r.ok) throw new Error('puntos ' + r.status); return r.json(); }),
-    fetch(M.archivo.replace(/\.glb$/, '-pliegue.json')).then(r => r.ok ? r.json() : null).catch(() => null),
-    fetch(M.archivo.replace(/\.glb$/, '-cruzados.json')).then(r => r.ok ? r.json() : null).catch(() => null),
-    fetch(M.archivo.replace(/\.glb$/, '-colateral.json')).then(r => r.ok ? r.json() : null).catch(() => null),
-    fetch(M.archivo.replace(/\.glb$/, '-meniscos.json')).then(r => r.ok ? r.json() : null).catch(() => null)]);
+    fetch(M.archivo.replace(/\.glb$/, sufijoVariante() + '-pliegue.json')).then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(M.archivo.replace(/\.glb$/, sufijoVariante() + '-cruzados.json')).then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(M.archivo.replace(/\.glb$/, sufijoVariante() + '-colateral.json')).then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(M.archivo.replace(/\.glb$/, sufijoVariante() + '-meniscos.json')).then(r => r.ok ? r.json() : null).catch(() => null)]);
   const mallas = {};
   gltf.scene.traverse(o => {
     if (!o.isMesh) return;

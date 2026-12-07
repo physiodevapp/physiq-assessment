@@ -19,7 +19,7 @@ import fs from 'node:fs'; import path from 'node:path'; import http from 'node:h
 import { createRequire } from 'node:module'; import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const tiene = n => process.argv.includes('--' + n);
-const ARCHIVO = path.join(RAIZ, 'modelos/rodilla-colateral.json');
+const ARCHIVO = path.join(RAIZ, `modelos/rodilla${process.env.RODADURA === '1' ? '-rodadura' : ''}-colateral.json`);
 export const LIG = 'lcm_superficial', OBSTACULOS = ['femur', 'tibia', 'menisco_medial', 'lcm_profundo'];
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
 export const PUNTOS = 25, PASO_FLEXION = 1, PASOS_TEST = 16, MARGEN = 0.0003, VENTANA = +arg('ventana', 0), SIGMA_TRAMOS = 1.5, SIGMA_VALORES = 1;
@@ -51,7 +51,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const page = await nav.newPage({ viewport: { width: 1000, height: 1500 } });
     page.on('pageerror', e => console.error('error en la página:', e.message));
     if (sinArchivo) await page.route('**/*-colateral.json', r => r.fulfill({ status: 404, body: '' }));
-    await page.goto(`http://127.0.0.1:${srv.address().port}/entrena.html#rodilla`, { waitUntil: 'networkidle' });
+    await page.goto(`http://127.0.0.1:${srv.address().port}/entrena.html${process.env.RODADURA === '1' ? '?rodadura=1' : ''}#rodilla`, { waitUntil: 'networkidle' });
     await page.click('[data-modo="anat3d"]');
     await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 120000 });
     await page.click('.v3-herr [data-v3-menu="movimiento"]');

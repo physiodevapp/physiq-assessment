@@ -55,7 +55,12 @@ export async function preparar() {
     for (const p of H[hueso].S) min = Math.min(min, firmada(H.femur.R, hacer(p, g), tope));
     for (const p of H.femur.S) min = Math.min(min, firmada(H[hueso].R, deshacer(p, g), tope));
     return { hueso, mm: min * 1000 }; };
-  return { todos, holgura };
+  // Lo mismo para unos giros cualesquiera de un hueso (rodadura.mjs)
+  const holguraGiros = (hueso, g) => { const tope = TOPE_MM / 1000; let min = tope;
+    for (const p of H[hueso].S) min = Math.min(min, firmada(H.femur.R, hacer(p, g), tope));
+    for (const p of H.femur.S) min = Math.min(min, firmada(H[hueso].R, deshacer(p, g), tope));
+    return min * 1000; };
+  return { todos, holgura, holguraGiros, puntos, poseHuesos };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

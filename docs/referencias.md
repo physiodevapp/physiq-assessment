@@ -13,7 +13,7 @@ Lo que es de la referencia y no de cada uso (revista, DOI, última revisión) vi
 
 ## Resumen
 
-- **1249** referencias de literatura, con **5917** usos.
+- **1249** referencias de literatura, con **5918** usos.
 - **4** tarjetas de consulta (repo guia-de-consulta), con **88** usos, basadas en Lluch 2020.
 - **610** de 1249 referencias del registro revisadas. Ver «Estado de revisión».
 - **1** de 484 tests sin `fuente` (0 de ellos puntúan en la fase 4b). Ver «Tests sin fuente».
@@ -1308,7 +1308,7 @@ respalda una fila o un párrafo de esas guías de lectura (solo consulta; los f�
 | [Bhimani 2022](#bhimani-2022) | texto | 3 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): 10 cadáveres, 20 N laterales a 0–40°, distancia patelofemoral medial por ecografía antes y después de cortar el complejo patelofemoral medial. Cita que más de 2 cuadrantes de deslizamiento lateral sugiere su insuficiencia, y en la discusión a Hautamaa (30°, 22 N: 9,3 ± 0,9 mm intacta y 13,8 ± 1,2 con el ligamento cortado). |
 | [Henningsen 2023](#henningsen-2023) | texto | 2 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): 12 rodillas de cadáver (6 útiles), lesión por carga en varo e hiperextensión, varo manual a 30° con fluoroscopia. Aumento de apertura lateral tras la lesión: mediana 5,4 mm (1,6–11); solo la cápsula lateral, 5,9 mm. Muestra mínima. |
 | [Wilebski 2026](#wilebski-2026) | texto | 2 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): técnica del cajón posterior y del hundimiento; tabla 3, grados (cajón <5 / 5–10 / >10 mm; radiografía de estrés en rodillas <8 / 8–12 / >12 mm de más que el lado sano). |
-| [Rajagopal 2016](#rajagopal-2016) | texto | 3 | 2026-12 · Añadida: artículo leído en PMC y el modelo Rajagopal2016.osim (repositorio público opensim-org/opensim-models; descarga «Full Body Model» de simtk.org/projects/full_body con licencia MIT, © 2015 Stanford University, comprobada por el usuario). Su rótula (patellofemoral_r, que sale de Arnold 2010) tabula cada 10° de 0 a 120° las traslaciones de su origen respecto al centro de la rodilla: 53,5 mm a 0°, 36 a 90° y 29,4 a 120°. |
+| [Rajagopal 2016](#rajagopal-2016) | texto | 4 | 2026-12 · Añadida: artículo leído en PMC y el modelo Rajagopal2016.osim (repositorio público opensim-org/opensim-models; descarga «Full Body Model» de simtk.org/projects/full_body con licencia MIT, © 2015 Stanford University, comprobada por el usuario). Su rótula (patellofemoral_r, que sale de Arnold 2010) tabula cada 10° de 0 a 120° las traslaciones de su origen respecto al centro de la rodilla: 53,5 mm a 0°, 36 a 90° y 29,4 a 120°. |
 
 ## 1. Tarjetas de consulta
 
@@ -23097,6 +23097,7 @@ Citada como:
 | Rodilla | — | `MOVIMIENTOS_3D.rodilla.0.fuenteTexto` | Entrena · anatomía 3D (movimiento) | 1 |
 | Rodilla | — | `MOVIMIENTOS_3D.rodilla.0.nota` | Entrena · anatomía 3D (movimiento) | 2 |
 | Rodilla | — | `MOVIMIENTOS_3D.rodilla.0.acoplamientos.3.fuente` | Entrena · anatomía 3D (movimiento) | 3 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.0.acoplamientos.4.fuente` | Entrena · anatomía 3D (movimiento) | 3 |
 
 ### Rana 2026
 

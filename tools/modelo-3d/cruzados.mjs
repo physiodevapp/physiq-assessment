@@ -17,7 +17,7 @@ import fs from 'node:fs'; import path from 'node:path'; import http from 'node:h
 import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const tiene = n => process.argv.includes('--' + n), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
-const ARCHIVO = path.join(RAIZ, 'modelos/rodilla-cruzados.json'), LIGS = ['lca', 'lcp'], PASO = 2, MAX = 140, AFLOJA = +arg('afloja', 0.9);
+const ARCHIVO = path.join(RAIZ, `modelos/rodilla${process.env.RODADURA === '1' ? '-rodadura' : ''}-cruzados.json`), LIGS = ['lca', 'lcp'], PASO = 2, MAX = 140, AFLOJA = +arg('afloja', 0.9);
 
 const require = createRequire(import.meta.url);
 let chromium; try { ({ chromium } = require('playwright')); } catch { ({ chromium } = await import('playwright')); }
@@ -30,7 +30,7 @@ async function abrir({ sinArchivo }) {
   const page = await nav.newPage({ viewport: { width: 1000, height: 1500 } });
   page.on('pageerror', e => console.error('error en la página:', e.message));
   if (sinArchivo) await page.route('**/*-cruzados.json', r => r.fulfill({ status: 404, body: '' }));
-  await page.goto(`http://127.0.0.1:${srv.address().port}/entrena.html#rodilla`, { waitUntil: 'networkidle' });
+  await page.goto(`http://127.0.0.1:${srv.address().port}/entrena.html${process.env.RODADURA === '1' ? '?rodadura=1' : ''}#rodilla`, { waitUntil: 'networkidle' });
   await page.click('[data-modo="anat3d"]');
   await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 120000 });
   await page.click('.v3-herr [data-v3-menu="movimiento"]');

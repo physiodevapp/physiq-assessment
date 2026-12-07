@@ -785,7 +785,7 @@ test('motor de movimiento: la rótula bascula en la flexión lo que mide Nha 200
   // Nha 2008: 8,1° a 0°, 21,7° a 30°, 66,1° a 90° y 94,8° a 135° de rodilla
   for (const [a, r] of [[0, 0], [30, 21.7 - 8.1], [90, 66.1 - 8.1], [135, 94.8 - 8.1], [140, 94.8 - 8.1]])
     assert.ok(Math.abs(rot(a) - r) < 0.05, `rótula a ${a}°: ${rot(a).toFixed(2)} (esperado ${r.toFixed(1)})`);
-  assert.ok(flex.acoplamientos.filter(c => !c.acercar).every(c => c.fuente === 'Nha 2008' && c.mueve.join() === 'rotula'));
+  assert.ok(flex.acoplamientos.filter(c => !c.acercar && !c.trasladar).every(c => c.fuente === 'Nha 2008' && c.mueve.join() === 'rotula'));
   assert.ok(!flex.ocultar, 'la rótula y el ligamento rotuliano ya se ven en la flexión');
 });
 

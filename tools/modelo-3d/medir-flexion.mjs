@@ -356,7 +356,7 @@ async function capturarTodo() {
   const page = await nav.newPage({ viewport: { width: 1000, height: 1500 }, deviceScaleFactor: 1 });
   page.on('pageerror', e => console.error('error en la página:', e.message));
   if (TOPE || tiene('sin-tope')) await page.route('**/*-pliegue.json', r => r.fulfill({ status: 404, body: '' }));   // el tope se calcula con el pliegue entero
-  await page.goto(`http://127.0.0.1:${srv.address().port}/entrena.html#rodilla`, { waitUntil: 'networkidle' });
+  await page.goto(`http://127.0.0.1:${srv.address().port}/entrena.html${process.env.RODADURA === '1' ? '?rodadura=1' : ''}#rodilla`, { waitUntil: 'networkidle' });
   await page.click('[data-modo="anat3d"]');
   await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 120000 });
   await page.evaluate(enPagina.instalar);

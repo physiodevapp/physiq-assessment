@@ -53,6 +53,19 @@ export const MOVIMIENTOS_3D = {
         // Medido en el polo inferior de nuestra rótula; fijo pasados los 120°, donde termina su tabla.
         { acercar: [[0, 0], [10, 1.1], [20, 1.2], [30, 2.3], [40, 3.3], [50, 5.2], [60, 7.2], [70, 7.8], [80, 8.7], [90, 11.1], [100, 12.8], [110, 13], [120, 12.7]],
           eje: ['epicondilo_femoral_lateral', 'epicondilo_femoral_medial'], mueve: ['rotula'], punto: 'polo_inferior_rotula', fuente: 'Rajagopal 2016' },
+        // EXPERIMENTO de rodadura, fase 1 (2026-12-07; pendiente de revisión del usuario; apagado salvo ?rodadura=1 o
+        // RODADURA=1): la traslación de la tibia acoplada a la flexión del mismo modelo de OpenSim (walker_knee_r,
+        // translation1 y translation2 cada 10°: el origen de su tibia se desplaza en el sistema del fémur 0,9 · 1,8 ·
+        // 2,6 · 3,3 · 4,0 · 4,6 · 5,1 · 5,5 · 5,9 · 6,2 · 6,4 · 6,5 mm hacia delante y 0,6 · 1,1 · 1,4 · 1,7 · 1,8 ·
+        // 2,0 · 2,0 · 2,1 · 2,1 · 2,2 · 2,3 · 2,4 mm hacia arriba de 10° a 120°), suponiendo que su centro de rodilla es
+        // el punto medio de nuestro eje transepicondíleo. Pasada al sistema de la tibia girada es sobre todo proximal
+        // (la tibia se acerca al eje: hasta 5,9 mm a 90°) y, de delante atrás, +1,5 mm a 30–40° y −5,4 a 120°. Aquí,
+        // [ángulo, anterior, proximal] en mm: la anteroposterior entera y la proximal recortada donde nuestros huesos
+        // chocan (tools/modelo-3d/rodadura.mjs), que la deja en casi nada o negativa (la tibia se aparta: eso es del
+        // modelo, no de la fuente). Sin la rotación axial (hasta 15°) ni la aducción (hasta 1,9°) que ese modelo
+        // también acopla. Fija pasados los 120°, donde termina su tabla.
+        { trasladar: [[0, 0, 0], [10, 0.8, 0.1], [20, 1.3, 0.1], [30, 1.5, 0.6], [40, 1.5, 0.4], [50, 1.1, 0.2], [60, 0.6, 0], [70, -0.2, -0.2], [80, -1.1, -0.3], [90, -2.1, -0.5], [100, -3.2, -1], [110, -4.3, -1.5], [120, -5.4, -1.3]],
+          mueve: ['tibia', 'perone'], opcion: 'rodadura', fuente: 'Rajagopal 2016' },
       ],
       ligamentos: {
         // Kono 2020, en cuclillas: −30,15 % de 0° a 120° y −12,85 % a 150°.

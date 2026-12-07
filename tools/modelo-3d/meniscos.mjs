@@ -21,7 +21,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { createHash } fr
 import { GEO, mundoDeEscena } from './cartilago.mjs';
 const { sub, dot, cruz, mas, pt, cercaTri, rejilla } = GEO;
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const ARCHIVO = path.join(RAIZ, 'modelos/rodilla-meniscos.json');
+const ARCHIVO = path.join(RAIZ, `modelos/rodilla${process.env.RODADURA === '1' ? '-rodadura' : ''}-meniscos.json`);
 export const MENISCOS = ['menisco_medial', 'menisco_lateral'];
 export const MARGEN_MM = 0.25;     // del hueso del fémur: 0,15 de su cartílago y 0,1 de holgura
 export const MARGEN_CARA_MM = 0.15; // lo mismo, en medio de una cara o de una arista
