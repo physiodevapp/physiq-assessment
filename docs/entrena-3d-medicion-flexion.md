@@ -126,7 +126,7 @@ Las tablas de abajo son la medición del 2026-12-06 **antes** de ningún arreglo
   la tibia 33 / 32 / 21 vértices a 46 / 60 / 92° → 0; LCA en el fémur 23 a 60° → 1 (3 a 120°, hasta 1,2 mm). Precio:
   el LCA se aparta hasta 10,2 mm de su curva sin separar a 140°. Detalle en `docs/entrena-3d.md`, «Cruzados sin salto
   entre 43 y 45°…».
-- **Paso 3 (2026-12-06, pendiente de revisión del usuario): H4, semimembranoso y semitendinoso por la fascia.** Se
+- **Paso 3 (2026-12-06, revisado por el usuario en el móvil): H4, semimembranoso y semitendinoso por la fascia.** Se
   arregla en los pesos, no con formas: el campo del paso 4e de `ajustes.mjs` les llega también a ellos
   (`CAMPO_4E_TAMBIEN`), y el semitendinoso además no gira menos que la fascia que lo tapa (`SIGUE_FASCIA`). Solo
   cambian los pesos de esos dos músculos (1458 de 2419 vértices y 532 de 1099) y sus formas; el resto del `.glb` es
@@ -424,7 +424,7 @@ Para una sesión que no ha visto la conversación en la que se hizo esto. Rama `
 | 2 | Cruzados sin salto, calculados fuera del visor (`modelos/rodilla-cruzados.json`) | Hecho y **revisado por el usuario en el móvil** (flexión y tests: sin saltos ni cruces) |
 | 3 | Semimembranoso y semitendinoso que asomaban por la fascia de 30 a 120° (H4) | Hecho y **dado por bueno por el usuario** («salvo que ahora se nota el bíceps femoral al flexionar») |
 | 4 (cierre 1) | Los dos bíceps que asomaban por la fascia a 92–140° (H5) | Hecho y **revisado por el usuario en el móvil (2026-12-07)** |
-| 5 (cierre 2) | Colateral medial: la banda superficial rodea el hueso y la porción profunda queda debajo (`modelos/rodilla-colateral.json`) | Hecho y **revisado por el usuario en el móvil (2026-12-07)**; pregunta abierta para él: la «zona púrpura» de su captura 3 no se identifica |
+| 5 (cierre 2) | Colateral medial: la banda superficial rodea el hueso y la porción profunda queda debajo (`modelos/rodilla-colateral.json`) | Hecho y **revisado por el usuario en el móvil (2026-12-07)**; la «zona púrpura» de su captura 3: sin incidencia (usuario, 2026-12-07) |
 | 6 (cierre 3) | Cartílago articular (fémur, mesetas tibiales, rótula): tres piezas dibujadas por PhysiQ (`tools/modelo-3d/cartilago.mjs`), 93 en total | Hecho y **revisado por el usuario en el móvil (2026-12-07)**; el cuarto inferior de la rótula sin cartílago sigue sin fuente leída (sería Grelsamer, Proctor y Bazos 1994 (Am J Sports Med 22(1):61-6, doi 10.1177/036354659402200111), pendiente de que el usuario aporte el PDF o un texto de anatomía) |
 | 7 (cierre 4) | H15: los meniscos **se amoldan** al cóndilo por ángulo (`modelos/rodilla-meniscos.json`, `tools/modelo-3d/meniscos.mjs`); deslizarlos hacia atrás, que era la opción (c), empeoraba la entrada del cóndilo (medido) | Hecho y **revisado por el usuario en el móvil (2026-12-07)**; que no retrocedan, aceptado como límite por ahora: hay un experimento de rodadura del fémur en marcha en la rama `claude/rodadura-rodilla` (fase 1: versión simple con Rajagopal 2016, con punto de decisión); si sale bien, este límite cambiará |
 | 8 (cierre 5) | Medición final; H18 arreglado (`separa` en tres tests, `tools/modelo-3d/separar-tests.mjs`); criterio de «suficientemente bueno» con cifras (`tools/modelo-3d/criterio-rodilla.mjs`); «Límites conocidos de la rodilla» y «Lecciones para las siguientes articulaciones» en `docs/entrena-3d.md` | Hecho y **revisado por el usuario en el móvil (2026-12-07)**: todo dado por bueno, también los límites propuestos (lista abajo) |
@@ -470,7 +470,8 @@ Vista previa: https://claude-medicion-flexion-1796558884-physiq-assessment.edu-g
    del epicóndilo.
 4. **Pregunta abierta (su captura 3, LCM a 129°):** preguntaba si es normal la porción profunda en una «zona
    púrpura»; en la captura no se identifica ninguna zona púrpura (se ven el LCM en gris, las bolsas en azul y la
-   cápsula translúcida). ¿Cuál es? Si la señala o manda otra captura, se mira.
+   cápsula translúcida). ¿Cuál es? Si la señala o manda otra captura, se mira. **Cerrada: sin incidencia
+   (usuario, 2026-12-07)**; dio por buena la revisión sin volver a plantearla.
 5. **Cartílago** (paso 3): capa 9 en reposo (fémur, mesetas y rótula, de otro color que el hueso), su ficha (grosor
    y fuente, «dibujado por PhysiQ»), aislarlo para ver el grosor, y en el movimiento que no se vea entrar uno en
    otro. Decide: el cuarto inferior de la rótula va sin cartílago (regla sin fuente leída).

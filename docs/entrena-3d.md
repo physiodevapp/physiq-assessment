@@ -1776,7 +1776,7 @@ Lo demás del modelo no cambia (ningún otro par de la medición se mueve). Prec
   cambio entre ángulos guardados ≤ 1 mm; hoy 0,73 el LCA y 0,33 el LCP). El tope de esa prueba se fijó con la variante
   definitiva; con la primera (sin apartar del hueso) eran 0,37 y 0,17.
 
-### Los isquiotibiales giran con su fascia (usuario, 2026-12-06, captura a 109°; pendiente de su revisión)
+### Los isquiotibiales giran con su fascia (usuario, 2026-12-06, captura a 109°; revisado por el usuario en el móvil)
 
 El usuario veía el semitendinoso y el semimembranoso en rojo vivo por encima de la fascia, por detrás y por dentro del
 muslo. Medido (`docs/entrena-3d-medicion-flexion.md`, H4): de 30 a 120°, hasta 13 cm² a 60° desde atrás. No lo hacía
@@ -1959,8 +1959,8 @@ mm), sartorio desde 90° (hasta 28 vértices, 1,6 mm), semimembranoso (35 → 50
 medición (piel, lo que se ve con piel, «Pegado al hueso», cruzados).
 
 **Lo que pregunta el usuario sobre la porción profunda («zona púrpura» de su captura a 129°).** En la captura no se
-identifica ninguna zona púrpura (se ven el LCM en gris, las bolsas en azul y la cápsula translúcida): queda
-preguntarle cuál es. La porción profunda no se ha tocado: va con la piel lineal y sin pliegue, y en la medición no
+identifica ninguna zona púrpura (se ven el LCM en gris, las bolsas en azul y la cápsula translúcida). Cerrada:
+sin incidencia (usuario, 2026-12-07), que dio por buena la revisión sin volver a plantearla. La porción profunda no se ha tocado: va con la piel lineal y sin pliegue, y en la medición no
 entra en hueso (1 vértice en el fémur a 140°).
 
 **Probado y descartado.** La primera versión dejaba los extremos sin apartar (una «ventana» del 6 % en cada punta,
