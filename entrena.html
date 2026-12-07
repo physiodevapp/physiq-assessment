@@ -787,6 +787,29 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-marco:not(.v3-ancho) .v3-mov-pie > .v3-ficha-btn { min-height: 40px; padding: 4px 12px; }
 .v3-marco:not(.v3-ancho) .v3-mov-fila { gap: 6px; }
 .v3-marco:not(.v3-ancho) .v3-mov-fila .v3-ficha-btn { min-height: 40px; padding: 4px 10px; }
+/* Movimiento como interruptor (usuario, 2026-12-07): el botón de la barra encendido va relleno en el acento; la lista
+   sale del nombre del panel, un selector que se nota tocable («Flexión de rodilla ▾»). */
+.v3-herr-btn[aria-pressed="true"], .v3-marco:not(.v3-ancho) .v3-herr-btn[aria-pressed="true"] { background: var(--q); border-color: var(--q); color: var(--sobre); }
+.v3-herr-btn[aria-pressed="true"] .v3-insignia { box-shadow: 0 0 0 2px var(--surface); }
+.v3-mov-cab { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.v3-mov-pie .v3-mov-sel { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; min-height: 40px; padding: 4px 12px; border: 1.5px solid var(--q); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-weight: 700; font-size: .9rem; cursor: pointer; }
+.v3-mov-sel-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v3-mov-sel-ind { flex: none; color: var(--q); font-size: .8rem; }
+.v3-mov-sel[aria-expanded="true"] { background: var(--q-bg); }
+@media (hover: hover) { .v3-mov-sel:hover { background: var(--q-bg); } }
+/* «Más ▾» de la ficha en el movimiento: desplegada, la ficha completa y el movimiento en una línea (solo deslizador). */
+.v3-mas-btn { min-height: 40px; padding: 4px 12px; }
+.v3-mas-nombre { min-height: 40px; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: .92rem; text-align: left; cursor: pointer; }
+.v3-mas-nombre b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.v3-mas-nombre span { color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v3-mas-ind { flex: none; font-style: normal; color: var(--q); font-size: .8rem; margin-left: 2px; }
+/* Desplegada: «Menos ▴» en la fila del nombre, junto a ✕, para que la ficha no crezca una fila más. */
+.v3-ficha.v3-ficha-mov-mas:not(.v3-ficha-mov):not(.v3-viendo) { grid-template-columns: minmax(0, 1fr) auto 44px; column-gap: 4px; }
+.v3-ficha.v3-ficha-mov-mas:not(.v3-ficha-mov):not(.v3-viendo) > .v3-ficha-btn.v3-mas-btn { grid-column: 2; grid-row: 1; align-self: start; }
+.v3-ficha.v3-ficha-mov-mas:not(.v3-ficha-mov):not(.v3-viendo) > .v3-ficha-x { grid-column: 3; }
+.v3-ficha-mov-mas { max-height: 55vh; overflow-y: auto; overscroll-behavior: contain; }
+.v3-mov-corto { padding: 2px 12px; }
+.v3-mov-corto .v3-mov-fila { gap: 8px; }
 @media (max-width: 552px) {
   .v3-marco:not(.v3-ancho) .visor-3d { margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
     border-radius: 0; border-left: 0; border-right: 0; }

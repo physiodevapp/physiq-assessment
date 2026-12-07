@@ -1807,3 +1807,38 @@ derecha y una pregunta larga del cribado quedaba en una columna estrecha. El usu
 de arriba a la derecha: ahí va el ✕ de cerrar en las demás fichas, y volver atrás va a la izquierda (como «‹
 Herramientas» en la app). Ahora «‹ <pieza>» va arriba a la izquierda, delante de «Viendo · Urgencia», y el título usa
 todo el ancho; sigue con 44 px de alto. Smoke `entrena-3d`.
+
+### Movimiento como interruptor y «Más ▾» en la ficha del movimiento (usuario, 2026-12-07; pendiente de su revisión)
+
+Dos cambios de interfaz pedidos juntos (encargo `docs/encargos/entrena-3d-ficha-en-movimiento.md`, rama de las capturas
+`ccr-6f05e0a2-i1hynl`; maqueta aprobada por el usuario).
+
+**El botón Movimiento enciende y apaga.** Antes, el primer toque entraba en la flexión y los siguientes abrían y cerraban
+el menú; solo la ✕ del panel salía. Ahora el botón de la barra (`data-v3="movimiento"`, ya no `data-v3-menu`) es un
+interruptor: un toque entra, otro sale, como la ✕ (que se queda). Encendido va relleno con el acento en los dos temas
+(`aria-pressed="true"`) y conserva la insignia con el ángulo. La lista de movimientos se abre desde el nombre del panel,
+que pasa a ser un selector visible «Flexión de rodilla ▾» (`.v3-mov-sel`, `data-v3-menu="movimiento"`, `aria-expanded`),
+con la misma animación desde él; se cierra como los demás menús (tocar fuera, Escape). El menú lleva primero la lista
+agrupada (Movimiento, Sagital, Frontal (coronal), Transversal) y, plegada al final en «Leyenda, cómo está hecho y
+fuentes», todo lo que antes enseñaba: nombre y valor, la frase del esquema, la escala, cada ligamento o las marcas del
+test, la nota, la piel virtual, lo que no se dibuja, cómo arrastrar y la fuente. Al volver a entrar en la misma visita
+al visor vuelve el último movimiento con su valor (`ULTIMO_MOV`; no lo guardan «¿Qué test es?» ni «Ver en 3D» desde la
+4b, que entran con el esqueleto). El icono de la leyenda del pie se queda.
+
+**«Más ▾» en la ficha del movimiento.** En el movimiento la ficha de una línea (nombre, Aislar, Ocultar, ✕) perdía
+Relacionado y Kenhub. Ahora su nombre lleva «▾» y es un botón (`data-v3="ficha-mas"`, `aria-expanded`; así Aislar y
+Ocultar siguen en la línea a 320 px con letra grande): despliega la ficha completa (Relacionado, Anatomía en Kenhub en
+pestaña nueva, Aislar, Ocultar, con «Menos ▴» junto a la ✕) y el bloque del movimiento se encoge a una línea con el
+deslizador y su valor (`.v3-mov-corto`), que sigue funcionando. El foco va al primer enlace al desplegar y vuelve al
+nombre al plegar; «Menos ▴», tocar fuera (el primer toque fuera solo pliega) o la ✕ la pliegan. La tecla R despliega y
+abre Relacionado. «Ver» de una tarjeta de Relacionado sale del movimiento y Atrás (o «‹ <pieza>», o Escape) vuelve a él
+en el mismo movimiento y ángulo, con la leyenda, el hueso, las capas y los tejidos como estaban, la ficha desplegada y
+Relacionado abierto (`VISTA.mov`, `volverIndice()`): una sola vuelta, como la de «Viendo» a la pieza. En el panel
+lateral la ficha ya era la completa; la vuelta al movimiento vale también ahí.
+
+Smoke `entrena-3d-movimiento` (320 px, letra grande): `interruptor` (botón marcado, selector «… ▾», explicación plegada
+al final), `leyendaCierra` (tocar fuera cierra la lista sin salir), `fichaMas` (despliega, foco, Kenhub con
+`target=_blank`, línea corta solo con el deslizador, nada sale de pantalla, el deslizador sigue, Ver y Atrás al mismo
+ángulo con la ficha abierta, «Menos ▴» devuelve el foco) y `recuerda` (volver a entrar trae el deslizamiento de la rótula
+a 13 mm; otro toque sale). Comprobado además a mano a 320, 360 y 390 px en vertical y en horizontal (844 × 390, 667 ×
+375), con letra normal y grande: nada cortado y el deslizador dentro del visor con la ficha desplegada.
