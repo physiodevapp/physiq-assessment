@@ -104,7 +104,11 @@ Piloto de rodilla con three.js y Z-Anatomy para ubicar las hipótesis del árbol
 «Recorre el árbol» (cada paso con el sitio de sus hipótesis, en colores, adelante y atrás; sin puntos) y
 tres modos con puntos que usan el `lugar` de cada hipótesis: «¿Dónde está?» (tocar su lugar), «¿Qué
 sale aquí?» (se resalta un lugar y se elige la hipótesis entre las vecinas del árbol) y «Del árbol al
-cuerpo» (ubicar todas las hipótesis de un paso), cuyos fallos se repasan en 3D al acabar. Al corregir, tocar fuera del modelo enseña el lugar en su color real; «Ajustes» (cabecera del inicio) elige si tras acertar se pasa sola a la siguiente o se espera para mirar el modelo, y guarda también sonidos y vibración. three.js y el modelo solo se descargan al entrar.
+cuerpo» (ubicar todas las hipótesis de un paso), cuyos fallos se repasan en 3D al acabar. Al corregir, tocar fuera del modelo enseña el lugar en su color real; «Ajustes» (cabecera del inicio) elige si tras acertar se pasa sola a la siguiente o se espera para mirar el modelo, y guarda también sonidos y vibración. «Banderas rojas en 3D» (sin puntos) recorre las preguntas de cribado que piden derivar con su sitio en rojo, y los tests de la 4b que el visor sabe hacer (Lachman, cajones, valgo, varo, dial, movilidad rotuliana) llevan «▶ Ver el movimiento en 3D» en la hoja de Confirmación y al corregir. «¿De quién es? en 3D» (con puntos) enseña lo que explora un test y se elige su hipótesis; Detective inverso tiene «Ver dónde está en 3D» y el Caso acabado, «Repasar el camino en 3D». three.js y el modelo solo se descargan al entrar.
+
+En el inicio en 3D, en pantalla ancha (desde 1024 px en horizontal), la cabecera va en una línea con «Créditos» al
+final, tras la racha (antes caía encima de ella; arreglado 2026-12-07, `docs/entrena-3d.md`, «La cabecera del inicio en
+3D en pantalla ancha»; smoke `entrena-3d-cabecera`). La cabecera del inicio clásico no lleva «Créditos».
 
 ## Pruebas
 

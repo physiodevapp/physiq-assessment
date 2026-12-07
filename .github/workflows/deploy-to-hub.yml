@@ -31,7 +31,7 @@ jobs:
           # Anatomía 3D de Entrena (docs/entrena-3d.md): three.js copiado (MIT) y el modelo (CC BY-SA 4.0, con su licencia)
           mkdir -p physiq-hub/assessment/lib/vendor physiq-hub/assessment/modelos
           cp -r lib/vendor/three physiq-hub/assessment/lib/vendor/
-          cp modelos/rodilla.glb modelos/rodilla-puntos.json modelos/rodilla-inserciones.json modelos/LICENCIA.txt physiq-hub/assessment/modelos/
+          cp modelos/rodilla.glb modelos/rodilla-puntos.json modelos/rodilla-inserciones.json modelos/rodilla-pliegue.json modelos/rodilla-cruzados.json modelos/rodilla-colateral.json modelos/rodilla-meniscos.json modelos/LICENCIA.txt physiq-hub/assessment/modelos/
           cp data/*.js physiq-hub/assessment/data/
           cp icons/icon-192.png icons/icon-512.png icons/entrena-192.png icons/entrena-512.png physiq-hub/assessment/icons/
           # Hojas impresas (docs/esquemas): su huella, para que la guía avise si un papel está desfasado, y los PDF para reimprimirlas

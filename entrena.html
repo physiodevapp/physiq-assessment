@@ -241,6 +241,7 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .sel-op small { color: var(--text3); }
 .ajuste { display: flex; flex-direction: column; gap: 6px; }
 .ajuste-ops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ajuste-ops.ajuste-tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ajuste-ops .sel-op { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .ajuste-ops .sel-op small { font-size: .78rem; }
 .aviso .j3-pista { color: inherit; opacity: .85; }
@@ -399,6 +400,8 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .sale-en { font-size: .82rem; color: var(--text2); }
 /* «Anatomía» de un test: enlaces a Kenhub (como la tarjeta del test en la app) */
 .anat { font-size: .82rem; color: var(--text2); line-height: 1.9; margin-block: 6px 2px; }
+.ver3d { margin-block: 6px 2px; }
+.btn-ver3d { font-size: .85rem; min-height: 40px; padding: 6px 12px; }
 .anat-etq { font-family: var(--f-mono); font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text3); margin-right: 4px; }
 .anat a { color: var(--q); font-weight: 600; text-decoration: none; padding-block: 6px; }
 .anat-en { font-family: var(--f-mono); font-size: .62rem; border: 1px solid var(--border2); border-radius: 4px; padding: 0 3px; color: var(--text3); }
@@ -548,6 +551,9 @@ span.chips { display: inline-flex; vertical-align: middle; }
 #anat3d.r3 .visor-3d { height: clamp(330px, 46dvh, 480px); } /* 330 px: cabe la barra de seis botones */
 .r3-cuerpo { display: flex; flex-direction: column; gap: 10px; }
 .r3-q { font-weight: 600; }
+.b3-msg { margin-block: 8px; padding: 8px 10px; border-radius: 10px; font-size: .9rem; }
+.b3-urg { background: var(--der-bg); color: var(--text); border-left: 3px solid var(--der); }
+.b3-der { background: var(--surface2); color: var(--text); border-left: 3px solid var(--q); }
 .r3-op { border: 1.5px solid var(--border2); border-radius: 12px; background: var(--surface); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
 .r3-op.activa { border-color: var(--q); background: var(--q-bg); }
 .r3-op-btn { text-align: left; background: none; border: 0; padding: 4px; display: flex; flex-direction: column; gap: 2px; min-height: 40px; }
@@ -564,9 +570,18 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-herr-btn svg { width: 22px; height: 22px; }
 .v3-herr-btn[aria-expanded="true"] { background: var(--q-bg); border-color: var(--q); color: var(--q); }
 .v3-herr-btn:disabled { opacity: .45; }
+.v3-herr-btn[hidden] { display: none; }
 .v3-insignia { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--q); color: var(--sobre); font-family: var(--f-mono); font-size: .68rem; line-height: 18px; text-align: center; }
 .v3-insignia:empty { display: none; }
-.v3-pop { position: absolute; top: 8px; right: 60px; width: min(280px, calc(100% - 76px)); max-height: calc(100% - 16px); overflow: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--border2); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
+/* Barras de desplazamiento de menús y ventanas: finas, redondeadas y sin llegar a las esquinas redondeadas (usuario,
+   2026-12-05: la del sistema, con sus flechas, chocaba con el borde). En Chromium y Safari, con ::-webkit-scrollbar
+   (sin scrollbar-width ni scrollbar-color, que en Chromium las anularían); en Firefox, la fina con el color del tema. */
+:is(.v3-pop, .v3-panel-cuerpo, .hoja-sel, .hoja-sel .lista, .dialogo-centro, .hoja3d-cuerpo)::-webkit-scrollbar { width: 10px; height: 10px; }
+:is(.v3-pop, .v3-panel-cuerpo, .hoja-sel, .hoja-sel .lista, .dialogo-centro, .hoja3d-cuerpo)::-webkit-scrollbar-track { background: transparent; margin-block: 14px; }
+:is(.v3-pop, .v3-panel-cuerpo, .hoja-sel, .hoja-sel .lista, .dialogo-centro, .hoja3d-cuerpo)::-webkit-scrollbar-thumb { background: var(--text3); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+:is(.v3-pop, .v3-panel-cuerpo, .hoja-sel, .hoja-sel .lista, .dialogo-centro, .hoja3d-cuerpo)::-webkit-scrollbar-button { display: none; height: 0; }
+@supports not selector(::-webkit-scrollbar) { :is(.v3-pop, .v3-panel-cuerpo, .hoja-sel, .hoja-sel .lista, .dialogo-centro, .hoja3d-cuerpo) { scrollbar-width: thin; scrollbar-color: var(--text3) transparent; } }
+.v3-pop { position: absolute; top: 8px; right: 60px; width: min(280px, calc(100% - 68px)); max-height: calc(100% - 16px); overflow: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--border2); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
 .v3-pop[hidden] { display: none; }
 /* Menús: aparecen desde su botón (un desvanecido y un leve desplazamiento) y se van igual, más rápido */
 @keyframes v3-entra { from { opacity: 0; transform: translateX(8px) scale(.96); } }
@@ -574,8 +589,8 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-pop { animation: v3-entra .17s cubic-bezier(.2, .7, .3, 1) both; }
 .v3-pop.v3-pop-sale { animation: v3-sale .12s ease-in both; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .v3-pop, .v3-pop.v3-pop-sale { animation: none; } }
-.v3-pop[data-menu="lista"] { width: min(320px, calc(100% - 76px)); height: calc(100% - 16px); }
-.v3-pop[data-menu="indice"] { width: min(340px, calc(100% - 76px)); max-height: calc(100% - 24px - var(--v3-pie-alto, 0px)); }
+.v3-pop[data-menu="lista"] { width: min(320px, calc(100% - 68px)); height: calc(100% - 16px); }
+.v3-pop[data-menu="indice"] { width: min(340px, calc(100% - 68px)); max-height: calc(100% - 24px - var(--v3-pie-alto, 0px)); }
 .v3-ind-fila { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .v3-rel { display: block; min-height: 32px; padding: 2px 0; background: none; border: 0; color: var(--q); font: inherit; font-size: .84rem; font-weight: 600; cursor: pointer; text-align: left; }
 .v3-ind-tit { font-size: .78rem; font-weight: 600; color: var(--text2); padding: 8px 8px 2px; display: flex; gap: 6px; align-items: center; }
@@ -588,12 +603,29 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-ind li.v3-ind-li-ver { padding: 0; }
 .v3-ind-ver { display: flex; flex-direction: column; gap: 3px; width: 100%; min-height: 44px; padding: 6px 44px 6px 8px; position: relative; background: none; border: 0; border-radius: 10px; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .v3-ind-ver:focus-visible { outline: 2px solid var(--q); outline-offset: 1px; }
-.v3-ind-ojo { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: .74rem; font-weight: 600; color: var(--q); }
-.v3-ficha.v3-viendo { grid-template-columns: minmax(0, 1fr) auto; }
+/* «Ver ›» arriba a la derecha, a la altura de la primera línea: centrado en una tarjeta larga quedaba en mitad del texto
+   (usuario, 2026-12-06). Lo mismo el ojo de cada fila de Estructuras y de «N ocultas» (.v3-fila-c), si el nombre ocupa dos líneas. */
+.v3-ind-ojo { position: absolute; right: 8px; top: 7px; line-height: 1.3; font-size: .74rem; font-weight: 600; color: var(--q); }
+.v3-ficha.v3-viendo { grid-template-columns: minmax(0, 1fr); }
+.v3-viendo-cab { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; margin-bottom: 4px; }
+/* «Viendo · Urgencia» a la derecha: a la izquierda va la acción (volver), a la derecha el estado (usuario, 2026-12-06).
+   Regla para las cabeceras con un botón a la izquierda y un estado; en las listas el chip sigue delante del texto. */
+.v3-viendo-cab .v3-de { margin: 0 0 0 auto; text-align: right; }
+.v3-viendo .v3-volver { padding: 4px 12px; }
 .v3-volver { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v3-ind-der { background: var(--q); }
 .v3-pop .v3-buscar { margin-bottom: 4px; }
 .v3-pop-tit { font-family: var(--f-mono); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text3); padding: 4px 8px 6px; }
+.v3-pop-cab { display: flex; align-items: flex-start; gap: 4px; position: sticky; top: -8px; z-index: 1; background: var(--surface); margin-top: -8px; padding-top: 8px; }
+.v3-pop-cab .v3-pop-tit { flex: 1; min-width: 0; }
+.v3-pop-x { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; background: transparent; border: 0; color: var(--text2); margin: -6px -4px 0 0; }
+.v3-pop-x svg { width: 20px; height: 20px; }
+@media (hover: hover) { .v3-pop-x:hover { background: var(--surface2); color: var(--text); } }
+.v3-mov-grupo { font-family: var(--f-mono); font-size: .64rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text3); margin: 8px 8px 2px; }
+.v3-mov-mas { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 2px; }
+.v3-mov-mas > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-size: .85rem; font-weight: 600; color: var(--q); }
+.v3-mov-mas > .v3-pop-nota { margin-top: 6px; }
+.v3-mov-lista > .v3-mov-grupo:first-child { margin-top: 4px; }
 .v3-pop-nota { font-size: .76rem; color: var(--text3); padding: 6px 8px 2px; line-height: 1.35; }
 .v3-op { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px; border: 0; border-radius: 10px; background: none; color: var(--text); text-align: left; font-size: .9rem; line-height: 1.3; }
 .v3-op svg { width: 18px; height: 18px; flex: none; color: var(--q); visibility: hidden; }
@@ -601,6 +633,8 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-op[aria-pressed="true"] { font-weight: 600; }
 .v3-op-capa[aria-pressed="true"] { background: var(--q-bg); color: var(--q); }
 .v3-op:disabled { opacity: .4; }
+/* Una capa sin nada a la vista por Tejidos sigue en la lista, en gris y diciendo por qué (usuario, 2026-12-05). */
+.v3-capa-nota { display: block; font-size: .76rem; font-weight: 500; color: var(--text2); }
 .v3-op-todos { color: var(--q); font-weight: 600; justify-content: center; border-top: 1px solid var(--border); border-radius: 0 0 10px 10px; margin-top: 4px; }
 @media (hover: hover) { .v3-op:hover:not(:disabled) { background: var(--surface2); } }
 .v3-num { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--surface2); color: var(--text2); font-family: var(--f-mono); font-size: .74rem; display: grid; place-items: center; }
@@ -627,6 +661,7 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-capa-txt { font-size: .88rem; color: var(--text2); text-align: center; }
 .v3-capa-txt b { color: var(--text); }
 .v3-pie { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; justify-content: center; pointer-events: none; }
+.v3-fps { position: absolute; left: 8px; top: 8px; z-index: 3; padding: 2px 6px; border-radius: 6px; font: 600 .7rem/1.4 var(--f-mono); color: #fff; background: rgba(0, 0, 0, .55); pointer-events: none; font-variant-numeric: tabular-nums; }
 .v3-pie > * { pointer-events: auto; }
 .v3-ayuda { display: flex; align-items: center; gap: 4px; font-size: .76rem; color: var(--text2); background: color-mix(in srgb, var(--surface) 82%, transparent); border-radius: 22px; padding: 0 0 0 14px; line-height: 1.3; pointer-events: none; }
 .v3-ayuda span { padding: 6px 0; }
@@ -639,10 +674,13 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-gestos { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; }
 .v3-ficha { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; gap: 8px; align-items: center; width: 100%; background: var(--surface); border: 1px solid var(--border2); border-radius: 14px; padding: 8px 8px 8px 14px; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
 .v3-nombre { font-weight: 700; font-size: .98rem; line-height: 1.25; }
-.v3-pista-ficha { font-size: .76rem; color: var(--text3); line-height: 1.25; }
+.v3-pista-ficha { font-size: .76rem; color: var(--text3); line-height: 1.25; display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border2); }
+.v3-pista-ficha svg { flex: none; width: 15px; height: 15px; }
+.v3-nombre + .v3-pista-ficha { border-top: 0; padding-top: 0; margin-top: 4px; }
 .v3-de { font-size: .8rem; color: var(--text2); line-height: 1.25; }
 .v3-ficha .anat { margin: 2px 0 0; line-height: 1.4; }
 .v3-ficha-btn { min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border2); background: var(--surface2); color: var(--text); font-weight: 600; font-size: .88rem; white-space: nowrap; }
+.v3-ficha-btn:disabled { opacity: .45; cursor: not-allowed; }
 .v3-ficha-x { width: 44px; height: 44px; border: 0; border-radius: 10px; background: none; color: var(--text2); display: grid; place-items: center; }
 .v3-ficha-x svg { width: 20px; height: 20px; }
 .v3-buscar { width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border2); background: var(--surface2); color: var(--text); font: inherit; font-size: .92rem; }
@@ -652,10 +690,42 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-filas { display: flex; flex-direction: column; padding-bottom: 6px; }
 .v3-fila { text-align: left; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text2); font-size: .88rem; line-height: 1.3; }
 .v3-fila[aria-pressed="true"] { background: var(--q-bg); color: var(--q); font-weight: 600; }
+/* Ocultar piezas a mano (usuario, 2026-12-04): un ojo por fila de Estructuras; la oculta, tachada y apagada. */
+.v3-fila-c { display: flex; align-items: flex-start; }
+.v3-fila-c .v3-fila { flex: 1; min-width: 0; }
+.v3-ojo { flex: none; width: 44px; height: 40px; border: 0; border-radius: 8px; background: none; color: var(--text3); display: grid; place-items: center; }
+.v3-ojo svg { width: 18px; height: 18px; }
+.v3-fila-oculta .v3-fila { text-decoration: line-through; color: var(--text3); }
+.v3-fila-oculta .v3-ojo { color: var(--q); }
+@media (hover: hover) { .v3-ojo:hover { background: var(--surface2); color: var(--text); } }
+.v3-ficha-acc { display: flex; flex-direction: column; gap: 6px; }
+/* Ficha de pieza también en el móvil como en el panel (usuario, 2026-12-05): nombre y ✕ arriba, Aislar y Ocultar
+   en una fila a todo el ancho debajo; antes iban apilados en una columna que estrechaba el texto. La del
+   movimiento sigue en una línea. */
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo):not(.v3-mov-pie) { grid-template-columns: minmax(0, 1fr) 44px; row-gap: 10px; align-items: start; }
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo):not(.v3-mov-pie) > .v3-ficha-txt { grid-column: 1; grid-row: 1; padding-top: 4px; }
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo):not(.v3-mov-pie) > .v3-ficha-x { grid-column: 2; grid-row: 1; margin: -4px -4px 0 0; }
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo):not(.v3-mov-pie) > .v3-ficha-acc, .v3-ficha:not(.v3-ficha-mov):not(.v3-viendo):not(.v3-mov-pie) > .v3-ficha-btn { grid-column: 1 / -1; grid-row: 2; }
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo):not(.v3-mov-pie) > .v3-ficha-acc { flex-direction: row; }
+.v3-ficha:not(.v3-ficha-mov):not(.v3-viendo):not(.v3-mov-pie) > .v3-ficha-acc .v3-ficha-btn { flex: 1; }
+.v3-ficha-acc .v3-ficha-btn { min-height: 40px; padding: 6px 12px; }
+.v3-acc-fila { flex-direction: row; }
+.v3-acc-fila .v3-ficha-btn { padding: 6px 10px; }
+.v3-pie-col { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 100%; }
+.v3-ocultas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--border2); border-radius: 14px; padding: 4px; font-size: .84rem; color: var(--text2); }
+.v3-ocultas .v3-ficha-btn { min-height: 40px; padding: 6px 12px; }
+.v3-ocultas-n { font-weight: 600; }
+.v3-pop[data-menu="ocultas"] .v3-fila-c { border-top: 1px solid var(--border); }
 @media (hover: hover) { .v3-fila:hover { background: var(--surface2); } }
 .v3-nombre { font-weight: 700; font-size: 1.02rem; }
 .v3-pista { font-size: .88rem; color: var(--text3); text-align: center; }
 .v3-credito { font-size: .74rem; color: var(--text3); line-height: 1.4; }
+/* Crédito del modelo en una línea que se despliega (usuario, 2026-12-05): tres líneas de licencia restaban alto al visor. */
+.v3-credito > summary { cursor: pointer; list-style: none; padding-block: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v3-credito > summary::-webkit-details-marker { display: none; }
+.v3-credito > summary::after { content: " ▾"; }
+.v3-credito[open] > summary::after { content: " ▴"; }
+.v3-credito > p { margin: 2px 0 4px; }
 /* Movimiento (bloques 0.3 y 0.4 de docs/entrena-3d.md): deslizador, escala «esquema» y ligamentos. */
 .v3-mov-etq { display: block; font-size: .92rem; margin: 2px 0 4px; }
 .v3-mov-pie { row-gap: 0; }
@@ -691,14 +761,145 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-ficha-linea span { color: var(--text2); }
 .v3-mov-pie .v3-mov-etq { font-size: .88rem; }
 .v3-mov-pie .v3-mov-etq b { white-space: nowrap; }
+/* Móvil: el modelo, lo más libre posible de botones (usuario, 2026-12-05). Sin panel lateral (.v3-ancho), la
+   barra de herramientas es más ligera (translúcida y sin sombra; los botones siguen de 44 px) y se desvanece
+   mientras se gira o se mueve el modelo (.v3-girando, entrena-3d.js); el pie del movimiento va en dos filas, sin
+   las etiquetas «esquema» y «arrastra la tibia» (las dice su menú); y en pantallas estrechas el visor llega de
+   borde a borde. */
+.v3-marco:not(.v3-ancho) .v3-herr { gap: 6px; transition: opacity .18s ease; }
+.v3-marco:not(.v3-ancho) .v3-herr-btn { background: color-mix(in srgb, var(--surface) 72%, transparent); border-color: color-mix(in srgb, var(--border2) 70%, transparent); box-shadow: none; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.v3-marco:not(.v3-ancho) .v3-herr-btn[aria-expanded="true"] { background: var(--q-bg); border-color: var(--q); }
+.v3-vista-acc { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; display: flex; flex-direction: column; }
+.v3-vista-acc .v3-op svg { width: 20px; height: 20px; flex: none; visibility: visible; color: var(--text2); }
+.visor-3d.v3-girando .v3-herr, .visor-3d.v3-girando .v3-pie { opacity: .12; pointer-events: none; }
+.v3-pie { transition: opacity .18s ease; }
+@media (prefers-reduced-motion: reduce) { .v3-marco:not(.v3-ancho) .v3-herr, .v3-pie { transition: none; } }
+.v3-marco:not(.v3-ancho) .v3-mov-esq { display: none; }
+/* Ningún menú pisa el pie (ficha, ocultas, movimiento): acaba 8 px por encima y se desplaza por dentro. */
+.v3-marco:not(.v3-ancho) .v3-pop { max-height: calc(100% - 24px - var(--v3-pie-alto, 0px)); }
+.v3-marco:not(.v3-ancho) .v3-pop[data-menu="lista"] { height: auto; max-height: calc(100% - 24px - var(--v3-pie-alto, 0px)); }
+.visor-3d.v3-con-menu .v3-pie { opacity: .35; pointer-events: none; }
+.v3-mov-pie .v3-mov-etq { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v3-ley-btn { width: 44px; min-width: 44px; padding: 0; display: grid; place-items: center; }
+.v3-ley-btn svg { width: 20px; height: 20px; }
+.v3-mov-valor { flex: none; min-width: 4.6em; text-align: right; font-variant-numeric: tabular-nums; font-size: .88rem; }
+.v3-marco:not(.v3-ancho) .v3-mov-pie { padding: 4px 4px 4px 12px; gap: 4px 6px; background: color-mix(in srgb, var(--surface) 90%, transparent); box-shadow: 0 4px 14px rgba(0, 0, 0, .2); }
+.v3-marco:not(.v3-ancho) .v3-mov-pie > .v3-ficha-btn { min-height: 40px; padding: 4px 12px; }
+.v3-marco:not(.v3-ancho) .v3-mov-fila { gap: 6px; }
+.v3-marco:not(.v3-ancho) .v3-mov-fila .v3-ficha-btn { min-height: 40px; padding: 4px 10px; }
+/* Movimiento como interruptor (usuario, 2026-12-07): el botón de la barra encendido va relleno en el acento; la lista
+   sale del nombre del panel, un selector que se nota tocable («Flexión de rodilla ▾»). */
+.v3-herr-btn[aria-pressed="true"], .v3-marco:not(.v3-ancho) .v3-herr-btn[aria-pressed="true"] { background: var(--q); border-color: var(--q); color: var(--sobre); }
+.v3-herr-btn[aria-pressed="true"] .v3-insignia { box-shadow: 0 0 0 2px var(--surface); }
+.v3-mov-cab { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.v3-mov-pie .v3-mov-sel { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; min-height: 40px; padding: 4px 12px; border: 1.5px solid var(--q); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-weight: 700; font-size: .9rem; cursor: pointer; }
+.v3-mov-sel-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v3-mov-sel-ind { flex: none; color: var(--q); font-size: .8rem; }
+.v3-mov-sel[aria-expanded="true"] { background: var(--q-bg); }
+@media (hover: hover) { .v3-mov-sel:hover { background: var(--q-bg); } }
+/* «Más ▾» de la ficha en el movimiento: desplegada, la ficha completa y el movimiento en una línea (solo deslizador). */
+.v3-mas-btn { min-height: 40px; padding: 4px 12px; }
+.v3-mas-nombre { min-height: 40px; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: .92rem; text-align: left; cursor: pointer; }
+.v3-mas-nombre b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.v3-mas-nombre span { color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v3-mas-ind { flex: none; font-style: normal; color: var(--q); font-size: .8rem; margin-left: 2px; }
+/* Desplegada: «Menos ▴» en la fila del nombre, junto a ✕, para que la ficha no crezca una fila más. */
+.v3-ficha.v3-ficha-mov-mas:not(.v3-ficha-mov):not(.v3-viendo) { grid-template-columns: minmax(0, 1fr) auto 44px; column-gap: 4px; }
+.v3-ficha.v3-ficha-mov-mas:not(.v3-ficha-mov):not(.v3-viendo) > .v3-ficha-btn.v3-mas-btn { grid-column: 2; grid-row: 1; align-self: start; }
+.v3-ficha.v3-ficha-mov-mas:not(.v3-ficha-mov):not(.v3-viendo) > .v3-ficha-x { grid-column: 3; }
+.v3-ficha-mov-mas { max-height: 55vh; overflow-y: auto; overscroll-behavior: contain; }
+.v3-mov-corto { padding: 2px 12px; }
+.v3-mov-corto .v3-mov-fila { gap: 8px; }
+@media (max-width: 552px) {
+  .v3-marco:not(.v3-ancho) .visor-3d { margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+    border-radius: 0; border-left: 0; border-right: 0; }
+  /* En el móvil todos los menús empiezan a 8 px del borde izquierdo y llegan hasta la barra, como Estructuras y
+     Relacionado; antes Vista, Capas y Tejidos medían 280 px y quedaban más adentro (usuario, 2026-12-05). */
+  .v3-marco:not(.v3-ancho) .v3-pop { left: 8px; width: auto; }
+}
+/* Panel lateral en pantalla ancha (plan del visor, punto 2): desde 1024 px en horizontal, el visor a casi todo
+   el ancho y a su derecha un panel fijo de 340 px con la ficha, las ocultas y Estructuras. entrena-3d.js pone
+   .v3-ancho solo en Explorar y el inicio en 3D; por debajo, ni el panel ni nada de esto. */
+.v3-marco { display: flex; flex-direction: column; min-height: 0; }
+.v3-marco.v3-ancho { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 8px; align-items: stretch; }
+.v3-panel { position: relative; height: 0; min-height: 100%; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; display: flex; flex-direction: column; }
+/* Cabecera del panel: la barra de herramientas en una fila; sus menús se abren debajo, sobre el panel y no sobre el modelo. */
+.v3-panel-cab { flex: none; padding: 8px; border-bottom: 1px solid var(--border); }
+.v3-panel .v3-herr { position: static; flex-direction: row; justify-content: space-between; gap: 6px; }
+.v3-panel .v3-herr-btn { box-shadow: none; }
+.v3-panel-cuerpo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.v3-panel-pie { flex: none; border-top: 1px solid var(--border); padding: 0 4px; }
+.v3-panel-pie .v3-ayuda { background: none; padding-left: 8px; border-radius: 0; }
+.v3-panel-pie .v3-info { width: 100%; justify-content: start; display: flex; padding-left: 4px; }
+/* Un menú abierto en el panel lo ocupa entero bajo la barra, como una página: lo de detrás se oculta mientras tanto, así
+   no quedan una tarjeta sobre otra ni dos barras de desplazamiento (usuario, 2026-12-05). Su ✕ o el botón de la barra
+   vuelven a la ficha. */
+.v3-panel .v3-pop, .v3-panel .v3-pop[data-menu] { top: 61px; left: 0; right: 0; bottom: 0; width: auto; height: auto; max-height: none; border: 0; border-radius: 0 0 14px 14px; box-shadow: none; padding: 8px 12px; }
+.v3-panel:has(> .v3-pop:not([hidden]):not(.v3-pop-sale)) > .v3-panel-cuerpo,
+.v3-panel:has(> .v3-pop:not([hidden]):not(.v3-pop-sale)) > .v3-panel-pie { visibility: hidden; }
+.v3-panel .v3-pop-cab { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 8px; }
+@keyframes v3-entra-panel { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes v3-sale-panel { to { opacity: 0; transform: translateY(-6px); } }
+.v3-panel .v3-pop { animation-name: v3-entra-panel; }
+.v3-panel .v3-pop.v3-pop-sale { animation-name: v3-sale-panel; }
+.v3-panel[hidden] { display: none; }
+.v3-panel .v3-ficha { grid-template-columns: minmax(0, 1fr) 44px; box-shadow: none; background: var(--surface2); padding: 8px 4px 8px 12px; }
+.v3-panel .v3-ficha-txt { grid-column: 1; grid-row: 1; }
+.v3-panel .v3-ficha-x { grid-column: 2; grid-row: 1; align-self: start; }
+.v3-panel .v3-ficha > .v3-ficha-acc, .v3-panel .v3-ficha > .v3-ficha-btn { grid-column: 1 / -1; }
+.v3-panel .v3-ficha-acc { flex-direction: row; padding-right: 8px; }
+.v3-panel .v3-ficha-acc .v3-ficha-btn { flex: 1; }
+.v3-panel .v3-viendo .v3-volver { max-width: none; }
+.v3-panel .v3-mov-panel { box-shadow: none; background: var(--surface2); grid-template-columns: minmax(0, 1fr) 44px; }
+.v3-panel .v3-mov-panel .v3-mov-chips { flex-wrap: wrap; overflow: visible; order: 5; }
+.v3-panel .v3-mov-panel .v3-mov-fila { order: 4; }
+.v3-panel .v3-mov-panel .v3-mov-fila { flex-wrap: wrap; }
+.v3-panel .v3-mov-panel .v3-mov-rango { flex: 1 1 100%; order: -1; }
+.v3-panel-vacio { font-size: .88rem; color: var(--text3); padding: 10px 8px; }
+.v3-panel-ocultas { border: 1px solid var(--border2); border-radius: 12px; padding: 4px; }
+.v3-panel-ocultas .v3-op-todos { min-height: 40px; }
+.v3-panel-lista { display: flex; flex-direction: column; gap: 2px; }
+.v3-panel-lista .v3-pop-nota { padding-top: 2px; }
+@media (min-width: 1024px) and (orientation: landscape) {
+  .app:has(.v3-marco.v3-ancho) { max-width: 1600px; }
+  .ini3d:has(.v3-marco.v3-ancho) { max-width: none; }
+  /* Mientras carga el modelo (aún sin .v3-marco), la misma disposición: página ancha, visor a la izquierda y el
+     hueco del panel a la derecha, para que no salte de la columna de móvil a la ancha (usuario, 2026-12-05).
+     data-panel3d lo ponen Explorar y el inicio en 3D, los únicos con panel. */
+  .app:has([data-panel3d]) { max-width: 1600px; }
+  .ini3d:has([data-panel3d]) { max-width: none; }
+  #anat3d[data-panel3d]:not(:has(.v3-marco)) { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 8px; }
+  #anat3d[data-panel3d]:not(:has(.v3-marco))::after { content: ''; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+  .ini3d .v3-marco { flex: 1; min-height: 0; }
+}
+.ini3d .v3-marco { flex: 1; min-height: 0; }
 /* Inicio en 3D (bloque 0.2 de docs/entrena-3d.md): el visor a pantalla completa bajo la cabecera y los
    modos en una hoja inferior de tres alturas (asomada, media, completa). Nada bajo la barra del sistema. */
 body.con-ini3d { overflow: hidden; }
 .ini3d { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; gap: 8px; max-width: 552px; margin: 0 auto;
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) max(16px, env(safe-area-inset-right, 0px)) calc(var(--hoja3d-asomo, 72px) + 8px) max(16px, env(safe-area-inset-left, 0px)); }
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 12px) max(16px, env(safe-area-inset-left, 0px)); }
 .ini3d #anat3d { flex: 1; min-height: 0; }
 .ini3d .visor-3d { height: 100%; }
-.ini3d .v3-credito { display: none; }
+@media (max-width: 552px) {
+  /* Inicio en 3D: ya no asoma ninguna hoja abajo, así que el visor llega al borde inferior de la pantalla;
+     el pie del visor (ficha, movimiento, gestos) sube lo que ocupa la barra de inicio del iPhone (usuario, 2026-12-05). */
+  .ini3d { padding-bottom: 0; }
+  .ini3d .v3-marco:not(.v3-ancho) .visor-3d { border-bottom: 0; }
+  .ini3d .v3-marco:not(.v3-ancho) .v3-pie { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .ini3d .v3-marco:not(.v3-ancho) .v3-pop, .ini3d .v3-marco:not(.v3-ancho) .v3-pop[data-menu="lista"] { max-height: calc(100% - 24px - var(--v3-pie-alto, 0px) - env(safe-area-inset-bottom, 0px)); }
+}
+/* En el inicio en 3D, «Créditos» arriba a la derecha de la cabecera; abre una ventana centrada (abrirCreditos). */
+.ini3d .cab { position: relative; }
+.v3-credito-cab { position: absolute; top: 0; right: 0; z-index: 25; }
+.ini3d .titulo-region { padding-right: 84px; }
+@media (max-width: 380px) { .ini3d .cab-der { gap: 6px; } .ini3d .ini3d-modos { padding-inline: 10px; } .ini3d .racha { padding-inline: 8px; } }
+.v3-credito-cab { background: none; border: 0; padding: 4px 0 4px 8px; min-height: 32px; font: inherit; font-size: .74rem; color: var(--text3); cursor: pointer; }
+.velo.velo-centro { align-items: center; padding: 16px max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px)); z-index: 40; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.dialogo-centro { max-width: 420px; border-radius: 18px; border: 1px solid var(--border2); box-shadow: 0 12px 40px rgba(0, 0, 0, .4); padding: 14px 16px 18px; gap: 8px; overflow-y: auto; }
+.dialogo-cab { display: flex; justify-content: space-between; align-items: center; }
+.dialogo-cab b { font-size: 1.1rem; }
+.dialogo-x { width: 44px; height: 44px; margin: -6px -10px -6px 0; border: 0; border-radius: 12px; background: none; color: var(--text2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.dialogo-texto { margin: 0; line-height: 1.5; color: var(--text); }
 .hoja3d { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 552px; display: flex; flex-direction: column;
   background: var(--surface); border: 1px solid var(--border2); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 28px rgba(0, 0, 0, .28);
   padding-bottom: env(safe-area-inset-bottom, 0px); transition: height .22s ease; overflow: hidden; }
@@ -713,9 +914,52 @@ body.con-ini3d { overflow: hidden; }
 .hoja3d-que { font-size: .85rem; font-weight: 600; color: var(--q); white-space: nowrap; }
 .hoja3d-cuerpo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 16px; padding: 4px 16px 24px; }
 .hoja3d[data-altura="asomada"] .hoja3d-cuerpo { visibility: hidden; }
+/* Cerrada, la hoja no asoma: baja fuera de la pantalla y el visor llega al pie; «Modos» en la cabecera la abre
+   entera (usuario, 2026-12-05: la franja de abajo restaba alto al modelo). */
+.hoja3d { transition: height .22s ease, transform .22s ease; }
+.hoja3d[data-altura="asomada"]:not(.arrastrando) { transform: translateY(calc(100% + 24px)); visibility: hidden; transition: height .22s ease, transform .22s ease, visibility 0s .22s; }
+@media (prefers-reduced-motion: reduce) { .hoja3d, .hoja3d[data-altura="asomada"]:not(.arrastrando) { transition: none; } }
 .ini3d-nota { font-size: .85rem; color: var(--text2); margin-bottom: 8px; }
 .ini3d-cambiar { align-self: flex-start; }
-body.con-ini3d .version-aviso { bottom: calc(var(--hoja3d-asomo, 72px) + 8px); }
+body.con-ini3d .version-aviso { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+/* Pantalla ancha: sin hoja abajo (el visor llega al pie) y los modos en una ventana centrada que se abre desde
+   «Modos» en la cabecera, con el mosaico en varias columnas; velo detrás, que la cierra (usuario, 2026-12-05). */
+.hoja3d-velo { display: none; }
+.ini3d-modos { display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-height: 44px; padding: 4px 14px; line-height: 1.2; text-align: left; }
+.ini3d-modos small { font-size: .74rem; font-weight: 400; color: var(--text3); white-space: nowrap; }
+.ini3d-modos[aria-expanded="true"] { border-color: var(--q); color: var(--q); }
+/* Cabecera del inicio en 3D en el móvil: la región y «Árbol y confirmación» en una línea; debajo, «Modos» a la
+   izquierda y los botones a la derecha (usuario, 2026-12-05). */
+.ini3d .cab { align-items: center; row-gap: 6px; }
+.ini3d .titulo-region { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 0 10px; min-height: 40px; }
+.ini3d .titulo-region .etq { order: 2; }
+.ini3d .titulo-region .h1 { font-size: 1.45rem; }
+.ini3d .cab-der { flex: 1 1 auto; justify-content: flex-end; }
+.ini3d .cab-der .ini3d-modos { margin-right: auto; }
+/* La fila de botones no puede ser más ancha que la cabecera: con letra grande a 320 px (Modos, tres botones y la
+   racha) medía 304 px en 288 y la racha se salía de la pantalla (CI, 2026-12-07). Si no cabe, lo último baja de línea. */
+.ini3d .cab-der { flex-wrap: wrap; row-gap: 6px; min-width: 0; max-width: 100%; }
+@media (max-width: 340px) { .ini3d .cab-der { column-gap: 4px; } .ini3d .ini3d-modos { padding-inline: 8px; } .ini3d .racha { padding-inline: 6px; } }
+@media (min-width: 1024px) and (orientation: landscape) {
+  .ini3d { padding-bottom: 16px; }
+  .hoja3d { inset: 0; margin: auto; width: min(1040px, calc(100vw - 64px)); max-width: none; height: min(82dvh, 820px) !important;
+    border: 1px solid var(--border2); border-radius: 18px; transition: none; z-index: 21; }
+  .hoja3d[data-altura="asomada"] { display: none; }
+  .ini3d .cab-der { flex: none; }
+  .ini3d .cab-der .ini3d-modos { margin-right: 0; }
+  /* La cabecera va en una línea: «Créditos» deja de flotar arriba a la derecha (caía encima de la racha) y pasa a ser
+     el último elemento de la fila, tras la racha (usuario, 2026-12-06; arreglado 2026-12-07). */
+  .ini3d .titulo-region { padding-right: 0; }
+  .ini3d .cab-der { margin-left: auto; }
+  .ini3d .v3-credito-cab { position: static; order: 3; align-self: center; padding: 4px 4px 4px 8px; }
+  .hoja3d:not([data-altura="asomada"]) ~ * .hoja3d-velo, .hoja3d-velo:has(+ .hoja3d:not([data-altura="asomada"])) { display: block; position: fixed; inset: 0; z-index: 20; background: var(--scrim); }
+  .hoja3d-tirador { display: none; }
+  .hoja3d-asa { touch-action: auto; padding-top: 12px; border-bottom: 1px solid var(--border); }
+  .hoja3d-cuerpo { padding: 16px 24px 24px; }
+  .hoja3d .mosaico { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hoja3d .mosaico > :last-child:nth-child(odd) { grid-column: auto; }
+  body.con-ini3d .version-aviso { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+}
 @keyframes salto { 0% { transform: scale(.96); } 60% { transform: scale(1.02); } 100% { transform: scale(1); } }
 .salta { animation: salto .25s ease-out; }
 @media (prefers-reduced-motion: reduce) { .salta { animation: none; } .op, .carta-swipe { transition: none; } }

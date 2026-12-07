@@ -6,7 +6,8 @@ Se carga con `import()` solo al entrar en ese modo.
 - `three.module.js`, `three.core.js`: `build/` del paquete.
 - `addons/`: `examples/jsm/` del paquete, solo lo que usa el modo (`controls/OrbitControls.js`,
   `loaders/GLTFLoader.js` y lo que este importa, `utils/BufferGeometryUtils.js`,
-  `utils/SkeletonUtils.js`). **Único cambio**: `from 'three'` → `from '../../three.module.js'`, para
+  `utils/SkeletonUtils.js`) y `libs/meshopt_decoder.module.js` (meshoptimizer 1.1, MIT, decodificador
+  del `.glb` comprimido con EXT_meshopt_compression; sin importaciones ni red, el wasm va dentro). **Único cambio**: `from 'three'` → `from '../../three.module.js'`, para
   no necesitar un import map.
 - `LICENSE`: la licencia MIT de three.js (se queda con los archivos).
 

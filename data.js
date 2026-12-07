@@ -130,6 +130,10 @@ export const CIF_TREES = Object.fromEntries(
 //         tipo?: 'pronostico',    // regla pronóstica: nunca puntúa
 //         cluster?: string,       // id en hyp.clusters: puntúa solo la regla
 //         absorbe?: number[],     // índices de tests que este test compuesto contiene
+//         mov3d?: string[],       // ids de data/movimientos3d.js que hacen este test
+//                                  // (Entrena 3D, «Ver el movimiento en 3D»; paso 9 de
+//                                  // docs/entrena-3d.md). Dato del juego: nunca en el
+//                                  // payload, los resúmenes ni el prompt
 //         noData?: boolean        // opcional, solo decorativo (aviso "datos limitados")
 //       }, ...
 //     ]                          // no puede estar vacío. Tests nuevos, SIEMPRE al
