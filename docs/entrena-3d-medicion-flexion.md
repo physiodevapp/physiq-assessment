@@ -410,6 +410,88 @@ los lados (un abombamiento en el sombreador, proporcional a lo aplastado), que h
 - **H17.** Es H13 (c): formas de doblado para el gemelo medial aislado. El borde dentado de la inserción es de la malla
   de origen; alisarlo sería un retoque del exportador (S), solo estético.
 
+## Relevo del experimento de rodadura, fase 1 (2026-12-07; rama `claude/rodadura-rodilla`; pendiente de revisión del usuario)
+
+Encargo: `docs/encargos/entrena-3d-rodadura-experimento.md` de la rama `ccr-6f05e0a2-i1hynl`. Solo la fase 1: versión
+simple con la traslación de la tibia de Rajagopal 2016, medir sin arreglar tejidos y punto de decisión. **Hecha.** La
+rodilla aprobada no cambia: todo va detrás de una opción apagada por defecto.
+
+### Qué trae la fuente (leída en esta sesión: `Rajagopal2016.osim`, opensim-models, MIT)
+
+Articulación `walker_knee_r`, todo acoplado a `knee_angle_r` (0–120°, nudos cada 10°): la flexión; una rotación
+alrededor del eje largo (**rotación axial, hasta 15°** a 100–110°); otra de aducción (hasta 1,9° a 50°); y **dos
+traslaciones** del origen de la tibia en el sistema del fémur: hacia delante 0,9 → 6,5 mm y hacia arriba 0,6 → 2,4 mm
+de 10 a 120°. La tercera traslación es 0.
+
+**Lo importante: esa traslación no es una rodadura del fémur.** Su tibia gira alrededor de su propio origen, que en
+extensión está en el centro de la rodilla. Pasada al sistema de la tibia girada, la traslación es sobre todo
+**proximal** (la tibia se acerca al eje: 2,5 mm a 30°, 4,9 a 60°, 5,9 a 90°, 4,5 a 120°; es la leva de los cóndilos de
+su modelo) y, de delante atrás, **+1,5 mm a 30–40°, 0 hacia 70° y −5,4 mm a 120°** (la tibia hacia atrás bajo el
+fémur: al revés que una rodadura). La rodadura por cóndilo publicada (medial ~2 mm, lateral ~20 mm hacia atrás) no
+sale de estas dos funciones; en su modelo, lo que diferencia los cóndilos es la rotación axial, que la versión simple
+no lleva.
+
+**Supuesto sin comprobar:** su centro de rodilla = punto medio de nuestro eje transepicondíleo. Sus mallas
+(`r_femur.vtp`, 132 vértices) son demasiado gruesas para situar sus epicóndilos (salen a unos 10 mm del centro, con
+un error parecido).
+
+### Qué se hizo
+
+- `lib/movimiento3d.js`: acoplamiento nuevo `trasladar` ([ángulo, anterior, proximal] en mm, en el sistema del hueso,
+  antes del giro principal), `OPCIONES.rodadura` (`?rodadura=1` en el visor, `RODADURA=1` en herramientas) y
+  `sufijoVariante()`. `separaRodadura` en dos tests (cajón posterior, rotación a 90°).
+- `data/movimientos3d.js`: la tabla, con `opcion: 'rodadura'`. La anteroposterior entera; la proximal **recortada por
+  contacto** (`tools/modelo-3d/rodadura.mjs`): queda en 0,1–0,6 mm hasta 50° y negativa después (−0,5 a 90°, −1,5 a
+  110°: la tibia se aparta, y eso es del modelo, no de la fuente). Sin rotación axial ni aducción.
+- Archivos por ángulo de la variante, aparte: `modelos/rodilla-rodadura-{pliegue,cruzados,colateral,meniscos}.json`
+  (el visor y las herramientas los eligen por la opción). Orden seguido, todo con `RODADURA=1`: `separar-tests.mjs` →
+  `meniscos.mjs` → `medir-flexion.mjs --tope modelos/rodilla-rodadura-pliegue.json` → `cruzados.mjs` →
+  `colateral.mjs`. El cartílago **no** se redibujó (su zona femoral se diseñó con las poses de la bisagra).
+- No se despliegan en `deploy-to-hub.yml` ni van en la copia de prueba: solo la vista previa de la rama.
+
+### Antes (bisagra) → después (con la traslación), misma medición completa, sin arreglar tejidos
+
+| Qué | 30° | 46° | 60° | 92° | 120° | 140° |
+|---|---|---|---|---|---|---|
+| Una pieza por delante de su fascia, una vista, mm² | 18 → 18 | 56 → 29 | 77 → 72 | 72 → **92** (tope 90) | 254 → 245 | 230 → 299 |
+| Todo lo que asoma por la fascia, 12 vistas, mm² | 108 → 122 | 315 → 189 | 623 → 527 | 767 → 743 | 1152 → 1190 | 1301 → 1276 |
+| Pieza honda como lo primero que se ve, mm² | 11 → 14 | 29 → 29 | 74 → 72 | 47 → 52 | 27 → 34 | 43 → 32 |
+| Cara de dentro a la vista, mm² | 2 → 2 | 2 → 2 | 0 → 2 | 2 → 0 | 25 → **50** (tope 30) | 38 → 32 |
+| Con piel, otra cosa a través, mm² | 0 → 0 | 0 → 0 | 0 → 0 | 7 → 3 | 27 → 30 | 177 → 189 |
+| Piel: triángulos vueltos | 0 → 0 | 0 → 0 | 25 → 28 | 161 → 165 | 262 → 277 | 330 → 351 |
+| Triángulos vueltos, todas las piezas | — | — | 921 → 923 | 2440 → 2442 | 4348 → 4734 | 6793 → 7672 |
+| Hueco fémur–tibia medial / lateral, mm | 2,9 / 4,0 → 3,0 / 3,8 | = | 3,0 / 1,7 → 3,0 / 1,8 | 1,4 / 0,5 → 1,1 / 0,9 | 1,1 / 2,0 → 1,2 / 2,3 | 2,7 / 3,3 → 3,2 / 3,9 |
+
+Hueso o cartílago dentro del de enfrente: 0 → 0. Fémur en menisco: 0–0,01 → 0 cm². Ligamentos en hueso: igual (1,7 →
+2,1 mm solo a 140°). Mayor movimiento de un ligamento en un grado: 1,13 → 1,30 mm (en el tope), sin saltos. «Pegado
+al hueso»: 6,9 % → 6,9 %. **Criterio: no se cumple por dos reglas**, las dos por poco: gemelo lateral por delante de
+la fascia a 92° desde anterolateral (92 mm², tope 90) y cara de dentro del bíceps largo a 120° desde posterolateral
+(50 mm², tope 30). Lo que más empeora a 120–140° son triángulos vueltos de gemelos, plantar, grasas y vasos poplíteos
+(+9 % y +13 %). Los tests, con la variante: holgura ≥ 0,2 mm, cóndilo en meniscos ≤ 0,19 mm, LCM ≤ 0,1 mm.
+**Meniscos:** no se midió si ahora pueden retroceder (`meniscos.mjs --deslizar` con `RODADURA=1`); no cabe esperarlo,
+porque desde 70° esta traslación lleva la tibia hacia atrás y el hueco apenas cambia.
+
+`node tests/unit.js`: 983 de 983 (opción apagada). Humo `entrena-3d*`: **no pasado en esta sesión**. Con
+`RODADURA=1` las unitarias no se han pasado (las que fijan cifras de la bisagra pueden fallar).
+
+### Punto de decisión
+
+Los tejidos aguantan un desplazamiento de la tibia de hasta 5 mm casi sin romperse (dos topes pasados por poco): eso
+habla bien de una fase 2. **Pero lo que se ha añadido no es la rodadura que se buscaba**: la traslación de Rajagopal,
+sobre nuestro eje, mueve la tibia 1,5 mm hacia delante al principio y 5 mm hacia atrás al final, los meniscos no
+retroceden y el hueco no se abre. Recomendación: **no seguir con esta fuente** (ni fase 2 sobre ella). Si se quiere
+rodadura, tiene que ser la versión por cóndilo con fuentes de resonancia en rodillas vivas (traslación de cada cóndilo
+y rotación axial por ángulo; probablemente PDFs del usuario), y el motor ya está preparado para ella (`trasladar`,
+opción, archivos por variante, orden de regeneración). Si no, la rodilla queda como está.
+
+### Qué mirar en el móvil
+
+`https://claude-rodadura-rodilla-physiq-assessment.edu-gamboa-rodriguez.workers.dev/entrena?rodadura=1` (sin
+`?rodadura=1`, la rodilla aprobada). Explorar en 3D → Movimiento → Flexión, con «Hueso» opaco y capa 8–9: cómo se
+desplaza la tibia bajo los cóndilos de 0 a 40° y de 90 a 120°; y sin piel a 90–120° desde anterolateral y
+posterolateral (gemelo lateral, bíceps largo). No se ha podido comprobar desde aquí que la vista previa conserve el
+parámetro al navegar: si no se nota diferencia, decirlo.
+
 ## Relevo (2026-12-07, plan de cierre terminado: pasos 1 a 5)
 
 Para una sesión que no ha visto la conversación en la que se hizo esto. Rama `claude/medicion-flexion-1796558884`.

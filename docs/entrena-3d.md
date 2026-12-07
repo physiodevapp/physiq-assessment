@@ -2241,6 +2241,15 @@ alguno merece otra ronda.
 | Bordes de malla de origen de Z-Anatomy; un vértice del extensor largo de los dedos dentro de la tibia en reposo | — | Modelo de origen | Paso 7a de `ajustes.mjs` al reexportar |
 | Todo se mide en swiftshader, con rayos paralelos, a 7 ángulos y 12 direcciones; los tests solo en lo que mira cada herramienta (hueso, cartílago, meniscos, LCM, cruzados), no lo que asoma por la fascia | — | — | Las capturas del usuario mandan |
 
+### Experimento de rodadura, fase 1 (2026-12-07; rama `claude/rodadura-rodilla`; pendiente de revisión del usuario)
+
+Detrás de `?rodadura=1` (apagado por defecto), la flexión lleva la traslación de la tibia del modelo de OpenSim de
+Rajagopal 2016 (`trasladar` en `data/movimientos3d.js`, recortada por contacto con `tools/modelo-3d/rodadura.mjs`).
+Resultado: los tejidos casi aguantan (dos topes del criterio pasados por poco), pero esa traslación no es una rodadura
+del fémur (en el sistema de la tibia es proximal y, de delante atrás, +1,5 mm a 30–40° y −5,4 a 120°); ese modelo
+acopla además 15° de rotación axial, que no se ha puesto. Cifras, supuestos y recomendación en
+`docs/entrena-3d-medicion-flexion.md`, «Relevo del experimento de rodadura».
+
 ### Lecciones para las siguientes articulaciones (para el repositorio aparte; la siguiente, el hombro)
 
 Lo aprendido en la rodilla, ordenado para empezar otra articulación sin repetirlo. El detalle de cada punto está en
