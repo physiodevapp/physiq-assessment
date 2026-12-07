@@ -441,6 +441,31 @@ las secciones de humo `entrena-3d*` (sin subir topes de pruebas ya existentes pa
 `docs/entrena-3d.md` y subir. (Hasta el paso 3 se paraba a esperar la revisión del usuario; con el plan de cierre,
 no.) Si un paso sale peor que lo que arregla, se revierte y se dice en el aviso.
 
+### Arreglo tras la revisión: la inserción femoral del LCM (2026-12-07, pendiente de revisión del usuario)
+
+El usuario, con el cierre ya revisado, mandó una captura a 118° (vista anterior): la inserción femoral del LCM
+superficial quedaba oblicua y tocaba el epicóndilo por un punto. Era el precio anotado del paso 5 (la banda giraba
+entera con la recta entre inserciones y su extremo se apartaba hasta 4 mm). Ahora la huella femoral va rígida con el
+fémur y la banda sale de ella curvándose (una polea de 5 mm) hacia la tibia; `rodilla-colateral.json` regenerado.
+
+| Qué | Antes | Después |
+|---|---|---|
+| Huella femoral: cuánto se mueve respecto al fémur (flexión, 30 / 60 / 90 / 118 / 140°) | 2,8 / 5,4 / 7,9 / 10,3 / 12,0 mm | 0 (72 vértices rígidos); 0,8 mm como mucho en los 6 siguientes |
+| Tramos que tocan el fémur en reposo: cuánto se separan (mismos ángulos) | 1,6 / 2,2 / 2,4 / 2,9 / 2,7 mm | 0 |
+| Lo mismo en los tests (lo peor) | 9,4 mm de movimiento (cajón posterior), 2,8 de separación (rotación a 90°) | 0 · ≤ 0,1 mm |
+| Banda dentro de fémur / tibia / menisco medial / porción profunda (`colateral.mjs --comprobar`, lo peor) | 0, salvo 0,2 mm de fémur en la rotación a 90° | 0, salvo 0,1 mm de fémur en las dos rotaciones |
+| Lo que se aparta la banda, flexión · cajón posterior | 4,3 · 5,9 mm | 6,8 · 6,5 mm (nunca en la huella) |
+| Mayor movimiento de un vértice del LCM en un grado (tope 1,3) | 1,13 mm | 1,23 mm |
+| LCM en grácil / sartorio / semimembranoso (vértices, lo peor) | 37 / 28 / 50 | 23 / 17 / 33 |
+| Criterio de cierre (`medir-flexion.mjs --criterio`) | se cumple | se cumple, sin subir topes |
+
+**Precio:** al final de la flexión la banda hace un gancho anguloso junto al epicóndilo (gira unos 120° en 5 mm) y
+se aparta más en su tramo medio. **Qué mirar en el móvil:** capas articulares con «Hueso» opaco, flexión de 90 a 140°
+desde anterior y desde medial: la inserción femoral apoyada en el epicóndilo con toda su anchura, sin la barra que
+salía hacia fuera; que el gancho se vea natural; y lo mismo en valgo a 0 y 30°, varo, cajones, Lachman y rotaciones.
+Detalle, lo probado y descartado: `docs/entrena-3d.md`, «La inserción femoral del colateral medial queda pegada al
+epicóndilo». `node tests/unit.js` 983 de 983; humo `entrena-3d*` en verde.
+
 ### Regla de relevo
 
 Pedida por el usuario a través de la sesión coordinadora (2026-12-06), para todas las sesiones de este plan:
@@ -467,7 +492,7 @@ Vista previa: https://claude-medicion-flexion-1796558884-physiq-assessment.edu-g
 3. **Colateral medial** (paso 2), capas articulares con «Hueso» opaco: a 51° la porción profunda ya no pasa por
    delante de la superficial y a 129° el LCM no atraviesa la tibia (sus capturas 2 y 3); lo mismo en valgo a 0° y 30°
    y en varo. Precio que debe juzgar: al final de la flexión el extremo femoral de la banda queda hasta 4 mm separado
-   del epicóndilo.
+   del epicóndilo (**arreglado el 2026-12-07** tras su captura a 118°: ver «Arreglo tras la revisión», arriba).
 4. **Pregunta abierta (su captura 3, LCM a 129°):** preguntaba si es normal la porción profunda en una «zona
    púrpura»; en la captura no se identifica ninguna zona púrpura (se ven el LCM en gris, las bolsas en azul y la
    cápsula translúcida). ¿Cuál es? Si la señala o manda otra captura, se mira.
@@ -690,8 +715,10 @@ siguientes articulaciones». No hacer más arreglos de la rodilla sin que él lo
 - **H6–H7**, piel y grasa del muslo posterolateral; de H5 quedan las motas del bíceps largo a 120° (unos 250 mm²).
 - Precio del paso 4 por recuperar: la geniculada superior lateral dentro del bíceps corto en flexión (y a la vista,
   27 mm² a 120°); el corto se da más la vuelta a 120–140°; la bolsa del gemelo lateral dentro del corto.
-- Precio del paso 5 por recuperar: la banda del LCM roza el grácil, el sartorio y el semimembranoso (hasta 2,3 mm) y
-  su extremo femoral queda hasta 4 mm separado del epicóndilo al final de la flexión. El LLE sigue recto (no medido).
+- Precio del paso 5: la banda del LCM roza el grácil, el sartorio y el semimembranoso (hasta 1,6 mm; 2,3 antes del
+  anclaje femoral). Lo del extremo femoral separado del epicóndilo está **arreglado** (2026-12-07, «Arreglo tras la
+  revisión», arriba); a cambio la banda hace un gancho junto al epicóndilo al final de la flexión. El LLE sigue recto
+  (no medido).
 - **Vasos poplíteos y safena menor a 140°**: cortan la piel por dentro del pliegue y se pliegan sobre sí mismos.
 - **Gemelos aplanados** al final de la flexión: el pliegue no conserva el volumen.
 - Precio del paso 1 por recuperar: más cruce interno entre músculos a 140° y más triángulos vueltos en los gemelos.

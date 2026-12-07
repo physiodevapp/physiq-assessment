@@ -1953,7 +1953,7 @@ movimiento de un vértice de la banda en un grado no cambia (1,13 mm, el de su e
 
 **Precio.** La banda se aparta como mucho 4,3 mm en la flexión (5,9 en el cajón posterior) y **sus extremos también**
 (el femoral hasta 4,1 mm al final de la flexión): en vez de hundirse en el epicóndilo, la inserción queda algo
-separada de él. Al ir más por fuera roza más lo que le pasa por encima: grácil (8–12 vértices → 23–37, hasta 2,3
+separada de él. (Arreglado después: «La inserción femoral del colateral medial queda pegada al epicóndilo», abajo.) Al ir más por fuera roza más lo que le pasa por encima: grácil (8–12 vértices → 23–37, hasta 2,3
 mm), sartorio desde 90° (hasta 28 vértices, 1,6 mm), semimembranoso (35 → 50 a 92°) y retináculo medial (hasta 19,
 0,4 mm); y en la vista de entrada asoma por la fascia 2–9 mm² a 120–140° desde medial. Nada más cambia en la
 medición (piel, lo que se ve con piel, «Pegado al hueso», cruzados).
@@ -1974,6 +1974,59 @@ fuera y ≤ 8 mm, sin saltos entre valores guardados, 0 en reposo, el archivo se
 `entrena-3d-movimiento`: con el archivo, a 30, 51, 90, 129 y 140° ningún tramo queda más de 0,5 mm más por dentro de
 esas cuatro piezas que en reposo. `node tests/unit.js`: 972 de 972. **Si cambia `rodilla.glb`, las inserciones, la
 flexión o los tests de `data/movimientos3d.js`, volver a lanzar `colateral.mjs`** (unos 5 min con su comprobación).
+
+### La inserción femoral del colateral medial queda pegada al epicóndilo (usuario, 2026-12-07, captura a 118°; pendiente de revisión del usuario)
+
+El usuario, tras revisar el cierre en el móvil: al final de la flexión (captura a 118°, vista anterior) la inserción
+femoral del LCM superficial queda oblicua y solo toca el cóndilo por un punto, en vez de apoyar con toda su anchura.
+
+**Causa.** Era el precio anotado arriba, y algo más. La banda se pintaba a lo largo de la recta entre inserciones:
+toda ella, también su huella femoral, giraba con esa recta (más de 100° al final de la flexión), y además lo apartado
+para rodear el cóndilo se aplicaba también al extremo. Medido en los 78 vértices del extremo femoral (hasta el 8 % de
+la recta): respecto al fémur se movían 2,8 / 5,4 / 7,9 / 10,3 / 12,0 mm a 30 / 60 / 90 / 118 / 140°, y los tramos que en
+reposo tocan el hueso se separaban de él 1,6 / 2,2 / 2,4 / 2,9 / 2,7 mm. En los tests, hasta 9,4 mm de movimiento
+(cajón posterior) y 2,8 de separación (rotación a 90°).
+
+**Qué cambia** (`ANCLA_LIG` y `formaLigamento()` en `entrena-3d.js`; solo el LCM superficial, solo su extremo
+femoral). Hasta el 6 % de la recta de reposo (3 mm desde el centro de la inserción: 72 vértices, la huella) la banda
+va **rígida con el fémur**, exactamente como en reposo. Desde ahí sale en la dirección que tenía en reposo y rodea,
+de canto, una polea de 5 mm de radio en el plano que forman esa dirección y la inserción tibial; deja la polea por
+la tangente y va recta a la tibia. El estiramiento se reparte en lo que queda de banda. Lo apartado hacia fuera no
+se aplica en la huella y entra con una rampa en el 12 % siguiente; `tools/modelo-3d/colateral.mjs` mide ya sobre la
+banda curva y repite la medida con lo apartado puesto (hasta 4 repasos), porque en la rampa solo se aplica en parte.
+`modelos/rodilla-colateral.json` regenerado (mismo formato y tamaño). No cambian el `.glb`, el tubo que mide el
+ligamento, su color, su longitud ni el extremo tibial.
+
+**Medido antes → después.** Huella (72 vértices): se mueve respecto al fémur 12,0 → **0 mm** en toda la flexión y en
+los nueve tests; con los 78 vértices de la medida de antes, 12,0 → 0,8 mm (los seis que ya están en la curva). Tramos
+que tocan el hueso en reposo: se separan 2,9 → **0 mm** en la flexión y ≤ 0,1 mm en los tests (2,8 antes).
+`colateral.mjs --comprobar`, lo peor de cada recorrido por dentro de fémur / tibia / menisco medial / porción
+profunda de más que en reposo: 0 en todos, salvo 0,1 mm de fémur en las dos rotaciones (0,2 antes en la de 90°).
+Medición completa (`medir-flexion.mjs --criterio`): **se cumple**, sin subir ningún tope; LCM superficial con 0
+vértices nuevos dentro de fémur, tibia y menisco. Lo que roza por encima baja: grácil 23–37 vértices y 2,3 mm → 5–23
+y 1,6 mm; sartorio hasta 28 y 1,6 mm → 17 y 1,2 mm; semimembranoso 50 a 92° → 33. Lo que asoma por la fascia sumadas
+las 12 vistas, 1152 → 1145 mm² a 120° y 1301 → 1276 a 140°.
+
+**Precio.** (1) Al final de la flexión la banda dibuja un **gancho** junto al epicóndilo: baja 3 mm desde la huella
+y gira unos 120° en 5 mm de radio para ir hacia la tibia; con la malla del modelo (pocos vértices a lo largo) la
+esquina se ve angulosa. Es lo que pide que la huella no gire; el ligamento real se retuerce ahí. (2) La banda curva,
+sin apartar, quedaría más dentro del cóndilo que la recta (6,4 mm frente a 3,5), así que se aparta más: hasta 6,8 mm
+en la flexión (4,3 antes) y 6,5 en el cajón posterior (5,9), siempre fuera de la huella. (3) El mayor movimiento de
+un vértice de la banda en un grado sube de 1,13 a 1,23 mm (tope 1,3), sin saltos. El extremo tibial sigue como
+estaba: gira con la recta y se aparta.
+
+**Probado y descartado.** *Mezclar el giro del fémur con el de la recta según la posición a lo largo de la banda*
+(rígida hasta el 6 %, giro completo al 45 %): la banda seguía hacia distal 2 cm y volvía en horquilla, con un lazo
+separado del cóndilo. *Polea de 7 mm con el 8 % rígido:* gancho más grande, 8,0 mm apartados (el tope del archivo) y
+1,27 mm por grado. Barrido sin apartar a 140° (mm dentro del fémur): recta 3,5; radio 3 / 4 / 5 / 7 mm, 5,4–5,6 /
+5,8–6,1 / 6,3–6,4 / 7,5–7,6. *Solo dejar de apartar el extremo* (la «ventana» de la primera versión del paso 2) no
+se repitió: la huella seguiría girando con la recta.
+
+**Pruebas.** Unitaria del colateral: los dos primeros tramos (la huella) no se apartan en ningún valor de ningún
+movimiento, y el visor lleva el anclaje. Humo `entrena-3d-movimiento`: a 30, 51, 90, 118, 129 y 140° los vértices de
+la huella no se mueven de su sitio sobre el fémur (`caja.anclaDesvio()`, menos de 0,05 mm) ni sus tramos se separan
+del hueso más de 0,5 mm. `node tests/unit.js`: 983 de 983; humo `entrena-3d*`, las seis secciones. **Si cambia
+`ANCLA_LIG`, volver a lanzar `colateral.mjs`.**
 
 ### Cartílago articular (usuario, 2026-12-06; paso 3 del plan de cierre; revisado por el usuario en el móvil (2026-12-07))
 
@@ -2187,7 +2240,7 @@ su ángulo. Medido al cerrar → tope:
 | Con piel: se ve otra cosa a través de ella, en una vista, mm² del lienzo | 0 → 2 | 0 → 2 | 0 → 2 | 7 → 10 | 27 → 35 | 177 |
 | Piel: triángulos dados la vuelta | 0 → 5 | 0 → 5 | 25 → 35 | 161 → 180 | 262 → 290 | 330 |
 
-Y sin ángulo: mayor movimiento de un vértice de un ligamento dibujado en un grado, 1,13 mm (tope 1,3) y **ningún
+Y sin ángulo: mayor movimiento de un vértice de un ligamento dibujado en un grado, 1,13 mm (1,23 desde el anclaje femoral del LCM; tope 1,3) y **ningún
 salto**; «Pegado al hueso», 6,9 % (tope 8 %); la pose medida coincide con la del visor (IoU ≥ 0,985; hoy 0,9936).
 **En los tests:** ningún hueso ni cartílago dentro del de enfrente (holgura ≥ 0,1 mm), cóndilo en los meniscos ≤ 0,15
 mm en los valores guardados, LCM superficial ≤ 0,5 mm más dentro que en reposo de fémur, tibia, menisco medial y
@@ -2209,7 +2262,7 @@ nuevo y lo aprueba el usuario.
 | Hueso y cartílago, flexión cada 5° y cada test en 9 valores | unitarias «cartílago articular — en toda la flexión…» y «… en los tests tampoco…» |
 | Tests sin hueso en hueso (`separa`) | unitaria «tests sin hueso dentro de hueso» |
 | Meniscos, flexión y tests | unitarias «meniscos amoldados…» |
-| Colateral medial | unitaria «el colateral medial rodea el hueso…» y humo `entrena-3d-movimiento` (30, 51, 90, 129 y 140°) |
+| Colateral medial | unitaria «el colateral medial rodea el hueso…» y humo `entrena-3d-movimiento` (30, 51, 90, 118, 129 y 140°; también que la huella femoral no se mueve ni se separa del fémur) |
 | Cruzados sin salto | unitaria de `rodilla-cruzados.json` y `cruzados.mjs --comprobar` |
 | Músculos junto a su fascia (pesos) | unitaria «los isquiotibiales… giran con la fascia que los tapa» |
 | Nada dentro del hueso en reposo; formas 0,5 mm fuera del hueso | unitarias «nada se mete en el hueso» y de las formas |
@@ -2235,7 +2288,7 @@ la rodadura, que se está probando en la rama `claude/rodadura-rodilla`.
 | A 130–140°: grasa a través de la piel, capas casi coplanares que parpadean, vasos y safena menor que cortan la piel por dentro del pliegue, geniculada media dentro del menisco lateral | 177 mm² con piel desde anteromedial a 140°; 822 vértices | Lo mismo | Lo mismo. Aceptado por el criterio |
 | Cruce interno entre músculos que no se ve desde fuera, y triángulos vueltos del semimembranoso, bíceps y gemelos a 92–140° | Hasta 722 triángulos (gemelo medial, 140°) | Precio de los pasos 1, 3 y 4: quitar lo que asomaba lo llevó dentro | Aceptado por el criterio |
 | LLE recto (su forma es la recta entre inserciones) | 5 vértices y 1,7 mm en el fémur a 120° | No se le ha hecho lo del LCM | `colateral.mjs` para el LLE |
-| El LCM roza lo que le pasa por encima y su extremo femoral se separa del epicóndilo al final | Hasta 2,3 mm (grácil); 4,1 mm | Precio de sacarlo del hueso | — |
+| El LCM roza lo que le pasa por encima y, al final de la flexión, hace un gancho junto al epicóndilo | Hasta 1,6 mm (grácil); gira unos 120° en 5 mm de radio | Precio de sacarlo del hueso y de que su huella femoral no gire ni se separe (2026-12-07, pendiente de revisión del usuario) | Más vértices a lo largo de la banda, o una malla propia |
 | La cápsula entra en fémur y tibia | Hasta 14 vértices, 3,6 mm | Malla abierta con piel lineal | Forma por ángulo |
 | Compartimento lateral con 4,7 mm de hueco en reposo y medial con 0,3 | — | Los huesos de Z-Anatomy no son coherentes entre compartimentos; no se ha movido ninguno | Recolocar la tibia o el fémur (rehace todo) |
 | Cartílago: el cuarto inferior de la rótula sin cartílago y el reparto por tercios son nuestros | — | Chen 2022 da grosores, no límites | Fuente para el límite articular de la rótula: sería Grelsamer, Proctor y Bazos 1994 (Am J Sports Med 22(1):61-6, doi 10.1177/036354659402200111), pendiente de que el usuario aporte el PDF o un texto de anatomía |

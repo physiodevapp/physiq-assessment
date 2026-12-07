@@ -1186,8 +1186,12 @@ test('anatomía 3D: el colateral medial rodea el hueso con lo calculado fuera de
     assert(salto <= 100, `${m.id}: lo apartado cambia ${salto / 100} mm entre dos valores guardados (tope 1)`);
     // En reposo la banda es la del modelo: no se aparta
     if (m.id === 'flexion') assert(a.subarray(0, c.puntos).every(x => x === 0), 'a 0° la banda no se aparta');
+    // La huella femoral va anclada al hueso (usuario, 2026-12-07: al final de la flexión se separaba del epicóndilo
+    // y lo tocaba por un punto): sus tramos no se apartan en ningún valor de ningún movimiento
+    for (let i = 0; i < k; i++) assert(a[i * c.puntos] === 0 && a[i * c.puntos + 1] === 0, m.id + ': el extremo femoral no se aparta del hueso');
   }
   const src = leer('entrena-3d.js');
+  assert(/ANCLA_LIG = \{ lcm_superficial: \{ rigido: /.test(src) && /pol\.giroArco\.setFromAxisAngle/.test(src), 'el visor ancla el extremo femoral y curva la banda desde ahí');
   assert(/formaLigamento\(lig, ins, giros, colorLig\(lig\), colateralAparta\(lig\)\)/.test(src), 'el visor aparta la banda con lo guardado');
   assert(leer('.github', 'workflows', 'deploy-to-hub.yml').includes('modelos/rodilla-colateral.json'), 'rodilla-colateral.json se despliega con el modelo');
   assert(leer('tools', 'artefacto-entrena.py').includes('modelos/rodilla-colateral.json'), 'y va en la copia de prueba');

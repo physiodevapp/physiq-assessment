@@ -494,6 +494,15 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       pos.needsUpdate = true; r.puesto = true; mallas[p].geometry.boundingSphere = null; mallas[p].geometry.boundingBox = null;
     }
   }
+  // Extremo femoral anclado (usuario, 2026-12-07, captura a 118°: la inserción femoral del colateral medial quedaba
+  // oblicua y tocaba el epicóndilo por un punto). La banda giraba entera con la recta entre inserciones (más de 100°
+  // al final de la flexión), su huella con ella, y lo apartado para rodear el cóndilo la separaba del hueso hasta
+  // 4 mm. Ahora, hasta `rigido` (fracción de la recta de reposo; la huella) la banda va rígida con el fémur, como
+  // en reposo; desde ahí rodea, de canto, una polea de radio `radio` (m) y sale por la tangente hacia la inserción
+  // tibial, repartiendo el estiramiento en lo que queda. Lo apartado no se aplica en la huella y entra con una
+  // rampa en los `rampa` siguientes (tools/modelo-3d/colateral.mjs lo sabe y lo compensa).
+  const ANCLA_LIG = { lcm_superficial: { rigido: 0.06, radio: 0.005, rampa: 0.12 } };
+  const pesoAncla = (anc, t) => { const x = Math.min(1, Math.max(0, (t - anc.rigido) / anc.rampa)); return x * x * (3 - 2 * x); };
   const restoLig = new Map();
   function formaLigamento(lig, ins, giros, color, aparta = null) {
     const [hA, hB] = Object.keys(ins);
@@ -510,12 +519,32 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const arr = R.geo.attributes.position.array, q = new THREE.Quaternion(), giro = new THREE.Quaternion(), d = new THREE.Vector3(), o = new THREE.Vector3();
     // Hacia fuera: el lado del ligamento (medial o lateral), perpendicular a la recta
     const fuera = new THREE.Vector3(Math.sign(R.A0.x) || 1, 0, 0); fuera.addScaledVector(dn, -fuera.dot(dn)).normalize();
-    const K = aparta ? aparta.length - 1 : 0;
+    // Extremo anclado (ANCLA_LIG): hasta t0 la banda va rígida con su hueso; desde ahí rodea una polea de radio `radio`
+    // en el plano de la recta de reposo (girada con el hueso) y el otro extremo, y sale por la tangente hacia él.
+    const anc = ANCLA_LIG[lig];
+    let pol = null;
+    if (anc) {
+      const L0 = R.D0.length(), e0 = R.D0.clone().applyQuaternion(qA).normalize(), A1 = A.clone().addScaledVector(e0, anc.rigido * L0), b = B.clone().sub(A1);
+      const bx = b.dot(e0), lado = b.clone().addScaledVector(e0, -bx), by = lado.length(), e1 = by > 1e-9 ? lado.multiplyScalar(1 / by) : null;
+      const Mh = Math.hypot(bx, by - anc.radio), phi = e1 ? Math.atan2(by - anc.radio, bx) + Math.asin(Math.min(1, anc.radio / Mh)) : 0;
+      if (phi > 1e-4) {
+        const u = e0.clone().multiplyScalar(Math.cos(phi)).addScaledVector(e1, Math.sin(phi)), nrm = new THREE.Vector3().crossVectors(e0, e1);
+        const Ls = Math.sqrt(Math.max(0, Mh * Mh - anc.radio * anc.radio)), Sa = anc.radio * phi;
+        pol = { e0, A1, u, nrm, O: A1.clone().addScaledVector(e1, anc.radio), E: B.clone().addScaledVector(u, -Ls), Sa, k: (Sa + Ls) / ((1 - anc.rigido) * L0), L0, giroArco: new THREE.Quaternion() };
+      }
+    }
+    const K = aparta ? aparta.length - 1 : 0, haciaLinea = pol ? pol.u : dn;
     for (let i = 0; i < R.n; i++) {
       const ti = R.t[i], tc = Math.min(1, Math.max(0, ti));
-      q.slerpQuaternions(qA, qB, tc); d.copy(R.D0).applyQuaternion(q).normalize(); giro.setFromUnitVectors(d, dn).multiply(q);
-      o.set(R.off[3 * i], R.off[3 * i + 1], R.off[3 * i + 2]).applyQuaternion(giro).add(A).addScaledVector(D, ti);
-      if (aparta) { const x = tc * K, j = Math.min(K - 1, Math.floor(x)); o.addScaledVector(fuera, aparta[j] + (aparta[j + 1] - aparta[j]) * (x - j)); }
+      q.slerpQuaternions(qA, qB, anc ? Math.min(1, Math.max(0, (ti - anc.rigido) / (1 - anc.rigido))) : tc); d.copy(R.D0).applyQuaternion(q).normalize(); giro.setFromUnitVectors(d, haciaLinea).multiply(q);
+      o.set(R.off[3 * i], R.off[3 * i + 1], R.off[3 * i + 2]).applyQuaternion(giro);
+      if (pol) {
+        const s = (ti - anc.rigido) * pol.L0 * (ti > anc.rigido ? pol.k : 1);
+        if (s >= pol.Sa) o.add(pol.E).addScaledVector(pol.u, s - pol.Sa);
+        else { o.add(pol.E).sub(pol.O).applyQuaternion(pol.giroArco.setFromAxisAngle(pol.nrm, -(pol.Sa - Math.max(0, s)) / anc.radio)).add(pol.O); if (s < 0) o.addScaledVector(pol.e0, s); }
+      } else o.add(A).addScaledVector(D, ti);
+      const w = anc ? pesoAncla(anc, ti) : 1;
+      if (aparta && w > 0) { const x = tc * K, j = Math.min(K - 1, Math.floor(x)); o.addScaledVector(fuera, w * (aparta[j] + (aparta[j + 1] - aparta[j]) * (x - j))); }
       arr[3 * i] = o.x; arr[3 * i + 1] = o.y; arr[3 * i + 2] = o.z;
     }
     R.fuera = fuera;
@@ -1636,6 +1665,15 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // fuera de cada vértice se mira hacia dentro y se toma la primera superficie.
   caja.movimiento = async (id, valor) => { const i = movimientos.findIndex(m => m.id === id); if (i < 0) return false; if (!MOV || MOV.i !== i) await entrarMovimiento(i); if (valor != null) ponerValor(valor); return true; };
   caja.colateralGuardado = () => !!colateralDatos;
+  // Extremo anclado: cuánto se apartan de su sitio sobre el hueso los vértices de la huella (m) y cuántos son
+  caja.anclaDesvio = lig => {
+    const f = grupoMov.getObjectByName('forma:' + lig), R = restoLig.get(lig), anc = ANCLA_LIG[lig]; if (!f || !R || !anc) return null;
+    const [hA] = Object.keys(INSERCIONES[lig]), giros = poseHuesos(MOV.mov, MOV.angulo, puntos, movimientos), A = new THREE.Vector3(...insercionesEnPose(INSERCIONES[lig], giros)[hA]), qA = new THREE.Quaternion().setFromRotationMatrix(matrizGiros(giros[hA]));
+    const pos = f.geometry.attributes.position, v = new THREE.Vector3(), o = new THREE.Vector3(); let n = 0, max = 0;
+    for (let i = 0; i < R.n; i++) if (R.t[i] <= anc.rigido) { n++; o.set(R.off[3 * i], R.off[3 * i + 1], R.off[3 * i + 2]).addScaledVector(R.D0, R.t[i]).applyQuaternion(qA).add(A); max = Math.max(max, o.distanceTo(v.fromBufferAttribute(pos, i))); }
+    return { n, max };
+  };
+  caja.colateralPeso = (lig, puntos = 25) => Array.from({ length: puntos }, (_, j) => ANCLA_LIG[lig] ? pesoAncla(ANCLA_LIG[lig], j / (puntos - 1)) : 1);
   // Meniscos amoldados: si usa lo guardado y cuántos vértices de cada uno están ahora fuera de su sitio de reposo
   caja.meniscosGuardados = () => restoMenisco.size;
   caja.meniscosMovidos = () => Object.fromEntries([...restoMenisco].map(([p, r]) => { const a = mallas[p].geometry.attributes.position.array; let n = 0; for (let j = 0; j < a.length; j += 3) if (a[j] !== r.base[j] || a[j + 1] !== r.base[j + 1] || a[j + 2] !== r.base[j + 2]) n++; return [p, n]; }));

@@ -8168,10 +8168,16 @@ async function checkEntrena3dMovimiento(browser, errors) {
     // y la tibia y quedaba por detrás de la porción profunda): con modelos/rodilla-colateral.json, ningún tramo de la
     // banda queda más de 0,5 mm más por dentro del fémur, la tibia, el menisco medial o la porción profunda que en reposo
     const OBST_LCM = ['femur', 'tibia', 'menisco_medial', 'lcm_profundo'];
-    const necesitaLcm = () => page.evaluate(o => { const c = document.querySelector('.visor-3d'); return { guardado: c.colateralGuardado(), n: c.colateralNecesita('lcm_superficial', o) }; }, OBST_LCM);
-    await poner(0); await page.waitForTimeout(150); const lcm0 = await necesitaLcm(); let lcmPeor = 0;
-    for (const a of [30, 51, 90, 129, 140]) { await poner(a); await page.waitForTimeout(150); const x = await necesitaLcm(); for (const h of OBST_LCM) x.n[h].forEach((v, j) => { lcmPeor = Math.max(lcmPeor, v - Math.max(0, lcm0.n[h][j])); }); }
-    const lcmOk = lcm0.guardado && lcmPeor <= 0.0005;
+    // Y su huella femoral no se despega del epicóndilo (usuario, 2026-12-07, captura a 118°: quedaba oblicua y lo
+    // tocaba por un punto): los vértices de la huella siguen en su sitio sobre el fémur (menos de 0,05 mm) y los
+    // tramos que en reposo tocan el hueso no se separan de él más de 0,5 mm
+    const necesitaLcm = () => page.evaluate(o => { const c = document.querySelector('.visor-3d'); return { guardado: c.colateralGuardado(), n: c.colateralNecesita('lcm_superficial', o), huella: c.anclaDesvio('lcm_superficial') }; }, OBST_LCM);
+    await poner(0); await page.waitForTimeout(150); const lcm0 = await necesitaLcm(); let lcmPeor = 0, huellaMax = 0, huellaSepara = 0;
+    for (const a of [30, 51, 90, 118, 129, 140]) { await poner(a); await page.waitForTimeout(150); const x = await necesitaLcm(); for (const h of OBST_LCM) x.n[h].forEach((v, j) => { lcmPeor = Math.max(lcmPeor, v - Math.max(0, lcm0.n[h][j])); });
+      huellaMax = Math.max(huellaMax, x.huella?.max ?? 1); for (const j of [0, 1]) huellaSepara = Math.max(huellaSepara, lcm0.n.femur[j] - x.n.femur[j]); }
+    const huellaOk = lcm0.huella?.n >= 40 && huellaMax <= 0.00005 && huellaSepara <= 0.0005;
+    if (!huellaOk) r.huellaLcmDetalle = { n: lcm0.huella?.n, mueveMm: +(huellaMax * 1000).toFixed(2), separaMm: +(huellaSepara * 1000).toFixed(2) };
+    const lcmOk = lcm0.guardado && lcmPeor <= 0.0005 && huellaOk;
     await poner(90); await page.waitForTimeout(150);
     const formasOk = eT.movimiento.formasLig.map(f => f.id).sort().join() === 'lca,lcm_superficial,lcp,lle' && formaLcm.color === '#ff2bd6' && formaLcm.visible && !tuboLcm.pintado && !tuboLca.pintado
       && Object.values(dentroMax).every(n => n <= 25) && cruce.every(n => n <= 1) && lcmOk;

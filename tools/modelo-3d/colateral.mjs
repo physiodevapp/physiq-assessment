@@ -14,7 +14,10 @@
 // (caja.colateralNecesita: desde 30 mm por fuera de cada vértice, hacia dentro, la primera superficie); lo que
 // sobrepasa lo que ya tenía en reposo con ese obstáculo (las huellas de inserción) es lo que se aparta, con MARGEN,
 // alisado a lo largo de la banda y entre valores vecinos sin bajar nunca de lo necesario.
-// Volver a lanzarlo si cambian rodilla.glb, las inserciones, el eje o los acoplamientos de la flexión, o los tests.
+// El extremo femoral va anclado al hueso (usuario, 2026-12-07; ANCLA_LIG en entrena-3d.js): la huella no se aparta
+// nunca y la banda sale de ella curvándose hacia la tibia; lo que falta se mide sobre esa banda curva y se repite la
+// medida con lo ya apartado (REPASOS), porque junto a la huella lo apartado solo se aplica en parte.
+// Volver a lanzarlo si cambian ANCLA_LIG, rodilla.glb, las inserciones, el eje o los acoplamientos de la flexión, o los tests.
 import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module'; import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -22,7 +25,7 @@ const tiene = n => process.argv.includes('--' + n);
 const ARCHIVO = path.join(RAIZ, 'modelos/rodilla-colateral.json');
 export const LIG = 'lcm_superficial', OBSTACULOS = ['femur', 'tibia', 'menisco_medial', 'lcm_profundo'];
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
-export const PUNTOS = 25, PASO_FLEXION = 1, PASOS_TEST = 16, MARGEN = 0.0003, VENTANA = +arg('ventana', 0), SIGMA_TRAMOS = 1.5, SIGMA_VALORES = 1;
+export const PUNTOS = 25, PASO_FLEXION = 1, PASOS_TEST = 16, MARGEN = 0.0003, VENTANA = +arg('ventana', 0), SIGMA_TRAMOS = 1.5, SIGMA_VALORES = 1, REPASOS = 4, TOPE = 0.008;
 
 const gauss = (x, sigma) => x.map((_, i) => { let w = 0, s = 0; for (let j = 0; j < x.length; j++) { const g = Math.exp(-((i - j) ** 2) / (2 * sigma * sigma)); w += g; s += g * x[j]; } return s / w; });
 // Lo que hay que apartar cada tramo: lo que le falta (ya descontado lo tolerado en reposo), con margen
@@ -73,9 +76,20 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!tiene('comprobar')) {
     const page = await abrir({ sinArchivo: true });
     const reposo = (await medir(page, 'flexion', 0, ceros)).necesita, salida = {};
+    // El extremo femoral va anclado al hueso (ANCLA_LIG en el visor): ahí lo apartado no se aplica (peso 0) y en la
+    // rampa que le sigue solo en parte, así que se repite la medida con lo ya apartado y se añade lo que aún falta
+    const peso = await page.evaluate(({ LIG, PUNTOS }) => document.querySelector('.visor-3d').colateralPeso(LIG, PUNTOS), { LIG, PUNTOS });
+    console.log('peso de lo apartado por tramo:', peso.map(w => w.toFixed(2)).join(' '));
     for (const m of movs) {
       let filas = [];
-      for (let k = 0; k < m.n; k++) filas.push(apartar(falta((await medir(page, m.id, m.desde + k * m.paso, ceros)).necesita, reposo)));
+      for (let k = 0; k < m.n; k++) {
+        const v = m.desde + k * m.paso; let f = apartar(falta((await medir(page, m.id, v, ceros)).necesita, reposo));
+        for (let r = 0; r < REPASOS; r++) {
+          const queda = falta((await medir(page, m.id, v, f)).necesita, reposo); if (Math.max(...queda.map((d, j) => peso[j] > 0 ? d : 0)) < 5e-5) break;
+          const mas = apartar(queda.map((d, j) => peso[j] > 0 && d > 0 ? d / Math.max(peso[j], 0.3) : 0)); f = f.map((x, j) => Math.min(TOPE, x + mas[j]));
+        }
+        filas.push(f.map((x, j) => peso[j] > 0 ? x : 0));
+      }
       filas = alisarValores(filas);
       salida[m.id] = { desde: m.desde, paso: +m.paso.toFixed(6), datos: Buffer.from(Int16Array.from(filas.flat().map(x => Math.round(x * 1e5))).buffer).toString('base64') };
       console.log(`${m.id}: ${m.n} valores; se aparta como mucho ${(Math.max(...filas.flat()) * 1000).toFixed(1)} mm (extremo femoral ${(Math.max(...filas.map(f => f[0])) * 1000).toFixed(1)}, tibial ${(Math.max(...filas.map(f => f[PUNTOS - 1])) * 1000).toFixed(1)})`);
