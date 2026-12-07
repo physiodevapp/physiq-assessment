@@ -157,6 +157,45 @@ Las tablas de abajo son la medición del 2026-12-06 **antes** de ningún arreglo
   se ve con piel, cápsula en el fémur, cruzados (el archivo regenerado es idéntico salvo la huella del `.glb`), hueso
   con hueso y la comprobación de la pose (IoU mínimo 0,9936). Detalle en `docs/entrena-3d.md`, «Los isquiotibiales
   giran con su fascia».
+- **Paso 4 (2026-12-06, primero del plan de cierre; pendiente de revisión del usuario): H5, los dos bíceps por la
+  fascia.** El usuario, tras el paso 3: «ahora se nota el bíceps femoral al flexionar». Misma causa que H4, y se
+  arregla igual, en los pesos (paso 4e de `ajustes.mjs`): al bíceps corto le llega también el campo
+  (`CAMPO_4E_TAMBIEN`) y los dos bíceps no giran menos que la fascia que tienen pegada (`SIGUE_FASCIA`, que ahora
+  vale también para una pieza sin reparto propio, con `cerca`: entero hasta 8 mm de la fascia, nada desde 20). Solo
+  cambian los pesos de los dos bíceps y sus formas (las de «flexion» del corto quedan vacías: la piel lineal ya se
+  da menos la vuelta). Bíceps corto + largo por delante de la fascia, mm²:
+
+  | Vista | 60° | 92° | 120° | 140° |
+  |---|---|---|---|---|
+  | Posterolateral, antes | 0 + 7 | 47 + 65 | 509 + 209 | 243 + 218 |
+  | Posterolateral, después | 0 + 5 | 0 + 43 | 7 + 254 | 65 + 99 |
+  | Posterosuperior, antes | 0 + 2 | 36 + 56 | 74 + 74 | 0 |
+  | Posterosuperior, después | 0 + 2 | 0 + 45 | 5 + 29 | 0 |
+  | Inferolateral, antes | 0 | 11 + 18 | 70 + 88 | 59 + 72 |
+  | Inferolateral, después | 0 | 0 + 16 | 0 + 90 | 38 + 99 |
+  | Lateral, antes | 0 | 20 + 20 | 61 + 38 | 47 + 52 |
+  | Lateral, después | 0 | 0 + 16 | 0 + 47 | 0 + 70 |
+  | Posterior, antes | 0 + 5 | 0 | 0 + 5 | 0 + 52 |
+  | Posterior, después | 0 + 2 | 0 | 0 | 0 |
+  | Anterolateral, antes | 0 | 0 | 0 + 11 | 0 + 27 |
+  | Anterolateral, después | 0 | 0 | 0 + 32 | 0 + 52 |
+
+  Todo lo que asoma por la fascia sin piel, sumadas las 12 vistas (solo `asomaFascia.nuevos`; la cifra del paso 3
+  sumaba además otras categorías): 108 / 315 / 628 / 927 / 1773 / 1566 mm² a 30 / 46 / 60 / 92 / 120 / 140° → **108 / 315
+  / 623 / 767 / 1145 / 1276**. De paso: las dos cabezas dejan de cruzarse (largo dentro del corto, 181 / 149 / 138 / 202 /
+  260 / 218 vértices a 30–140° → 5 / 15 / 19 / 49 / 103 / 115; corto dentro del largo, 167 / 167 / 162 / 182 / 101 / 92 →
+  12 / 15 / 18 / 40 / 91 / 133), entran menos en la grasa subcutánea a 120 / 140° (corto 53 / 70 → 0 / 27; largo 56 / 105
+  → 9 / 51) y el largo se da menos la vuelta (triángulos vueltos a 92 / 120 / 140°, 102 / 226 / 371 → 89 / 198 / 326).
+  **Precio:** el corto se da más la vuelta al final (43 / 97 / 178 → 47 / 136 / 236); la geniculada superior lateral
+  queda dentro del corto en flexión (0 → 40 / 74 / 109 / 85 vértices a 60 / 92 / 120 / 140°) y más dentro del largo a
+  140° (112 → 186), y asoma algo más (posterolateral a 120°, 7 → 27 mm²); la bolsa del gemelo lateral entra en el
+  corto (hasta 46 vértices a 120°); el nervio tibial se ve algo más desde lateral (9 → 25 mm² a 120°, 11 → 34 a
+  140°); el largo aislado se da algo más la vuelta (2 / 4 / 8 / 11 / 15 / 88 → 4 / 6 / 9 / 14 / 21 / 97); «Pegado al hueso»
+  6,8 → 6,9 %. Sin cambios: piel y lo que se ve con piel, grasa poplítea dentro del largo, semimembranoso y
+  semitendinoso, lo que entra en hueso o menisco, holgura fémur–tibia, cruzados (regenerados: mismas cifras) y la
+  comprobación de la pose (IoU mínimo 0,9936). **Queda:** unos 250 mm² de bíceps largo a 120° desde posterolateral,
+  en motas junto al pliegue (65 de 113 rayos salen también sin el pliegue). Variantes probadas y descartadas, en el
+  «Relevo». Detalle en `docs/entrena-3d.md`, «Los dos bíceps giran con su fascia».
 
 ## Hallazgos, por lo que se ve en el móvil
 
@@ -358,7 +397,7 @@ los lados (un abombamiento en el sombreador, proporcional a lo aplastado), que h
 - **H17.** Es H13 (c): formas de doblado para el gemelo medial aislado. El borde dentado de la inserción es de la malla
   de origen; alisarlo sería un retoque del exportador (S), solo estético.
 
-## Relevo (2026-12-06, tras el paso 3)
+## Relevo (2026-12-07, tras el paso 4: paso 1 del plan de cierre)
 
 Para una sesión que no ha visto la conversación en la que se hizo esto. Rama `claude/medicion-flexion-1796558884`.
 
@@ -370,12 +409,24 @@ Para una sesión que no ha visto la conversación en la que se hizo esto. Rama `
 | 0 | Por qué «Pegado al hueso» y los triángulos vueltos de la piel salían peor que lo documentado | Hecho: cambió el modelo, no la medida |
 | 1 | Lo articular hondo fuera del pliegue y tope del pliegue por vértice (`modelos/rodilla-pliegue.json`) | Hecho y **revisado por el usuario en el móvil** |
 | 2 | Cruzados sin salto, calculados fuera del visor (`modelos/rodilla-cruzados.json`) | Hecho y **revisado por el usuario en el móvil** (flexión y tests: sin saltos ni cruces) |
-| 3 | Semimembranoso y semitendinoso que asomaban por la fascia de 30 a 120° (H4) | Hecho, **pendiente de revisión del usuario** |
-| 4 | Sin decidir (ver «Paso siguiente») | **Sin empezar** |
+| 3 | Semimembranoso y semitendinoso que asomaban por la fascia de 30 a 120° (H4) | Hecho y **dado por bueno por el usuario** («salvo que ahora se nota el bíceps femoral al flexionar») |
+| 4 (cierre 1) | Los dos bíceps que asomaban por la fascia a 92–140° (H5) | Hecho, **pendiente de revisión del usuario (al final del plan)** |
+| cierre 2 | Colateral medial: la porción profunda por delante de la superficial y el LCM dentro del hueso | **Sin empezar** |
+| cierre 3 | Cartílago articular (fémur, meseta tibial, rótula) | Sin empezar |
+| cierre 4 | H15 opción (c): meniscos que se deslizan hacia atrás | Sin empezar |
+| cierre 5 | Medición final, criterio de «suficientemente bueno» con cifras, límites y lecciones | Sin empezar |
+
+Desde el 2026-12-06 hay un **plan de cierre** acordado con el usuario: `docs/encargos/entrena-3d-cierre-rodilla.md`
+en la rama `ccr-6f05e0a2-i1hynl` (`git fetch origin ccr-6f05e0a2-i1hynl && git show
+FETCH_HEAD:docs/encargos/entrena-3d-cierre-rodilla.md`; las capturas del usuario, en
+`docs/encargos/capturas-cierre-rodilla/` de esa rama). Cinco pasos en orden; el usuario **no revisa entre pasos**,
+sino al final, así que ya no se para a esperarle: al terminar cada paso se avisa a la sesión coordinadora y se sigue
+(o se pide relevo). Lo que debe mirar en el móvil se va acumulando en esos avisos.
 
 Regla acordada con el usuario: un arreglo por paso; en cada uno medir antes y después, pasar `node tests/unit.js` y
 las secciones de humo `entrena-3d*` (sin subir topes de pruebas ya existentes para que pasen), documentar aquí y en
-`docs/entrena-3d.md`, subir, y **parar hasta que el usuario lo revise en el móvil**.
+`docs/entrena-3d.md` y subir. (Hasta el paso 3 se paraba a esperar la revisión del usuario; con el plan de cierre,
+no.) Si un paso sale peor que lo que arregla, se revierte y se dice en el aviso.
 
 ### Regla de relevo
 
@@ -391,24 +442,26 @@ Pedida por el usuario a través de la sesión coordinadora (2026-12-06), para to
   3D, y para las mediciones; **Opus** para cambios acotados de interfaz o CSS (por ejemplo, la cabecera del inicio en
   3D en pantalla ancha) y para documentación.
 
-### Cifras de referencia de hoy (después del paso 3)
+### Cifras de referencia de hoy (después del paso 4)
 
 - Comprobación de la pose: IoU mínimo de silueta 0,9936 (se exige ≥ 0,985).
-- «Pegado al hueso»: mediana 1,00, p10 0,88, 6,8 % por debajo de 0,8 (antes del paso 3: 0,89 y 6,6 %).
+- «Pegado al hueso»: mediana 1,00, p10 0,88, 6,9 % por debajo de 0,8 (antes del paso 4: 6,8 %; antes del 3: 6,6 %).
 - Piel, triángulos vueltos con pliegue a 30 / 46 / 60 / 92 / 120 / 140°: 0 / 0 / 25 / 161 / 262 / 330.
 - Cápsula dentro del fémur (vértices nuevos) a 46 / 60 / 92 / 120 / 140°: 0 / 1 / 5 / 7 / 10.
-- Todo lo que entra en hueso o menisco a 30 / 46 / 60 / 92 / 120 / 140°: 65 / 108 / 213 / 494 / 811 / 1971 (la sesión
-  del paso 3 midió 65 / 108 / 209 / 500 / 836 / 2060 antes de tocar nada; el relevo anterior daba 157 / 267 / 441 / 776 /
-  2038, contado de otra forma que no he podido reproducir: comparar siempre dos `medicion.json` con el mismo guion).
+- Todo lo que entra en hueso o menisco a 30 / 46 / 60 / 92 / 120 / 140° (suma de `pares[].porAngulo[g].nuevos` con
+  `b` fémur, tibia, peroné, rótula o menisco): 73 / 120 / 225 / 514 / 848 / 2058 (antes del paso 4: … / 2059; la sesión
+  del paso 3 daba 65 / 108 / 213 / 494 / 811 / 1971 contando de otra forma: comparar siempre dos `medicion.json` con el
+  mismo guion).
 - Cruzados: mayor movimiento de un vértice en un grado, LCA 0,93 mm y LCP 0,83; ninguno dentro del otro; LCA en el
   fémur 0 / 0 / 1 / 1 / 3 / 2 vértices a 30–140° y LCP en la tibia 1 / 0 / 0 / 0 / 1 / 1.
 - Hueso con hueso: 0 cm². Holgura fémur–tibia lateral 4,7 / 4,0 / 2,5 / 1,7 / 0,5 / 2,0 / 3,3 mm (sin cambios).
-- H4 tras el paso 3: tabla de «Arreglos hechos». Lo que queda del semitendinoso: 25–29 mm² a 60° desde atrás y 36–38
-  mm² a 92–120° desde posteromedial.
-- Triángulos vueltos con pliegue a 30 / 46 / 60 / 92 / 120 / 140°: semimembranoso 9 / 19 / 29 / 142 / 244 / 347;
-  semitendinoso 2 / 10 / 23 / 46 / 81 / 144.
-- Todo lo que asoma sin piel, 12 vistas: 189 / 475 / 929 / 1152 / 2059 / 2169 mm². Lo mayor que queda es H5 (bíceps
-  corto 508 mm² y largo 209 a 120° desde posterolateral) y los gemelos (H6).
+- H4 (paso 3), sin cambios: quedan 25–29 mm² de semitendinoso a 60° desde atrás y 36–38 a 92–120° desde
+  posteromedial. Triángulos vueltos con pliegue a 30 / 46 / 60 / 92 / 120 / 140°: semimembranoso 9 / 19 / 29 / 142 / 244 /
+  347; semitendinoso 2 / 10 / 23 / 46 / 81 / 144.
+- H5 (paso 4): tabla de «Arreglos hechos». Queda bíceps largo: 254 mm² a 120° desde posterolateral, 90–99 desde
+  inferolateral a 120–140°. Triángulos vueltos: bíceps corto 0 / 4 / 10 / 47 / 136 / 236; largo 4 / 12 / 26 / 89 / 198 / 326.
+- Todo lo que asoma por la fascia sin piel (`visible.sinPiel[*].asomaFascia.*.nuevos` × 2,25, 12 vistas): 108 / 315 /
+  623 / 767 / 1145 / 1276 mm². Lo mayor que queda son los gemelos (H6) y el bíceps largo a 120°.
 - `node tests/unit.js`: 971 de 971.
 
 ### Herramientas
@@ -469,21 +522,33 @@ usuario en el móvil y no se puede comprobar desde aquí que se haya construido.
   «flexion» en el semitendinoso solo a 60°* (ahorraba 2 triángulos): asomaba 180 mm² desde atrás; por eso
   `AHORRO_MIN`. *Tramos más cortos para el semimembranoso* (0/−50, 10/−45): menos codo con todo a la vista, pero
   aislado, a 90–140°, entre un 30 y un 120 % más de triángulos vueltos que el publicado; se quedó en 15/−50.
+- **Paso 4 (H5).** Cada variante con su medición completa (bíceps corto + largo a 120° desde posterolateral; antes,
+  509 + 209 mm²): *solo el campo para el corto*, 88 + 419; *campo y suelo de la fascia solo para el corto*, 0 + 497 (al
+  retirarse el corto queda a la vista el largo que tenía detrás); *suelo para los dos sin `cerca`*, 2 + 245, pero la
+  cara honda del largo subía con la fascia y se metía en la grasa poplítea (199 vértices y 1,8 mm a 30°, 6,6 mm a
+  140°); *con la cintilla entre las fascias del suelo*, 61 + 322; *que además no giren más que la fascia («igualar»)*,
+  0 + 479 con sigma 10 y 11 + 322 con sigma 6; *sigma 6*, 18 + 225 sin `cerca` y 14 + 230 con ella, pero el corto con
+  290–299 triángulos vueltos a 140° (236 con lo publicado). Lo publicado (sigma 10, `cerca` 8/20): 7 + 254.
+  Para probar variantes sin tocar el repo: un guion que importa `ajustar()` y le pasa `campo4e` y `sigueFascia`
+  (tres a la vez, unos 6 min), y una copia del repo por variante (`git ls-files | tar`) con su `.glb` para lanzar
+  `medir-flexion.mjs` desde ella (tres mediciones a la vez, unos 11 min).
 - **Medición.** `WebGLRenderer.prototype.render` no se puede enganchar (es propiedad de instancia): se usa
   `Object3D.prototype.onBeforeRender`. Contar vértices de hueso dentro de hueso se queda corto (el fémur tiene 905):
   se muestrea la superficie cada 1 mm.
 
-### Paso siguiente (sin empezar; lo decide el usuario)
+### Paso siguiente: el colateral medial (paso 2 del plan de cierre; sin empezar)
 
-Por lo que se ve en la vista de entrada (sin piel), lo mayor que queda es **H5: el bíceps por la fascia lata y la
-cintilla a 120–140°** (bíceps corto 508 mm² y largo 209 a 120° desde posterolateral). El bíceps corto es el tercer
-músculo «propio» del paso 4e (tiene formas de flexión), así que es candidato a la misma causa que H4: probar a
-añadirlo a `CAMPO_4E_TAMBIEN` cuesta una pasada de `ajustes.mjs` y una medición, con las herramientas del paso 3. No
-está probado; ahí está la ventana posterolateral, y el bíceps largo no es «propio» (ya recibe el campo), así que lo
-suyo es otra cosa (el relevo anterior apuntaba al pliegue).
-
-Otras candidatas, de la lista de abajo: H1 (franjas de grasa a través de la piel a 140°, capas separadas en el plano
-del pliegue, solo visor), H15 (decisión del usuario pendiente) y H16–H17.
+Del encargo, con las capturas 2 y 3 del usuario (`docs/encargos/capturas-cierre-rodilla/` en la rama
+`ccr-6f05e0a2-i1hynl`): (1) la porción profunda del LCM pasa de repente por delante de la superficial a partir de
+cierto ángulo (captura 2, unos 51°); anatómicamente va siempre por debajo, pegada a la cápsula y al menisco medial;
+(2) el LCM atraviesa la tibia en ciertos ángulos (captura 3, 129°, LCM seleccionado); ya medido: «su forma es una
+banda recta y entra en el epicóndilo (hasta 43 vértices, 3,2 mm)»; (3) el usuario pregunta si es normal la porción
+profunda en flexión en una «zona púrpura» de su captura 3: si al mirarla no se identifica esa zona, decirlo en el
+aviso para preguntarle. Propuesta del encargo: calcular las dos porciones juntas fuera del visor y por ángulo, como
+los cruzados (`tools/modelo-3d/cruzados.mjs`), con la profunda siempre bajo la superficial y ninguna dentro del
+hueso; incluir los tests de valgo y varo. No toca el `.glb` (son formas del visor), así que no hay que reexportar.
+Nada de esto está empezado ni medido en esta sesión; el «antes» es la medición completa de hoy (se relanza en unos
+8 min).
 
 ### Hallazgos que quedan para después
 
@@ -495,7 +560,9 @@ del pliegue, solo visor), H15 (decisión del usuario pendiente) y H16–H17.
 - **H17 y H13**, músculos aislados: gemelo medial sin formas de doblado; gemelo lateral aislado dentro del peroné de 30
   a 92°; el pliegue sigue actuando sobre una pieza aislada.
 - **H1–H3**, con piel a 120–140°: franjas de grasa a través de la piel y capas casi coplanares en el plano del pliegue.
-- **H5–H7**, bíceps a través de la fascia lata y la cintilla, piel y grasa del muslo posterolateral.
+- **H6–H7**, piel y grasa del muslo posterolateral; de H5 quedan las motas del bíceps largo a 120° (unos 250 mm²).
+- Precio del paso 4 por recuperar: la geniculada superior lateral dentro del bíceps corto en flexión (y a la vista,
+  27 mm² a 120°); el corto se da más la vuelta a 120–140°; la bolsa del gemelo lateral dentro del corto.
 - **LCM superficial**: su forma es una banda recta y entra en el epicóndilo (hasta 43 vértices, 3,2 mm).
 - **Vasos poplíteos y safena menor a 140°**: cortan la piel por dentro del pliegue y se pliegan sobre sí mismos.
 - **Gemelos aplanados** al final de la flexión: el pliegue no conserva el volumen.
@@ -511,9 +578,9 @@ del pliegue, solo visor), H15 (decisión del usuario pendiente) y H16–H17.
 
 ### Lo que convendría saber al empezar de cero
 
-- Si el usuario ha dado por bueno el paso 3: sin piel, de 30 a 120°, desde atrás y desde posteromedial; y aislados, el
-  semimembranoso y el semitendinoso a 60–140° (sus formas «aislado» se han recalculado con los pesos nuevos).
-- Qué decide sobre H15: si elige (a) o (b), los cruzados se regeneran (es volver a lanzar el guion).
+- El usuario dio por bueno el paso 3. El paso 4 lo revisará al final del plan: sin piel, de 90 a 140°, desde
+  posterolateral y desde arriba y atrás (su captura 1); y los dos bíceps aislados a 60–140°.
+- H15: el plan de cierre elige la opción (c), meniscos que se deslizan, después del cartílago (pasos 3 y 4).
 - Los tests (Lachman, cajones, valgo y varo, rotaciones) no están medidos grado a grado; solo la flexión. En ellos
   los dos músculos siguen a la tibia con los pesos nuevos: no se ha medido si asoman.
 - Todo se ha medido en swiftshader, con rayos paralelos desde 12 direcciones y a siete ángulos: lo que el usuario ve

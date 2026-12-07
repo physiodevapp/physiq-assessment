@@ -994,25 +994,32 @@ test('anatomía 3D: el semimembranoso no hace el codo (triángulos vueltos a 23,
   for (const b of sm.skeleton.bones) { b.matrix.copy(b.parent.matrixWorld).invert().multiply(b.userData.r); }
   sm.morphTargetInfluences.fill(0); escena.updateMatrixWorld(true); sm.skeleton.update();
 });
-test('anatomía 3D: el semimembranoso y el semitendinoso giran con la fascia que los tapa (ajustes.mjs, 4e: el campo también les llega)', () => {
+test('anatomía 3D: los isquiotibiales (semimembranoso, semitendinoso y los dos bíceps) giran con la fascia que los tapa (ajustes.mjs, 4e: el campo también les llega)', () => {
   // H4 de docs/entrena-3d-medicion-flexion.md (usuario, 2026-12-06, captura a 109°): desde el paso 4e la fascia iba
   // con el campo de pesos y estos dos músculos no; giraban menos que ella y asomaban en rojo por detrás del muslo
   // de 30 a 120° (13 cm² a 60°). Junto a la fascia (a menos de 8 mm de uno de sus vértices), de 65 mm por debajo
   // de la interlínea a 60 por encima, casi ningún vértice lleva más de 0,1 menos de fracción de tibia que ella.
   // Antes del arreglo: semimembranoso 167 de 702 y semitendinoso 107 de 386; después, 55 y 6.
   const AJ = readFileSync(fileURLToPath(new URL('../../tools/modelo-3d/ajustes.mjs', import.meta.url)), 'utf8');
-  assert.ok(/CAMPO_4E_TAMBIEN = \['semimembranoso', 'semitendinoso'\]/.test(AJ) && /SIGUE_FASCIA = \{ sigma: 10, piezas: \['semitendinoso'\]/.test(AJ), 'el exportador lo reproduce (ajustes.mjs)');
+  assert.ok(/CAMPO_4E_TAMBIEN = \['semimembranoso', 'semitendinoso', 'biceps_corto'\]/.test(AJ) && /SIGUE_FASCIA = \{ sigma: 10, piezas: \['semitendinoso', 'biceps_corto', 'biceps_largo'\]/.test(AJ) && /cerca: \{ piezas: \['biceps_corto', 'biceps_largo'\], lleno: 8, nada: 20 \}/.test(AJ), 'el exportador lo reproduce (ajustes.mjs)');
   const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
   const frac = m => { const si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, f = m.skeleton.bones.map(b => b.name === 'seg_tibia' ? 1 : /^seg_medio_\d+$/.test(b.name) ? +b.name.slice(10) / 100 : 0);
     return Array.from({ length: si.count }, (_, i) => { let t = 0; for (let c = 0; c < 4; c++) t += sw.getComponent(i, c) * f[si.getComponent(i, c)]; return t; }); };
   const pos = (m, i) => new THREE.Vector3().fromBufferAttribute(m.geometry.attributes.position, i).applyMatrix4(m.matrixWorld);
   const F = []; for (const id of ['fascia_lata', 'fascia_poplitea', 'fascia_crural']) { const m = mallas[id], sf = frac(m); for (let i = 0; i < sf.length; i++) F.push([pos(m, i), sf[i]]); }
-  const atras = id => { const m = mallas[id], sm = frac(m); let n = 0, malos = 0;
-    for (let i = 0; i < sm.length; i++) { const p = pos(m, i); if (p.y < -0.065 || p.y > 0.06) continue; let d0 = 0.008, cerca = null; for (const f of F) { const d = f[0].distanceTo(p); if (d < d0) { d0 = d; cerca = f; } } if (!cerca) continue; n++; if (sm[i] - cerca[1] < -0.1) malos++; }
+  const atras = (id, margen = 0.1) => { const m = mallas[id], sm = frac(m); let n = 0, malos = 0;
+    for (let i = 0; i < sm.length; i++) { const p = pos(m, i); if (p.y < -0.065 || p.y > 0.06) continue; let d0 = 0.008, cerca = null; for (const f of F) { const d = f[0].distanceTo(p); if (d < d0) { d0 = d; cerca = f; } } if (!cerca) continue; n++; if (sm[i] - cerca[1] < -margen) malos++; }
     return { n, malos }; };
   const a = atras('semimembranoso'), b = atras('semitendinoso');
   assert.ok(a.n > 500 && b.n > 250, `vértices junto a la fascia: ${a.n} y ${b.n}`);
   assert.ok(a.malos <= 70 && b.malos <= 15, `giran menos que su fascia: semimembranoso ${a.malos} de ${a.n}, semitendinoso ${b.malos} de ${b.n}`);
+  // H5 (usuario, 2026-12-06, tras el paso 3: «ahora se nota el bíceps femoral al flexionar»): los dos bíceps asomaban
+  // por la fascia lata a 92–140° (718 mm² a 120° desde posterolateral). El corto no recibía el campo; el largo sí, y
+  // aun así llevaba 0,03–0,04 menos de tibia que la fascia por debajo del eje. Con un margen de 0,05 —a 120° eso ya
+  // son varios milímetros—, antes: corto 100 de 183 y largo 51 de 541.
+  const c = atras('biceps_corto', 0.05), l = atras('biceps_largo', 0.05);
+  assert.ok(c.n > 150 && l.n > 450, `vértices de los bíceps junto a la fascia: ${c.n} y ${l.n}`);
+  assert.ok(c.malos <= 20 && l.malos <= 30, `giran menos que su fascia: bíceps corto ${c.malos} de ${c.n}, bíceps largo ${l.malos} de ${l.n}`);
 });
 
 // ---------- Tejido subcutáneo (exportar.py, 5e'; usuario, 2026-12-05) ----------

@@ -229,6 +229,8 @@ export const MODELOS_3D = {
     // bíceps no mejoraba a ningún ángulo).
     // 2026-12-06 (H4, docs/entrena-3d.md, «Los isquiotibiales giran con su fascia»): el semimembranoso pasa de
     // 20/−50 a 15/−50 con sus pesos nuevos (sus formas de «flexion» vuelven a usarse, de 30 a 70°).
+    // 2026-12-07 (H5, «Los dos bíceps giran con su fascia»): con sus pesos nuevos las formas de «flexion» del
+    // bíceps corto quedan vacías (la piel lineal se da menos la vuelta); las «aislado» siguen.
     envolventes: {
       semimembranoso: { desde: 15, hasta: -50 },
       semitendinoso: { desde: 20, hasta: -50 },

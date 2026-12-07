@@ -1857,6 +1857,68 @@ largo de los dedos dentro de la tibia, 95 mm por debajo de la interlínea, que *
 queda anotado en la prueba como conocido; se quita con el paso 7a de `ajustes.mjs` en un reexportado. `node
 tests/unit.js`: 971 de 971; humo `entrena-3d`, `-inicio`, `-teclas`, `-movimiento`, `-juego` y `-tests`.
 
+### Los dos bíceps giran con su fascia (usuario, 2026-12-06, tras el paso 3; pendiente de su revisión)
+
+Tras dar por buenos los isquiotibiales mediales, el usuario: «ahora se nota el bíceps femoral al flexionar» (captura
+posterolateral en flexión profunda: una franja roja junto al pliegue, a través de la fascia). Era H5 de la medición:
+a 120°, desde posterolateral, 509 mm² de bíceps corto y 209 de bíceps largo por delante de la fascia.
+
+**Causa, medida.** La misma que en H4, con un matiz por cabeza:
+
+- *Bíceps corto:* es el tercer músculo con formas de flexión y, como los otros dos antes del paso 3, se repartía solo
+  dentro de su pieza en el paso 4e de `ajustes.mjs`; la fascia de encima va con el campo. Junto a la fascia, 100 de
+  sus 183 vértices llevaban más de 0,05 menos de fracción de tibia que ella.
+- *Bíceps largo:* ya recibía el campo (no tiene reparto propio), y aun así llevaba 0,03–0,04 menos de tibia que la
+  fascia de 10 a 30 mm por debajo del eje (0,24 / 0,33 / 0,53 frente a 0,27 / 0,37 / 0,57): a 120° eso son varios
+  milímetros, más que los 1,5 mm que lo separan de ella. Además, al retirarse el corto queda a la vista el largo que
+  tenía detrás: arreglar solo el corto dejaba 497 mm² de largo en esa vista.
+
+**Qué cambia (paso 4e de `tools/modelo-3d/ajustes.mjs`):**
+
+- `CAMPO_4E_TAMBIEN` suma `biceps_corto`: le llega el campo, además de su reparto propio.
+- `SIGUE_FASCIA.piezas` suma `biceps_corto` y `biceps_largo`: no giran menos que la fascia de alrededor. El suelo vale
+  ahora también para piezas sin reparto propio (el largo).
+- `SIGUE_FASCIA.cerca = { piezas: los dos bíceps, lleno: 8, nada: 20 }`: en ellos el suelo solo cuenta entero hasta 8 mm
+  de un vértice de fascia y se apaga a los 20. Sin esto, la cara honda del bíceps largo (a 20–30 mm de la fascia)
+  subía con ella y se metía en la grasa poplítea: 199 vértices y 1,8 mm ya a 30°, 6,6 mm a 140°. El semitendinoso
+  sigue como en el paso 3 (sin `cerca`): sus pesos no cambian.
+
+**Formas.** Con los pesos nuevos la piel lineal del bíceps corto se da la vuelta menos que antes sus formas (25
+triángulos a 80° frente a 62), así que `envolventes.mjs` deja vacías todas sus formas de «flexion» (como las del
+semitendinoso): con todo a la vista va con la piel lineal. Las «aislado» de los dos se recalculan. El `.glb` pasa de
+1,45 a 1,44 MB. Publicado como en el paso 3 (reexportar, `ajustes.mjs`, `trasplantar-pesos.mjs` con
+`biceps_corto,biceps_largo`, `envolventes.mjs --solo`, `comprimir.mjs`, tope del pliegue y cruzados); controles: con
+el `ajustes.mjs` de antes el trasplante no cambia ningún vértice de los cuatro isquiotibiales, y con el nuevo solo
+cambian los dos bíceps (640 de 1071 y 506 de 1835).
+
+**Medido antes y después** (bíceps corto + largo por delante de la fascia, mm²; tabla completa en
+`docs/entrena-3d-medicion-flexion.md`, «Arreglos hechos», paso 4): desde posterolateral, 47 + 65 a 92° → 0 + 43; 509 +
+209 a 120° → 7 + 254; 243 + 218 a 140° → 65 + 99. Todo lo que asoma por la fascia, sumadas las 12 vistas, a 92 / 120 /
+140°: 927 / 1773 / 1566 → 767 / 1145 / 1276 mm². De paso, las dos cabezas dejan de cruzarse entre sí (181 vértices del
+largo dentro del corto a 30° → 5; 260 a 120° → 103) y entran menos en la grasa subcutánea a 120–140°.
+
+**Precio:** el bíceps corto se da más la vuelta al final (triángulos vueltos 43 / 97 / 178 → 47 / 136 / 236 a 92 / 120
+/ 140°; el largo, menos: 102 / 226 / 371 → 89 / 198 / 326); la arteria geniculada superior lateral queda dentro del
+bíceps corto en flexión (0 → 74 / 109 / 85 vértices a 92 / 120 / 140°) y asoma algo más (7 → 27 mm² a
+120°); la bolsa del gemelo lateral entra en el corto (hasta 46 vértices); el nervio tibial se ve algo más desde
+lateral (9 → 25 mm² a 120°, 11 → 34 a 140°); «Pegado al hueso», 6,8 → 6,9 %. No cambian la piel, lo que se ve con piel,
+la grasa poplítea, los cruzados ni lo que entra en hueso.
+
+**Límites.** Queda bíceps largo a la vista: unos 250 mm² a 120° desde posterolateral, ya no como una franja sino como
+motas junto al pliegue (algo más de la mitad se ve también sin el pliegue del visor: es de los pesos; el resto lo
+hace el pliegue). La captura del usuario no lleva ángulo; se midieron 92, 120 y 140°. En los tests no se ha medido.
+
+**Probado y descartado** (cada variante, con su medición completa): solo el campo para el corto (quedaban 88 + 419
+mm² a 120°); campo y suelo solo para el corto (0 + 497: el largo, al descubierto); el suelo sin `cerca` (247 mm², pero
+el largo dentro de la grasa poplítea hasta 6,6 mm); añadir la cintilla a las fascias del suelo (383 mm²); que además
+no giren *más* que la fascia, «igualar» (479 mm² con sigma 10, 333 con 6: asoma el doble); sigma 6 en vez de 10, con
+o sin `cerca` (243 y 244 mm² a 120°, pero 290–299 triángulos vueltos en el corto a 140° frente a 236).
+
+**Pruebas.** La unitaria del paso 3 se amplía a los dos bíceps («los isquiotibiales… giran con la fascia que los
+tapa»): junto a la fascia, con un margen de 0,05, bíceps corto 100 de 183 → dentro del tope de 20, y largo 51 de 541 →
+dentro del tope de 30. `node tests/unit.js`: 971 de 971; humo `entrena-3d`, `-inicio`, `-teclas`, `-movimiento`,
+`-juego` y `-tests`.
+
 ### Pendiente: la cabecera del inicio en 3D en pantalla ancha (usuario, 2026-12-06; sin arreglar)
 
 El usuario ve la cabecera de Entrena apelmazada en una pantalla que no es de móvil: «Créditos» montado y cortado
