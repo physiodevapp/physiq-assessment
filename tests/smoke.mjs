@@ -8276,17 +8276,25 @@ async function checkEntrena3dMovimiento(browser, errors) {
       await page.tap('.v3-herr [data-v3-menu="lista"]'); await page.fill('#v3Buscar', 'fémur'); await page.tap('#v3Pop [data-v3-pieza="femur"]'); await page.evaluate(() => document.activeElement?.blur());
       await page.tap('#v3Elegida [data-v3="ficha-mas"]'); await page.waitForSelector('#v3FichaMas');
       const pistaHueso = await page.textContent('#v3FichaMas .v3-pista-ficha'), opAntes = (await estado()).opacidadFemur;
-      const esquina = await page.$eval('.visor-3d canvas', c => { const q = c.getBoundingClientRect(); return { x: q.left + 10, y: q.top + 14 }; });
-      await page.touchscreen.tap(esquina.x, esquina.y); await page.waitForTimeout(200);
+      // Dos toques fuera en sitios a más de 30 px (DOBLE_TOQUE de entrena-3d.js): en el mismo punto, con el runner
+      // cargado los dos eventos llegaban a menos de 350 ms, contaban como doble toque (centra) y el fémur no se
+      // soltaba (CI, 2026-12-07). Cada paso espera a su condición, no un tiempo.
+      const fuera = await page.$eval('.visor-3d canvas', c => { const q = c.getBoundingClientRect(); return [{ x: q.left + 10, y: q.top + 14 }, { x: q.left + 10, y: q.top + 90 }]; });
+      await page.touchscreen.tap(fuera[0].x, fuera[0].y);
+      await page.waitForFunction(() => document.querySelector('.visor-3d').estado().natural, null, { timeout: 5000 }).catch(() => {});
       const eN = await estado();
-      await page.waitForTimeout(500);   // dos toques seguidos serían un doble toque (centra)
-      await page.touchscreen.tap(esquina.x, esquina.y); await page.waitForTimeout(200);
+      await page.touchscreen.tap(fuera[1].x, fuera[1].y);
+      await page.waitForFunction(() => document.querySelector('.visor-3d').estado().elegida === null, null, { timeout: 5000 }).catch(() => {});
       const eS = await estado();
       r.pista = /su color en la escala/.test(pistaLig) && /opaca y en su color/.test(pistaHueso) && opAntes < 1
         && eN.natural && eN.elegida === 'femur' && eN.opacidadFemur === 1 && eN.colorElegida !== '#ff2bd6' && !(await page.$('#v3FichaMas'))
         && eS.elegida === null && eS.opacidadFemur < 1;
       if (!r.pista) r.pistaDetalle = { pistaLig, pistaHueso, opAntes, n: [eN.natural, eN.elegida, eN.opacidadFemur, eN.colorElegida], s: [eS.elegida, eS.opacidadFemur] };
-      await page.touchscreen.tap(pt.x, pt.y); await page.waitForTimeout(250);
+      // Lo que sigue (Aislar) parte del LCM elegido: se comprueba en vez de suponerlo
+      if ((await estado()).elegida) await page.click('#v3Elegida [data-v3="soltar"]');
+      await page.touchscreen.tap(pt.x, pt.y);
+      r.pista = r.pista && await page.waitForFunction(() => document.querySelector('.visor-3d').estado().elegida === 'lcm_superficial', null, { timeout: 5000 }).then(() => true, () => false);
+      if (!r.pista) r.pistaDetalle = { ...(r.pistaDetalle || {}), vuelta: (await estado()).elegida };
     }
     if (eT.elegida) {
       await page.click('#v3Elegida [data-v3="aislar"]'); await page.waitForTimeout(150);
