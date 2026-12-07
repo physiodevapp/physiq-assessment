@@ -7996,6 +7996,10 @@ async function checkEntrena3dMovimiento(browser, errors) {
     r.colores = col.lca === '#3b82f6' && col.lcp === '#ef4444' && col.lcm_superficial === '#9ca3af' && col.lle === '#9ca3af'
       && (await page.textContent('#v3MovGrados')) === '90°';
     if (!r.colores) r.coloresDetalle = col;
+    // Cartílago articular (dibujado por PhysiQ, 2026-12-07): se ve en el movimiento y con la misma opacidad que su hueso
+    const cart = await page.evaluate(() => { const v = document.querySelector('.visor-3d'); return ['cartilago_femur', 'cartilago_tibia', 'cartilago_rotula', 'femur', 'tibia', 'rotula'].map(id => v.pintada(id)); });
+    r.cartilago = cart.every(x => x && x.visible && !x.fondo) && [0, 1, 2].every(k => cart[k].opacidad === cart[k + 3].opacidad);
+    if (!r.cartilago) r.cartilagoDetalle = cart;
     // Leyenda (bloque 0.4b): una fila de chips sobre el deslizador, plegada al entrar (usuario, 2026-12-04); «Leyenda» la abre y la pliega
     const plegada = e2;
     await page.tap('.v3-mov-pie [data-v3="leyenda"]'); await page.waitForTimeout(150);
@@ -8345,7 +8349,7 @@ async function checkEntrena3d(browser, errors) {
     await menu('capas');
     for (let i = 0; i < 6; i++) await page.click('[data-v3="quitar"]');
     const e7 = await estado();
-    r.capas = e7.capa === 9 && e7.visibles === 4 && e7.menu === 'capas' && await page.$eval('[data-v3="quitar"]', b => b.disabled)
+    r.capas = e7.capa === 9 && e7.visibles === 7 &&   /* 4 huesos y los 3 cartílagos articulares */ e7.menu === 'capas' && await page.$eval('[data-v3="quitar"]', b => b.disabled)
       && (await page.textContent('[data-v3-insignia="capas"]')) === '9' && /de 9/.test(await page.textContent('.v3-capa-txt'));
     await page.click('[data-v3="poner"]');
     r.capas = r.capas && (await estado()).capa === 8;
@@ -8380,8 +8384,8 @@ async function checkEntrena3d(browser, errors) {
     const txtSolo = await page.textContent('.v3-capa-txt');
     await page.click('[data-v3="hacia-dentro"]');
     const h4 = await estado();
-    r.soloCapa = s5.soloCapa && s5.capa === 5 && s5.visibles === enCapa(5) && s5.fondo === 4 && s5.menu === 'capas'
-      && relSolo === 'fuera,fuera,fuera,fuera,actual,fuera,fuera,fuera,fuera' && s4.capa === 4 && s4.visibles === enCapa(4) && s4.fondo === 4
+    r.soloCapa = s5.soloCapa && s5.capa === 5 && s5.visibles === enCapa(5) && s5.fondo === 7 && s5.menu === 'capas'
+      && relSolo === 'fuera,fuera,fuera,fuera,actual,fuera,fuera,fuera,fuera' && s4.capa === 4 && s4.visibles === enCapa(4) && s4.fondo === 7
       && /Solo la capa 4/.test(txtSolo) && !h4.soloCapa && h4.fondo === 0 && h4.visibles === [4, 5, 6, 7, 8, 9].reduce((a, n) => a + enCapa(n), 0);
     if (!r.soloCapa) r.soloCapaDetalle = { s5, relSolo, s4, txtSolo, h4 };
     await page.click('[data-v3-capa="9"]');
@@ -8475,7 +8479,7 @@ async function checkEntrena3d(browser, errors) {
     await page.click('[data-v3="todo"]');
     // Aislada se ve con el color de su tejido (hueso), sin el magenta; al mostrar todo vuelve el magenta
     const trasTodo = await estado();
-    r.aislar = ais.aislada === 'tibia' && ais.visibles === 1 && ais.fondo === 3 && capasApagado && trasTodo.visibles === 4
+    r.aislar = ais.aislada === 'tibia' && ais.visibles === 1 && ais.fondo === 6 && capasApagado && trasTodo.visibles === 7
       && magenta === '#ff2bd6' && ais.colorElegida === '#e6d9bd' && trasTodo.colorElegida === '#ff2bd6';
     if (!r.aislar) r.aislarDetalle = { magenta, ais: ais.colorElegida, trasTodo: trasTodo.colorElegida };
     // Tocar fuera: la pieza sigue elegida pero en su color (lo demás aún en transparente); otro toque la suelta

@@ -645,7 +645,9 @@ function medir(G) {
     return { B, W }; })());
   const puntoDe = (id, a, k) => { const p = piezas[id], P = p.con[a], { B } = muestras(id), t = B[3 * k], u = B[3 * k + 1], v = B[3 * k + 2], x = j => p.idx[t + j] * 3; return [0, 1, 2].map(c => P[x(0) + c] * (1 - u - v) + P[x(1) + c] * u + P[x(2) + c] * v); };
   res.huesos = {};
-  for (const [A, B] of [['femur', 'tibia'], ['tibia', 'femur'], ['femur', 'perone'], ['rotula', 'femur'], ['femur', 'menisco_lateral'], ['femur', 'menisco_medial']]) {
+  for (const [A, B] of [['femur', 'tibia'], ['tibia', 'femur'], ['femur', 'perone'], ['rotula', 'femur'], ['femur', 'menisco_lateral'], ['femur', 'menisco_medial'],
+    // cartílago contra cartílago (tools/modelo-3d/cartilago.mjs) y contra los meniscos
+    ['cartilago_femur', 'cartilago_tibia'], ['cartilago_tibia', 'cartilago_femur'], ['cartilago_rotula', 'cartilago_femur'], ['cartilago_femur', 'cartilago_rotula'], ['cartilago_femur', 'menisco_lateral'], ['cartilago_femur', 'menisco_medial'], ['cartilago_tibia', 'menisco_lateral'], ['cartilago_tibia', 'menisco_medial']]) {
     if (!piezas[A] || !piezas[B] || !cerrada[B]) continue; const fila = {}, { W } = muestras(A);
     for (const a of ANGULOS) { const arb = arbolDe(B, a); let area = 0, prof = 0; for (let k = 0; k < W.length; k++) { const q = puntoDe(A, a, k); if (dentro(arb, q)) { area += W[k]; const d = distancia(arb, q); if (d > prof) prof = d; } } fila[a] = { cm2: +(area / 100).toFixed(2), profMax: r1(prof) }; }
     res.huesos[`${A} en ${B}`] = fila;

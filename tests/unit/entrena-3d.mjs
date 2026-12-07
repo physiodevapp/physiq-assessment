@@ -159,7 +159,8 @@ test('anatomía 3D: cada pieza con nombre, tipo, capa (1–9), sistema y, si la 
   }
   // Toda capa tiene algo y los huesos son la última
   for (const c of CAPAS_3D) assert.ok(R.piezas.some(p => p.capa === c.n), `capa ${c.n} vacía`);
-  assert.ok(R.piezas.filter(p => p.capa === 9).every(p => p.tipo === 'hueso'));
+  // La capa 9: los huesos y su cartílago articular (cada pieza de cartílago, con su hueso en `de`)
+  assert.ok(R.piezas.filter(p => p.capa === 9).every(p => p.tipo === 'hueso' || (p.tipo === 'cartilago' && R.piezas.some(h => h.id === p.de && h.tipo === 'hueso'))));
   // La piel (dibujada por PhysiQ, 2026-12-03): sola en la capa 1, en su sistema fijo (no se apaga en Tejidos) y
   // apagada al entrar; el tejido subcutáneo (2026-12-05), solo en la capa 2, en el mismo sistema, con su nota de
   // grosores, también apagado (capaEntrada 3: la capa de fuera de antes).
@@ -211,12 +212,12 @@ test('anatomía 3D: capas y sistemas (lib/modelo3d.js)', () => {
   // «Solo esta capa»: solo las piezas de esa capa; los huesos, de fondo (no visibles ni elegibles)
   const S = L.estadoInicial3d(R); S.soloCapa = true; S.capa = 6;
   assert.ok(L.piezasVisibles(R, S).length && L.piezasVisibles(R, S).every(p => p.capa === 6));
-  assert.deepEqual(R.piezas.filter(p => L.piezaFondo(p, S)).map(p => p.id).sort(), R.piezas.filter(p => p.tipo === 'hueso').map(p => p.id).sort());
+  assert.deepEqual(R.piezas.filter(p => L.piezaFondo(p, S)).map(p => p.id).sort(), R.piezas.filter(p => L.esHueso(p)).map(p => p.id).sort());
   assert.ok(R.piezas.every(p => !(L.piezaFondo(p, S) && L.piezaVisible(p, S))), 'una pieza de fondo no cuenta como visible');
   S.capa = 9; assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'en la capa de los huesos no hay fondo');
   S.capa = 6; S.sistemas.delete('hueso'); assert.ok(!R.piezas.some(p => L.piezaFondo(p, S)), 'sin huesos en Tejidos, sin fondo');
   // Aislando, siempre los demás huesos de fondo (también con los huesos apagados en Tejidos), nunca la pieza aislada
-  const huesos = R.piezas.filter(p => p.tipo === 'hueso').map(p => p.id).sort();
+  const huesos = R.piezas.filter(p => L.esHueso(p)).map(p => p.id).sort();   // con su cartílago
   S.aislada = 'lca'; assert.deepEqual(R.piezas.filter(p => L.piezaFondo(p, S)).map(p => p.id).sort(), huesos, 'aislando, los huesos de fondo');
   S.sistemas.add('hueso'); S.soloCapa = false; assert.deepEqual(R.piezas.filter(p => L.piezaFondo(p, S)).map(p => p.id).sort(), huesos);
   S.aislada = 'tibia'; assert.deepEqual(R.piezas.filter(p => L.piezaFondo(p, S)).map(p => p.id).sort(), huesos.filter(id => id !== 'tibia'), 'un hueso aislado no es su propio fondo');
@@ -753,6 +754,8 @@ test('anatomía 3D: esqueleto con piel — rígidas colgadas de su hueso, el res
   const bloque = py.slice(py.indexOf('RIGIDAS = {'));
   const lista = seg => [...bloque.match(new RegExp(`'${seg}': \\[([^\\]]*)\\]`, 's'))[1].matchAll(/'([a-z_]+)'/g)].map(m => m[1]);
   const rig = { femur: lista('femur'), tibia: lista('tibia'), rotula: lista('rotula') };
+  // más el cartílago articular de cada hueso, que añade cartilago.mjs después del exportador
+  for (const h of Object.keys(rig)) rig[h].push('cartilago_' + h);
   const hijos = s => (nodo('seg_' + s).children || []).map(i => j.nodes[i].name).filter(n => !n.startsWith('seg_'));
   assert.deepEqual(hijos('tibia').sort(), [...rig.tibia].sort(), 'rígidas de la tibia, hijas de su hueso');
   assert.deepEqual(hijos('rotula').sort(), [...rig.rotula].sort(), 'rígidas de la rótula, hijas de su hueso');
@@ -1184,4 +1187,68 @@ test('anatomía 3D: el colateral medial rodea el hueso con lo calculado fuera de
   assert(/formaLigamento\(lig, ins, giros, colorLig\(lig\), colateralAparta\(lig\)\)/.test(src), 'el visor aparta la banda con lo guardado');
   assert(leer('.github', 'workflows', 'deploy-to-hub.yml').includes('modelos/rodilla-colateral.json'), 'rodilla-colateral.json se despliega con el modelo');
   assert(leer('tools', 'artefacto-entrena.py').includes('modelos/rodilla-colateral.json'), 'y va en la copia de prueba');
+});
+
+// ---------- Cartílago articular (tools/modelo-3d/cartilago.mjs; paso 3 del cierre de la rodilla, 2026-12-07) ----------
+const CART = await import('../../tools/modelo-3d/cartilago.mjs');
+test('anatomía 3D: cartílago articular — tres piezas dibujadas por PhysiQ, cada una con su hueso, en su capa y con el grosor de Chen 2022', () => {
+  const ids = Object.values(CART.PIEZAS);
+  assert.deepEqual(R.piezas.filter(p => p.tipo === 'cartilago').map(p => p.id).sort(), [...ids].sort());
+  for (const [hueso, id] of Object.entries(CART.PIEZAS)) {
+    const p = R.piezas.find(x => x.id === id);
+    assert.ok(p.de === hueso && p.capa === 9 && p.sistema === 'hueso', `${id}: con su hueso, en su capa y su sistema`);
+    assert.ok(/esquemático, dibujado por PhysiQ/.test(p.nombre) && /Chen 2022/.test(p.nota), `${id}: el nombre dice quién lo dibuja y la nota, la fuente del grosor`);
+    assert.ok(L.esHueso(p) && L.piezaFondo(p, { ...L.estadoInicial3d(R), aislada: 'lca' }), `${id}: en el visor cuenta como hueso`);
+  }
+  assert.ok(/cartílago articular/.test(R.credito) && /cartílago articular/i.test(leer('modelos', 'LICENCIA.txt')), 'crédito y licencia lo nombran');
+  assert.ok(CAPAS_3D.find(c => c.n === 9).nombre.includes('cartílago'));
+  // Los grosores de la tabla 4 de Chen 2022 (controles sanos), tal cual
+  assert.deepEqual(CART.GROSOR.tibia, { lateral: { posterior: 1.78, central: 2.45, anterior: 1.71 }, medial: { posterior: 1.39, central: 1.75, anterior: 1.41 } });
+  assert.deepEqual(CART.GROSOR.rotula, { lateral: { inferior: 1.68, central: 2.50, superior: 1.66 }, medial: { inferior: 1.71, central: 3.06, superior: 1.94 } });
+  assert.deepEqual(CART.GROSOR.femur, { medial: { posterior: 1.37, central: 1.35, anterior: 1.59 }, troclea: { medial: 1.55, central: 2.01, lateral: 1.68 }, lateral: { posterior: 1.48, central: 1.55, anterior: 1.46 } });
+  // El exportador lo dibuja después de los ajustes y antes de las formas
+  const py = leer('tools', 'modelo-3d', 'exportar.py');
+  assert.ok(py.indexOf("'cartilago.mjs'), ajustado, con_cartilago") > 0 && py.indexOf("'envolventes.mjs'), con_cartilago, con_formas") > 0);
+});
+test('anatomía 3D: cartílago articular — «Relacionado» enseña lo de su hueso (tocar un cóndilo ya no elige el fémur, sino su cartílago)', () => {
+  for (const [hueso, id] of Object.entries(CART.PIEZAS)) assert.deepEqual(ind(id), ind(hueso), id);
+  assert.ok(ind('cartilago_rotula').hipotesis.length > 0 && ind('cartilago_femur').hipotesis.length > 0);
+});
+const mundoCart = CART.mundoDeEscena(THREE, escena);
+test('anatomía 3D: cartílago articular — cuelga del nodo de su hueso, es su capa de fuera (0,15 mm por fuera, el grosor por dentro) y tiene el área esperada', () => {
+  const { json: j } = glbPlano(bin(R.archivo));
+  for (const [hueso, id] of Object.entries(CART.PIEZAS)) {
+    const iH = j.nodes.findIndex(x => x.name === hueso && x.mesh !== undefined), iC = j.nodes.findIndex(x => x.name === id && x.mesh !== undefined);
+    const padre = i => j.nodes.findIndex(x => (x.children || []).includes(i));
+    assert.ok(iC >= 0 && padre(iC) === padre(iH) && j.nodes[iC].skin === undefined, `${id}: rígido, hijo del mismo nodo que ${hueso}`);
+    assert.deepEqual([j.nodes[iC].translation, j.nodes[iC].rotation], [j.nodes[iH].translation, j.nodes[iH].rotation], `${id}: la misma transformación que su hueso`);
+  }
+  // Distancia con signo de cada vértice a su hueso (fuerza bruta: son pocas caras)
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const v3 = (P, i) => new THREE.Vector3(P[3 * i], P[3 * i + 1], P[3 * i + 2]), tri = new THREE.Triangle(), q = new THREE.Vector3();
+  const maxGrosor = { femur: 2.01, tibia: 2.45, rotula: 3.06 }, area = { femur: [50, 75], tibia: [16, 26], rotula: [9, 16] };   // cm²
+  for (const [hueso, id] of Object.entries(CART.PIEZAS)) {
+    const c = mundoCart(id), h = mundoCart(hueso), caras = []; for (let t = 0; t < h.idx.length; t += 3) caras.push([v3(h.P, h.idx[t]), v3(h.P, h.idx[t + 1]), v3(h.P, h.idx[t + 2])]);
+    for (const k of caras) { k.n = cruz(sub(k[1].toArray(), k[0].toArray()), sub(k[2].toArray(), k[0].toArray())); k.c = new THREE.Sphere(); k.c.setFromPoints(k); }
+    let fuera = 0, dentro = 0;
+    for (let i = 0; i < c.P.length / 3; i++) { const p = v3(c.P, i); let mejor = Infinity, signo = 1;
+      for (const k of caras) { if (k.c.distanceToPoint(p) > mejor) continue; tri.set(k[0], k[1], k[2]).closestPointToPoint(p, q); const d = q.distanceTo(p); if (d < mejor) { mejor = d; signo = dot(sub(p.toArray(), q.toArray()), k.n) < 0 ? -1 : 1; } }
+      if (signo > 0) fuera = Math.max(fuera, mejor * 1000); else dentro = Math.max(dentro, mejor * 1000); }
+    assert.ok(fuera <= CART.EPS_MM + 0.02, `${id}: sobresale ${fuera.toFixed(2)} mm de su hueso (como mucho ${CART.EPS_MM})`);
+    assert.ok(dentro <= maxGrosor[hueso] + 0.05 && dentro >= maxGrosor[hueso] * 0.8, `${id}: su cara de dentro llega a ${dentro.toFixed(2)} mm (grosor máximo publicado ${maxGrosor[hueso]})`);
+    // área de la cara de fuera: la mitad de los triángulos sin el faldón del borde; basta la mitad del área total
+    let a = 0; for (let t = 0; t < c.idx.length; t += 3) a += new THREE.Triangle(v3(c.P, c.idx[t]), v3(c.P, c.idx[t + 1]), v3(c.P, c.idx[t + 2])).getArea();
+    const cm2 = a / 2 * 1e4; assert.ok(cm2 >= area[hueso][0] && cm2 <= area[hueso][1], `${id}: ${cm2.toFixed(1)} cm² de superficie articular`);
+  }
+});
+const contactoCart = await CART.contacto(mundoCart);
+test('anatomía 3D: cartílago articular — en toda la flexión (0–140°, cada 5°) ningún cartílago entra en el de enfrente ni en su hueso', () => {
+  for (const [par, fila] of Object.entries(contactoCart.pares)) assert.ok(!fila.flexion, `${par}: ${JSON.stringify(fila.flexion)}`);
+});
+test('anatomía 3D: cartílago articular — en los tests solo entra donde ya entraba el hueso (cajón posterior, rotación a 90° y deslizamiento de la rótula; hallazgo H18, conocido)', () => {
+  const CONOCIDOS = { cajon_posterior: 2.0, rotacion_90: 0.7, glide_rotula: 2.4 };   // mm de hueso en hueso; no subir: se quitan cuando se arregle H18
+  for (const [par, fila] of Object.entries(contactoCart.pares)) {
+    for (const mov of Object.keys(fila)) assert.ok(mov in CONOCIDOS, `${par}: entra también en ${mov} (${JSON.stringify(fila[mov])})`);
+    if (/ en (femur|tibia|rotula)$/.test(par)) for (const [mov, x] of Object.entries(fila)) assert.ok(x.profMax_mm <= CONOCIDOS[mov], `${par}, ${mov}: ${x.profMax_mm} mm (conocido: ${CONOCIDOS[mov]})`);
+  }
 });

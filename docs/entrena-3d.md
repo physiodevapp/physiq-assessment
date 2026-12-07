@@ -1975,6 +1975,91 @@ fuera y ≤ 8 mm, sin saltos entre valores guardados, 0 en reposo, el archivo se
 esas cuatro piezas que en reposo. `node tests/unit.js`: 972 de 972. **Si cambia `rodilla.glb`, las inserciones, la
 flexión o los tests de `data/movimientos3d.js`, volver a lanzar `colateral.mjs`** (unos 5 min con su comprobación).
 
+### Cartílago articular (usuario, 2026-12-06; paso 3 del plan de cierre; pendiente de su revisión)
+
+El usuario pidió añadir el cartílago del fémur (cóndilos y tróclea), de las mesetas tibiales y de la cara posterior
+de la rótula. Hecho el 2026-12-07 con `tools/modelo-3d/cartilago.mjs`. Tres piezas nuevas (93 en total):
+`cartilago_femur`, `cartilago_tibia` y `cartilago_rotula`, de tipo `cartilago`, en la capa 9 («Huesos y cartílago
+articular») y en el sistema «Huesos», cada una con su hueso en `de` y con «(esquemático, dibujado por PhysiQ)» en el
+nombre, como la plica, la piel y la grasa.
+
+**Z-Anatomy no lo trae.** Se abrió su `Startup.blend` (commit de 2024-01) y se buscaron todos los objetos con
+«cartilage», «articular surface» o «hyaline»: hay cartílagos de la laringe, la nariz, las costillas y el trirradiado, y
+de la rodilla solo etiquetas («Superior articular surfaces of tibia», «Articular surface of medial condyle»: líneas
+de dos vértices), ninguna malla. Así que lo dibuja PhysiQ.
+
+**Va hacia dentro del hueso, no encima.** Medido antes de dibujar: en el modelo los meniscos tocan el «hueso»
+(0,01–0,08 mm de la tibia y 0,04–0,07 mm del fémur) y el compartimento medial está a 0,3–0,7 mm en reposo (el lateral,
+a 4,8). No hay sitio para una capa de 3–4 mm entre los dos huesos: la superficie de los huesos de Z-Anatomy en la
+rodilla ya es la superficie articular. Cada pieza es por eso la capa de fuera de su hueso: una cáscara cerrada cuya
+cara externa va 0,15 mm por fuera del hueso (`EPS_MM`; menos donde el hueso de enfrente llega a acercarse en algún
+movimiento, o un menisco en reposo: nunca más del 40 % del hueco, con un suelo de 0,02 mm; sin lo de los meniscos, 3,2 cm² del cartílago tibial quedaban dentro de la cara inferior del menisco lateral) y cuya cara interna va el grosor publicado por
+dentro. El hueso no se toca. Con el hueso opaco se ve como su superficie articular, de otro color; aislada, oculto el
+hueso o con el hueso translúcido del movimiento, se ve su grosor.
+
+**Qué superficie es articular** no se dibuja a ojo; sale del propio modelo:
+
+- *Tibia:* lo que mira hacia arriba dentro del contorno (envolvente convexa en planta) de cada menisco: el cartílago
+  llega hasta la periferia del menisco. Menos lo que queda a menos de 1,5 mm de los cruzados.
+- *Rótula:* su cara posterior, menos el cuarto inferior (el vértice, que no es articular: `APICE`, **regla anatómica
+  general sin fuente leída en esta sesión**; la grasa de Hoffa del modelo solo toca un punto y no servía de criterio).
+- *Fémur:* lo que queda de frente y a menos de 7 mm de la tibia articular o de un menisco (cóndilos) o de la rótula
+  articular (tróclea) en algún ángulo de la flexión (0–140° cada 5°, con `poseHuesos()`, el motor del visor), menos
+  las inserciones de los cruzados y sin pasar, hacia atrás y arriba, del ángulo del final de la flexión (`FI_MAX`;
+  sin ese tope, la bisagra sin rodadura llevaba la meseta hasta la metáfisis posterior y la pintaba de cartílago).
+
+El hueso se parte en aristas de 4 mm como mucho (las del fémur de Z-Anatomy llegan a 9,5 mm), el borde se corta por
+donde el criterio cambia de signo (no por las aristas del hueso), se rellenan los agujeros pequeños y se quitan las
+islas de menos de 40 mm².
+
+**Grosor: Chen 2022** (Chen E et al., *Front Endocrinol* 13:911893, doi 10.3389/fendo.2022.911893; leído entero en
+PMC, PMC9372396): tabla 4, mediana de 24 rodillas sanas (12 mujeres y 12 hombres, 36 ± 9 años), resonancia de 3 T
+(DESS 3D), 21 subregiones. En mm:
+
+| | | | |
+|---|---|---|---|
+| Fémur, cóndilo medial | posterior 1,37 | central 1,35 | anterior 1,59 |
+| Fémur, tróclea | medial 1,55 | central 2,01 | lateral 1,68 |
+| Fémur, cóndilo lateral | posterior 1,48 | central 1,55 | anterior 1,46 |
+| Rótula, carilla lateral | inferior 1,68 | central 2,50 | superior 1,66 |
+| Rótula, carilla medial | inferior 1,71 | central 3,06 | superior 1,94 |
+| Tibia, meseta lateral | posterior 1,78 | central 2,45 | anterior 1,71 |
+| Tibia, meseta medial | posterior 1,39 | central 1,75 | anterior 1,41 |
+
+Lo que **no** da el artículo y es nuestro: los límites de las subregiones (aquí, por tercios de cada placa,
+interpolando entre ellos) y cómo adelgaza hacia el borde (aquí, de 0 al grosor en 2,5 mm). Otra fuente buscada,
+Shepherd y Seedhom 1999 (*Ann Rheum Dis* 58:27–34, cadáver): PMC no sirve su texto y no se pudo leer; no se usa.
+
+**Resultado.** Fémur 62 cm² de superficie articular (7 176 triángulos, una sola pieza: cóndilos y tróclea unidos,
+escotadura libre), tibia 20 cm² (dos mesetas de 10; 3 240 triángulos), rótula 13 cm² (1 896). Modelo: 1,44 → 1,49 MB
+(límite de la prueba, 1,5 MB).
+
+**Injertado en el `.glb` publicado, no reexportado.** `exportar.py` lleva ya el paso (7a2, entre `ajustes.mjs` y
+`envolventes.mjs`), pero el modelo publicado se hizo así: `descomprimir.mjs` → `cartilago.mjs` → `comprimir.mjs`. Por
+qué: reexportar con Blender ya no sale igual que lo publicado en 16 de las 90 piezas (relevo del paso 3), y el
+cartílago solo depende de los huesos, los meniscos, los cruzados y la grasa de Hoffa, que sí salen iguales. Comprobado
+después: las 90 piezas anteriores tienen exactamente los mismos vértices, pesos, formas y número de índices (comparadas
+como conjuntos; `gltfpack` reordena los vértices, por eso se regenera `rodilla-pliegue.json`, que va por vértice).
+
+**En el visor** (`esHueso()`, `lib/modelo3d.js`): el cartílago cuenta como hueso. Queda de fondo con «Solo esta» o con
+una pieza aislada, se vuelve translúcido con los huesos en el movimiento (si no, la tróclea tapaba los cruzados) y
+sigue al botón «Hueso»; en los juegos, tocarlo es tocar también su hueso (`de`), y se resalta con él cuando el hueso
+es el lugar de una hipótesis. Se elige, se aísla y se oculta como cualquier pieza; su ficha lleva el grosor y la fuente.
+
+**Contacto** (`contacto()`, la misma herramienta; lo fijan dos pruebas unitarias):
+
+- *Flexión, 0–140° cada 5°:* ningún vértice de un cartílago dentro del de enfrente ni de su hueso. Por construcción:
+  el hueco fémur–tibia es el de antes (la bisagra lo cierra hasta 0,5 mm a 92°) menos 0,04–0,3 mm.
+- *Tests:* el cartílago entra donde **ya entraba el hueso** (no medido hasta ahora; **hallazgo H18**): cajón posterior
+  a 90° desde 4 mm (hueso en hueso hasta 1,9 mm con 14 mm), rotación a 90° en los extremos (−10° y desde 10°; 0,5 mm)
+  y deslizamiento lateral de la rótula desde 7,5 mm (rótula en la tróclea, 2,3 mm con 15 mm). Lachman, cajón anterior,
+  valgo, varo y rotación a 30°: nada.
+
+**Límites y pendiente.** El hueco fémur–tibia lateral en reposo (4,8 mm) queda sin cartílago que lo llene: el modelo
+no es coherente entre compartimentos y no se ha movido ningún hueso. La regla del cuarto inferior de la rótula
+necesita fuente. El reparto por tercios es nuestro. Pendiente de revisión del usuario en el móvil (ver el aviso del
+paso 3).
+
 ### Pendiente: la cabecera del inicio en 3D en pantalla ancha (usuario, 2026-12-06; sin arreglar)
 
 El usuario ve la cabecera de Entrena apelmazada en una pantalla que no es de móvil: «Créditos» montado y cortado

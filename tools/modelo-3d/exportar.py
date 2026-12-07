@@ -62,6 +62,9 @@
 #      y saca de los huesos la cara profunda de los músculos que Z-Anatomy dibuja metida en ellos (2026-12-04); separa
 #      su tramo final como pieza nueva, el tendón del cuádriceps, y estira el borde de arriba del ligamento rotuliano
 #      hasta el polo inferior de la rótula (2026-12-04).
+#   7a2. Cartílago articular del fémur, la tibia y la rótula, dibujado por PhysiQ sobre el .glb ya ajustado
+#      (tools/modelo-3d/cartilago.mjs; decisión del usuario, 2026-12-06): Z-Anatomy solo trae las etiquetas de las
+#      superficies articulares. Tres piezas rígidas, cada una con su hueso.
 #   7b2. Formas intermedias (morph targets) de los tendones que se doblan: piloto, el semimembranoso
 #      (tools/modelo-3d/envolventes.mjs).
 #   7b3. Arterias y venas huecas en sus cortes: la tapa de cada extremo pasa a ser un anillo (la pared) y el
@@ -1158,7 +1161,10 @@ con_formas = os.path.join(os.path.dirname(sin_comprimir), 'rodilla-con-formas.gl
 # 7a. Cuádriceps cortado en la rótula y músculos fuera del hueso (tools/modelo-3d/ajustes.mjs)
 ajustado = os.path.join(os.path.dirname(sin_comprimir), 'rodilla-ajustada.glb')
 subprocess.run(['node', os.path.join(REPO, 'tools', 'modelo-3d', 'ajustes.mjs'), sin_comprimir, ajustado], check=True)
-subprocess.run(['node', os.path.join(REPO, 'tools', 'modelo-3d', 'envolventes.mjs'), ajustado, con_formas], check=True)
+# 7a2. Cartílago articular (tools/modelo-3d/cartilago.mjs, docs/entrena-3d.md, «Cartílago articular»)
+con_cartilago = os.path.join(os.path.dirname(sin_comprimir), 'rodilla-con-cartilago.glb')
+subprocess.run(['node', os.path.join(REPO, 'tools', 'modelo-3d', 'cartilago.mjs'), ajustado, con_cartilago], check=True)
+subprocess.run(['node', os.path.join(REPO, 'tools', 'modelo-3d', 'envolventes.mjs'), con_cartilago, con_formas], check=True)
 # 7b3. Arterias y venas huecas en sus cortes: cada tapa pasa a ser un anillo (tools/modelo-3d/vasos-huecos.mjs,
 # docs/entrena-3d.md, «Vasos huecos en los cortes»).
 huecos = os.path.join(os.path.dirname(sin_comprimir), 'rodilla-vasos-huecos.glb')

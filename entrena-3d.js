@@ -13,7 +13,7 @@ import { OrbitControls } from './lib/vendor/three/addons/controls/OrbitControls.
 import { GLTFLoader } from './lib/vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './lib/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, OPACIDAD_3D as OPACIDAD } from './data/modelo3d.js';
-import { estadoInicial3d, capaEntrada, fraccionEnvolvente, pesosFormas, angulosFormas, juegosFormas, piezaVisible, piezaFondo, piezasVisibles, piezaOcultaVisible, ocultarPieza, mostrarPieza, mostrarUltima, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
+import { esHueso, estadoInicial3d, capaEntrada, fraccionEnvolvente, pesosFormas, angulosFormas, juegosFormas, piezaVisible, piezaFondo, piezasVisibles, piezaOcultaVisible, ocultarPieza, mostrarPieza, mostrarUltima, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
 import { enlacesAnatomia } from './lib/tests-4b.js';
 import { poseHuesos, ejeDesdePuntos, insercionesEnPose, alargamientos, colorAlargamiento, ESCALA_ALARGAMIENTO, DIRECCIONES, aplicarGiros, gruposMovimientos } from './lib/movimiento3d.js';
 // El .glb va comprimido con meshopt (tools/modelo-3d/comprimir.mjs): el decodificador es el de three.js,
@@ -25,7 +25,7 @@ const cargador = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 // hueso y más apagado que la sinovial (salmón), que se lee igual sobre el fondo claro y el oscuro.
 const COLOR = {
   piel: 0xc4977c, hueso: 0xe6d9bd, ligamento: 0xc8d3dc, menisco: 0xb9d2e6, capsula: 0xb3c1cc, sinovial: 0xe9b3a0, grasa: 0xeecb6a,
-  bursa: 0x7fb0e6, fascia: 0xd6cdc2, musculo: 0xb4544b, tendon: 0xebe6da, nervio: 0xf0c53f,
+  cartilago: 0xdfeaf4, bursa: 0x7fb0e6, fascia: 0xd6cdc2, musculo: 0xb4544b, tendon: 0xebe6da, nervio: 0xf0c53f,
   arteria: 0xd44444, vena: 0x4b6fd4,
 };
 const OPACIDAD_FONDO = 0.14;
@@ -734,7 +734,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (!MOV && soloEsqueleto) {
       ANTES = { capa: E.capa, soloCapa: E.soloCapa, sistemas: new Set(E.sistemas), elegida: E.elegida, aislada: E.aislada, natural: E.natural };
       Object.assign(E, { capa: ENTRADA, soloCapa: false, sistemas: new Set(['hueso', 'piel']), aislada: null, natural: false });
-      if (E.elegida && pieza(M, E.elegida)?.tipo !== 'hueso') E.elegida = null;
+      if (E.elegida && !esHueso(pieza(M, E.elegida))) E.elegida = null;
     }
     MOV = { i, mov, angulo: mov.referencia, leyenda: MOV ? MOV.leyenda : false };   // leyenda plegada al entrar (usuario, 2026-12-04)
     pielAuto = false; pielTocada = false;
@@ -953,12 +953,13 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const tubos = tubosIds();
     if (MOV) pintarTubos();
     for (const p of M.piezas) {
-      const m = mallas[p.id], b = m.userData.base, enLugar = !!LUGAR && LUGAR.color.has(p.id);
+      // El cartílago articular (`de`: su hueso) se pinta con él: en su lugar, translúcido en el movimiento, de fondo.
+      const m = mallas[p.id], b = m.userData.base, idLugar = LUGAR && (LUGAR.color.has(p.id) ? p.id : p.de && LUGAR.color.has(p.de) ? p.de : null), enLugar = !!idLugar;
       // Movimiento: solo los huesos (menos los que el movimiento oculta) y los ligamentos como tubos.
       if (MOV) {
         // Los ligamentos con tubo no se ven como malla; los huesos, translúcidos (los cruzados van por la
         // escotadura) o de fondo si hay otra cosa aislada; lo demás, según Capas y Tejidos.
-        const hueso = p.tipo === 'hueso', tubo = tubos.has(p.id);
+        const hueso = esHueso(p), tubo = tubos.has(p.id);
         const fondo = hueso && ((!!E.aislada && E.aislada !== p.id) || piezaFondo(p, E));
         // Lo que un test resalta sin ser un tubo (`resaltar`: el retináculo medial en el deslizamiento de la
         // rótula) se ve siempre en magenta, salvo con otra pieza aislada o con los colores reales.
@@ -973,10 +974,10 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorDentro(p.tipo, resaltada ? COLOR_ELEGIDA : b.color)); }
         continue;
       }
-      const fondo = !LUGAR && piezaFondo(p, E), colorLugar = enLugar ? LUGAR.color.get(p.id) : null;
+      const fondo = !LUGAR && piezaFondo(p, E), colorLugar = enLugar ? LUGAR.color.get(idLugar) : null;
       m.visible = enLugar || piezaVisible(p, E) || fondo; m.userData.fondo = fondo || (!!LUGAR && !enLugar);
       if (LUGAR) {
-        const c = enLugar && !E.natural ? colorLugar : b.color, op = enLugar ? 1 : p.tipo === 'hueso' ? 0.3 : Math.min(b.opacidad, 0.07);
+        const c = enLugar && !E.natural ? colorLugar : b.color, op = enLugar ? 1 : esHueso(p) ? 0.3 : Math.min(b.opacidad, 0.07);
         const brilla = enLugar && !E.natural;
         m.material.color.set(c); m.material.emissive.set(brilla ? c : 0x000000); m.material.emissiveIntensity = brilla ? 0.35 : 0;
         opacidad(m, op);
@@ -1208,11 +1209,11 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // Con algo aislado (o «Solo esta» capa) hay huesos de fondo: el botón decide entonces si se ven opacos y se
   // pueden tocar, y por defecto siguen transparentes y sin responder al toque (usuario, 2026-12-04).
   const huesoFondoOpaco = () => !!MOV && MOV.hueso === true;
-  const hayHuesoFondo = () => !!MOV && M.piezas.some(p => p.tipo === 'hueso' && ((!!E.aislada && E.aislada !== p.id) || piezaFondo(p, E)));
+  const hayHuesoFondo = () => !!MOV && M.piezas.some(p => esHueso(p) && ((!!E.aislada && E.aislada !== p.id) || piezaFondo(p, E)));
   // Sin huesos en Tejidos (y sin pieza aislada, que los pone de fondo), «Hueso» no tiene nada que cambiar (usuario, 2026-12-05).
   const sinHuesos = () => !E.aislada && !E.sistemas.has('hueso');
   const huesoPulsado = () => hayHuesoFondo() ? huesoFondoOpaco() : huesoOpaco();
-  const huesoDeFondoTocable = id => !!E.aislada && id !== E.aislada && huesoFondoOpaco() && pieza(M, id)?.tipo === 'hueso';
+  const huesoDeFondoTocable = id => !!E.aislada && id !== E.aislada && huesoFondoOpaco() && esHueso(pieza(M, id));
   // Si se vuelve a transparente con un hueso de fondo elegido, la ficha vuelve a la pieza aislada.
   function alternarHueso() { if (!MOV) return; MOV.hueso = !huesoPulsado(); if (!huesoFondoOpaco() && E.aislada && E.elegida !== E.aislada) E.elegida = E.aislada; pintar(); }
   function alternarPiel() {
@@ -1366,7 +1367,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     for (const h of ray.intersectObjects([...vis, ...prox], false)) {
       if (h.object.name.startsWith('toque:')) return h;
       // Un hueso opaco delante tapa lo de detrás: se elige él (los translúcidos dejan pasar el toque).
-      if (pieza(M, h.object.name)?.tipo === 'hueso') { if (!hueso && h.object.material.opacity >= 1) return h; hueso = hueso || h; continue; }
+      if (esHueso(pieza(M, h.object.name))) { if (!hueso && h.object.material.opacity >= 1) return h; hueso = hueso || h; continue; }
       return h;
     }
     return hueso;
@@ -1397,7 +1398,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (!sitio) { marcaMalla.visible = false; render(); return juego.alTocar(ultimoToque = null); }
     if (doble) enfocar(sitio.clone());
     marcaMalla.position.copy(sitio); marcaMalla.material.color.set(COLOR_MARCA.puesta); marcaMalla.visible = true; render();
-    juego.alTocar(ultimoToque = { ids: [...new Set(hasta.map(h => h.object.name))], puntos: hasta.map(h => h.point.toArray()), hueso: hueso ? hueso.point.toArray() : null, rayo: { o: ray.ray.origin.toArray(), d: ray.ray.direction.toArray() } });
+    // Tocar el cartílago articular es tocar también su hueso (`de`): es su superficie.
+    juego.alTocar(ultimoToque = { ids: [...new Set(hasta.flatMap(h => [h.object.name, pieza(M, h.object.name)?.de]).filter(Boolean))], puntos: hasta.map(h => h.point.toArray()), hueso: hueso ? hueso.point.toArray() : null, rayo: { o: ray.ray.origin.toArray(), d: ray.ray.direction.toArray() } });
   }
   canvas.addEventListener('pointerdown', abajo);
   canvas.addEventListener('pointerup', arriba);
@@ -1631,6 +1633,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Vector3(...v).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
+  // Cómo está pintada una pieza (para el humo: el cartílago articular va con su hueso)
+  caja.pintada = id => { const m = mallas[id]; return m ? { visible: m.visible, opacidad: +m.material.opacity.toFixed(2), fondo: !!m.userData.fondo } : null; };
   caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda, #v3PanelPie .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info, #v3PanelPie .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de, #v3PanelFicha .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn:not([hidden])')].map(b => b.dataset.v3Menu || b.dataset.v3), panel: ancho, sistemas: [...E.sistemas], movimiento: MOV ? { id: MOV.mov.id, angulo: MOV.angulo, flecha: !!grupoMov.getObjectByName('flecha'), formasLig: grupoMov.children.filter(t => t.name.startsWith('forma:')).map(t => ({ id: t.name.slice(6), visible: t.visible, color: '#' + t.material.color.getHexString() })), tubos: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => ({ id: t.name.slice(5), visible: t.visible, pintado: t.material.visible, centro: t.position.toArray(), color: '#' + t.material.color.getHexString(), largo: +t.scale.y.toFixed(5) })), alargamiento: MOV.alargamiento, resaltados: resaltados().filter(id => mallas[id]?.visible).map(id => '#' + mallas[id].material.color.getHexString()), leyenda: MOV.leyenda, chips: [...raiz.querySelectorAll('button.v3-chip')].map(c => c.textContent.trim()), tipos: [...raiz.querySelectorAll('.v3-chip-tipo')].map(c => c.textContent.trim()) } : null, visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length, camara: camara.position.toArray().map(v => +v.toFixed(4)), huesoOpaco: MOV ? huesoOpaco() : null, ocultas: [...E.ocultas], opacidadFemur: mallas.femur ? +mallas.femur.material.opacity.toFixed(2) : null });
 
   // Pasar de una disposición a otra (girar la tableta, cambiar el tamaño de la ventana) sin recargar.
