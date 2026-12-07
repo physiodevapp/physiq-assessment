@@ -9,6 +9,7 @@
 //        [--rapido]      solo la comprobación, los triángulos vueltos y «Pegado al hueso»
 //        [--paso 1.5]    separación de los rayos de «lo visible desde fuera», en mm
 //        [--aislados a,b]  aísla estas piezas en vez de los músculos con solo juego «aislado»
+//        [--criterio]    sale con 2 si la medición completa no cumple el criterio de cierre (criterio-rodilla.mjs)
 //        [--sin-tope]    mide con el pliegue entero, sin modelos/rodilla-pliegue.json (el visor de antes del paso 1)
 //
 // Camino (a) del encargo: mide dentro del visor real. Abre Entrena en Chromium (swiftshader), entra en el movimiento
@@ -645,7 +646,9 @@ function medir(G) {
     return { B, W }; })());
   const puntoDe = (id, a, k) => { const p = piezas[id], P = p.con[a], { B } = muestras(id), t = B[3 * k], u = B[3 * k + 1], v = B[3 * k + 2], x = j => p.idx[t + j] * 3; return [0, 1, 2].map(c => P[x(0) + c] * (1 - u - v) + P[x(1) + c] * u + P[x(2) + c] * v); };
   res.huesos = {};
-  for (const [A, B] of [['femur', 'tibia'], ['tibia', 'femur'], ['femur', 'perone'], ['rotula', 'femur'], ['femur', 'menisco_lateral'], ['femur', 'menisco_medial']]) {
+  for (const [A, B] of [['femur', 'tibia'], ['tibia', 'femur'], ['femur', 'perone'], ['rotula', 'femur'], ['femur', 'menisco_lateral'], ['femur', 'menisco_medial'],
+    // cartílago contra cartílago (tools/modelo-3d/cartilago.mjs) y contra los meniscos
+    ['cartilago_femur', 'cartilago_tibia'], ['cartilago_tibia', 'cartilago_femur'], ['cartilago_rotula', 'cartilago_femur'], ['cartilago_femur', 'cartilago_rotula'], ['cartilago_femur', 'menisco_lateral'], ['cartilago_femur', 'menisco_medial'], ['cartilago_tibia', 'menisco_lateral'], ['cartilago_tibia', 'menisco_medial']]) {
     if (!piezas[A] || !piezas[B] || !cerrada[B]) continue; const fila = {}, { W } = muestras(A);
     for (const a of ANGULOS) { const arb = arbolDe(B, a); let area = 0, prof = 0; for (let k = 0; k < W.length; k++) { const q = puntoDe(A, a, k); if (dentro(arb, q)) { area += W[k]; const d = distancia(arb, q); if (d > prof) prof = d; } } fila[a] = { cm2: +(area / 100).toFixed(2), profMax: r1(prof) }; }
     res.huesos[`${A} en ${B}`] = fila;
@@ -888,5 +891,8 @@ console.log(`comprobación de la pose: IoU mínimo ${peorIoU} en ${comp.length} 
 if (comp.length && peorIoU < 0.985) { console.error('La geometría leída no coincide con lo que pinta el visor (IoU < 0,985): no se mide. Mira comprobacion.json'); process.exit(2); }
 const res = medir(G);
 fs.writeFileSync(path.join(SALIDA, 'medicion.json'), JSON.stringify(res));
-if (!tiene('rapido')) fs.writeFileSync(path.join(SALIDA, 'informe.md'), informe(res, comp));
+// Criterio de cierre de la rodilla (criterio-rodilla.mjs): va al final del informe; con --criterio, sale con 2 si no se cumple
+const { evaluar, tablaCriterio } = await import('./criterio-rodilla.mjs'), completa = !tiene('rapido') && ANGULOS.join() === '0,30,46,60,92,120,140';
+if (!tiene('rapido')) fs.writeFileSync(path.join(SALIDA, 'informe.md'), informe(res, comp) + (completa ? '\n' + tablaCriterio(res) : ''));
 console.log('Hecho:', path.join(SALIDA, 'informe.md'));
+if (completa) { const c = evaluar(res); console.log(c.ok ? 'Criterio de cierre: se cumple' : 'Criterio de cierre: NO se cumple → ' + c.filas.filter(f => !f.ok).map(f => `${f.regla} a ${f.angulo}°: ${f.valor} > ${f.tope}`).join('; ')); if (!c.ok && tiene('criterio')) process.exit(2); }

@@ -4,7 +4,8 @@
 // docs/entrena-3d.md, «Tendones que se doblan: trayectoria con envolventes»). Paso 7b2 de exportar.py, sobre el
 // .glb sin comprimir (antes de comprimir.mjs). No lo carga la app.
 //
-//   node tools/modelo-3d/envolventes.mjs <entrada.glb> <salida.glb>
+//   node tools/modelo-3d/envolventes.mjs <entrada.glb> <salida.glb> [--solo pieza_a,pieza_b]
+//   (--solo: sobre el .glb publicado pasado por descomprimir.mjs, rehace solo las formas de esas piezas)
 //
 // Con la piel lineal, el peso de tibia del semimembranoso pasa de 0 a 1 en unos 10 mm (2–3,2 cm por debajo del
 // eje), así que toda la flexión se concentra ahí y el tendón hace un codo y se aplasta (a 23–36°). Aquí el
@@ -43,11 +44,12 @@ export const ANGULOS_AISLADO_SOLO = [20, 40, 60, 80, 100, 120, 140];
 const { MODELOS_3D } = await import(REPO + 'data/modelo3d.js');
 const { suave: S } = await import(REPO + 'lib/modelo3d.js');
 export const TENDONES = MODELOS_3D.rodilla.envolventes;
+export const AHORRO_MIN = 5;   // triángulos vueltos que tiene que ahorrar, en total, el tramo de ángulos con forma
 export const PASO_LINEA = 5;   // mm entre puntos de la línea media de reposo
 // Largo de las tangentes de la curva de los vasos (completo), en cuerdas: con 1,5–3 se abombaba y daba más triángulos vueltos.
 const TANG = 1;
 
-export async function calcular(glbBuffer) {
+export async function calcular(glbBuffer, solo = null) {
   await import(REPO + 'tests/dom-shim.mjs');
   const THREE = await import(REPO + 'lib/vendor/three/three.module.js');
   const { GLTFLoader } = await import(REPO + 'lib/vendor/three/addons/loaders/GLTFLoader.js');
@@ -142,6 +144,7 @@ export async function calcular(glbBuffer) {
   };
   const resultado = {};
   for (const [id, cfg] of Object.entries(TENDONES)) {
+    if (solo && !solo.includes(id)) continue;   // --solo a,b: rehace solo esas piezas; las demás conservan sus formas
     const m = mallas[id]; if (!m || !m.isSkinnedMesh) throw new Error(`${id}: no está o no lleva piel`);
     const pos = m.geometry.attributes.position, nor = m.geometry.attributes.normal, n = pos.count;
     const loc = i => { const d = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).sub(PIVOTE); return [d.dot(E2), d.dot(E1), d.dot(EJE)]; };
@@ -224,7 +227,9 @@ export async function calcular(glbBuffer) {
     // Un solo tramo de ángulos con forma, seguido (para que al mover no se ponga y se quite varias veces): el que
     // más triángulos dados la vuelta ahorra en total frente a la piel lineal. Fuera de él, la forma se queda vacía
     // (como la piel lineal) y el visor pasa de una a otra en los 10° de al lado.
-    let mejor = { suma: 0, i: 0, j: -1 };
+    // Y solo si ahorra al menos AHORRO_MIN en total: la forma dobla el tramo de otra manera que la fascia de encima, y
+    // por 2 triángulos (semitendinoso a 60°, 23 → 21) asomaba por ella 180 mm² desde atrás (2026-12-06).
+    let mejor = { suma: AHORRO_MIN - 1, i: 0, j: -1 };
     for (let i = 0; i < formas.length; i++) { let suma = 0; for (let j = i; j < formas.length && formas[j].angulo <= (cfg.completo ? 140 : HASTA); j++) { suma += formas[j].vueltos.lineal - formas[j].vueltos.forma; if (suma > mejor.suma) mejor = { suma, i, j }; } }
     // completo: todas las formas (sin ellas, de 130° a 140° el visor volvía a la piel lineal, que se dobla en cinta)
     formas.forEach((f, k) => { f.usa = cfg.completo || (k >= mejor.i && k <= mejor.j); if (!f.usa) { f.dP.fill(0); f.dN.fill(0); } });
@@ -267,9 +272,9 @@ export function escribir(glbBuffer, resultado) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const [, , entrada, salida] = process.argv;
-  if (!entrada || !salida) { console.error('Uso: node tools/modelo-3d/envolventes.mjs <entrada.glb> <salida.glb>'); process.exit(1); }
-  const b = readFileSync(entrada), r = await calcular(new Uint8Array(b));
+  const [, , entrada, salida, opcion, lista] = process.argv, solo = opcion === '--solo' && lista ? lista.split(',') : null;
+  if (!entrada || !salida) { console.error('Uso: node tools/modelo-3d/envolventes.mjs <entrada.glb> <salida.glb> [--solo pieza_a,pieza_b]'); process.exit(1); }
+  const b = readFileSync(entrada), r = await calcular(new Uint8Array(b), solo);
   writeFileSync(salida, escribir(b, r));
   for (const [id, x] of Object.entries(r)) {
     console.log(`${id}: ${x.formas.map(f => `${f.angulo}° ${f.vueltos.lineal}→${f.usa ? f.vueltos.forma : '(lineal)'}`).join(' · ')}`);

@@ -44,7 +44,7 @@ export const CAPAS_3D = [
   { n: 6, nombre: 'Nervios y vasos' },
   { n: 7, nombre: 'Cápsula, colaterales, ligamentos posteriores y bursas profundas' },
   { n: 8, nombre: 'Interior de la articulación: cruzados, meniscos y grasa de Hoffa' },
-  { n: 9, nombre: 'Huesos' },
+  { n: 9, nombre: 'Huesos y cartílago articular' },
 ];
 
 // Opacidad de los tejidos translúcidos en el visor (los demás, opacos): se ve a través de ellos y
@@ -53,7 +53,7 @@ export const OPACIDAD_3D = { capsula: 0.55, fascia: 0.5, bursa: 0.85 };
 // Colores de los lugares en «Recorre el árbol» (uno por hipótesis del paso, en su orden): ninguno es el
 // de un tejido (ni el rojo de las arterias, ni el azul de las venas, ni el amarillo de los nervios).
 export const COLORES_LUGARES = ['#ff2bd6', '#22c55e', '#f59e0b', '#06b6d4', '#8b5cf6', '#a3e635', '#c2410c'];
-export const TIPOS_PIEZA = ['piel', 'hueso', 'ligamento', 'menisco', 'capsula', 'sinovial', 'grasa', 'bursa', 'fascia', 'musculo', 'tendon', 'nervio', 'arteria', 'vena'];
+export const TIPOS_PIEZA = ['piel', 'hueso', 'cartilago', 'ligamento', 'menisco', 'capsula', 'sinovial', 'grasa', 'bursa', 'fascia', 'musculo', 'tendon', 'nervio', 'arteria', 'vena'];
 
 // corto: nombre breve de los ligamentos que el movimiento enseña como tubos (los chips de su leyenda).
 const CORTO = { lca: 'LCA', lcp: 'LCP', lcm_superficial: 'LCM', lle: 'LLE' };
@@ -72,6 +72,16 @@ const PIEZAS_RODILLA = [
   P('tibia', 'Tibia', 'hueso', 9, 'hueso', 'tibia'),
   P('perone', 'Peroné', 'hueso', 9, 'hueso', 'perone'),
   P('rotula', 'Rótula', 'hueso', 9, 'hueso', 'rotula'),
+  // Cartílago articular: tampoco está en Z-Anatomy (solo las etiquetas de las superficies articulares); lo dibuja
+  // PhysiQ (tools/modelo-3d/cartilago.mjs; decisión del usuario, 2026-12-06; pendiente de su revisión). En
+  // Z-Anatomy los meniscos tocan el hueso, así que su superficie ya es la articular: cada pieza es la capa de fuera
+  // de su hueso (`de`), con el grosor de Chen 2022 hacia dentro. Con los huesos en Capas y en Tejidos.
+  { ...P('cartilago_femur', 'Cartílago articular del fémur (esquemático, dibujado por PhysiQ)', 'cartilago', 9, 'hueso'), de: 'femur',
+    nota: 'Cóndilos y tróclea. Grosor: tróclea 1,6–2,0 mm; cóndilo medial 1,4–1,6; cóndilo lateral 1,5–1,6 (medianas de rodillas sanas en resonancia; Chen 2022).' },
+  { ...P('cartilago_tibia', 'Cartílago articular de la tibia (esquemático, dibujado por PhysiQ)', 'cartilago', 9, 'hueso'), de: 'tibia',
+    nota: 'Las dos mesetas, hasta la periferia de cada menisco. Grosor: meseta medial 1,4–1,8 mm; lateral 1,7–2,5 (Chen 2022).' },
+  { ...P('cartilago_rotula', 'Cartílago articular de la rótula (esquemático, dibujado por PhysiQ)', 'cartilago', 9, 'hueso'), de: 'rotula',
+    nota: 'Cara posterior, sin el vértice. Grosor: 1,7–3,1 mm, el mayor de la rodilla, en el centro de la carilla medial (Chen 2022).' },
   // Interior de la articulación
   P('lca', 'Ligamento cruzado anterior', 'ligamento', 8, 'articular', 'lca'),
   P('lcp', 'Ligamento cruzado posterior', 'ligamento', 8, 'articular', 'lcp'),
@@ -227,8 +237,12 @@ export const MODELOS_3D = {
     // que no dejan asomar nada nuevo a través de la fascia hasta 70°, el tramo con formas (los demás músculos
     // probados: el grácil, el sartorio y los gemelos asomaban por debajo de sus vecinos; la cabeza larga del
     // bíceps no mejoraba a ningún ángulo).
+    // 2026-12-06 (H4, docs/entrena-3d.md, «Los isquiotibiales giran con su fascia»): el semimembranoso pasa de
+    // 20/−50 a 15/−50 con sus pesos nuevos (sus formas de «flexion» vuelven a usarse, de 30 a 70°).
+    // 2026-12-07 (H5, «Los dos bíceps giran con su fascia»): con sus pesos nuevos las formas de «flexion» del
+    // bíceps corto quedan vacías (la piel lineal se da menos la vuelta); las «aislado» siguen.
     envolventes: {
-      semimembranoso: { desde: 20, hasta: -50 },
+      semimembranoso: { desde: 15, hasta: -50 },
       semitendinoso: { desde: 20, hasta: -50 },
       biceps_corto: { desde: 100, hasta: -50 },
       // Solo con el músculo aislado (soloAislado: sin juego «flexion», con todo a la vista siguen con la piel lineal;
@@ -246,6 +260,6 @@ export const MODELOS_3D = {
     zonas: ZONAS_RODILLA,
     vistas: VISTAS_RODILLA,
     claves: CLAVES_RODILLA,
-    credito: 'Modelo: Z-Anatomy (CC BY-SA 4.0), derivado de BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 Japón); recortado y simplificado por PhysiQ, que dibujó la plica medial (esquemática, tipo B de Sakakibara), la grasa del hueco poplíteo, el tejido subcutáneo y la piel (esquemáticos). Visor: three.js (MIT).',
+    credito: 'Modelo: Z-Anatomy (CC BY-SA 4.0), derivado de BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 Japón); recortado y simplificado por PhysiQ, que dibujó el cartílago articular (esquemático), la plica medial (esquemática, tipo B de Sakakibara), la grasa del hueco poplíteo, el tejido subcutáneo y la piel (esquemáticos). Visor: three.js (MIT).',
   },
 };

@@ -13,7 +13,7 @@ import { OrbitControls } from './lib/vendor/three/addons/controls/OrbitControls.
 import { GLTFLoader } from './lib/vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './lib/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, OPACIDAD_3D as OPACIDAD } from './data/modelo3d.js';
-import { estadoInicial3d, capaEntrada, fraccionEnvolvente, pesosFormas, angulosFormas, juegosFormas, piezaVisible, piezaFondo, piezasVisibles, piezaOcultaVisible, ocultarPieza, mostrarPieza, mostrarUltima, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
+import { esHueso, estadoInicial3d, capaEntrada, fraccionEnvolvente, pesosFormas, angulosFormas, juegosFormas, piezaVisible, piezaFondo, piezasVisibles, piezaOcultaVisible, ocultarPieza, mostrarPieza, mostrarUltima, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
 import { enlacesAnatomia } from './lib/tests-4b.js';
 import { poseHuesos, ejeDesdePuntos, insercionesEnPose, alargamientos, colorAlargamiento, ESCALA_ALARGAMIENTO, DIRECCIONES, aplicarGiros, gruposMovimientos } from './lib/movimiento3d.js';
 // El .glb va comprimido con meshopt (tools/modelo-3d/comprimir.mjs): el decodificador es el de three.js,
@@ -25,7 +25,7 @@ const cargador = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 // hueso y más apagado que la sinovial (salmón), que se lee igual sobre el fondo claro y el oscuro.
 const COLOR = {
   piel: 0xc4977c, hueso: 0xe6d9bd, ligamento: 0xc8d3dc, menisco: 0xb9d2e6, capsula: 0xb3c1cc, sinovial: 0xe9b3a0, grasa: 0xeecb6a,
-  bursa: 0x7fb0e6, fascia: 0xd6cdc2, musculo: 0xb4544b, tendon: 0xebe6da, nervio: 0xf0c53f,
+  cartilago: 0xdfeaf4, bursa: 0x7fb0e6, fascia: 0xd6cdc2, musculo: 0xb4544b, tendon: 0xebe6da, nervio: 0xf0c53f,
   arteria: 0xd44444, vena: 0x4b6fd4,
 };
 const OPACIDAD_FONDO = 0.14;
@@ -164,10 +164,12 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
 
   // El tope del pliegue (modelos/<región>-pliegue.json, lo escribe tools/modelo-3d/medir-flexion.mjs --tope): por
   // vértice, cuánto pliegue admite sin entrar en un hueso o un menisco. Si falta, el pliegue va entero.
-  const [gltf, puntos, topePliegue, cruzadosGuardados] = await Promise.all([cargador().loadAsync(M.archivo),
+  const [gltf, puntos, topePliegue, cruzadosGuardados, colateralGuardado, meniscosGuardados] = await Promise.all([cargador().loadAsync(M.archivo),
     fetch(M.puntos).then(r => { if (!r.ok) throw new Error('puntos ' + r.status); return r.json(); }),
     fetch(M.archivo.replace(/\.glb$/, '-pliegue.json')).then(r => r.ok ? r.json() : null).catch(() => null),
-    fetch(M.archivo.replace(/\.glb$/, '-cruzados.json')).then(r => r.ok ? r.json() : null).catch(() => null)]);
+    fetch(M.archivo.replace(/\.glb$/, '-cruzados.json')).then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(M.archivo.replace(/\.glb$/, '-colateral.json')).then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(M.archivo.replace(/\.glb$/, '-meniscos.json')).then(r => r.ok ? r.json() : null).catch(() => null)]);
   const mallas = {};
   gltf.scene.traverse(o => {
     if (!o.isMesh) return;
@@ -446,8 +448,66 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // posada (se estira con ella) con la separación girada lo que gira ese tramo: del giro de un hueso al del otro,
   // repartido por t, más lo que falta para alinearse con la recta. Con la piel lineal, los colaterales y los
   // cruzados se abrían en abanico a mucha flexión. La mecánica (largo, color) sigue siendo la del tubo.
+  // El colateral medial, además, rodea el hueso (usuario, 2026-12-06: la banda recta cortaba el cóndilo y la tibia,
+  // y la porción profunda quedaba por delante de la superficial): cada punto de su recta se aparta hacia fuera
+  // (hacia medial, perpendicular a la recta) lo que diga modelos/<región>-colateral.json para ese movimiento y ese
+  // valor, calculado fuera del visor (tools/modelo-3d/colateral.mjs): lo justo para quedar por fuera del fémur, la
+  // tibia, el menisco medial y la porción profunda. Sin archivo, la banda va recta, como antes.
+  const colateralDatos = (() => {
+    if (!colateralGuardado?.movimientos) return null;
+    const N = colateralGuardado.puntos, r = {};
+    for (const [lig, movs] of Object.entries(colateralGuardado.movimientos)) r[lig] = Object.fromEntries(Object.entries(movs).map(([id, m]) => { const a = new Int16Array(deBase64(m.datos).buffer);
+      return [id, { desde: m.desde, paso: m.paso, filas: Array.from({ length: a.length / N }, (_, k) => Float32Array.from(a.subarray(k * N, (k + 1) * N), x => x * 1e-5)) }]; }));
+    return r;
+  })();
+  const colateralAparta = lig => {
+    if (caja.colateralPrevia) return caja.colateralPrevia[lig] || null;
+    const g = colateralDatos?.[lig]?.[MOV.mov.id]; if (!g || g.filas.length < 2) return null;
+    const x = Math.min(g.filas.length - 1, Math.max(0, (MOV.angulo - g.desde) / g.paso)), i = Math.min(g.filas.length - 2, Math.floor(x)), k = x - i;
+    return g.filas[i].map((v, j) => v + (g.filas[i + 1][j] - v) * k);
+  };
+  // Meniscos que se amoldan al cóndilo (H15; paso 4 del cierre de la rodilla, 2026-12-07, pendiente de revisión del
+  // usuario): con la bisagra del modelo el cóndilo se hundía hasta 4,7 mm en el menisco lateral y 2,7 en el medial.
+  // Deslizarlos hacia atrás, que era el plan, lo empeora (medido: tools/modelo-3d/meniscos.mjs --deslizar); lo que
+  // se calcula fuera del visor, por movimiento y valor, es cuánto baja cada vértice hacia la meseta (en vertical,
+  // en el sistema de la tibia) para quedar por fuera del cóndilo: modelos/<región>-meniscos.json, un byte por
+  // vértice. El contorno, los cuernos y la cara inferior no se mueven. Sin archivo, o fuera del movimiento, la malla
+  // de reposo. Un test que no mueve la tibia (el deslizamiento de la rótula) usa la flexión de su ángulo de base.
+  const meniscosDatos = (() => {
+    if (!meniscosGuardados?.movimientos) return null;
+    const r = {};
+    for (const [id, m] of Object.entries(meniscosGuardados.movimientos)) r[id] = { desde: m.desde, paso: m.paso, filas: Object.fromEntries(Object.entries(m.datos).map(([p, b]) => { const a = deBase64(b), n = meniscosGuardados.piezas[p];
+      return [p, Array.from({ length: a.length / n }, (_, k) => a.subarray(k * n, (k + 1) * n))]; })) };
+    return r;
+  })();
+  const restoMenisco = new Map();
+  if (meniscosDatos) for (const [p, n] of Object.entries(meniscosGuardados.piezas)) {
+    const m = mallas[p], pos = m?.geometry.attributes.position; if (!pos || pos.isInterleavedBufferAttribute || pos.count !== n) continue;
+    m.updateMatrixWorld(true);
+    restoMenisco.set(p, { base: Float32Array.from(pos.array), abajo: new THREE.Vector3(0, -1, 0).transformDirection(m.matrixWorld.clone().invert()), puesto: false });
+  }
+  function amoldarMeniscos() {
+    let g = null, valor = 0;
+    if (MOV && meniscosDatos && !caja.meniscosSinAmoldar) { g = meniscosDatos[MOV.mov.id]; valor = MOV.angulo; if (!g && MOV.mov.base) { g = meniscosDatos[MOV.mov.base.movimiento]; valor = MOV.mov.base.angulo; } }
+    for (const [p, r] of restoMenisco) {
+      const f = g?.filas[p], pos = mallas[p].geometry.attributes.position;
+      if (!f || f.length < 2) { if (r.puesto) { pos.array.set(r.base); pos.needsUpdate = true; r.puesto = false; } continue; }
+      const x = Math.min(f.length - 1, Math.max(0, (valor - g.desde) / g.paso)), i = Math.min(f.length - 2, Math.floor(x)), k = x - i, u = meniscosGuardados.unidad / 1000;
+      for (let j = 0; j < pos.count; j++) { const d = (f[i][j] + (f[i + 1][j] - f[i][j]) * k) * u; pos.array[3 * j] = r.base[3 * j] + r.abajo.x * d; pos.array[3 * j + 1] = r.base[3 * j + 1] + r.abajo.y * d; pos.array[3 * j + 2] = r.base[3 * j + 2] + r.abajo.z * d; }
+      pos.needsUpdate = true; r.puesto = true; mallas[p].geometry.boundingSphere = null; mallas[p].geometry.boundingBox = null;
+    }
+  }
+  // Extremo femoral anclado (usuario, 2026-12-07, captura a 118°: la inserción femoral del colateral medial quedaba
+  // oblicua y tocaba el epicóndilo por un punto). La banda giraba entera con la recta entre inserciones (más de 100°
+  // al final de la flexión), su huella con ella, y lo apartado para rodear el cóndilo la separaba del hueso hasta
+  // 4 mm. Ahora, hasta `rigido` (fracción de la recta de reposo; la huella) la banda va rígida con el fémur, como
+  // en reposo; desde ahí rodea, de canto, una polea de radio `radio` (m) y sale por la tangente hacia la inserción
+  // tibial, repartiendo el estiramiento en lo que queda. Lo apartado no se aplica en la huella y entra con una
+  // rampa en los `rampa` siguientes (tools/modelo-3d/colateral.mjs lo sabe y lo compensa).
+  const ANCLA_LIG = { lcm_superficial: { rigido: 0.06, radio: 0.005, rampa: 0.12 } };
+  const pesoAncla = (anc, t) => { const x = Math.min(1, Math.max(0, (t - anc.rigido) / anc.rampa)); return x * x * (3 - 2 * x); };
   const restoLig = new Map();
-  function formaLigamento(lig, ins, giros, color) {
+  function formaLigamento(lig, ins, giros, color, aparta = null) {
     const [hA, hB] = Object.keys(ins);
     if (!restoLig.has(lig)) {
       const m = mallas[lig], g = m.geometry, pos = g.attributes.position, n = pos.count;
@@ -460,12 +520,37 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const R = restoLig.get(lig), P = insercionesEnPose(ins, giros), A = new THREE.Vector3(...P[hA]), B = new THREE.Vector3(...P[hB]), D = B.clone().sub(A), dn = D.clone().normalize();
     const qA = new THREE.Quaternion().setFromRotationMatrix(matrizGiros(giros[hA])), qB = new THREE.Quaternion().setFromRotationMatrix(matrizGiros(giros[hB]));
     const arr = R.geo.attributes.position.array, q = new THREE.Quaternion(), giro = new THREE.Quaternion(), d = new THREE.Vector3(), o = new THREE.Vector3();
+    // Hacia fuera: el lado del ligamento (medial o lateral), perpendicular a la recta
+    const fuera = new THREE.Vector3(Math.sign(R.A0.x) || 1, 0, 0); fuera.addScaledVector(dn, -fuera.dot(dn)).normalize();
+    // Extremo anclado (ANCLA_LIG): hasta t0 la banda va rígida con su hueso; desde ahí rodea una polea de radio `radio`
+    // en el plano de la recta de reposo (girada con el hueso) y el otro extremo, y sale por la tangente hacia él.
+    const anc = ANCLA_LIG[lig];
+    let pol = null;
+    if (anc) {
+      const L0 = R.D0.length(), e0 = R.D0.clone().applyQuaternion(qA).normalize(), A1 = A.clone().addScaledVector(e0, anc.rigido * L0), b = B.clone().sub(A1);
+      const bx = b.dot(e0), lado = b.clone().addScaledVector(e0, -bx), by = lado.length(), e1 = by > 1e-9 ? lado.multiplyScalar(1 / by) : null;
+      const Mh = Math.hypot(bx, by - anc.radio), phi = e1 ? Math.atan2(by - anc.radio, bx) + Math.asin(Math.min(1, anc.radio / Mh)) : 0;
+      if (phi > 1e-4) {
+        const u = e0.clone().multiplyScalar(Math.cos(phi)).addScaledVector(e1, Math.sin(phi)), nrm = new THREE.Vector3().crossVectors(e0, e1);
+        const Ls = Math.sqrt(Math.max(0, Mh * Mh - anc.radio * anc.radio)), Sa = anc.radio * phi;
+        pol = { e0, A1, u, nrm, O: A1.clone().addScaledVector(e1, anc.radio), E: B.clone().addScaledVector(u, -Ls), Sa, k: (Sa + Ls) / ((1 - anc.rigido) * L0), L0, giroArco: new THREE.Quaternion() };
+      }
+    }
+    const K = aparta ? aparta.length - 1 : 0, haciaLinea = pol ? pol.u : dn;
     for (let i = 0; i < R.n; i++) {
       const ti = R.t[i], tc = Math.min(1, Math.max(0, ti));
-      q.slerpQuaternions(qA, qB, tc); d.copy(R.D0).applyQuaternion(q).normalize(); giro.setFromUnitVectors(d, dn).multiply(q);
-      o.set(R.off[3 * i], R.off[3 * i + 1], R.off[3 * i + 2]).applyQuaternion(giro).add(A).addScaledVector(D, ti);
+      q.slerpQuaternions(qA, qB, anc ? Math.min(1, Math.max(0, (ti - anc.rigido) / (1 - anc.rigido))) : tc); d.copy(R.D0).applyQuaternion(q).normalize(); giro.setFromUnitVectors(d, haciaLinea).multiply(q);
+      o.set(R.off[3 * i], R.off[3 * i + 1], R.off[3 * i + 2]).applyQuaternion(giro);
+      if (pol) {
+        const s = (ti - anc.rigido) * pol.L0 * (ti > anc.rigido ? pol.k : 1);
+        if (s >= pol.Sa) o.add(pol.E).addScaledVector(pol.u, s - pol.Sa);
+        else { o.add(pol.E).sub(pol.O).applyQuaternion(pol.giroArco.setFromAxisAngle(pol.nrm, -(pol.Sa - Math.max(0, s)) / anc.radio)).add(pol.O); if (s < 0) o.addScaledVector(pol.e0, s); }
+      } else o.add(A).addScaledVector(D, ti);
+      const w = anc ? pesoAncla(anc, ti) : 1;
+      if (aparta && w > 0) { const x = tc * K, j = Math.min(K - 1, Math.floor(x)); o.addScaledVector(fuera, w * (aparta[j] + (aparta[j + 1] - aparta[j]) * (x - j))); }
       arr[3 * i] = o.x; arr[3 * i + 1] = o.y; arr[3 * i + 2] = o.z;
     }
+    R.fuera = fuera;
     R.geo.attributes.position.needsUpdate = true; R.geo.computeVertexNormals(); R.geo.computeBoundingSphere();
     const f = new THREE.Mesh(R.geo, new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
     f.name = 'forma:' + lig; f.raycast = () => {}; f.renderOrder = 5; f.userData.geoGuardada = true;
@@ -613,6 +698,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     for (const m of conPiel) { m.boundingSphere = null; m.boundingBox = null; }
     ponerFormas(giroFlexion(gTibia));
     ponerPliegue(gTibia);
+    amoldarMeniscos();
     vaciar(grupoMov);
     // El color: en un giro, cuánto se alarga cada ligamento según la fuente; en un test, la estructura que
     // carga (en magenta) y las demás en gris.
@@ -644,7 +730,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       const toque = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 1, 8), new THREE.MeshBasicMaterial({ visible: false }));
       toque.name = 'toque:' + lig; tubo.add(toque);
       grupoMov.add(tubo);
-      if (LIG_MALLA.has(lig) && mallas[lig]) grupoMov.add((LIG_CURVOS.has(lig) ? formaCruzado : formaLigamento)(lig, ins, giros, colorLig(lig)));
+      if (LIG_MALLA.has(lig) && mallas[lig]) grupoMov.add(LIG_CURVOS.has(lig) ? formaCruzado(lig, ins, giros, colorLig(lig)) : formaLigamento(lig, ins, giros, colorLig(lig), colateralAparta(lig)));
     }
     // Un test: una flecha en la tuberosidad tibial hacia donde la mano lleva la tibia (decisión 7: las
     // manos del examinador como flechas, nunca un avatar).
@@ -713,7 +799,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (!MOV && soloEsqueleto) {
       ANTES = { capa: E.capa, soloCapa: E.soloCapa, sistemas: new Set(E.sistemas), elegida: E.elegida, aislada: E.aislada, natural: E.natural };
       Object.assign(E, { capa: ENTRADA, soloCapa: false, sistemas: new Set(['hueso', 'piel']), aislada: null, natural: false });
-      if (E.elegida && pieza(M, E.elegida)?.tipo !== 'hueso') E.elegida = null;
+      if (E.elegida && !esHueso(pieza(M, E.elegida))) E.elegida = null;
     }
     MOV = { i, mov, angulo: mov.referencia, leyenda: MOV ? MOV.leyenda : false };   // leyenda plegada al entrar (usuario, 2026-12-04)
     pielAuto = false; pielTocada = false;
@@ -723,7 +809,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (!MOV) return;
     if (!ANTES && !MOV.oculto) ULTIMO_MOV = { i: MOV.i, angulo: MOV.angulo };
     if (menu === 'movimiento') cerrarMenu();
-    MOV = null; fichaMas = false; vaciar(grupoMov); PLIEGUE.uPliegueActivo.value = 0; ponerFormas(0);
+    MOV = null; fichaMas = false; vaciar(grupoMov); PLIEGUE.uPliegueActivo.value = 0; ponerFormas(0); amoldarMeniscos();
     for (const b of Object.values(ESQ)) { b.matrix.copy(b.userData.reposo); b.matrix.decompose(b.position, b.quaternion, b.scale); b.matrixAutoUpdate = true; }
     gltf.scene.updateMatrixWorld(true);
     for (const m of conPiel) { m.boundingSphere = null; m.boundingBox = null; }
@@ -943,12 +1029,13 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const tubos = tubosIds();
     if (MOV) pintarTubos();
     for (const p of M.piezas) {
-      const m = mallas[p.id], b = m.userData.base, enLugar = !!LUGAR && LUGAR.color.has(p.id);
+      // El cartílago articular (`de`: su hueso) se pinta con él: en su lugar, translúcido en el movimiento, de fondo.
+      const m = mallas[p.id], b = m.userData.base, idLugar = LUGAR && (LUGAR.color.has(p.id) ? p.id : p.de && LUGAR.color.has(p.de) ? p.de : null), enLugar = !!idLugar;
       // Movimiento: solo los huesos (menos los que el movimiento oculta) y los ligamentos como tubos.
       if (MOV) {
         // Los ligamentos con tubo no se ven como malla; los huesos, translúcidos (los cruzados van por la
         // escotadura) o de fondo si hay otra cosa aislada; lo demás, según Capas y Tejidos.
-        const hueso = p.tipo === 'hueso', tubo = tubos.has(p.id);
+        const hueso = esHueso(p), tubo = tubos.has(p.id);
         const fondo = hueso && ((!!E.aislada && E.aislada !== p.id) || piezaFondo(p, E));
         // Lo que un test resalta sin ser un tubo (`resaltar`: el retináculo medial en el deslizamiento de la
         // rótula) se ve siempre en magenta, salvo con otra pieza aislada o con los colores reales.
@@ -963,10 +1050,10 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         if (m.userData.dentro) { m.userData.dentro.visible = op >= 1; m.userData.dentro.material.color.set(colorDentro(p.tipo, resaltada ? COLOR_ELEGIDA : b.color)); }
         continue;
       }
-      const fondo = !LUGAR && piezaFondo(p, E), colorLugar = enLugar ? LUGAR.color.get(p.id) : null;
+      const fondo = !LUGAR && piezaFondo(p, E), colorLugar = enLugar ? LUGAR.color.get(idLugar) : null;
       m.visible = enLugar || piezaVisible(p, E) || fondo; m.userData.fondo = fondo || (!!LUGAR && !enLugar);
       if (LUGAR) {
-        const c = enLugar && !E.natural ? colorLugar : b.color, op = enLugar ? 1 : p.tipo === 'hueso' ? 0.3 : Math.min(b.opacidad, 0.07);
+        const c = enLugar && !E.natural ? colorLugar : b.color, op = enLugar ? 1 : esHueso(p) ? 0.3 : Math.min(b.opacidad, 0.07);
         const brilla = enLugar && !E.natural;
         m.material.color.set(c); m.material.emissive.set(brilla ? c : 0x000000); m.material.emissiveIntensity = brilla ? 0.35 : 0;
         opacidad(m, op);
@@ -1210,11 +1297,11 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // Con algo aislado (o «Solo esta» capa) hay huesos de fondo: el botón decide entonces si se ven opacos y se
   // pueden tocar, y por defecto siguen transparentes y sin responder al toque (usuario, 2026-12-04).
   const huesoFondoOpaco = () => !!MOV && MOV.hueso === true;
-  const hayHuesoFondo = () => !!MOV && M.piezas.some(p => p.tipo === 'hueso' && ((!!E.aislada && E.aislada !== p.id) || piezaFondo(p, E)));
+  const hayHuesoFondo = () => !!MOV && M.piezas.some(p => esHueso(p) && ((!!E.aislada && E.aislada !== p.id) || piezaFondo(p, E)));
   // Sin huesos en Tejidos (y sin pieza aislada, que los pone de fondo), «Hueso» no tiene nada que cambiar (usuario, 2026-12-05).
   const sinHuesos = () => !E.aislada && !E.sistemas.has('hueso');
   const huesoPulsado = () => hayHuesoFondo() ? huesoFondoOpaco() : huesoOpaco();
-  const huesoDeFondoTocable = id => !!E.aislada && id !== E.aislada && huesoFondoOpaco() && pieza(M, id)?.tipo === 'hueso';
+  const huesoDeFondoTocable = id => !!E.aislada && id !== E.aislada && huesoFondoOpaco() && esHueso(pieza(M, id));
   // Si se vuelve a transparente con un hueso de fondo elegido, la ficha vuelve a la pieza aislada.
   function alternarHueso() { if (!MOV) return; MOV.hueso = !huesoPulsado(); if (!huesoFondoOpaco() && E.aislada && E.elegida !== E.aislada) E.elegida = E.aislada; pintar(); }
   function alternarPiel() {
@@ -1374,7 +1461,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     for (const h of ray.intersectObjects([...vis, ...prox], false)) {
       if (h.object.name.startsWith('toque:')) return h;
       // Un hueso opaco delante tapa lo de detrás: se elige él (los translúcidos dejan pasar el toque).
-      if (pieza(M, h.object.name)?.tipo === 'hueso') { if (!hueso && h.object.material.opacity >= 1) return h; hueso = hueso || h; continue; }
+      if (esHueso(pieza(M, h.object.name))) { if (!hueso && h.object.material.opacity >= 1) return h; hueso = hueso || h; continue; }
       return h;
     }
     return hueso;
@@ -1405,7 +1492,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     if (!sitio) { marcaMalla.visible = false; render(); return juego.alTocar(ultimoToque = null); }
     if (doble) enfocar(sitio.clone());
     marcaMalla.position.copy(sitio); marcaMalla.material.color.set(COLOR_MARCA.puesta); marcaMalla.visible = true; render();
-    juego.alTocar(ultimoToque = { ids: [...new Set(hasta.map(h => h.object.name))], puntos: hasta.map(h => h.point.toArray()), hueso: hueso ? hueso.point.toArray() : null, rayo: { o: ray.ray.origin.toArray(), d: ray.ray.direction.toArray() } });
+    // Tocar el cartílago articular es tocar también su hueso (`de`): es su superficie.
+    juego.alTocar(ultimoToque = { ids: [...new Set(hasta.flatMap(h => [h.object.name, pieza(M, h.object.name)?.de]).filter(Boolean))], puntos: hasta.map(h => h.point.toArray()), hueso: hueso ? hueso.point.toArray() : null, rayo: { o: ray.ray.origin.toArray(), d: ray.ray.direction.toArray() } });
   }
   canvas.addEventListener('pointerdown', abajo);
   canvas.addEventListener('pointerup', arriba);
@@ -1611,6 +1699,34 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       m.material.side = lado; }
     return { dentro, muestra: Array.from(R.muestra), secciones: sec.map(x => ({ n: x.n, v: x.v.toArray() })) };
   };
+  // Para tools/modelo-3d/colateral.mjs y las pruebas: poner un movimiento y su valor sin pasar por el menú; si la
+  // banda del colateral usa lo guardado; y, por cada uno de `puntos` tramos de la forma de un ligamento recto,
+  // cuánto le falta para quedar por fuera de cada pieza de `obstaculos` (m; negativo, la holgura): desde 30 mm por
+  // fuera de cada vértice se mira hacia dentro y se toma la primera superficie.
+  caja.movimiento = async (id, valor) => { const i = movimientos.findIndex(m => m.id === id); if (i < 0) return false; if (!MOV || MOV.i !== i) await entrarMovimiento(i); if (valor != null) ponerValor(valor); return true; };
+  caja.colateralGuardado = () => !!colateralDatos;
+  // Extremo anclado: cuánto se apartan de su sitio sobre el hueso los vértices de la huella (m) y cuántos son
+  caja.anclaDesvio = lig => {
+    const f = grupoMov.getObjectByName('forma:' + lig), R = restoLig.get(lig), anc = ANCLA_LIG[lig]; if (!f || !R || !anc) return null;
+    const [hA] = Object.keys(INSERCIONES[lig]), giros = poseHuesos(MOV.mov, MOV.angulo, puntos, movimientos), A = new THREE.Vector3(...insercionesEnPose(INSERCIONES[lig], giros)[hA]), qA = new THREE.Quaternion().setFromRotationMatrix(matrizGiros(giros[hA]));
+    const pos = f.geometry.attributes.position, v = new THREE.Vector3(), o = new THREE.Vector3(); let n = 0, max = 0;
+    for (let i = 0; i < R.n; i++) if (R.t[i] <= anc.rigido) { n++; o.set(R.off[3 * i], R.off[3 * i + 1], R.off[3 * i + 2]).addScaledVector(R.D0, R.t[i]).applyQuaternion(qA).add(A); max = Math.max(max, o.distanceTo(v.fromBufferAttribute(pos, i))); }
+    return { n, max };
+  };
+  caja.colateralPeso = (lig, puntos = 25) => Array.from({ length: puntos }, (_, j) => ANCLA_LIG[lig] ? pesoAncla(ANCLA_LIG[lig], j / (puntos - 1)) : 1);
+  // Meniscos amoldados: si usa lo guardado y cuántos vértices de cada uno están ahora fuera de su sitio de reposo
+  caja.meniscosGuardados = () => restoMenisco.size;
+  caja.meniscosMovidos = () => Object.fromEntries([...restoMenisco].map(([p, r]) => { const a = mallas[p].geometry.attributes.position.array; let n = 0; for (let j = 0; j < a.length; j += 3) if (a[j] !== r.base[j] || a[j + 1] !== r.base[j + 1] || a[j + 2] !== r.base[j + 2]) n++; return [p, n]; }));
+  caja.colateralNecesita = (lig, obstaculos, puntos = 25) => {
+    const f = grupoMov.getObjectByName('forma:' + lig), R = restoLig.get(lig); if (!f || !R?.fuera) return null;
+    const pos = f.geometry.attributes.position, rc = new THREE.Raycaster(), v = new THREE.Vector3(), dentro = R.fuera.clone().negate(), L = 0.03; rc.far = L + 0.02;
+    const r = Object.fromEntries(obstaculos.map(h => [h, new Array(puntos).fill(-0.02)]));
+    for (const h of obstaculos) { const m = mallas[h]; if (!m) continue; const lado = m.material.side, vis = m.visible; m.skeleton?.update(); m.updateMatrixWorld(true); m.material.side = THREE.DoubleSide; m.visible = true;
+      for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).addScaledVector(R.fuera, L); rc.set(v, dentro); const c = rc.intersectObject(m, false)[0]; if (!c) continue;
+        const j = Math.round(Math.min(1, Math.max(0, R.t[i])) * (puntos - 1)); r[h][j] = Math.max(r[h][j], L - c.distance); }
+      m.material.side = lado; m.visible = vis; }
+    return r;
+  };
   caja.formaPuntos = lig => { const f = grupoMov.getObjectByName('forma:' + lig); return f ? Array.from(f.geometry.attributes.position.array) : null; };
   caja.formas = () => Object.fromEntries(conFormas.map(m => [m.name, [...m.morphTargetInfluences]]));
   // Para las pruebas: el vértice más bajo y el más alto de una pieza en reposo (índices).
@@ -1631,6 +1747,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const c = new THREE.Vector3(...v).project(camara), r = canvas.getBoundingClientRect();
     return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
   };
+  // Cómo está pintada una pieza (para el humo: el cartílago articular va con su hueso)
+  caja.pintada = id => { const m = mallas[id]; return m ? { visible: m.visible, opacidad: +m.material.opacity.toFixed(2), fondo: !!m.userData.fondo } : null; };
   caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda, #v3PanelPie .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info, #v3PanelPie .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de, #v3PanelFicha .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn:not([hidden])')].map(b => b.dataset.v3Menu || b.dataset.v3), panel: ancho, sistemas: [...E.sistemas], movimiento: MOV ? { id: MOV.mov.id, angulo: MOV.angulo, flecha: !!grupoMov.getObjectByName('flecha'), formasLig: grupoMov.children.filter(t => t.name.startsWith('forma:')).map(t => ({ id: t.name.slice(6), visible: t.visible, color: '#' + t.material.color.getHexString() })), tubos: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => ({ id: t.name.slice(5), visible: t.visible, pintado: t.material.visible, centro: t.position.toArray(), color: '#' + t.material.color.getHexString(), largo: +t.scale.y.toFixed(5) })), alargamiento: MOV.alargamiento, resaltados: resaltados().filter(id => mallas[id]?.visible).map(id => '#' + mallas[id].material.color.getHexString()), leyenda: MOV.leyenda, chips: [...raiz.querySelectorAll('button.v3-chip')].map(c => c.textContent.trim()), tipos: [...raiz.querySelectorAll('.v3-chip-tipo')].map(c => c.textContent.trim()) } : null, visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length, camara: camara.position.toArray().map(v => +v.toFixed(4)), huesoOpaco: MOV ? huesoOpaco() : null, ocultas: [...E.ocultas], opacidadFemur: mallas.femur ? +mallas.femur.material.opacity.toFixed(2) : null });
 
   // Pasar de una disposición a otra (girar la tableta, cambiar el tamaño de la ventana) sin recargar.

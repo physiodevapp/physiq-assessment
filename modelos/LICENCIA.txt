@@ -48,7 +48,16 @@ Lo hace `tools/modelo-3d/exportar.py`, a partir de `Startup.blend` de Z-Anatomy 
    publicada de su grosor, rellenando el hueco que el modelo deja bajo la fascia poplítea, entre los
    isquiotibiales y los gemelos, alrededor de los vasos y el nervio. Se calcula a partir de la misma
    geometría y sigue bajo CC BY-SA 4.0. Su nombre: «Grasa del hueco poplíteo (esquemática, dibujada por
-   PhysiQ)». Son las cuatro únicas piezas dibujadas.
+   PhysiQ)».
+5f. El cartílago articular tampoco está en Z-Anatomy (solo las etiquetas de las superficies
+   articulares): lo dibuja PhysiQ, esquemático, en tres piezas (fémur: cóndilos y tróclea; mesetas
+   tibiales; cara posterior de la rótula). Como en Z-Anatomy los meniscos tocan el hueso, cada pieza
+   es la capa de fuera de su hueso: su cara externa va 0,15 mm por fuera de él y la interna, el grosor
+   publicado por dentro (Chen 2022, Front Endocrinol 13:911893, tabla 4). Qué superficie es articular
+   se calcula con la propia geometría y el movimiento del modelo (`tools/modelo-3d/cartilago.mjs`).
+   Deriva de la misma geometría y sigue bajo CC BY-SA 4.0. Sus nombres: «Cartílago articular del fémur
+   / de la tibia / de la rótula (esquemático, dibujado por PhysiQ)». Con la plica, la piel, el tejido
+   subcutáneo y la grasa del hueco poplíteo, son las únicas piezas dibujadas.
 6. Los nombres de las piezas son identificadores de PhysiQ; su nombre en español está en
    `data/modelo3d.js`.
 7. `rodilla-puntos.json` guarda la posición de 15 etiquetas de Z-Anatomy (tuberosidad tibial,

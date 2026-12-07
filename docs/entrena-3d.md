@@ -1598,7 +1598,7 @@ lista de teclas de Vista) y en el móvil mantener pulsada una pieza 550 ms (`PUL
 levantarlo antes. Es un atajo: el enlace de la ficha sigue igual. El lienzo ya no abre el menú contextual del
 navegador. Smoke `entrena-3d` (pulsación larga con toques reales por CDP) y `entrena-3d-teclas` (R).
 
-### El pliegue ya no mete la cápsula en los cóndilos ni los músculos en el hueso (usuario, 2026-12-06; pendiente de su revisión)
+### El pliegue ya no mete la cápsula en los cóndilos ni los músculos en el hueso (usuario, 2026-12-06; revisado por él en el móvil)
 
 El usuario veía la cápsula articular atravesando los cóndilos femorales al flexionar. Medido con
 `tools/modelo-3d/medir-flexion.mjs` (`docs/entrena-3d-medicion-flexion.md`, H9): lo hacía el pliegue del hueco
@@ -1727,7 +1727,7 @@ Queda: ningún vértice de muestra de uno dentro del otro en ningún ángulo de 
 tenía 3–5). Unos 3 ms por movimiento del deslizador en un ordenador. Prueba `caja.formaEnForma()`; smoke
 `entrena-3d-movimiento`: como mucho 1 de uno dentro del otro a 0, 30, 40, 46, 50, 55, 60, 70 y 80°.
 
-### Cruzados sin salto entre 43 y 45°: calculados fuera del visor, ángulo a ángulo (usuario, 2026-12-06; pendiente de su revisión)
+### Cruzados sin salto entre 43 y 45°: calculados fuera del visor, ángulo a ángulo (usuario, 2026-12-06; revisado por él en el móvil, en la flexión y en los tests)
 
 El usuario veía que los cruzados «saltaban de forma» entre 39 y 49°. Medido
 (`docs/entrena-3d-medicion-flexion.md`): de 43 a 44° un vértice del LCA se movía 6,8 mm y uno del LCP 3,4, cuando lo
@@ -1775,6 +1775,616 @@ Lo demás del modelo no cambia (ningún otro par de la medición se mueve). Prec
 - Pruebas: unitaria «los cruzados de la flexión salen del archivo…» (archivo del `.glb` de hoy, extremos sin apartar,
   cambio entre ángulos guardados ≤ 1 mm; hoy 0,73 el LCA y 0,33 el LCP). El tope de esa prueba se fijó con la variante
   definitiva; con la primera (sin apartar del hueso) eran 0,37 y 0,17.
+
+### Los isquiotibiales giran con su fascia (usuario, 2026-12-06, captura a 109°; revisado por el usuario en el móvil)
+
+El usuario veía el semitendinoso y el semimembranoso en rojo vivo por encima de la fascia, por detrás y por dentro del
+muslo. Medido (`docs/entrena-3d-medicion-flexion.md`, H4): de 30 a 120°, hasta 13 cm² a 60° desde atrás. No lo hacía
+el pliegue sino los pesos: en el paso 4e de `ajustes.mjs` («nada atraviesa la tibia») las fascias reciben el campo de
+pesos de lo que tienen debajo, pero los tres músculos con formas de flexión se repartían solo dentro de su pieza
+(«con el campo, el semimembranoso volvía a hacer el codo»). La fascia giraba con la tibia más que el músculo que
+tapa, y el músculo la cruzaba. Es lo mismo que ya pasó en el paso 4 con el campo de los gemelos.
+
+**Qué cambia (paso 4e de `tools/modelo-3d/ajustes.mjs`):**
+
+- `CAMPO_4E_TAMBIEN = ['semimembranoso', 'semitendinoso']`: a estos dos les llega también el campo, además de su
+  reparto propio. No aportan fuentes al campo, así que lo de alrededor no cambia.
+- `SIGUE_FASCIA` (sigma 10 mm; solo el semitendinoso): cada vértice sube, como mínimo, a la fracción de tibia de las
+  fascias de alrededor. De 5 a 7 cm por debajo del eje, hacia la pata de ganso, la fascia va pegada a la tibia y el
+  semitendinoso se quedaba atrás aun con el campo (0,41 frente a 0,49; 0,57 frente a 0,70) y seguía asomando a
+  46–60° (184 mm² desde atrás). Al semimembranoso no se le aplica: con el campo ya no asoma, y con este suelo volvía
+  a hacer el codo (72 triángulos vueltos a 60° con la piel lineal, frente a 49).
+- El freno del fémur del propio 4e sigue actuando sobre lo que el reparto sube de más.
+
+**Formas (`envolventes.mjs`, `data/modelo3d.js`):** con los pesos nuevos la piel lineal del semimembranoso daría 49
+triángulos vueltos a 60° (tope de la prueba, 40). Sus formas de «flexion», que estaban vacías desde el paso 4, vuelven
+a usarse de 30 a 70° con el tramo libre 15/−50 (antes 20/−50): 9 / 13 / 30 triángulos vueltos a 23 / 36 / 60° (antes
+16 / 19 / 38). El semitendinoso se queda sin formas de «flexion» (todas vacías): la única que mejoraba, la de 60°,
+ahorraba 2 triángulos y asomaba 180 mm² por la fascia, porque dobla el tramo de otra manera que ella; de ahí
+`AHORRO_MIN = 5` (un tramo de ángulos con forma solo se usa si ahorra al menos 5 triángulos en total; al bíceps corto
+no le cambia nada). Las formas «aislado» de los dos se recalculan con los pesos nuevos; triángulos vueltos aislado,
+publicado → ahora: semimembranoso a 60 / 90 / 120 / 140°, 23 / 56 / 205 / 303 → 21 / 66 / 240 / 328; semitendinoso,
+16 / 63 / 240 / 270 → 14 / 51 / 225 / 258.
+
+**Cómo se publicó, sin Blender en el resultado.** Reexportar desde Z-Anatomy (`exportar.py`, unos 10 min con git y
+`pip install bpy==5.2.5`) funciona, pero ya no reproduce el `.glb` publicado byte a byte: mismas posiciones y pesos
+en 74 de las 90 piezas; la grasa poplítea y la plica salen con 25 y 37 vértices más y 14 vasos difieren en sus tapas
+huecas. Para no cambiar nada más que lo pedido:
+
+```
+# 1. exportar.py deja /tmp/tmp*/rodilla-sin-comprimir.glb; sobre él, los ajustes con el cambio (5,5 min)
+node tools/modelo-3d/ajustes.mjs /tmp/tmp*/rodilla-sin-comprimir.glb ajustada.glb
+# 2. el modelo publicado, descomprimido, con solo los pesos de esas dos piezas
+node tools/modelo-3d/descomprimir.mjs modelos/rodilla.glb plano.glb
+node tools/modelo-3d/trasplantar-pesos.mjs plano.glb ajustada.glb plano2.glb semimembranoso,semitendinoso
+# 3. sus formas, comprimir, tope del pliegue y cruzados
+node tools/modelo-3d/envolventes.mjs plano2.glb formas.glb --solo semimembranoso,semitendinoso
+node tools/modelo-3d/comprimir.mjs formas.glb modelos/rodilla.glb
+node tools/modelo-3d/medir-flexion.mjs --salida <carpeta fuera del repo> --tope modelos/rodilla-pliegue.json
+node tools/modelo-3d/cruzados.mjs
+```
+
+`trasplantar-pesos.mjs` (nuevo) casa cada vértice por su posición (a menos de 20 µm) y los huesos por nombre, y
+falla si alguno no tiene par. Controles: con `ajustes.mjs` sin cambiar, no cambia ningún vértice de las piezas
+comparables; con el cambio, solo los de los dos músculos (1458 de 2419 y 532 de 1099); y el `ajustes.mjs` que queda
+en el repo reproduce exactamente los pesos publicados. `envolventes.mjs --solo` deja las formas de las demás piezas
+como están (los vasos ya van huecos y no se podían recalcular sobre el publicado). El `.glb` pasa de 1,48 a 1,45 MB.
+Los cruzados regenerados son idénticos salvo la huella del `.glb`.
+
+**Medido antes y después** (tabla completa en `docs/entrena-3d-medicion-flexion.md`, «Arreglos hechos», paso 3):
+semimembranoso + semitendinoso por delante de la fascia, desde atrás, 464 + 819 mm² a 60° → 0 + 25; desde
+posteromedial, 322 + 720 a 92° → 0 + 38 y 232 + 281 a 120° → 4 + 36; desde medial, 0 a todos los ángulos. Todo lo
+que asoma sin piel, sumadas las 12 vistas, a 60°: 5344 → 929 mm².
+
+**Precio:** el semimembranoso se da más la vuelta al final de la flexión (triángulos vueltos 121 / 198 / 271 → 142 /
+244 / 347 a 92 / 120 / 140°); los dos músculos se cruzan más entre sí por dentro (semitendinoso dentro del
+semimembranoso, 63 / 93 / 145 → 178 / 304 / 346 vértices); a 140° el semimembranoso roza el aductor mayor (35
+vértices); el gemelo medial asoma algo más por la fascia (hasta +28 mm² en una vista) y «Pegado al hueso» pasa de
+6,6 a 6,8 % (p10 0,89 → 0,88). No cambian la piel, lo que se ve con piel, la cápsula, los cruzados ni los huesos.
+
+**Límites.** Queda semitendinoso a la vista: 25–29 mm² a 60° desde atrás y 36–38 mm² a 92–120° desde posteromedial.
+109°, el ángulo de la captura del usuario, no se midió (sí 92 y 120°). En los tests (Lachman, cajones, rotaciones)
+los dos músculos siguen a la tibia con los pesos nuevos y no se ha medido si asoman. Probado y descartado: la opción
+(a) del plan, formas con la condición absoluta bajo la fascia (sin el pliegue del visor las fascias del hueco
+poplíteo se hunden 10–40 mm con la piel lineal, y empujar el músculo bajo ellas vértice a vértice lo arrugaba: 630
+triángulos vueltos a 120° frente a 205).
+
+**Pruebas.** Unitaria nueva: «el semimembranoso y el semitendinoso giran con la fascia que los tapa» (junto a la
+fascia, casi ningún vértice lleva más de 0,1 menos de fracción de tibia que ella: 55 de 702 y 6 de 386; antes, 167 y
+107). La del codo pasa con sus topes de siempre. La de «nada se mete en el hueso» mira ahora **todos** los vértices
+(miraba uno de cada tres, y su resultado dependía del orden en que gltfpack los deja): salió un vértice del extensor
+largo de los dedos dentro de la tibia, 95 mm por debajo de la interlínea, que **ya estaba en el modelo publicado** y
+queda anotado en la prueba como conocido; se quita con el paso 7a de `ajustes.mjs` en un reexportado. `node
+tests/unit.js`: 971 de 971; humo `entrena-3d`, `-inicio`, `-teclas`, `-movimiento`, `-juego` y `-tests`.
+
+### Los dos bíceps giran con su fascia (usuario, 2026-12-06, tras el paso 3; revisado por el usuario en el móvil (2026-12-07))
+
+Tras dar por buenos los isquiotibiales mediales, el usuario: «ahora se nota el bíceps femoral al flexionar» (captura
+posterolateral en flexión profunda: una franja roja junto al pliegue, a través de la fascia). Era H5 de la medición:
+a 120°, desde posterolateral, 509 mm² de bíceps corto y 209 de bíceps largo por delante de la fascia.
+
+**Causa, medida.** La misma que en H4, con un matiz por cabeza:
+
+- *Bíceps corto:* es el tercer músculo con formas de flexión y, como los otros dos antes del paso 3, se repartía solo
+  dentro de su pieza en el paso 4e de `ajustes.mjs`; la fascia de encima va con el campo. Junto a la fascia, 100 de
+  sus 183 vértices llevaban más de 0,05 menos de fracción de tibia que ella.
+- *Bíceps largo:* ya recibía el campo (no tiene reparto propio), y aun así llevaba 0,03–0,04 menos de tibia que la
+  fascia de 10 a 30 mm por debajo del eje (0,24 / 0,33 / 0,53 frente a 0,27 / 0,37 / 0,57): a 120° eso son varios
+  milímetros, más que los 1,5 mm que lo separan de ella. Además, al retirarse el corto queda a la vista el largo que
+  tenía detrás: arreglar solo el corto dejaba 497 mm² de largo en esa vista.
+
+**Qué cambia (paso 4e de `tools/modelo-3d/ajustes.mjs`):**
+
+- `CAMPO_4E_TAMBIEN` suma `biceps_corto`: le llega el campo, además de su reparto propio.
+- `SIGUE_FASCIA.piezas` suma `biceps_corto` y `biceps_largo`: no giran menos que la fascia de alrededor. El suelo vale
+  ahora también para piezas sin reparto propio (el largo).
+- `SIGUE_FASCIA.cerca = { piezas: los dos bíceps, lleno: 8, nada: 20 }`: en ellos el suelo solo cuenta entero hasta 8 mm
+  de un vértice de fascia y se apaga a los 20. Sin esto, la cara honda del bíceps largo (a 20–30 mm de la fascia)
+  subía con ella y se metía en la grasa poplítea: 199 vértices y 1,8 mm ya a 30°, 6,6 mm a 140°. El semitendinoso
+  sigue como en el paso 3 (sin `cerca`): sus pesos no cambian.
+
+**Formas.** Con los pesos nuevos la piel lineal del bíceps corto se da la vuelta menos que antes sus formas (25
+triángulos a 80° frente a 62), así que `envolventes.mjs` deja vacías todas sus formas de «flexion» (como las del
+semitendinoso): con todo a la vista va con la piel lineal. Las «aislado» de los dos se recalculan. El `.glb` pasa de
+1,45 a 1,44 MB. Publicado como en el paso 3 (reexportar, `ajustes.mjs`, `trasplantar-pesos.mjs` con
+`biceps_corto,biceps_largo`, `envolventes.mjs --solo`, `comprimir.mjs`, tope del pliegue y cruzados); controles: con
+el `ajustes.mjs` de antes el trasplante no cambia ningún vértice de los cuatro isquiotibiales, y con el nuevo solo
+cambian los dos bíceps (640 de 1071 y 506 de 1835).
+
+**Medido antes y después** (bíceps corto + largo por delante de la fascia, mm²; tabla completa en
+`docs/entrena-3d-medicion-flexion.md`, «Arreglos hechos», paso 4): desde posterolateral, 47 + 65 a 92° → 0 + 43; 509 +
+209 a 120° → 7 + 254; 243 + 218 a 140° → 65 + 99. Todo lo que asoma por la fascia, sumadas las 12 vistas, a 92 / 120 /
+140°: 927 / 1773 / 1566 → 767 / 1145 / 1276 mm². De paso, las dos cabezas dejan de cruzarse entre sí (181 vértices del
+largo dentro del corto a 30° → 5; 260 a 120° → 103) y entran menos en la grasa subcutánea a 120–140°.
+
+**Precio:** el bíceps corto se da más la vuelta al final (triángulos vueltos 43 / 97 / 178 → 47 / 136 / 236 a 92 / 120
+/ 140°; el largo, menos: 102 / 226 / 371 → 89 / 198 / 326); la arteria geniculada superior lateral queda dentro del
+bíceps corto en flexión (0 → 74 / 109 / 85 vértices a 92 / 120 / 140°) y asoma algo más (7 → 27 mm² a
+120°); la bolsa del gemelo lateral entra en el corto (hasta 46 vértices); el nervio tibial se ve algo más desde
+lateral (9 → 25 mm² a 120°, 11 → 34 a 140°); «Pegado al hueso», 6,8 → 6,9 %. No cambian la piel, lo que se ve con piel,
+la grasa poplítea, los cruzados ni lo que entra en hueso.
+
+**Límites.** Queda bíceps largo a la vista: unos 250 mm² a 120° desde posterolateral, ya no como una franja sino como
+motas junto al pliegue (algo más de la mitad se ve también sin el pliegue del visor: es de los pesos; el resto lo
+hace el pliegue). La captura del usuario no lleva ángulo; se midieron 92, 120 y 140°. En los tests no se ha medido.
+
+**Probado y descartado** (cada variante, con su medición completa): solo el campo para el corto (quedaban 88 + 419
+mm² a 120°); campo y suelo solo para el corto (0 + 497: el largo, al descubierto); el suelo sin `cerca` (247 mm², pero
+el largo dentro de la grasa poplítea hasta 6,6 mm); añadir la cintilla a las fascias del suelo (383 mm²); que además
+no giren *más* que la fascia, «igualar» (479 mm² con sigma 10, 333 con 6: asoma el doble); sigma 6 en vez de 10, con
+o sin `cerca` (243 y 244 mm² a 120°, pero 290–299 triángulos vueltos en el corto a 140° frente a 236).
+
+**Pruebas.** La unitaria del paso 3 se amplía a los dos bíceps («los isquiotibiales… giran con la fascia que los
+tapa»): junto a la fascia, con un margen de 0,05, bíceps corto 100 de 183 → dentro del tope de 20, y largo 51 de 541 →
+dentro del tope de 30. `node tests/unit.js`: 971 de 971; humo `entrena-3d`, `-inicio`, `-teclas`, `-movimiento`,
+`-juego` y `-tests`.
+
+### El colateral medial rodea el hueso (usuario, 2026-12-06, capturas a 51 y 129°; revisado por el usuario en el móvil (2026-12-07))
+
+El usuario, con las capas articulares a la vista y el hueso opaco: a partir de unos 51° la porción profunda del LCM
+«pasa de repente por delante» de la superficial, y a 129° el LCM «atraviesa la tibia».
+
+**Causa.** En el movimiento, el visor pinta el LCM superficial con su forma anatómica a lo largo de la **recta** entre
+sus inserciones (`formaLigamento`): su extremo femoral gira con esa recta (más de 100° al final de la flexión) y la
+banda corta el cóndilo medial y el borde de la tibia. La porción profunda va con la piel del modelo, pegada a la
+cápsula; la que se hundía era la superficial, y por eso la profunda quedaba «delante». Medido por tramo de la banda
+(lo que queda por dentro de cada pieza, de más que en reposo): fémur hasta 3,5 mm, tibia 1,5 mm y porción profunda
+4,0 mm en la flexión; en los tests, hasta 5,6 mm de tibia (cajón posterior) y 4,5 (rotación a 90°).
+
+**Qué cambia.** Como los cruzados, se calcula fuera del visor: `tools/modelo-3d/colateral.mjs` abre el visor real y,
+en cada valor de cada movimiento (la flexión grado a grado; cada test en 16 pasos de su recorrido: Lachman, cajones,
+valgo a 0 y 30°, varo, rotaciones, deslizamiento de la rótula), mide por cada uno de 25 tramos de la banda cuánto le
+falta para quedar por fuera del fémur, la tibia, el menisco medial y la porción profunda (desde 30 mm por fuera de
+cada vértice, hacia dentro, la primera superficie). Lo que pasa de lo que ya tenía en reposo con esa pieza (las
+huellas de inserción) es lo que el tramo se aparta hacia fuera —hacia medial, perpendicular a la recta—, con 0,3 mm
+de margen, alisado a lo largo de la banda y entre valores vecinos sin bajar nunca de lo necesario. Queda en
+`modelos/rodilla-colateral.json` (20 KB, centésimas de mm); el visor solo lo lee e interpola (`colateralAparta()`).
+Sin archivo, la banda va recta, como antes. No cambian el `.glb`, el tubo que mide el ligamento, su color ni su
+longitud: es solo la forma que se pinta. Fuera del movimiento el LCM es la malla del modelo, sin cambios.
+
+**Medido antes → después** (`node tools/modelo-3d/colateral.mjs --comprobar`, lo peor de cada recorrido, mm por dentro
+de fémur / tibia / menisco medial / porción profunda de más que en reposo): flexión 3,5 / 1,5 / 0 / 4,0 → 0 / 0 / 0 / 0;
+Lachman 0 / 2,2 / 0 / 0,5 → 0; cajón anterior 2,0 / 3,8 / 0 / 2,5 → 0; cajón posterior 2,5 / 5,6 / 0 / 3,1 → 0; valgo a
+0° 0 / 2,4 / 0 / 0,5 → 0; valgo a 30° 0,5 / 3,8 / 0 / 1,6 → 0; varo a 30° 0,3 / 2,5 / 0 / 2,2 → 0; rotación a 90° 4,0 /
+4,5 / 0 / 2,7 → 0,2 / 0 / 0 / 0; rotación a 30° 0,5 / 2,2 / 0 / 1,0 → 0. Con la medición completa de la flexión
+(vértices nuevos dentro, a 30 / 46 / 60 / 92 / 120 / 140°): LCM superficial en el fémur 8 / 14 / 24 / 40 / 41 / 43 → 0;
+en la tibia 0 / 1 / 5 / 10 / 14 / 16 → 0; en la porción profunda 12 / 19 / 10 / 1 / 1 / 3 → 1 / 0 / 0 / 0 / 0 / 0. El mayor
+movimiento de un vértice de la banda en un grado no cambia (1,13 mm, el de su extremo tibial al girar).
+
+**Precio.** La banda se aparta como mucho 4,3 mm en la flexión (5,9 en el cajón posterior) y **sus extremos también**
+(el femoral hasta 4,1 mm al final de la flexión): en vez de hundirse en el epicóndilo, la inserción queda algo
+separada de él. (Arreglado después: «La inserción femoral del colateral medial queda pegada al epicóndilo», abajo.) Al ir más por fuera roza más lo que le pasa por encima: grácil (8–12 vértices → 23–37, hasta 2,3
+mm), sartorio desde 90° (hasta 28 vértices, 1,6 mm), semimembranoso (35 → 50 a 92°) y retináculo medial (hasta 19,
+0,4 mm); y en la vista de entrada asoma por la fascia 2–9 mm² a 120–140° desde medial. Nada más cambia en la
+medición (piel, lo que se ve con piel, «Pegado al hueso», cruzados).
+
+**Lo que pregunta el usuario sobre la porción profunda («zona púrpura» de su captura a 129°).** En la captura no se
+identifica ninguna zona púrpura (se ven el LCM en gris, las bolsas en azul y la cápsula translúcida). Cerrada:
+sin incidencia (usuario, 2026-12-07), que dio por buena la revisión sin volver a plantearla. La porción profunda no se ha tocado: va con la piel lineal y sin pliegue, y en la medición no
+entra en hueso (1 vértice en el fémur a 140°).
+
+**Probado y descartado.** La primera versión dejaba los extremos sin apartar (una «ventana» del 6 % en cada punta,
+para que la inserción se viera unida), guardaba 8 pasos por test y la flexión cada 2°, y toleraba en cada tramo lo
+que tenía en reposo con *cualquier* pieza (y no con cada una). Quedaban: la punta tibial 5,6 mm dentro de la tibia
+en el cajón posterior y 2,5 en el varo; 0,3–0,8 mm dentro de la porción profunda en la flexión; y 1,1–1,3 mm de
+tibia en las rotaciones. Las tres cosas se cambiaron a la vez; no se midió cuánto aporta cada una.
+
+**Pruebas.** Unitaria «el colateral medial rodea el hueso…» (huella del `.glb`, todos los movimientos, siempre hacia
+fuera y ≤ 8 mm, sin saltos entre valores guardados, 0 en reposo, el archivo se despliega). Humo
+`entrena-3d-movimiento`: con el archivo, a 30, 51, 90, 129 y 140° ningún tramo queda más de 0,5 mm más por dentro de
+esas cuatro piezas que en reposo. `node tests/unit.js`: 972 de 972. **Si cambia `rodilla.glb`, las inserciones, la
+flexión o los tests de `data/movimientos3d.js`, volver a lanzar `colateral.mjs`** (unos 5 min con su comprobación).
+
+### La inserción femoral del colateral medial queda pegada al epicóndilo (usuario, 2026-12-07, captura a 118°; pendiente de revisión del usuario)
+
+El usuario, tras revisar el cierre en el móvil: al final de la flexión (captura a 118°, vista anterior) la inserción
+femoral del LCM superficial queda oblicua y solo toca el cóndilo por un punto, en vez de apoyar con toda su anchura.
+
+**Causa.** Era el precio anotado arriba, y algo más. La banda se pintaba a lo largo de la recta entre inserciones:
+toda ella, también su huella femoral, giraba con esa recta (más de 100° al final de la flexión), y además lo apartado
+para rodear el cóndilo se aplicaba también al extremo. Medido en los 78 vértices del extremo femoral (hasta el 8 % de
+la recta): respecto al fémur se movían 2,8 / 5,4 / 7,9 / 10,3 / 12,0 mm a 30 / 60 / 90 / 118 / 140°, y los tramos que en
+reposo tocan el hueso se separaban de él 1,6 / 2,2 / 2,4 / 2,9 / 2,7 mm. En los tests, hasta 9,4 mm de movimiento
+(cajón posterior) y 2,8 de separación (rotación a 90°).
+
+**Qué cambia** (`ANCLA_LIG` y `formaLigamento()` en `entrena-3d.js`; solo el LCM superficial, solo su extremo
+femoral). Hasta el 6 % de la recta de reposo (3 mm desde el centro de la inserción: 72 vértices, la huella) la banda
+va **rígida con el fémur**, exactamente como en reposo. Desde ahí sale en la dirección que tenía en reposo y rodea,
+de canto, una polea de 5 mm de radio en el plano que forman esa dirección y la inserción tibial; deja la polea por
+la tangente y va recta a la tibia. El estiramiento se reparte en lo que queda de banda. Lo apartado hacia fuera no
+se aplica en la huella y entra con una rampa en el 12 % siguiente; `tools/modelo-3d/colateral.mjs` mide ya sobre la
+banda curva y repite la medida con lo apartado puesto (hasta 4 repasos), porque en la rampa solo se aplica en parte.
+`modelos/rodilla-colateral.json` regenerado (mismo formato y tamaño). No cambian el `.glb`, el tubo que mide el
+ligamento, su color, su longitud ni el extremo tibial.
+
+**Medido antes → después.** Huella (72 vértices): se mueve respecto al fémur 12,0 → **0 mm** en toda la flexión y en
+los nueve tests; con los 78 vértices de la medida de antes, 12,0 → 0,8 mm (los seis que ya están en la curva). Tramos
+que tocan el hueso en reposo: se separan 2,9 → **0 mm** en la flexión y ≤ 0,1 mm en los tests (2,8 antes).
+`colateral.mjs --comprobar`, lo peor de cada recorrido por dentro de fémur / tibia / menisco medial / porción
+profunda de más que en reposo: 0 en todos, salvo 0,1 mm de fémur en las dos rotaciones (0,2 antes en la de 90°).
+Medición completa (`medir-flexion.mjs --criterio`): **se cumple**, sin subir ningún tope; LCM superficial con 0
+vértices nuevos dentro de fémur, tibia y menisco. Lo que roza por encima baja: grácil 23–37 vértices y 2,3 mm → 5–23
+y 1,6 mm; sartorio hasta 28 y 1,6 mm → 17 y 1,2 mm; semimembranoso 50 a 92° → 33. Lo que asoma por la fascia sumadas
+las 12 vistas, 1152 → 1145 mm² a 120° y 1301 → 1276 a 140°.
+
+**Precio.** (1) Al final de la flexión la banda dibuja un **gancho** junto al epicóndilo: baja 3 mm desde la huella
+y gira unos 120° en 5 mm de radio para ir hacia la tibia; con la malla del modelo (pocos vértices a lo largo) la
+esquina se ve angulosa. Es lo que pide que la huella no gire; el ligamento real se retuerce ahí. (2) La banda curva,
+sin apartar, quedaría más dentro del cóndilo que la recta (6,4 mm frente a 3,5), así que se aparta más: hasta 6,8 mm
+en la flexión (4,3 antes) y 6,5 en el cajón posterior (5,9), siempre fuera de la huella. (3) El mayor movimiento de
+un vértice de la banda en un grado sube de 1,13 a 1,23 mm (tope 1,3), sin saltos. El extremo tibial sigue como
+estaba: gira con la recta y se aparta.
+
+**Probado y descartado.** *Mezclar el giro del fémur con el de la recta según la posición a lo largo de la banda*
+(rígida hasta el 6 %, giro completo al 45 %): la banda seguía hacia distal 2 cm y volvía en horquilla, con un lazo
+separado del cóndilo. *Polea de 7 mm con el 8 % rígido:* gancho más grande, 8,0 mm apartados (el tope del archivo) y
+1,27 mm por grado. Barrido sin apartar a 140° (mm dentro del fémur): recta 3,5; radio 3 / 4 / 5 / 7 mm, 5,4–5,6 /
+5,8–6,1 / 6,3–6,4 / 7,5–7,6. *Solo dejar de apartar el extremo* (la «ventana» de la primera versión del paso 2) no
+se repitió: la huella seguiría girando con la recta.
+
+**Pruebas.** Unitaria del colateral: los dos primeros tramos (la huella) no se apartan en ningún valor de ningún
+movimiento, y el visor lleva el anclaje. Humo `entrena-3d-movimiento`: a 30, 51, 90, 118, 129 y 140° los vértices de
+la huella no se mueven de su sitio sobre el fémur (`caja.anclaDesvio()`, menos de 0,05 mm) ni sus tramos se separan
+del hueso más de 0,5 mm. `node tests/unit.js`: 983 de 983; humo `entrena-3d*`, las seis secciones. **Si cambia
+`ANCLA_LIG`, volver a lanzar `colateral.mjs`.**
+
+### Cartílago articular (usuario, 2026-12-06; paso 3 del plan de cierre; revisado por el usuario en el móvil (2026-12-07))
+
+El usuario pidió añadir el cartílago del fémur (cóndilos y tróclea), de las mesetas tibiales y de la cara posterior
+de la rótula. Hecho el 2026-12-07 con `tools/modelo-3d/cartilago.mjs`. Tres piezas nuevas (93 en total):
+`cartilago_femur`, `cartilago_tibia` y `cartilago_rotula`, de tipo `cartilago`, en la capa 9 («Huesos y cartílago
+articular») y en el sistema «Huesos», cada una con su hueso en `de` y con «(esquemático, dibujado por PhysiQ)» en el
+nombre, como la plica, la piel y la grasa.
+
+**Z-Anatomy no lo trae.** Se abrió su `Startup.blend` (commit de 2024-01) y se buscaron todos los objetos con
+«cartilage», «articular surface» o «hyaline»: hay cartílagos de la laringe, la nariz, las costillas y el trirradiado, y
+de la rodilla solo etiquetas («Superior articular surfaces of tibia», «Articular surface of medial condyle»: líneas
+de dos vértices), ninguna malla. Así que lo dibuja PhysiQ.
+
+**Va hacia dentro del hueso, no encima.** Medido antes de dibujar: en el modelo los meniscos tocan el «hueso»
+(0,01–0,08 mm de la tibia y 0,04–0,07 mm del fémur) y el compartimento medial está a 0,3–0,7 mm en reposo (el lateral,
+a 4,8). No hay sitio para una capa de 3–4 mm entre los dos huesos: la superficie de los huesos de Z-Anatomy en la
+rodilla ya es la superficie articular. Cada pieza es por eso la capa de fuera de su hueso: una cáscara cerrada cuya
+cara externa va 0,15 mm por fuera del hueso (`EPS_MM`; menos donde el hueso de enfrente llega a acercarse en algún
+movimiento, o un menisco en reposo: nunca más del 40 % del hueco, con un suelo de 0,02 mm; sin lo de los meniscos, 3,2 cm² del cartílago tibial quedaban dentro de la cara inferior del menisco lateral) y cuya cara interna va el grosor publicado por
+dentro. El hueso no se toca. Con el hueso opaco se ve como su superficie articular, de otro color; aislada, oculto el
+hueso o con el hueso translúcido del movimiento, se ve su grosor.
+
+**Qué superficie es articular** no se dibuja a ojo; sale del propio modelo:
+
+- *Tibia:* lo que mira hacia arriba dentro del contorno (envolvente convexa en planta) de cada menisco: el cartílago
+  llega hasta la periferia del menisco. Menos lo que queda a menos de 1,5 mm de los cruzados.
+- *Rótula:* su cara posterior, menos el cuarto inferior (el vértice, que no es articular: `APICE`, **regla anatómica
+  general sin fuente leída en esta sesión**; la grasa de Hoffa del modelo solo toca un punto y no servía de criterio).
+- *Fémur:* lo que queda de frente y a menos de 7 mm de la tibia articular o de un menisco (cóndilos) o de la rótula
+  articular (tróclea) en algún ángulo de la flexión (0–140° cada 5°, con `poseHuesos()`, el motor del visor), menos
+  las inserciones de los cruzados y sin pasar, hacia atrás y arriba, del ángulo del final de la flexión (`FI_MAX`;
+  sin ese tope, la bisagra sin rodadura llevaba la meseta hasta la metáfisis posterior y la pintaba de cartílago).
+
+El hueso se parte en aristas de 4 mm como mucho (las del fémur de Z-Anatomy llegan a 9,5 mm), el borde se corta por
+donde el criterio cambia de signo (no por las aristas del hueso), se rellenan los agujeros pequeños y se quitan las
+islas de menos de 40 mm².
+
+**Grosor: Chen 2022** (Chen E et al., *Front Endocrinol* 13:911893, doi 10.3389/fendo.2022.911893; leído entero en
+PMC, PMC9372396): tabla 4, mediana de 24 rodillas sanas (12 mujeres y 12 hombres, 36 ± 9 años), resonancia de 3 T
+(DESS 3D), 21 subregiones. En mm:
+
+| | | | |
+|---|---|---|---|
+| Fémur, cóndilo medial | posterior 1,37 | central 1,35 | anterior 1,59 |
+| Fémur, tróclea | medial 1,55 | central 2,01 | lateral 1,68 |
+| Fémur, cóndilo lateral | posterior 1,48 | central 1,55 | anterior 1,46 |
+| Rótula, carilla lateral | inferior 1,68 | central 2,50 | superior 1,66 |
+| Rótula, carilla medial | inferior 1,71 | central 3,06 | superior 1,94 |
+| Tibia, meseta lateral | posterior 1,78 | central 2,45 | anterior 1,71 |
+| Tibia, meseta medial | posterior 1,39 | central 1,75 | anterior 1,41 |
+
+Lo que **no** da el artículo y es nuestro: los límites de las subregiones (aquí, por tercios de cada placa,
+interpolando entre ellos) y cómo adelgaza hacia el borde (aquí, de 0 al grosor en 2,5 mm). Otra fuente buscada,
+Shepherd y Seedhom 1999 (*Ann Rheum Dis* 58:27–34, cadáver): PMC no sirve su texto y no se pudo leer; no se usa.
+
+**Resultado.** Fémur 62 cm² de superficie articular (7 176 triángulos, una sola pieza: cóndilos y tróclea unidos,
+escotadura libre), tibia 20 cm² (dos mesetas de 10; 3 240 triángulos), rótula 13 cm² (1 896). Modelo: 1,44 → 1,49 MB
+(límite de la prueba, 1,5 MB).
+
+**Injertado en el `.glb` publicado, no reexportado.** `exportar.py` lleva ya el paso (7a2, entre `ajustes.mjs` y
+`envolventes.mjs`), pero el modelo publicado se hizo así: `descomprimir.mjs` → `cartilago.mjs` → `comprimir.mjs`. Por
+qué: reexportar con Blender ya no sale igual que lo publicado en 16 de las 90 piezas (relevo del paso 3), y el
+cartílago solo depende de los huesos, los meniscos, los cruzados y la grasa de Hoffa, que sí salen iguales. Comprobado
+después: las 90 piezas anteriores tienen exactamente los mismos vértices, pesos, formas y número de índices (comparadas
+como conjuntos; `gltfpack` reordena los vértices, por eso se regenera `rodilla-pliegue.json`, que va por vértice).
+
+**En el visor** (`esHueso()`, `lib/modelo3d.js`): el cartílago cuenta como hueso. Queda de fondo con «Solo esta» o con
+una pieza aislada, se vuelve translúcido con los huesos en el movimiento (si no, la tróclea tapaba los cruzados) y
+sigue al botón «Hueso»; en los juegos, tocarlo es tocar también su hueso (`de`), y se resalta con él cuando el hueso
+es el lugar de una hipótesis. Se elige, se aísla y se oculta como cualquier pieza; su ficha lleva el grosor y la fuente.
+
+**Contacto** (`contacto()`, la misma herramienta; lo fijan dos pruebas unitarias):
+
+- *Flexión, 0–140° cada 5°:* ningún vértice de un cartílago dentro del de enfrente ni de su hueso. Por construcción:
+  el hueco fémur–tibia es el de antes (la bisagra lo cierra hasta 0,5 mm a 92°) menos 0,04–0,3 mm.
+- *Tests:* el cartílago entra donde **ya entraba el hueso** (no medido hasta ahora; **hallazgo H18**): cajón posterior
+  a 90° desde 4 mm (hueso en hueso hasta 1,9 mm con 14 mm), rotación a 90° en los extremos (−10° y desde 10°; 0,5 mm)
+  y deslizamiento lateral de la rótula desde 7,5 mm (rótula en la tróclea, 2,3 mm con 15 mm). Lachman, cajón anterior,
+  valgo, varo y rotación a 30°: nada.
+
+**Límites y pendiente.** El hueco fémur–tibia lateral en reposo (4,8 mm) queda sin cartílago que lo llene: el modelo
+no es coherente entre compartimentos y no se ha movido ningún hueso. La regla del cuarto inferior de la rótula
+necesita fuente: sería Grelsamer, Proctor y Bazos 1994 (Am J Sports Med 22(1):61-6, doi 10.1177/036354659402200111), pendiente
+de que el usuario aporte el PDF o un texto de anatomía. El reparto por tercios es nuestro. Revisado por el usuario en
+el móvil (2026-12-07), que lo dio por bueno con esa fuente pendiente.
+
+### Meniscos que se amoldan al cóndilo (H15, paso 4 del plan de cierre, 2026-12-07; revisado por el usuario en el móvil (2026-12-07))
+
+El plan de cierre elegía para H15 la opción (c): que los meniscos se deslizaran hacia atrás lo justo para que el
+cóndilo, ya con su cartílago, no entrara en ellos. **Medido antes de hacerlo, no funciona con este modelo**, y se ha
+hecho otra cosa con el mismo fin y el mismo mecanismo (un archivo por ángulo calculado fuera del visor).
+
+**Por qué no se deslizan** (`node tools/modelo-3d/meniscos.mjs --deslizar`; mm de cóndilo dentro del menisco, lo peor):
+
+| Menisco lateral | quieto | atrás 3 / 6 / 9 mm | hacia fuera 2 / 4 / 6 mm |
+|---|---|---|---|
+| 30° | 2,7 | 3,4 / 3,9 / 4,6 | 1,3 / 0,1 / 0,0 |
+| 60° | 4,2 | 4,7 / 5,2 / 5,6 | 2,8 / 1,4 / 0,0 |
+| 90° | 4,6 | 5,3 / 5,9 / 6,3 | 3,2 / 1,8 / 0,4 |
+| 120° | 2,8 | 3,3 / 3,9 / 4,5 | 1,4 / 0,3 / 0,0 |
+
+(El medial, igual pero menor: 2,7 mm a 90° quieto, 2,8–3,2 hacia atrás, 0,2 con 6 mm hacia fuera.) La rodilla del
+modelo es una bisagra: el fémur no rueda hacia atrás, el hueco fémur–tibia se cierra (lateral, 0,5 mm a 92°) y el
+cóndilo se hunde en vertical en la cuña del menisco. Llevar el menisco hacia atrás pone bajo el cóndilo una parte
+más gruesa de la cuña y lo empeora a todos los ángulos; lo que lo quitaría es sacarlo 5–6 mm hacia fuera, más que
+el desplazamiento radial publicado (Chen 2014, leído entero: 1,75 ± 0,18 mm el medial y 2,02 ± 0,26 el lateral de 0
+a 40°; Vedi 1999, solo el resumen: 3,3–3,7 mm de 0 a 90°) y con aspecto de menisco extruido. Que el menisco
+retroceda con la flexión es anatomía cierta (Chen 2014: de 0 a 40°, sin carga, cuerno anterior y posterior 5,96 y
+4,76 mm el medial, 8,98 y 6,68 el lateral; Van Oevelen 2024, leído entero: máximos de 4,5–6,5 mm entre 30 y 90° con
+carga simulada), pero acompaña a la rodadura del fémur, que este modelo no tiene: aquí dejaría los cuernos
+posteriores colgando por detrás de la meseta con el cóndilo todavía encima del centro. Queda como límite, con H15 (b).
+
+**Qué se ha hecho.** Las dos fuentes leídas dicen además que el menisco no se mueve como un bloque: se deforma (el
+diámetro anteroposterior se acorta, la altura cambia). Eso sí se puede calcular por ángulo: `tools/modelo-3d/
+meniscos.mjs` (sin navegador: los meniscos van rígidos con la tibia y la pose sale de `poseHuesos()`) escribe
+`modelos/rodilla-meniscos.json` (72 KB): por movimiento y valor (la flexión cada 2°, cada test que mueve la tibia en
+9 valores), cuánto **baja cada vértice hacia la meseta**, en vertical en el sistema de la tibia, para quedar 0,25 mm
+por fuera del hueso del fémur (0,15 de su cartílago más 0,1 de holgura; 0,15 en medio de una cara), sin pasar nunca
+de 0,1 mm por encima de la cara inferior del propio menisco. Un byte por vértice, en unidades de 0,05 mm. El
+contorno, los cuernos y la cara inferior no se mueven: el menisco no cambia de sitio, se le hunde la cara de arriba
+donde apoya el cóndilo. El visor (`amoldarMeniscos()`) lo interpola entre los dos valores guardados y mueve los
+vértices de la malla en cada pose; al salir del movimiento vuelve la malla de reposo. El deslizamiento de la rótula
+usa la flexión de su ángulo de base. No cambia `rodilla.glb` (no hay que regenerar pliegue, cruzados ni colateral),
+pero el archivo va por vértice: **hay que regenerarlo si cambia el `.glb`** (una prueba fija su SHA-256).
+
+**Resultado** (la herramienta lo comprueba grado a grado con lo guardado, interpolando como el visor):
+
+- Flexión, 0–140°: cóndilo dentro del menisco medial 2,7 mm (89 muestras) → 0,06 (2); lateral 4,7 (274) → 0,05 (2).
+  Mayor cambio de un vértice entre dos grados: 0,28 y 0,50 mm (sin saltos).
+- Tests: Lachman 1,9 → 0,07 mm; cajón anterior 4,6 → 0,10; valgo a 0° y 30° y varo a 30°, 2,0–3,6 → 0,00; rotación a
+  90° 4,9 → 0,07 y a 30° 3,2 → 0,04. **Cajón posterior: 6,7 → 1,5 mm** (medial 5,0 → 1,3): es donde el hueso entra en
+  el hueso (H18) y no queda sitio.
+- Lo que más baja un vértice: 7,3 mm (un cuerno posterior al final de la flexión y en los cajones).
+
+**Medición completa después** (`medir-flexion.mjs`, que lee del visor la malla ya amoldada; frente a la del paso 3):
+fémur dentro del menisco lateral 0,25 / 0,94 / 1,41 / 1,71 / 1,59 / 1,1 / 0,52 cm² de 0 a 140° → 0 en todos; del
+medial, hasta 0,56 → 0; el cartílago del fémur, hasta 2,88 y 0,8 cm² → 0,01 como mucho. Vértices de los meniscos
+dentro del fémur: de 25 (4,3 mm) y 9 (2,5 mm) a ninguno. Todo lo que entra en hueso o menisco: 89 / 142 / 252 / 525 /
+808 / 1955 → 40 / 60 / 141 / 393 / 708 / 1901 vértices. Por fuera nada cambia (lo que asoma por la fascia, la piel, las
+holguras, IoU 0,9936). Lo que pedía mirar el plan: la cápsula dentro de los meniscos baja un poco (lateral a 92 / 120 /
+140°: 32 / 46 / 32 vértices → 26 / 29 / 12); los ligamentos meniscotibiales, el transverso y el músculo poplíteo no
+aparecen (menos de 3 vértices a cualquier ángulo, antes y después). Sin cambio y para el cierre: los ligamentos
+poplíteos arqueado y oblicuo dentro de la tibia desde 60° (hasta 70 y 33 vértices, 10–11 mm), la geniculada media
+dentro del menisco lateral a 140° (822 vértices), la cápsula en fémur y tibia (hasta 14 vértices, 3,6 mm), y el
+cartílago tibial que roza la cara inferior de los meniscos (2,9 y 0,9 cm² a todos los ángulos, como mucho los 0,15
+mm de su margen: en Z-Anatomy el menisco descansa sobre el hueso, y en algún punto dentro de él).
+
+**Límites.** No conserva el volumen (el menisco se aplasta, no rebosa hacia fuera). No retrocede (arriba): el
+usuario lo aceptó como límite por ahora en su revisión en el móvil (2026-12-07); hay un experimento de rodadura del fémur en marcha en la rama `claude/rodadura-rodilla` (fase 1: versión simple con Rajagopal 2016, con punto de decisión); si sale bien, este límite cambiará. Las mallas
+son gruesas (144 y 236 vértices): el hundimiento es por vértice. Los ligamentos meniscotibiales, el transverso y la
+cápsula no se han tocado. Solo actúa en el movimiento.
+
+### Tests sin hueso dentro de hueso (H18, paso 5 del plan de cierre, 2026-12-07; revisado por el usuario en el móvil (2026-12-07))
+
+Al medir el cartílago salió que en tres tests el hueso que se mueve entraba en el de enfrente: cajón posterior a 90°
+desde 4 mm (1,9 mm de fémur en la tibia con 14 mm), rotación de la tibia a 90° en sus extremos (0,5 mm) y
+deslizamiento lateral de la rótula a 30° desde 7,5 mm (2,3 mm en el borde lateral de la tróclea con 15 mm).
+
+**Por qué no se acorta el recorrido.** Era la salida más corta, y falsearía los datos: las marcas con fuente del
+cajón posterior están en 8, 9,8, 12 y 15,4 mm (Wilebski 2026; Briese 2025) y las de la rótula en 9,3 y 13,8 mm
+(Bhimani 2022); cortar el deslizador donde el hueso toca (4 y 7,5 mm) las dejaría fuera.
+
+**Qué se hace.** Un hueso no entra en otro: al desplazarse, resbala sobre él. Cada uno de esos tres tests lleva en
+`data/movimientos3d.js` una tabla `separa: { direccion, tabla: [[valor, mm]…] }`: lo que el hueso que se mueve se
+aparta, en su propio sistema y antes de que la flexión de base lo gire —la tibia hacia distal, la rótula hacia
+anterior (sube por la carilla lateral de la tróclea)—, para quedar a 0,2 mm del de enfrente. `poseHuesos()`
+(`lib/movimiento3d.js`) lo suma como un desplazamiento más, así que lo siguen el visor, los meniscos, el colateral
+medial, los cruzados y la flecha sin más cambios. La calcula `tools/modelo-3d/separar-tests.mjs` (sin navegador, 1,5
+min; muestrea la superficie de cada hueso y de su cartílago, y deja un punto de cada dos con lo más que piden sus
+vecinos, para que la recta entre dos puntos nunca se quede corta). **La cifra del test no cambia** (los mm o grados
+del deslizador y sus marcas); la separación es **del modelo, no de una fuente**, y lo dice el comentario de los datos.
+
+| Test | Entraba | Se aparta, como mucho | Holgura mínima después |
+|---|---|---|---|
+| Cajón posterior a 90° | 1,90 mm | 2,2 mm hacia distal (desde 1 mm de traslación) | 0,23 mm |
+| Rotación de la tibia a 90° | 0,52 mm | 0,8 mm hacia distal (interna desde −5°, externa desde 3,5°) | 0,22 mm |
+| Deslizamiento lateral de la rótula a 30° | 2,28 mm | 2,7 mm hacia anterior (desde 5 mm) | 0,27 mm |
+
+Los otros seis tests no la necesitan (holgura mínima: Lachman 2,4 mm; cajón anterior 0,4; valgo a 0° 0,2 —la del
+reposo—; valgo y varo a 30° 2,8; rotación a 30° 1,3). Regenerados después `rodilla-meniscos.json` y
+`rodilla-colateral.json` (miden contra los huesos ya posados); el `.glb`, el tope del pliegue y los cruzados no
+cambian. De paso, en el cajón posterior el cóndilo deja de entrar en los meniscos (1,5 → 0,19 mm).
+
+**Pruebas.** «tests sin hueso dentro de hueso» (los tres llevan `separa`, ≤ 3 mm, holgura ≥ 0,1 mm, y sin ella el
+hueso vuelve a entrar; `problemasMovimiento()` rechaza una tabla mal formada); la del cartílago en los tests ya no
+lleva conocidos: ningún par entra en ningún test; la de los meniscos en los tests, tampoco. **Si cambian
+`rodilla.glb`, la flexión o el recorrido de un test, volver a lanzar `separar-tests.mjs`** y después `meniscos.mjs` y
+`colateral.mjs`.
+
+### Criterio de cierre de la rodilla: «suficientemente bueno», con cifras (2026-12-07)
+
+Acordado con el usuario el 2026-12-06 y fijado aquí con la medición final (`tools/modelo-3d/medir-flexion.mjs`, 7
+ángulos, 12 direcciones de vista; método en `docs/entrena-3d-medicion-flexion.md`). Los topes viven en
+`tools/modelo-3d/criterio-rodilla.mjs` (`CRITERIO`): la medición completa los evalúa sola, añade la tabla al final de
+su `informe.md` y, con `--criterio`, sale con error si algo los pasa.
+
+**Tiene que estar bien, de 0 a 120°**, en la vista de entrada (desde la fascia) y con piel, desde anterior,
+posterior, medial, lateral, las cuatro oblicuas y cuatro vistas desde arriba y desde abajo; y en los nueve tests a
+su ángulo. Medido al cerrar → tope:
+
+| Qué | 30° | 46° | 60° | 92° | 120° | 140° (sin tope) |
+|---|---|---|---|---|---|---|
+| Hueso o cartílago dentro del de enfrente, cm² (tope 0, también a 140°) | 0 | 0 | 0 | 0 | 0 | 0 |
+| Fémur o su cartílago dentro de un menisco, cm² (tope 0,05) | 0 | 0,01 | 0 | 0,01 | 0 | 0 |
+| LCA, LCP, LCM superficial o LLE dentro de un hueso: vértices · mm del peor par (tope 6 · 2) | 1 · 0,2 | 2 · 0,6 | 2 · 0,9 | 4 · 1,5 | 5 · 1,7 | 6 · 1,7 |
+| Una pieza por delante de su fascia, en una vista, mm² | 18 → 90 | 56 → 90 | 77 → 90 | 72 → 90 | 254 → 280 | 230 |
+| Todo lo que asoma por la fascia, 12 vistas, mm² | 108 → 130 | 315 → 350 | 623 → 690 | 767 → 850 | 1152 → 1270 | 1301 |
+| Una pieza honda (capas 5–9) como lo primero que se ve, en una vista, mm² (tope 85) | 11 | 29 | 74 | 47 | 27 | 43 |
+| Cara de dentro de una pieza a la vista, en una vista, mm² | 2 → 5 | 2 → 5 | 0 → 5 | 2 → 5 | 25 → 30 | 38 |
+| Con piel: se ve otra cosa a través de ella, en una vista, mm² del lienzo | 0 → 2 | 0 → 2 | 0 → 2 | 7 → 10 | 27 → 35 | 177 |
+| Piel: triángulos dados la vuelta | 0 → 5 | 0 → 5 | 25 → 35 | 161 → 180 | 262 → 290 | 330 |
+
+Y sin ángulo: mayor movimiento de un vértice de un ligamento dibujado en un grado, 1,13 mm (1,23 desde el anclaje femoral del LCM; tope 1,3) y **ningún
+salto**; «Pegado al hueso», 6,9 % (tope 8 %); la pose medida coincide con la del visor (IoU ≥ 0,985; hoy 0,9936).
+**En los tests:** ningún hueso ni cartílago dentro del de enfrente (holgura ≥ 0,1 mm), cóndilo en los meniscos ≤ 0,15
+mm en los valores guardados, LCM superficial ≤ 0,5 mm más dentro que en reposo de fémur, tibia, menisco medial y
+porción profunda, y cruzados sin saltos ni uno dentro del otro.
+
+**Cómo leer los topes.** Los de «dentro de» (hueso, menisco, ligamentos, saltos) son el criterio tal cual: cero o
+casi. Los de superficie **no dicen que por debajo no se vea nada**: son lo medido al cerrar con un 10 % de margen,
+para que ningún cambio posterior lo empeore sin que alguien lo decida. Hasta 92° lo mayor que asoma por la fascia es
+una mancha de 77 mm² (el equivalente a 9 × 9 mm, repartida en motas) de gemelo medial desde arriba y atrás; a 120°
+quedan dos excepciones que superan eso y van a «Límites»: el bíceps largo desde posterolateral (254 mm²) y el
+gemelo medial desde anteromedial (149 mm²). No subir un tope para que pase: se arregla, o se documenta el límite
+nuevo y lo aprueba el usuario.
+
+**Qué lo vigila.**
+
+| Qué | Dónde |
+|---|---|
+| Todo lo de la tabla (necesita navegador, 8–10 min) | `node tools/modelo-3d/medir-flexion.mjs --salida <carpeta fuera del repo> --criterio` tras cualquier cambio del `.glb`, de los pesos, del pliegue o de la pose |
+| Hueso y cartílago, flexión cada 5° y cada test en 9 valores | unitarias «cartílago articular — en toda la flexión…» y «… en los tests tampoco…» |
+| Tests sin hueso en hueso (`separa`) | unitaria «tests sin hueso dentro de hueso» |
+| Meniscos, flexión y tests | unitarias «meniscos amoldados…» |
+| Colateral medial | unitaria «el colateral medial rodea el hueso…» y humo `entrena-3d-movimiento` (30, 51, 90, 118, 129 y 140°; también que la huella femoral no se mueve ni se separa del fémur) |
+| Cruzados sin salto | unitaria de `rodilla-cruzados.json` y `cruzados.mjs --comprobar` |
+| Músculos junto a su fascia (pesos) | unitaria «los isquiotibiales… giran con la fascia que los tapa» |
+| Nada dentro del hueso en reposo; formas 0,5 mm fuera del hueso | unitarias «nada se mete en el hueso» y de las formas |
+| Los archivos por ángulo son del `.glb` publicado | cuatro unitarias con su SHA-256 (pliegue, cruzados, colateral, meniscos) |
+| La función del criterio | unitaria «criterio de cierre de la rodilla» |
+
+Lo de superficie (asomar por la fascia, piel) no tiene prueba unitaria: depende del visor real y del sombreador; lo
+vigila la medición con `--criterio`.
+
+### Límites conocidos de la rodilla (2026-12-07)
+
+Lo que **no** se arregla con esta técnica (mallas estáticas de Z-Anatomy, pesos por distancia a tres huesos, un
+pliegue en el sombreador y una bisagra con acoplamientos) y qué haría falta. El usuario los dio todos por
+buenos en su revisión en el móvil (2026-12-07), con dos matices: la fuente del límite articular de la rótula (abajo) y
+la rodadura, que se está probando en la rama `claude/rodadura-rodilla`.
+
+| Límite | Cuánto | Causa | Qué haría falta |
+|---|---|---|---|
+| **Los meniscos no retroceden** al flexionar ni conservan volumen; el hueco fémur–tibia se cierra (lateral, 0,5 mm a 92°) | Publicado: 5–9 mm hacia atrás de 0 a 40° (Chen 2014) | La rodilla es una bisagra: el fémur no rueda hacia atrás. Deslizar solo el menisco mete más el cóndilo (medido) | Rodadura del fémur con cifras publicadas (opción b de H15): fuente leída, rehacer cartílago, cruzados, colateral, meniscos y los ajustes hechos a la bisagra. Aceptado por el usuario como límite por ahora (2026-12-07); hay un experimento de rodadura del fémur en marcha en la rama `claude/rodadura-rodilla` (fase 1: versión simple con Rajagopal 2016, con punto de decisión); si sale bien, este límite cambiará |
+| **Ligamentos poplíteos arqueado y oblicuo dentro de la tibia** desde 60° | 54–70 y 24–33 vértices, hasta 10–11 mm | Van con la piel lineal sin pliegue y casi todo su peso es del fémur; la meseta posterior gira a través de ellos. No se ven en la vista de entrada (capa honda): con el hueso opaco, desaparecen dentro de la tibia | Meterlos en el reparto del paso 4e de `ajustes.mjs` (reexportar) o calcular su forma por ángulo fuera del visor, como el LCM |
+| Bíceps largo por delante de la fascia a 120° | 254 mm² desde posterolateral, 90 desde abajo y lateral | Mitad pesos, mitad pliegue (paso 4 del cierre: seis variantes probadas) | Formas por ángulo calculadas con el pliegue puesto |
+| Gemelos: asoman por la fascia crural y se aplanan al final | Medial 99–149 mm² a 120°, 230 a 140°; lateral 63–99 | El pliegue aplasta contra un plano y no conserva el volumen | Simulación de tejido blando (Blender) horneada en formas por ángulo |
+| A 130–140°: grasa a través de la piel, capas casi coplanares que parpadean, vasos y safena menor que cortan la piel por dentro del pliegue, geniculada media dentro del menisco lateral | 177 mm² con piel desde anteromedial a 140°; 822 vértices | Lo mismo | Lo mismo. Aceptado por el criterio |
+| Cruce interno entre músculos que no se ve desde fuera, y triángulos vueltos del semimembranoso, bíceps y gemelos a 92–140° | Hasta 722 triángulos (gemelo medial, 140°) | Precio de los pasos 1, 3 y 4: quitar lo que asomaba lo llevó dentro | Aceptado por el criterio |
+| LLE recto (su forma es la recta entre inserciones) | 5 vértices y 1,7 mm en el fémur a 120° | No se le ha hecho lo del LCM | `colateral.mjs` para el LLE |
+| El LCM roza lo que le pasa por encima y, al final de la flexión, hace un gancho junto al epicóndilo | Hasta 1,6 mm (grácil); gira unos 120° en 5 mm de radio | Precio de sacarlo del hueso y de que su huella femoral no gire ni se separe (2026-12-07, pendiente de revisión del usuario) | Más vértices a lo largo de la banda, o una malla propia |
+| La cápsula entra en fémur y tibia | Hasta 14 vértices, 3,6 mm | Malla abierta con piel lineal | Forma por ángulo |
+| Compartimento lateral con 4,7 mm de hueco en reposo y medial con 0,3 | — | Los huesos de Z-Anatomy no son coherentes entre compartimentos; no se ha movido ninguno | Recolocar la tibia o el fémur (rehace todo) |
+| Cartílago: el cuarto inferior de la rótula sin cartílago y el reparto por tercios son nuestros | — | Chen 2022 da grosores, no límites | Fuente para el límite articular de la rótula: sería Grelsamer, Proctor y Bazos 1994 (Am J Sports Med 22(1):61-6, doi 10.1177/036354659402200111), pendiente de que el usuario aporte el PDF o un texto de anatomía |
+| La separación de los tres tests (`separa`) es del modelo | ≤ 2,7 mm | Bisagra sin rodadura: el hueco está casi cerrado a 90° | Con la rodadura, recalcular |
+| Piezas aisladas en ángulos extremos (gemelo medial sin formas de doblado, gemelo lateral aislado dentro del peroné de 30 a 92°, acordeón del tendón del poplíteo: H13, H16, H17) | — | El pliegue actúa también sobre una pieza aislada; pesos que saltan en una arista | Aceptado por el criterio |
+| Bordes de malla de origen de Z-Anatomy; un vértice del extensor largo de los dedos dentro de la tibia en reposo | — | Modelo de origen | Paso 7a de `ajustes.mjs` al reexportar |
+| Todo se mide en swiftshader, con rayos paralelos, a 7 ángulos y 12 direcciones; los tests solo en lo que mira cada herramienta (hueso, cartílago, meniscos, LCM, cruzados), no lo que asoma por la fascia | — | — | Las capturas del usuario mandan |
+
+### Lecciones para las siguientes articulaciones (para el repositorio aparte; la siguiente, el hombro)
+
+Lo aprendido en la rodilla, ordenado para empezar otra articulación sin repetirlo. El detalle de cada punto está en
+las secciones de este documento que se citan.
+
+**Antes de tocar nada**
+
+1. **Escribir el criterio de «suficientemente bueno» antes del primer arreglo**, con sus dos mitades: qué tiene que
+   estar bien (rango útil, vistas, capas de entrada, tests) y qué se acepta como límite (extremos del rango, piezas
+   aisladas, lo que no se ve). En la rodilla llegó al final y antes de él cada arreglo abría el siguiente.
+2. **La herramienta de medición, desde el primer movimiento** (`medir-flexion.mjs`): lee la geometría ya posada del
+   visor real, comprueba su silueta contra el lienzo antes de medir y da cifras por ángulo y vista. Sin ella no se
+   distingue un arreglo de un traslado del problema. Guardar siempre el `medicion.json` de antes y comparar dos
+   archivos con el mismo guion. Medir también los tests, no solo el movimiento principal (H18 llevaba semanas ahí).
+3. **Medir el modelo de origen antes de diseñar:** ¿los huesos están a distancia de cartílago o ya en contacto?, ¿son
+   coherentes los compartimentos?, ¿qué piezas son abiertas?, ¿qué trae el inventario (cartílago, cápsula, rodete)?
+   En la rodilla el cartílago no cabía «encima» y hubo que hacerlo hacia dentro del hueso. En el hombro: mirar
+   primero el hueco glenohumeral, el rodete y el espacio subacromial.
+4. **Decidir la cinemática con fuente antes de ajustar tejidos a ella.** Aquí se ajustó todo a una bisagra y la
+   rodadura ya no se puede añadir sin rehacer cartílago, ligamentos, meniscos y pesos. En el hombro el ritmo
+   escapulohumeral y la traslación de la cabeza son parte del movimiento: fijarlos al principio.
+
+**Al construir**
+
+5. **Cartílago desde el inicio**, como pieza rígida de su hueso, y con él el contacto (hueso con hueso, cartílago
+   con cartílago) como primera prueba unitaria de cada movimiento y de cada test.
+6. **Pesos compartidos entre lo que se tapa:** un músculo y la fascia (o la piel) que lo cubre tienen que salir del
+   mismo campo de pesos; si cada pieza se reparte por su cuenta, a 90–120° unos milímetros de diferencia la sacan
+   por delante («Los isquiotibiales giran con su fascia», «Los dos bíceps giran con su fascia»).
+7. **Ligamentos y estructuras intraarticulares: por ángulo y fuera del visor.** La piel lineal no sirve para una
+   banda que va de un hueso a otro. Lo que funcionó: una herramienta que abre el visor (o usa `poseHuesos()` sin
+   navegador), calcula la forma en cada valor partiendo del anterior, la saca del hueso con un margen, la alisa sin
+   bajar de lo necesario y la guarda en un JSON pequeño que el visor solo interpola (`cruzados.mjs`,
+   `colateral.mjs`, `meniscos.mjs`, `separar-tests.mjs`). Calcular en el visor ángulo a ángulo daba saltos.
+8. **Cada archivo calculado lleva la huella del modelo** y una prueba que falla si no coincide; y un orden de
+   regeneración escrito (aquí: separa → meniscos → pliegue → cruzados → colateral). Lo que va por vértice depende
+   del orden que deja `gltfpack`: se regenera siempre que cambia el `.glb`.
+9. **Un solo motor de pose** (`poseHuesos()`) para el visor, las herramientas y las pruebas. Gracias a eso el arreglo
+   de H18 fueron una tabla en los datos y cuatro líneas.
+10. **Lo que no viene de una fuente se rotula** («dibujado por PhysiQ», «del modelo, no de una fuente») en el nombre
+    de la pieza, en la ficha o en el comentario de los datos, y queda «pendiente de revisión del usuario».
+11. **No acortar un recorrido ni mover una marca con fuente para tapar un defecto del modelo.**
+
+**Al arreglar**
+
+12. **Un arreglo por paso, medición completa antes y después, y el precio escrito** (qué empeora). Casi todos los
+    arreglos de pesos pasaron parte del problema a otra pieza; saberlo es lo que permite parar.
+13. **Medir la hipótesis antes de construir el arreglo.** `meniscos.mjs --deslizar` costó segundos y demostró que la
+    opción elegida en el plan empeoraba el resultado.
+14. **Probar variantes en paralelo en copias del repo** fuera de él, cada una con su `.glb` y su medición.
+15. **No subir el tope de una prueba para que pase**; los «conocidos» se anotan con su hallazgo y se quitan al
+    arreglarlo (así se cerró H18).
+16. **Reexportar desde Blender no es reproducible byte a byte** entre sesiones: para cambiar pesos de pocas piezas,
+    trasplantarlos al modelo publicado (`trasplantar-pesos.mjs`) y comprobar que lo demás no cambia.
+
+**Qué se descartó y por qué** (para no volver a probarlo): formas por ángulo calculadas sin el pliegue puesto (el
+pliegue vive en el sombreador y las fascias se hunden 10–40 mm sin él); deslizar o sacar los meniscos como bloque;
+cartílago como capa encima del hueso; el pliegue también en lo articular hondo (metía la cápsula en los cóndilos);
+calcular los cruzados dentro del visor en cada ángulo; contar vértices para medir hueso con hueso (el fémur tiene
+905: se muestrea la superficie); el signo de «dentro» solo por la cara más cercana (falla junto a los bordes: se
+confirma con rayos); acortar el recorrido de un test. La lista completa, con cifras, en
+`docs/entrena-3d-medicion-flexion.md`, «Probado y descartado».
+
+**Lo que la técnica no da** (decidir al principio si se acepta o se cambia de técnica): conservación de volumen en
+un pliegue, contacto entre tejidos blandos y deslizamiento entre capas. Para eso hace falta simular en Blender y
+hornear formas por ángulo para todos los tejidos; en el hombro, con más grados de libertad, las formas por ángulo
+se multiplican (elevación × plano × rotación), así que conviene elegir pocos movimientos con fuente y hornear solo
+esos.
+
+### Pendiente: la cabecera del inicio en 3D en pantalla ancha (usuario, 2026-12-06; sin arreglar)
+
+El usuario ve la cabecera de Entrena apelmazada en una pantalla que no es de móvil: «Créditos» montado y cortado
+junto a los iconos (ajustes, IA, sonido) y a «Modos · Reto pendiente». Medido con Playwright en el inicio en 3D de
+rodilla, de 320 a 1920 px de ancho:
+
+- **Ocurre en toda la disposición ancha** (`MQ_ANCHO_3D`: desde 1024 px en horizontal), no en un tramo intermedio:
+  medido igual a 1040, 1100, 1280, 1600 y 1920 px. Ahí la cabecera va en una sola línea (44 px de alto) y
+  `.v3-credito-cab`, que está en posición absoluta arriba a la derecha (52 px de ancho), cae **encima de la racha**
+  (`.racha`, 56 px, el último elemento de `.cab-der`): se leen los dos textos mezclados. «Modos», ajustes, IA y sonido
+  no se pisan entre sí.
+- **Por debajo de 1024 px, o en vertical a cualquier ancho** (cabecera en dos líneas, 90 px), no se pisa nada: «Créditos»
+  queda en la primera línea, a la derecha del título, y los botones en la segunda. De 320 a 420 px «Créditos» cae
+  dentro de la caja del título, sobre su relleno derecho de 84 px, sin tapar texto.
+- No se ha medido con la letra grande, ni con una racha de dos o tres cifras, ni con «Reto hecho»; tampoco la
+  cabecera del inicio clásico ni la de las partidas, que no llevan «Créditos».
+
+Para otra sesión: en la disposición ancha, dejar sitio a «Créditos» en la fila (como un elemento más de `.cab-der`, o
+con un relleno a la derecha igual a su ancho), y repasar ahí la barra del panel lateral del visor con la letra grande.
 
 ### «Viendo · Urgencia» a la derecha (usuario, 2026-12-06)
 
