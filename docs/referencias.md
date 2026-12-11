@@ -13,7 +13,7 @@ Lo que es de la referencia y no de cada uso (revista, DOI, última revisión) vi
 
 ## Resumen
 
-- **1249** referencias de literatura, con **5917** usos.
+- **1249** referencias de literatura, con **5927** usos.
 - **4** tarjetas de consulta (repo guia-de-consulta), con **88** usos, basadas en Lluch 2020.
 - **610** de 1249 referencias del registro revisadas. Ver «Estado de revisión».
 - **1** de 484 tests sin `fuente` (0 de ellos puntúan en la fase 4b). Ver «Tests sin fuente».
@@ -1291,20 +1291,20 @@ respalda una fila o un párrafo de esas guías de lectura (solo consulta; los f�
 | [Smeijers 2024](#smeijers-2024) | razonamiento fase 2 | 1 | 2026-11 · Añadida en la revisión de fuentes 2026-11 (PDF del usuario, leído entero). |
 | [İlal Mert y Altun 2026](#ilal-mert-y-altun-2026) | razonamiento fase 2 | 1 | 2026-11 · Añadida en la revisión de fuentes 2026-11 (PDF del usuario, leído entero). |
 | [Wang 2013](#wang-2013) | razonamiento 4b · texto | 2 | 2026-11 · Añadida: texto completo leído en PMC (2026-11). Discusión: palpar los 6 cm distales enteros del peroné. |
-| [Briese 2025 (LCP)](#briese-2025-lcp) | texto | 3 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): 12 piernas de cadáver, Telos a 147 N sobre la tuberosidad tibial a 90°. Rodilla intacta 4,7 mm; de más que intacta (tabla 1): LCP 9,8 mm, con la esquina posterolateral 12,2, con el complejo posteromedial 15,4, con ambas 15,9. |
-| [Briese 2025 (valgo)](#briese-2025-valgo) | texto | 6 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): 10 rodillas de cadáver, robot, 10 Nm en valgo a 0°–45°, cortes secuenciales LCM profundo → superficial → oblicuo posterior → LCA. Apertura medial de más que la rodilla intacta (tabla 1): LCM superficial 3,2 mm a 0° y 6,0 a 30°; con el oblicuo posterior 6,4 y 10,7; con el LCA 12,0 y 19,6. El LCM profundo aislado no abre (0,1–0,3 mm). Cita a Hughston (<5, 5–10, >10 mm) y avisa de que la rodilla intacta ya cae en sus grados I–II. |
+| [Briese 2025 (LCP)](#briese-2025-lcp) | texto | 5 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): 12 piernas de cadáver, Telos a 147 N sobre la tuberosidad tibial a 90°. Rodilla intacta 4,7 mm; de más que intacta (tabla 1): LCP 9,8 mm, con la esquina posterolateral 12,2, con el complejo posteromedial 15,4, con ambas 15,9. |
+| [Briese 2025 (valgo)](#briese-2025-valgo) | texto | 10 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): 10 rodillas de cadáver, robot, 10 Nm en valgo a 0°–45°, cortes secuenciales LCM profundo → superficial → oblicuo posterior → LCA. Apertura medial de más que la rodilla intacta (tabla 1): LCM superficial 3,2 mm a 0° y 6,0 a 30°; con el oblicuo posterior 6,4 y 10,7; con el LCA 12,0 y 19,6. El LCM profundo aislado no abre (0,1–0,3 mm). Cita a Hughston (<5, 5–10, >10 mm) y avisa de que la rodilla intacta ya cae en sus grados I–II. |
 | [Nha 2008](#nha-2008) | texto | 5 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): 8 rodillas sanas en zancada cuasiestática con carga, RM y doble fluoroscopia. Flexión de la rótula = giro alrededor del eje transepicondíleo del fémur (respecto al fémur): 8,1° a 0° de rodilla, 21,7° a 30°, 66,1° a 90° y 94,8° a unos 135° (Resultados); los demás ángulos solo en la figura 4A. Avisan de una variación considerable entre sujetos. |
 | [Zheng 2008](#zheng-2008) | texto | 2 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): 10 sanos in vivo, rótula empujada hacia lateral en extensión con 17,6 ± 4,8 N: 10,7 ± 3,7 mm (tablas 1–3); en cadáver intacto, 10,5 ± 1,9 mm. |
 | [Seon 2009](#seon-2009) | texto | 2 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): 8 rodillas de cadáver, robot, 130 N anterior. La meniscectomía medial subtotal añade 6,4 ± 2,7 mm a 90° a la rodilla sin LCA; el menisco, freno secundario anterior y lateral. |
 | [Hancock 2013](#hancock-2013) | texto | 2 | 2026-11 · Añadida (texto completo en PMC, sin licencia CC): 5 miembros de cadáver con TC. El eje cilíndrico se acerca más al eje real de flexión que el transepicondíleo; cita a Eckhoff: en 3D el transepicondíleo difiere una media de 5° (2–11°), más superior y anterior. Discrepa de Kono 2018. |
 | [Lorenz 2015](#lorenz-2015) | texto | 2 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): 40 sanos. Cajón anterior a 90° con Rolimeter: 4,17 ± 1,60 mm (derecha) y 3,92 ± 1,40 (izquierda). Las cifras del robot las rechazan los propios autores. |
 | [Moewis 2016](#moewis-2016) | texto | 6 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): in vivo, rotómetro y fluoroscopia registrada a TC, par de ±2,5 Nm a 30° y 90°; 9 pacientes con rotura unilateral del LCA, la rodilla contralateral como control. Rodilla sana: interna 3,7° y 4,0°, externa 7,6° y 10,0°; sin LCA: interna 8,7° y 9,3°, externa 11,6° y 16,8°. No se mide a 0° por el bloqueo. Muestra pequeña, par bajo. |
-| [Rohman 2016](#rohman-2016) | texto | 2 | 2026-11 · Añadida (texto completo en PMC, sin licencia CC; revisión narrativa): posición para aislar el LCA, unos 20° de flexión, como en el Lachman; diferencia entre lados normal cerca de 0 y umbrales de 2 a 5 mm según el aparato (en general 2–3 mm); con el KT-1000, laxitud media de 5,8 mm en rodillas sanas y 13,0 mm sin LCA (Daniel y cols., citado). |
+| [Rohman 2016](#rohman-2016) | texto | 4 | 2026-11 · Añadida (texto completo en PMC, sin licencia CC; revisión narrativa): posición para aislar el LCA, unos 20° de flexión, como en el Lachman; diferencia entre lados normal cerca de 0 y umbrales de 2 a 5 mm según el aparato (en general 2–3 mm); con el KT-1000, laxitud media de 5,8 mm en rodillas sanas y 13,0 mm sin LCA (Daniel y cols., citado). |
 | [Gausel 2017](#gausel-2017) | texto | 7 | 2026-11 · Añadida en la revisión de fuentes 2026-11 (PDF del usuario, leído entero). |
 | [Kono 2018](#kono-2018) | texto | 2 | 2026-11 · Añadida (texto completo en PMC, CC BY-NC): 8 rodillas sanas de 4 varones, fluoroscopia en carga. En cuclillas, de −2,8° (DE 1,3) a 145,5° (DE 5,1) de flexión; de 0° a 40°, rotación externa del fémur sobre la tibia de 13,8° (DE 3,0). En su discusión, el eje transepicondíleo se considera más cercano al de flexión que el de los centros geométricos. |
 | [Kono 2020](#kono-2020) | texto | 5 | 2026-11 · Añadida (texto completo en PMC, CC BY 4.0): distancia entre inserciones, con 0° de referencia, en cuclillas. LCA −30,15 % (DE 4,8) de 0° a 120° y −12,85 % (DE 7,9) a 150°; LCP hasta +37,6 % (DE 10,3); LCM superficial: solo la porción anterior se alarga (+10,1 % hasta 100°, luego −5,6 %); LCL: solo la anterior (+13,7 %, DE 25,2). Los autores advierten que sus cambios (>30 %) son mayores que los de estudios previos (<10 %). Probablemente las mismas 8 rodillas que Kono 2018. |
 | [Willinger 2020](#willinger-2020) | texto | 4 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): 10 rodillas de cadáver, 5 Nm de rotación, 0–100°. La rotación externa alarga las fibras anteriores del LCM superficial y el LCM profundo (9–20 %); la interna, las fibras posteriores del LCM superficial y el oblicuo posterior cerca de la extensión. El % del LCM superficial solo está en figuras. Distancia entre inserciones, no tensión. |
-| [Nhan 2021](#nhan-2021) | texto | 3 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): 8 rodillas de cadáver, 134 N anterior. A 90° (tabla 1): intacta 8,4 ± 3,6 mm, sin haz anteromedial 12, sin LCA 16 ± 4,4 mm (el texto da ± 3,3 para la intacta). |
+| [Nhan 2021](#nhan-2021) | texto | 5 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): 8 rodillas de cadáver, 134 N anterior. A 90° (tabla 1): intacta 8,4 ± 3,6 mm, sin haz anteromedial 12, sin LCA 16 ± 4,4 mm (el texto da ± 3,3 para la intacta). |
 | [Bhimani 2022](#bhimani-2022) | texto | 3 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): 10 cadáveres, 20 N laterales a 0–40°, distancia patelofemoral medial por ecografía antes y después de cortar el complejo patelofemoral medial. Cita que más de 2 cuadrantes de deslizamiento lateral sugiere su insuficiencia, y en la discusión a Hautamaa (30°, 22 N: 9,3 ± 0,9 mm intacta y 13,8 ± 1,2 con el ligamento cortado). |
 | [Henningsen 2023](#henningsen-2023) | texto | 2 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): 12 rodillas de cadáver (6 útiles), lesión por carga en varo e hiperextensión, varo manual a 30° con fluoroscopia. Aumento de apertura lateral tras la lesión: mediana 5,4 mm (1,6–11); solo la cápsula lateral, 5,9 mm. Muestra mínima. |
 | [Wilebski 2026](#wilebski-2026) | texto | 2 | 2026-11 · Añadida (texto completo en PMC, leído por un agente en la sesión): técnica del cajón posterior y del hundimiento; tabla 3, grados (cajón <5 / 5–10 / >10 mm; radiografía de estrés en rodillas <8 / 8–12 / >12 mm de más que el lado sano). |
@@ -4180,14 +4180,17 @@ Nota: Marcas del cajón posterior de Entrena 3D.
 Citada como:
 
 1. Briese 2025 (LCP)
-2. Briese 2025, LCP (cadáver, Telos a 147 N; de más que la rodilla intacta, tabla 1) · Wilebski 2026 (técnica, grados y umbrales)
-3. Paciente boca arriba, cadera a 45° y rodilla a 80–90°; antes de empujar se mira el escalón normal del platillo tibial medial por delante del cóndilo femoral, comparado con el otro lado, y luego se empuja la tibia proximal hacia atrás (Wilebski 2026). El LCP es el freno principal. En la radiografía de estrés en rodillas, 8–12 mm de más que el lado sano es una rotura completa del LCP y más de 12 mm, una lesión combinada (Wilebski 2026). En cadáver, cortar el LCP dejó 9,8 mm de más y añadir la esquina posterolateral, 12,2 mm (Briese 2025, LCP).
+2. 9,8 mm de más que la rodilla intacta: LCP cortado en cadáver, Telos a 147 N (Briese 2025, LCP, tabla 1)
+3. Briese 2025, LCP (cadáver, Telos a 147 N; de más que la rodilla intacta, tabla 1) · Wilebski 2026 (técnica, grados y umbrales)
+4. Paciente boca arriba, cadera a 45° y rodilla a 80–90°; antes de empujar se mira el escalón normal del platillo tibial medial por delante del cóndilo femoral, comparado con el otro lado, y luego se empuja la tibia proximal hacia atrás (Wilebski 2026). El LCP es el freno principal. En la radiografía de estrés en rodillas, 8–12 mm de más que el lado sano es una rotura completa del LCP y más de 12 mm, una lesión combinada (Wilebski 2026). En cadáver, cortar el LCP dejó 9,8 mm de más y añadir la esquina posterolateral, 12,2 mm (Briese 2025, LCP).
 
 | Región | Hipótesis | Dónde | Fase | Cita |
 |---|---|---|---|---|
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.3.lesion.fuente` | Entrena · anatomía 3D (movimiento) | 1 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.3.lesion.texto` | Entrena · anatomía 3D (movimiento) | 2 |
 | Rodilla | — | `MOVIMIENTOS_3D.rodilla.3.fuente` | Entrena · anatomía 3D (movimiento) | 1 |
-| Rodilla | — | `MOVIMIENTOS_3D.rodilla.3.fuenteTexto` | Entrena · anatomía 3D (movimiento) | 2 |
-| Rodilla | — | `MOVIMIENTOS_3D.rodilla.3.nota` | Entrena · anatomía 3D (movimiento) | 3 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.3.fuenteTexto` | Entrena · anatomía 3D (movimiento) | 3 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.3.nota` | Entrena · anatomía 3D (movimiento) | 4 |
 
 ### Briese 2025 (valgo)
 
@@ -4201,18 +4204,24 @@ Nota: Marcas de los estrés en valgo de Entrena 3D.
 Citada como:
 
 1. Briese 2025 (valgo)
-2. Briese 2025, valgo (cadáver, 10 Nm; apertura medial de más que la rodilla intacta, tabla 1)
-3. En extensión el LCM superficial no frena solo el valgo: también el ligamento oblicuo posterior y los cruzados, que no van como tubo. Una apertura grande a 0° hace pensar en una lesión de varios ligamentos; la del LCM profundo aislado no abre la rodilla (Briese 2025, valgo). Compara siempre con el lado sano.
-4. Hacia 20–30° el LCM superficial es el que frena el valgo: si abre aquí y poco a 0°, se piensa en un LCM superficial aislado (Briese 2025, valgo). Hughston gradúa por milímetros de apertura: menos de 5, 5–10 y más de 10 (citado en Briese 2025, valgo, que avisa de que la rodilla intacta ya llega a sus grados I–II). Compara siempre con el lado sano.
+2. 3,2 mm de más que la rodilla intacta: LCM profundo y superficial cortados en cadáver, 10 Nm (Briese 2025, valgo, tabla 1)
+3. Briese 2025, valgo (cadáver, 10 Nm; apertura medial de más que la rodilla intacta, tabla 1)
+4. En extensión el LCM superficial no frena solo el valgo: también el ligamento oblicuo posterior y los cruzados, que no van como tubo. Una apertura grande a 0° hace pensar en una lesión de varios ligamentos; la del LCM profundo aislado no abre la rodilla (Briese 2025, valgo). Compara siempre con el lado sano.
+5. 6 mm de más que la rodilla intacta: LCM profundo y superficial cortados en cadáver, 10 Nm (Briese 2025, valgo, tabla 1)
+6. Hacia 20–30° el LCM superficial es el que frena el valgo: si abre aquí y poco a 0°, se piensa en un LCM superficial aislado (Briese 2025, valgo). Hughston gradúa por milímetros de apertura: menos de 5, 5–10 y más de 10 (citado en Briese 2025, valgo, que avisa de que la rodilla intacta ya llega a sus grados I–II). Compara siempre con el lado sano.
 
 | Región | Hipótesis | Dónde | Fase | Cita |
 |---|---|---|---|---|
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.5.lesion.fuente` | Entrena · anatomía 3D (movimiento) | 1 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.5.lesion.texto` | Entrena · anatomía 3D (movimiento) | 2 |
 | Rodilla | — | `MOVIMIENTOS_3D.rodilla.5.fuente` | Entrena · anatomía 3D (movimiento) | 1 |
-| Rodilla | — | `MOVIMIENTOS_3D.rodilla.5.fuenteTexto` | Entrena · anatomía 3D (movimiento) | 2 |
-| Rodilla | — | `MOVIMIENTOS_3D.rodilla.5.nota` | Entrena · anatomía 3D (movimiento) | 3 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.5.fuenteTexto` | Entrena · anatomía 3D (movimiento) | 3 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.5.nota` | Entrena · anatomía 3D (movimiento) | 4 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.6.lesion.fuente` | Entrena · anatomía 3D (movimiento) | 1 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.6.lesion.texto` | Entrena · anatomía 3D (movimiento) | 5 |
 | Rodilla | — | `MOVIMIENTOS_3D.rodilla.6.fuente` | Entrena · anatomía 3D (movimiento) | 1 |
-| Rodilla | — | `MOVIMIENTOS_3D.rodilla.6.fuenteTexto` | Entrena · anatomía 3D (movimiento) | 2 |
-| Rodilla | — | `MOVIMIENTOS_3D.rodilla.6.nota` | Entrena · anatomía 3D (movimiento) | 4 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.6.fuenteTexto` | Entrena · anatomía 3D (movimiento) | 3 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.6.nota` | Entrena · anatomía 3D (movimiento) | 6 |
 
 ### Brignole 2018
 
@@ -20053,14 +20062,17 @@ Nota: Marcas del cajón anterior de Entrena 3D.
 Citada como:
 
 1. Nhan 2021
-2. Nhan 2021 (cadáver, 134 N, tabla 1) · Lorenz 2015 (rodillas sanas in vivo, Rolimeter) · Seon 2009 (menisco medial)
-3. A 90° el LCA es el freno principal de la traslación anterior; sin él la tibia avanza unos 16 mm en cadáver, el doble que intacta (Nhan 2021). El menisco medial frena de forma secundaria, más en flexión alta: quitarle el cuerpo y el cuerno posterior a una rodilla sin LCA la deja avanzar unos 6 mm más a 90° (Seon 2009); no va como tubo. Las cifras de cadáver son mayores que las de una rodilla viva medida con Rolimeter (unos 4 mm, Lorenz 2015). Compara siempre con el lado sano.
+2. 16 mm: sin LCA en cadáver, 134 N a 90° (Nhan 2021, tabla 1)
+3. Nhan 2021 (cadáver, 134 N, tabla 1) · Lorenz 2015 (rodillas sanas in vivo, Rolimeter) · Seon 2009 (menisco medial)
+4. A 90° el LCA es el freno principal de la traslación anterior; sin él la tibia avanza unos 16 mm en cadáver, el doble que intacta (Nhan 2021). El menisco medial frena de forma secundaria, más en flexión alta: quitarle el cuerpo y el cuerno posterior a una rodilla sin LCA la deja avanzar unos 6 mm más a 90° (Seon 2009); no va como tubo. Las cifras de cadáver son mayores que las de una rodilla viva medida con Rolimeter (unos 4 mm, Lorenz 2015). Compara siempre con el lado sano.
 
 | Región | Hipótesis | Dónde | Fase | Cita |
 |---|---|---|---|---|
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.2.lesion.fuente` | Entrena · anatomía 3D (movimiento) | 1 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.2.lesion.texto` | Entrena · anatomía 3D (movimiento) | 2 |
 | Rodilla | — | `MOVIMIENTOS_3D.rodilla.2.fuente` | Entrena · anatomía 3D (movimiento) | 1 |
-| Rodilla | — | `MOVIMIENTOS_3D.rodilla.2.fuenteTexto` | Entrena · anatomía 3D (movimiento) | 2 |
-| Rodilla | — | `MOVIMIENTOS_3D.rodilla.2.nota` | Entrena · anatomía 3D (movimiento) | 3 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.2.fuenteTexto` | Entrena · anatomía 3D (movimiento) | 3 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.2.nota` | Entrena · anatomía 3D (movimiento) | 4 |
 
 ### NICE CG109
 
@@ -23819,13 +23831,17 @@ Nota: Ángulo y marcas en mm del Lachman de Entrena 3D.
 
 Citada como:
 
-1. Tanaka 2022 (técnica) · Rohman 2016 (unos 20° y mm, KT-1000)
-2. Rodilla a unos 20° (15° en Tanaka 2022): una mano fija el fémur y la otra lleva la tibia hacia delante. Positivo: se desplaza más que en el lado sano; una diferencia de 2–3 mm según el aparato (Rohman 2016).
+1. Rohman 2016
+2. 13 mm: media sin LCA con el KT-1000 (Daniel, citado en Rohman 2016)
+3. Tanaka 2022 (técnica) · Rohman 2016 (unos 20° y mm, KT-1000)
+4. Rodilla a unos 20° (15° en Tanaka 2022): una mano fija el fémur y la otra lleva la tibia hacia delante. Positivo: se desplaza más que en el lado sano; una diferencia de 2–3 mm según el aparato (Rohman 2016).
 
 | Región | Hipótesis | Dónde | Fase | Cita |
 |---|---|---|---|---|
-| Rodilla | — | `MOVIMIENTOS_3D.rodilla.1.fuenteTexto` | Entrena · anatomía 3D (movimiento) | 1 |
-| Rodilla | — | `MOVIMIENTOS_3D.rodilla.1.nota` | Entrena · anatomía 3D (movimiento) | 2 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.1.lesion.fuente` | Entrena · anatomía 3D (movimiento) | 1 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.1.lesion.texto` | Entrena · anatomía 3D (movimiento) | 2 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.1.fuenteTexto` | Entrena · anatomía 3D (movimiento) | 3 |
+| Rodilla | — | `MOVIMIENTOS_3D.rodilla.1.nota` | Entrena · anatomía 3D (movimiento) | 4 |
 
 ### Rossi 2011
 

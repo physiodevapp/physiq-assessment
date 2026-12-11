@@ -1361,3 +1361,59 @@ console.log('\nEntrena 3D: enlaces fijos a las escenas y catálogo');
     assert(leer(RUTA_CATALOGO) === catalogoMarkdown() + '\n', `${RUTA_CATALOGO} no está al día: node tests/gen-catalogo-3d.mjs`);
   });
 }
+
+// ── Patología en 3D, niveles 1 y 2 (docs/entrena-3d.md; pendiente de revisión del usuario) ───
+console.log('\nEntrena 3D: patología (ligamento roto y cifra de la rodilla lesionada)');
+{
+  const { MOVIMIENTOS_3D } = await import('../../data/movimientos3d.js');
+  const { leerEnlace3d, enlaceEscena3d } = await import('../../lib/entrena.js');
+  const MVp = await import('../../lib/movimiento3d.js');
+  const conLesion = MOVIMIENTOS_3D.rodilla.filter(m => m.lesion);
+  test('lesión: los tests candidatos la llevan, sobre lo que cargan, y la lista está fijada', () => {
+    assert(JSON.stringify(conLesion.map(m => [m.id, m.lesion.pieza, m.lesion.valor ?? null])) === JSON.stringify([
+      ['lachman', 'lca', 13], ['cajon_anterior', 'lca', 16], ['cajon_posterior', 'lcp', 9.8], ['valgo_0', 'lcm_superficial', 3.2], ['valgo_30', 'lcm_superficial', 6], ['varo_30', 'lle', null]]), JSON.stringify(conLesion.map(m => m.id)));
+    for (const m of conLesion) assert(m.carga.includes(m.lesion.pieza), `${m.id}: la lesión es de lo que carga`);
+  });
+  test('lesión: ninguna cifra nueva (cada valor es una marca del test, con fuente del registro y texto); sin cifra, dice por qué', () => {
+    for (const m of conLesion) {
+      if (m.lesion.valor === undefined) { assert(m.lesion.sinCifra && !m.lesion.texto && !m.lesion.fuente, `${m.id}: sin cifra`); continue; }
+      assert(m.marcas.some(x => x.valor === m.lesion.valor), `${m.id}: ${m.lesion.valor} no es una marca`);
+      assert(m.lesion.texto.includes(m.lesion.fuente.replace(' (', ', ').replace(')', '')) || m.lesion.texto.includes(m.lesion.fuente), `${m.id}: el texto nombra su fuente`);
+    }
+    const lach = MOVIMIENTOS_3D.rodilla.find(m => m.id === 'lachman');
+    const p = x => MVp.problemasMovimiento({ ...lach, lesion: x }, { puntos: PUNTOS, huesos: ['tibia', 'perone'], registro: { [lach.fuente]: {}, 'Rohman 2016': {} }, todos: MOVIMIENTOS_3D.rodilla, ligamentos: ['lca'] });
+    assert(!p(lach.lesion).length, p(lach.lesion).join('; '));
+    assert(p({ ...lach.lesion, valor: 12 }).some(x => /marcas/.test(x)), 'una cifra que no es marca se rechaza');
+    assert(p({ ...lach.lesion, pieza: 'lcp' }).some(x => /no carga/.test(x)), 'una lesión de lo que no carga se rechaza');
+    assert(p({ pieza: 'lca', corto: 'LCA roto' }).some(x => /sinCifra/.test(x)), 'sin cifra ni motivo se rechaza');
+    assert(p({ ...lach.lesion, fuente: 'Nadie 2099' }).some(x => /registro/.test(x)), 'fuente fuera del registro');
+  });
+  test('lesión: el deslizador acaba en la cifra de la rodilla lesionada solo con cifra; sana, el rango de siempre', () => {
+    for (const m of MOVIMIENTOS_3D.rodilla.filter(x => x.tipo)) {
+      assert(JSON.stringify(MVp.rangoTest(m, false)) === JSON.stringify(m.rango), `${m.id}: sana`);
+      const r = MVp.rangoTest(m, true);
+      assert(r[1] === (typeof m.lesion?.valor === 'number' ? m.lesion.valor : m.rango[1]) && r[0] === m.rango[0], `${m.id}: lesionada`);
+    }
+    assert(MVp.valorInicialLesion(MOVIMIENTOS_3D.rodilla.find(m => m.id === 'cajon_posterior')) === 9.8);
+    assert(MVp.valorInicialLesion(MOVIMIENTOS_3D.rodilla.find(m => m.id === 'varo_30')) === 12, 'sin cifra, el final de siempre');
+  });
+  test('lesión: enlace fijo con ?lesion=1 (ida y vuelta, ángulo dentro del rango lesionado, aviso sin lesión)', () => {
+    const l = leerEnlace3d('#rodilla/3d/cajon_posterior?lesion=1', MOVIMIENTOS_3D);
+    assert(l.lesion === true && l.valor === 9.8 && !l.aviso, JSON.stringify(l));
+    const a = leerEnlace3d('#rodilla/3d/cajon_posterior?angulo=14&lesion=1', MOVIMIENTOS_3D);
+    assert(a.valor === 9.8 && /LCP roto/.test(a.aviso), 'con lesión, el ángulo se queda en la cifra');
+    assert(leerEnlace3d('#rodilla/3d/lachman?lesion=1&angulo=6', MOVIMIENTOS_3D).valor === 6, 'ángulo dentro');
+    assert(!leerEnlace3d('#rodilla/3d/lachman?lesion=0', MOVIMIENTOS_3D).lesion, 'lesion=0, sana');
+    const v = leerEnlace3d('#rodilla/3d/varo_30?lesion=1', MOVIMIENTOS_3D);
+    assert(v.lesion && v.valor === 12 && !v.aviso, 'sin cifra: al final de siempre, con la lesión');
+    const f = leerEnlace3d('#rodilla/3d/flexion?lesion=1', MOVIMIENTOS_3D);
+    assert(!f.lesion && /no tiene lesión/.test(f.aviso) && f.valor === 0, 'una escena sin lesión se abre sana, con aviso');
+    for (const m of conLesion) { const r = leerEnlace3d(new URL(enlaceEscena3d('rodilla', m.id, null, { lesion: true })).hash, MOVIMIENTOS_3D); assert(r.lesion && r.movimiento === m, `ida y vuelta: ${m.id}`); }
+    assert(enlaceEscena3d('rodilla', 'lachman', 6, { lesion: true }).endsWith('#rodilla/3d/lachman?angulo=6&lesion=1'));
+  });
+  test('lesión: dato del juego, nunca en la app (ningún módulo de la valoración importa los movimientos 3D ni sus textos)', () => {
+    const app = ['app.js', 'informe-ia.js', 'plan.js', 'plan-ia.js', 'lib/resumenes.js', 'lib/informe-narrativo.js', 'lib/plan-tratamiento.js', 'lib/plan-ia.js', 'data.js', 'state.js'].map(f => leer(f)).join('\n');
+    assert(!/movimientos3d|movimiento3d/.test(app.replace(/\/\/.*$/gm, '')), 'importa los movimientos 3D');
+    for (const m of conLesion) assert(!app.includes(m.lesion.corto) && !(m.lesion.texto && app.includes(m.lesion.texto)), m.id);
+  });
+}

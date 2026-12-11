@@ -5,6 +5,7 @@
 Escenas del visor 3D de Entrena (Explorar en 3D) con enlace fijo, para el proyecto de práctica de tests ortopédicos. Quien lea esto no ve la escena: «Qué se ve» sale tal cual de los datos de la escena.
 
 - **Enlace**: `entrena.html#rodilla/3d/<id>` abre la escena con solo huesos y ligamentos. Añade `?angulo=N` para el valor del deslizador (grados en la flexión y las rotaciones, mm en los demás), dentro de su rango (en las rotaciones, negativo = interna y positivo = externa); sin él, la flexión a 0° y cada test al final de su recorrido. Un `id` desconocido abre el visor sin movimiento y lo avisa. Atrás vuelve al inicio de Entrena.
+- **Lesión** (Patología en 3D, niveles 1 y 2): en los tests que la tienen, «Rodilla sana / <ligamento> roto» junto al deslizador, o `?lesion=1` en el enlace (con `angulo`, dentro del rango de la rodilla lesionada). El ligamento roto va en rojo y translúcido, sin geometría nueva; la cifra a la que llega el deslizador es siempre una de las marcas del test, con su fuente. Sin cifra leída, solo el color.
 - **Filtro, Qué mirar y Posición** son frases literales de PhysiQ (criterio o razonamiento del test, o nota de la escena) entre «comillas». El filtro es una propuesta pendiente de revisión, con la frase que lo apoya. Lo que falta va marcado con ⚠.
 - Sin diagnóstico diferencial: está en la guía de PhysiQ.
 
@@ -17,6 +18,7 @@ Escenas del visor 3D de Entrena (Explorar en 3D) con enlace fijo, para el proyec
 - **Hipótesis relacionadas**: ro4 · Lesión del Ligamento Cruzado Anterior (LCA)
 - **Palabras clave**: Test de Lachman, Ligamento cruzado anterior · en inglés: Lachman test, anterior cruciate ligament
 - **Qué se ve**: De lado, solo los huesos (translúcidos, con su cartílago): la tibia y el peroné se desplazan hacia delante 0–13 mm con la rodilla a 20° de flexión, con una flecha magenta en la tuberosidad tibial hacia delante; el ligamento cruzado anterior en magenta (lo que carga); en gris, el ligamento cruzado posterior, el ligamento colateral medial (porción superficial) y el ligamento colateral lateral.
+- **Lesión**: «LCA roto» (pendiente de revisión): el ligamento cruzado anterior en rojo y translúcido en vez de en magenta; el deslizador acaba en 13 mm: media sin LCA con el KT-1000 (Daniel, citado en Rohman 2016) · https://physiodevapp.github.io/physiq/assessment/entrena.html#rodilla/3d/lachman?lesion=1
 - **Filtro**: 2 ¿Está roto? (propuesta, revisar; apoyo: «si queda la duda, el ligamento está roto»)
 - **Qué mirar**: «Positivo: traslación anterior aumentada o sin punto firme» · «vista de lado, se borra la pendiente del tendón rotuliano»
 - **Posición**: «Rodilla a unos 20° (15° en Tanaka 2022): una mano fija el fémur y la otra lleva la tibia hacia delante» · ⚠ Falta en PhysiQ: la postura del paciente.
@@ -32,6 +34,7 @@ Escenas del visor 3D de Entrena (Explorar en 3D) con enlace fijo, para el proyec
 - **Hipótesis relacionadas**: ro8 · Lesión del Ligamento Colateral Medial (LCM) (por el sitio de la estructura)
 - **Palabras clave**: Estrés en valgo a 0°, Ligamento colateral medial (porción superficial) · en inglés: valgus stress test at 0°, MCL stress test
 - **Qué se ve**: De frente, solo los huesos (translúcidos, con su cartílago): la tibia y el peroné basculan hasta abrir el lado medial (interno) 0–13 mm con la rodilla a 0° de flexión, con una flecha magenta en la tuberosidad tibial hacia fuera; el ligamento colateral medial (porción superficial) en magenta (lo que carga); en gris, el ligamento cruzado anterior, el ligamento cruzado posterior y el ligamento colateral lateral.
+- **Lesión**: «LCM roto» (pendiente de revisión): el ligamento colateral medial (porción superficial) en rojo y translúcido en vez de en magenta; el deslizador acaba en 3,2 mm de más que la rodilla intacta: LCM profundo y superficial cortados en cadáver, 10 Nm (Briese 2025, valgo, tabla 1) · https://physiodevapp.github.io/physiq/assessment/entrena.html#rodilla/3d/valgo_0?lesion=1
 - **Filtro**: 2 ¿Está roto? (propuesta, revisar; apoyo: «Una apertura grande a 0° hace pensar en una lesión de varios ligamentos»)
 - **Qué mirar**: «Compara siempre con el lado sano»
 - **Posición**: ⚠ Falta en PhysiQ: la postura del paciente y dónde van las manos.
@@ -47,6 +50,7 @@ Escenas del visor 3D de Entrena (Explorar en 3D) con enlace fijo, para el proyec
 - **Hipótesis relacionadas**: ro8 · Lesión del Ligamento Colateral Medial (LCM)
 - **Palabras clave**: Estrés en valgo a 30°, Valgo forzado a 30° de flexión + mecanismo de la entrevista, Ligamento colateral medial (porción superficial) · en inglés: valgus stress test at 30°, MCL stress test
 - **Qué se ve**: De frente, solo los huesos (translúcidos, con su cartílago): la tibia y el peroné basculan hasta abrir el lado medial (interno) 0–20 mm con la rodilla a 30° de flexión, con una flecha magenta en la tuberosidad tibial hacia fuera; el ligamento colateral medial (porción superficial) en magenta (lo que carga); en gris, el ligamento cruzado anterior, el ligamento cruzado posterior y el ligamento colateral lateral.
+- **Lesión**: «LCM roto» (pendiente de revisión): el ligamento colateral medial (porción superficial) en rojo y translúcido en vez de en magenta; el deslizador acaba en 6 mm de más que la rodilla intacta: LCM profundo y superficial cortados en cadáver, 10 Nm (Briese 2025, valgo, tabla 1) · https://physiodevapp.github.io/physiq/assessment/entrena.html#rodilla/3d/valgo_30?lesion=1
 - **Filtro**: 2 ¿Está roto? (propuesta, revisar; apoyo: «dolor Y laxitud en el test»)
 - **Qué mirar**: «si abre aquí y poco a 0°, se piensa en un LCM superficial aislado» · «Combinar el mecanismo de la entrevista»
 - **Posición**: «Valgo forzado a 30° de flexión» · ⚠ Falta en PhysiQ: la postura del paciente y dónde van las manos.
@@ -62,6 +66,7 @@ Escenas del visor 3D de Entrena (Explorar en 3D) con enlace fijo, para el proyec
 - **Hipótesis relacionadas**: ro10 · Lesión del Ligamento Lateral Externo y Esquina Posterolateral (LLE y EPL)
 - **Palabras clave**: Estrés en varo a 30°, Varo forzado a unos 30° de flexión, Ligamento colateral lateral · en inglés: varus stress test at 30°, LCL stress test
 - **Qué se ve**: De frente, solo los huesos (translúcidos, con su cartílago): la tibia y el peroné basculan hasta abrir el lado lateral (externo) 0–12 mm con la rodilla a 30° de flexión, con una flecha magenta en la tuberosidad tibial hacia dentro; el ligamento colateral lateral en magenta (lo que carga); en gris, el ligamento cruzado anterior, el ligamento cruzado posterior y el ligamento colateral medial (porción superficial).
+- **Lesión**: «LLE roto» (pendiente de revisión): el ligamento colateral lateral en rojo y translúcido en vez de en magenta; el deslizador no cambia: ninguna fuente leída da cuánto se abre la rodilla con solo el LLE roto: los 4 y 5,4 mm de las marcas son de la esquina posterolateral entera. · https://physiodevapp.github.io/physiq/assessment/entrena.html#rodilla/3d/varo_30?lesion=1
 - **Filtro**: 2 ¿Está roto? (propuesta, revisar; apoyo: «Laxitud y pérdida del tope firme»)
 - **Qué mirar**: «con un dedo en la interlínea externa para notar la apertura; se gradúa por la apertura, no por el dolor» · «repetir a 0° para valorar el LCA»
 - **Posición**: «Varo a 30° y a 0°, frente al lado sano» · ⚠ Falta en PhysiQ: la postura del paciente («Ninguna fuente leída describe dónde van las manos»).
@@ -77,6 +82,7 @@ Escenas del visor 3D de Entrena (Explorar en 3D) con enlace fijo, para el proyec
 - **Hipótesis relacionadas**: ro9 · Lesión del Ligamento Cruzado Posterior (LCP)
 - **Palabras clave**: Cajón posterior a 90°, Cajón posterior a 90° de flexión, Ligamento cruzado posterior · en inglés: posterior drawer test, posterior cruciate ligament
 - **Qué se ve**: De lado, solo los huesos (translúcidos, con su cartílago): la tibia y el peroné se desplazan hacia atrás 0–16 mm con la rodilla a 90° de flexión, con una flecha magenta en la tuberosidad tibial hacia atrás; el ligamento cruzado posterior en magenta (lo que carga); en gris, el ligamento cruzado anterior, el ligamento colateral medial (porción superficial) y el ligamento colateral lateral.
+- **Lesión**: «LCP roto» (pendiente de revisión): el ligamento cruzado posterior en rojo y translúcido en vez de en magenta; el deslizador acaba en 9,8 mm de más que la rodilla intacta: LCP cortado en cadáver, Telos a 147 N (Briese 2025, LCP, tabla 1) · https://physiodevapp.github.io/physiq/assessment/entrena.html#rodilla/3d/cajon_posterior?lesion=1
 - **Filtro**: 2 ¿Está roto? (propuesta, revisar; apoyo: «con el LCP roto, la tibia se ve hundida hacia atrás»)
 - **Qué mirar**: «antes de empujar se mira el escalón normal del platillo tibial medial por delante del cóndilo femoral, comparado con el otro lado» · «Carga tibial posterior comparando con la rodilla sana»
 - **Posición**: «Paciente boca arriba, cadera a 45° y rodilla a 80–90°» · ⚠ Falta en PhysiQ: dónde se coloca el examinador («Ninguna fuente leída da […] el ángulo de la cadera ni cómo fijar el pie»; la nota de la escena sí da 45°).
@@ -92,6 +98,7 @@ Escenas del visor 3D de Entrena (Explorar en 3D) con enlace fijo, para el proyec
 - **Hipótesis relacionadas**: ro4 · Lesión del Ligamento Cruzado Anterior (LCA)
 - **Palabras clave**: Cajón anterior a 90°, Test de Cajón Anterior, Ligamento cruzado anterior · en inglés: anterior drawer test, anterior cruciate ligament
 - **Qué se ve**: De lado, solo los huesos (translúcidos, con su cartílago): la tibia y el peroné se desplazan hacia delante 0–16 mm con la rodilla a 90° de flexión, con una flecha magenta en la tuberosidad tibial hacia delante; el ligamento cruzado anterior en magenta (lo que carga); en gris, el ligamento cruzado posterior, el ligamento colateral medial (porción superficial) y el ligamento colateral lateral.
+- **Lesión**: «LCA roto» (pendiente de revisión): el ligamento cruzado anterior en rojo y translúcido en vez de en magenta; el deslizador acaba en 16 mm: sin LCA en cadáver, 134 N a 90° (Nhan 2021, tabla 1) · https://physiodevapp.github.io/physiq/assessment/entrena.html#rodilla/3d/cajon_anterior?lesion=1
 - **Filtro**: 2 ¿Está roto? (propuesta, revisar; apoyo: «positivo si se desplaza más que en la rodilla sana»)
 - **Qué mirar**: «Antes, buscar el punto cero: en neutro, la meseta medial queda 0,5–1 cm por delante del cóndilo» · «si la tibia parte hundida hacia atrás (LCP), llevarla al neutro imita un cajón anterior»
 - **Posición**: «En supino, sentado sobre el pie del paciente, sujetar la tibia proximal por detrás con los pulgares en la meseta tibial y los índices en los tendones de los isquiotibiales»

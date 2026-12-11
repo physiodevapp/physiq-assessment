@@ -120,6 +120,7 @@ export function catalogo3d({ movimientos = MOVIMIENTOS_3D.rodilla, hipotesis = H
       enlace: enlaceEscena3d('rodilla', e.id), valor: `${num(valorPorDefecto(mov))}${unidadTxt(mov)}`, unidad: unidadTxt(mov).trim(), rango: mov.rango,
       filtro: e.filtro, apoyo: e.apoyo, mirar: e.mirar, posicion: e.posicion, falta: e.falta || '',
       noTest: !mov.tipo,
+      lesion: mov.lesion ? `«${mov.lesion.corto}» (pendiente de revisión): el ${nombre(mov.lesion.pieza).replace(/^Ligamento /, 'ligamento ')} en rojo y translúcido en vez de en magenta; ${mov.lesion.texto ? `el deslizador acaba en ${mov.lesion.texto}` : `el deslizador no cambia: ${mov.lesion.sinCifra[0].toLowerCase()}${mov.lesion.sinCifra.slice(1)}`} · ${enlaceEscena3d('rodilla', e.id, null, { lesion: true })}` : '',
       estado: mov.separa ? 'con fuente (la separación de los huesos para que no se crucen es del modelo, sin fuente)' : 'con fuente',
     };
   });
@@ -132,6 +133,7 @@ export function catalogoMarkdown(c = catalogo3d()) {
     '<!-- Generado por `node tests/gen-catalogo-3d.mjs` desde data/movimientos3d.js, data/modelo3d.js, data/anatomia.js y los tests de la fase 4b (data/rodilla.js). No editar a mano: `node tests/unit.js` falla si no está al día. -->', '',
     'Escenas del visor 3D de Entrena (Explorar en 3D) con enlace fijo, para el proyecto de práctica de tests ortopédicos. Quien lea esto no ve la escena: «Qué se ve» sale tal cual de los datos de la escena.', '',
     '- **Enlace**: `entrena.html#rodilla/3d/<id>` abre la escena con solo huesos y ligamentos. Añade `?angulo=N` para el valor del deslizador (grados en la flexión y las rotaciones, mm en los demás), dentro de su rango (en las rotaciones, negativo = interna y positivo = externa); sin él, la flexión a 0° y cada test al final de su recorrido. Un `id` desconocido abre el visor sin movimiento y lo avisa. Atrás vuelve al inicio de Entrena.',
+    '- **Lesión** (Patología en 3D, niveles 1 y 2): en los tests que la tienen, «Rodilla sana / <ligamento> roto» junto al deslizador, o `?lesion=1` en el enlace (con `angulo`, dentro del rango de la rodilla lesionada). El ligamento roto va en rojo y translúcido, sin geometría nueva; la cifra a la que llega el deslizador es siempre una de las marcas del test, con su fuente. Sin cifra leída, solo el color.',
     '- **Filtro, Qué mirar y Posición** son frases literales de PhysiQ (criterio o razonamiento del test, o nota de la escena) entre «comillas». El filtro es una propuesta pendiente de revisión, con la frase que lo apoya. Lo que falta va marcado con ⚠.',
     '- Sin diagnóstico diferencial: está en la guía de PhysiQ.', ''];
   c.escenas.forEach((e, k) => {
@@ -143,6 +145,7 @@ export function catalogoMarkdown(c = catalogo3d()) {
       `- **Hipótesis relacionadas**: ${e.hipotesis.join(' · ') || '—'}`,
       `- **Palabras clave**: ${e.claves.es.join(', ')} · en inglés: ${e.claves.en.join(', ') || '—'}`,
       `- **Qué se ve**: ${e.queSeVe}`,
+      ...(e.lesion ? [`- **Lesión**: ${e.lesion}`] : []),
       ...(e.noTest ? [`- **Filtro, Qué mirar y Posición**: ${NO_TEST}`] : [
         `- **Filtro**: ${e.filtro ? `${e.filtro} (propuesta, revisar; apoyo: ${cita(e.apoyo)})` : SIN_DATO}`,
         `- **Qué mirar**: ${e.mirar.length ? e.mirar.map(cita).join(' · ') : SIN_DATO}`,

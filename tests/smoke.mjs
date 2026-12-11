@@ -7997,6 +7997,78 @@ async function checkEntrena3dEnlace(browser, errors) {
   r.ok = !!(r.flexion && r.lachman && r.limite && r.desconocido && r.atras && !r.error);
   return r;
 }
+// Patología en 3D, niveles 1 y 2 (pendiente de revisión del usuario): «Rodilla sana / <ligamento> roto» junto al
+// deslizador (320 px y panel ancho) y el enlace fijo con ?lesion=1.
+async function checkEntrena3dLesion(browser, errors) {
+  const r = {};
+  const base = BASE_URL.replace(/\/$/, '') + '/entrena.html';
+  const ROJO = '#ff3b30', MAGENTA = '#ff2bd6';
+  const preparar = async (opts, etiqueta) => {
+    const context = await browser.newContext(opts);
+    const page = await context.newPage();
+    page.on('pageerror', err => errors.push(`pageerror (entrena-3d-lesion ${etiqueta}): ${err.message}`));
+    page.on('console', msg => { if (msg.type() === 'error' && !KNOWN_NOISE.some(n => msg.text().includes(n))) errors.push(`console (entrena-3d-lesion ${etiqueta}): ${msg.text()}`); });
+    return { context, page };
+  };
+  const abrir = async (page, hash) => { await page.goto('about:blank'); await page.goto(base + hash, { waitUntil: 'networkidle' }); await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 }); };
+  const esperar = (page, id, v, lesion) => page.waitForFunction(([id, v, lesion]) => { const t = document.querySelector('.visor-3d')?.estadoTest?.(); return t && t.id === id && Math.abs(t.angulo - v) < 1e-6 && t.lesion === lesion; }, [id, v, lesion], { timeout: 30000 });
+  const tubo = (page, lig) => page.evaluate(lig => document.querySelector('.visor-3d').estado().movimiento.tubos.find(t => t.id === lig)?.color, lig);
+  const est = page => page.evaluate(() => document.querySelector('.visor-3d').estadoTest());
+  // Móvil a 320 px
+  {
+    const { context, page } = await preparar({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true }, '320');
+    try {
+      await abrir(page, '#rodilla/3d/cajon_posterior');
+      await esperar(page, 'cajon_posterior', 16, false);
+      const ctrl = await page.$$eval('.v3-mov-lesion button', bs => bs.map(b => { const q = b.getBoundingClientRect(); return { t: b.textContent.trim(), p: b.getAttribute('aria-pressed'), cabe: b.scrollWidth <= b.clientWidth + 1 && q.left >= 0 && q.right <= innerWidth, alto: q.height }; }));
+      r.control = ctrl.length === 2 && ctrl[0].t === 'Rodilla sana' && ctrl[0].p === 'true' && ctrl[1].t === 'LCP roto' && ctrl[1].p === 'false' && ctrl.every(c => c.cabe && c.alto >= 40);
+      if (!r.control) r.controlDetalle = ctrl;
+      r.sanaMagenta = (await tubo(page, 'lcp')) === MAGENTA;
+      await page.tap('[data-v3-lesion="1"]');
+      await esperar(page, 'cajon_posterior', 9.8, true);
+      const t = await est(page);
+      r.lesion = JSON.stringify(t.rango) === '[0,9.8]' && (await tubo(page, 'lcp')) === ROJO && (await page.$eval('#v3MovRango', el => +el.max)) === 9.8
+        && (await page.getAttribute('[data-v3-lesion="1"]', 'aria-pressed')) === 'true' && (await page.textContent('#v3MovGrados')) === '9,8 mm';
+      if (!r.lesion) r.lesionDetalle = { t, color: await tubo(page, 'lcp') };
+      r.sinDesborde = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+      await page.tap('[data-v3-lesion="0"]');
+      await esperar(page, 'cajon_posterior', 9.8, false);
+      r.sana = JSON.stringify((await est(page)).rango) === '[0,16]' && (await tubo(page, 'lcp')) === MAGENTA;
+      // Enlace fijo con la lesión: el Lachman en 13 mm con el LCA roto; el varo, sin cifra, solo el color
+      await abrir(page, '#rodilla/3d/lachman?lesion=1');
+      await esperar(page, 'lachman', 13, true);
+      r.enlace = (await tubo(page, 'lca')) === ROJO && (await page.getAttribute('[data-v3-lesion="1"]', 'aria-pressed')) === 'true';
+      await abrir(page, '#rodilla/3d/varo_30?lesion=1');
+      await esperar(page, 'varo_30', 12, true);
+      r.sinCifra = (await tubo(page, 'lle')) === ROJO && JSON.stringify((await est(page)).rango) === '[0,12]';
+      // La leyenda dice de dónde sale la cifra (o por qué no hay)
+      await page.tap('.v3-mov-sel');
+      await page.waitForSelector('[data-v3-mas]');
+      await page.evaluate(() => { document.querySelector('[data-v3-mas]').open = true; });
+      r.leyenda = /LLE roto/.test(await page.textContent('.v3-lesion-nota')) && /esquina posterolateral/.test(await page.textContent('.v3-lesion-nota'));
+      // La flexión no tiene lesión
+      await abrir(page, '#rodilla/3d/flexion?angulo=30');
+      await page.waitForFunction(() => document.querySelector('.visor-3d')?.estado?.()?.movimiento?.id === 'flexion', null, { timeout: 30000 });
+      r.flexion = !(await page.$('.v3-mov-lesion'));
+    } catch (e) { r.error = e.message; }
+    await context.close();
+  }
+  // Panel lateral ancho: el mismo control, dentro del panel
+  {
+    const { context, page } = await preparar({ viewport: { width: 1280, height: 800 } }, 'ancho');
+    try {
+      await abrir(page, '#rodilla/3d/valgo_30');
+      await esperar(page, 'valgo_30', 20, false);
+      r.panel = !!(await page.$('#v3PanelMov .v3-mov-lesion [data-v3-lesion="1"]'));
+      await page.click('#v3PanelMov [data-v3-lesion="1"]');
+      await esperar(page, 'valgo_30', 6, true);
+      r.panelLesion = (await tubo(page, 'lcm_superficial')) === ROJO;
+    } catch (e) { r.errorAncho = e.message; }
+    await context.close();
+  }
+  r.ok = !!(r.control && r.sanaMagenta && r.lesion && r.sinDesborde && r.sana && r.enlace && r.sinCifra && r.leyenda && r.flexion && r.panel && r.panelLesion && !r.error && !r.errorAncho);
+  return r;
+}
 async function checkEntrena3dTests(browser, errors) {
   const context = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
@@ -9990,6 +10062,12 @@ const SECCIONES = [
   { id: 'entrena-3d-movimiento', titulo: 'Entrena: movimiento en el visor 3D (flexión de rodilla y Lachman, 320 px con letra grande):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dMovimiento(browser, errors);
     console.log(`  ${r.ok ? '✓' : '✗'} el movimiento respeta lo que se veía (con todo a la vista entra con todo, el hueso opaco y sin piel, y al salir sigue igual); con solo huesos, el botón Movimiento es un interruptor (un toque entra en la flexión, sin menú, y queda marcado; otro sale, y al volver a entrar trae el último movimiento con su valor), con el deslizador abajo y solo los huesos y cuatro ligamentos; a 90°, LCA azul (más corto), LCP rojo (más largo) y colaterales en gris, según Kono 2020; la leyenda es una fila de chips plegable sobre el deslizador, plegada al entrar (color, nombre corto y estado de cada ligamento); la lista se abre desde el nombre del panel («Flexión de rodilla ▾») y, plegada al final, dice «esquema», cada ligamento, la porción anterior de los colaterales, la piel virtual y las fuentes; se cierra tocando fuera; su lista va por grupos (Movimiento, Sagital, Frontal (coronal), Transversal), acaba encima del pie, que se atenúa sin recibir toques, y el pie lleva la leyenda como icono y su etiqueta en una línea; arrastrar la tibia con el dedo flexiona en los dos sentidos y arrastrar el fémur no cambia el ángulo; con Tejidos se añaden los músculos y lo que cruza se mueve con la piel (el ligamento rotuliano sí, el aductor mayor no) y la rótula bascula (Nha 2008); tocar el tubo del LCM lo elige con su estado en una ficha de una línea (el pie no tapa más del 45 % del visor); su nombre con «▾» despliega la ficha entera (Relacionado, Kenhub en pestaña nueva, Aislar, Ocultar) con el foco en su primer enlace, el movimiento se queda en el deslizador, que sigue, nada se sale a 320 px; «Ver» de Relacionado sale del movimiento y Atrás vuelve a él en el mismo ángulo con la ficha abierta; «Menos ▴» la pliega y el foco vuelve al nombre; la pista de tocar fuera dice la verdad (un ligamento con tubo: «su color en la escala»; el fémur translúcido: tocar fuera lo enseña opaco y en su color, y otro toque lo suelta); «Aislar» lo deja solo con los huesos de fondo mientras el deslizador sigue; con algo aislado, «Piel» no se aplica y «Hueso» vuelve opacos los huesos de fondo, el fémur se puede tocar sin salir del aislamiento (su ficha con «Aislar» y «Mostrar todo»), ✕ vuelve a la pieza aislada y otro «Hueso» los deja transparentes; el Lachman lleva la tibia hasta 13 mm con el LCA en magenta y una flecha, y sus marcas de 5,8 y 13 mm; el cajón posterior a 90° lleva la tibia 12 mm atrás con el LCP en magenta (marcas de Briese 2025 y Wilebski 2026) y el deslizamiento lateral de la rótula pinta el retináculo medial en magenta, con «Se estira» y el freno en el menú; tras los ligamentos, la leyenda nombra los tejidos a la vista «sin tensión medida»; el botón «Piel», junto al deslizador, enciende la piel (capa 1, apagada al entrar), que se mueve con la flexión, y la vuelve a apagar; cabe a 320 px con letra grande; los tres músculos con formas intermedias las mezclan según la flexión (a 25°, mitad la de 20° y mitad la de 30°), aislados usan su juego de todo el recorrido, los que solo tienen juego aislado (el grácil…) no usan ninguna con todo a la vista, y al salir ninguna; salir deja lo que se veía y Restablecer lo deja todo como al entrar; no sale en Recorre el árbol${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    return r.ok;
+  } },
+
+  { id: 'entrena-3d-lesion', titulo: 'Entrena: patología en 3D, ligamento roto y cifra de la rodilla lesionada (320 px y panel ancho):', run: async ({ browser, errors }) => {
+    const r = await checkEntrena3dLesion(browser, errors);
+    console.log(`  ${r.ok ? '✓' : '✗'} el cajón posterior lleva «Rodilla sana / LCP roto» sobre el deslizador (sana marcada, el LCP en magenta, los dos botones caben a 320 px); «LCP roto» pinta el LCP en rojo, lleva el deslizador a 9,8 mm y lo acaba ahí, sin desbordar; «Rodilla sana» vuelve al rango de 16 mm y al magenta; #rodilla/3d/lachman?lesion=1 abre el Lachman en 13 mm con el LCA roto; el varo, sin cifra, solo pinta el LLE roto y su leyenda dice por qué; la flexión no tiene el control; en el panel ancho el valgo a 30° llega a 6 mm con el LCM roto${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 

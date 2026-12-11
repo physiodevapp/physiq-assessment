@@ -2542,13 +2542,44 @@ Para el proyecto de claude.ai donde el usuario practica tests ortopédicos en co
   tensión o alargamiento en la rotación externa a 30° y a 90°, y la revisión del usuario; mientras, el catálogo
   sigue igual y el proyecto las usa solo para el movimiento.
 
-**Patología en 3D (propuesta, pendiente).** Por niveles, de menos a más coste:
+### Patología en 3D, niveles 1 y 2 (2026-12-11; pendiente de revisión del usuario)
 
-1. **Estructura marcada como rota en su test**, sin geometría nueva y sin cifras: en el test, el ligamento que
-   carga se pinta como roto (otro color o discontinuo) en vez de en magenta. Candidatos: LCA (Lachman, cajón
-   anterior), LCP (cajón posterior), LCM (valgo), LLE (varo).
-2. **El test con más desplazamiento**: el deslizador llega a la cifra de la rodilla lesionada, solo donde hay una
-   cifra con fuente leída (hoy ya son marcas: 13 mm sin LCA en el Lachman, Rohman 2016; 16 mm sin LCA en el cajón
-   anterior, Nhan 2021; 9,8 mm con el LCP cortado, Briese 2025; las aperturas de Briese 2025 y Henningsen 2023).
-3. **Geometría nueva dibujada** (asa de cubo, fractura de Segond, lesión del cartílago, edema óseo): cara, solo si
-   un punto de estudio concreto lo pide, con su fuente y la revisión del usuario.
+Petición del usuario (2026-12-11), sobre la propuesta por niveles que estaba aquí. Hechos el 1 y el 2; el 3 sigue
+pendiente.
+
+1. **Estructura marcada como rota en su test**, sin geometría nueva y sin cifras. Los tests con `lesion` en
+   `data/movimientos3d.js` llevan, sobre el deslizador, dos botones del mismo ancho: «Rodilla sana» (al entrar) y
+   «<ligamento> roto» (`lesion.corto`): «LCA roto» en el Lachman y el cajón anterior, «LCP roto» en el cajón
+   posterior, «LCM roto» en los valgos a 0° y 30°, «LLE roto» en el varo a 30°. Con la lesión, ese ligamento (uno de
+   `carga`) deja el magenta de «cargado» y se pinta en el rojo de «mal» de los juegos (`COLOR_ROTO`, #ff3b30) y
+   translúcido (`OPACIDAD_ROTO`, 0,45), su chip dice «Roto» y la leyenda «Roto: …». Es un esquema: no se corta ni se
+   deshilacha la forma. En el movimiento solo se ven huesos y ligamentos al entrar desde un enlace o «Ver en 3D», así
+   que el rojo no se confunde con las arterias; con Tejidos a la vista, el rojo translúcido sigue siendo distinto del
+   músculo (pendiente de mirarlo en el móvil). Nunca en «¿Qué test es?» (el test va sin nombre). No sale en la flexión
+   ni en las rotaciones o el deslizamiento de la rótula (no son candidatos).
+2. **El test con más desplazamiento**: con la lesión elegida, el deslizador acaba en la cifra de la rodilla
+   lesionada y se pone ahí (`rangoTest()`, `valorInicialLesion()`, `lib/movimiento3d.js`), solo donde esa cifra ya era
+   una marca del test con fuente leída — `problemasMovimiento()` rechaza una `lesion.valor` que no sea una marca, una
+   lesión de algo que el test no carga y una cifra sin `fuente` del registro o sin `texto`:
+   - Lachman: 13 mm, media sin LCA con el KT-1000 (Daniel, citado en Rohman 2016);
+   - cajón anterior a 90°: 16 mm sin LCA en cadáver, 134 N (Nhan 2021, tabla 1);
+   - cajón posterior a 90°: 9,8 mm de más que la rodilla intacta con el LCP cortado (Briese 2025, LCP, tabla 1);
+   - valgo a 0° y 30°: 3,2 y 6 mm de más con el LCM profundo y superficial cortados (Briese 2025, valgo, tabla 1).
+   «Rodilla sana» vuelve al rango de siempre y deja el valor donde estaba. La leyenda del menú (plegada, «Leyenda,
+   cómo está hecho y fuentes») dice de dónde sale la cifra (`lesion.texto`).
+   **Decisión conservadora pendiente del usuario — varo a 30°**: sus dos marcas (4 mm, LaPrade citado en Figueroa
+   2021; 5,4 mm, Henningsen 2023) son de la esquina posterolateral entera, no del LLE solo, y ninguna fuente leída da
+   la apertura con solo el LLE roto. Así que su lesión es solo de nivel 1 (`sinCifra`, que la leyenda muestra): el LLE
+   en rojo y el deslizador como siempre. Si el usuario prefiere «Lesión de la esquina posterolateral» con los 5,4 mm,
+   habría que decir qué se pinta roto, porque el tendón poplíteo y el ligamento popliteoperoneo no van como tubo.
+- **Enlace fijo**: `?lesion=1` (`leerEnlace3d()`, `enlaceEscena3d(…, { lesion: true })`, `lib/entrena.js`) abre la
+  escena con la lesión y, sin `angulo`, en su cifra (sin cifra, al final de siempre); `angulo` se lleva al rango de la
+  rodilla lesionada, con aviso; `lesion=0` o una escena sin lesión la abren sana (esta última con aviso). El catálogo
+  (`docs/catalogo-3d-rodilla.md`) lleva una línea «Lesión» por escena con su enlace.
+- Al salir y volver a entrar con el botón Movimiento, vuelve con la lesión si estaba (`ULTIMO_MOV.lesion`).
+- Dato del juego: nunca en el payload, los resúmenes ni el prompt de IA (unit: ningún módulo de la valoración importa
+  los movimientos 3D ni sus textos). Unit «Entrena 3D: patología», smoke `entrena-3d-lesion` (320 px y panel ancho).
+
+**Patología en 3D, nivel 3 (propuesta, pendiente).** Geometría nueva dibujada (asa de cubo, fractura de Segond,
+lesión del cartílago, edema óseo): cara, solo si un punto de estudio concreto lo pide, con su fuente y la revisión
+del usuario.

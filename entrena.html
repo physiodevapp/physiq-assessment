@@ -733,6 +733,12 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-mov-fila { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
 .v3-mov-fila .v3-ficha-btn { flex: none; padding: 6px 12px; }
 .v3-mov-fila .v3-mov-rango { flex: 1; min-width: 0; }
+/* «Rodilla sana / LCA roto» (Patología en 3D, niveles 1 y 2; pendiente de revisión del usuario): dos botones del mismo
+   ancho en una fila propia sobre el deslizador; cabe a 320 px. La lesión, en el rojo de «mal». */
+.v3-mov-lesion { grid-column: 1 / -1; display: flex; gap: 6px; margin: 2px 0 4px; }
+.v3-mov-lesion .v3-ficha-btn { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v3-mov-lesion .v3-lesion-btn[aria-pressed="true"] { border-color: var(--mal); background: var(--mal-bg); color: var(--mal); }
+.v3-panel .v3-mov-panel .v3-mov-lesion { order: 3; }
 .v3-ficha-btn[aria-pressed="true"] { border-color: var(--q); background: var(--q-bg); color: var(--q); }
 .v3-mov-pie .v3-mov-etq { margin: 0; min-width: 0; }
 .v3-mov-pie .v3-mov-rango { grid-column: 1 / -1; }

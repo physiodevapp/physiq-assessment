@@ -19,6 +19,10 @@
 //     separa?: { direccion, tabla: [[valor, mm]…] },   // contacto: lo que se aparta para no entrar en el otro hueso
 //     marcas?: [{ valor, texto }], freno?: '<freno sin pieza en el modelo, con carga: []>',
 //     resaltar?: [<pieza sin tubo que se pinta en magenta>],
+//     lesion?: { pieza, corto, valor?, fuente?, texto? } | { pieza, corto, sinCifra }  // «Patología en 3D», niveles 1
+//                                            // y 2: `pieza` (una de `carga`) se pinta rota; `valor`, si lo hay, es
+//                                            // una de las marcas (nunca una cifra nueva) y el deslizador acaba ahí;
+//                                            // `texto`, de dónde sale. Sin cifra leída, `sinCifra` dice por qué.
 //     flechaEn?: '<punto de la flecha; por defecto, la tuberosidad tibial>', fuente, fuenteTexto, nota }
 //   alias (todos): nombres en inglés para buscar la escena (palabras clave de docs/catalogo-3d-rodilla.md);
 //     solo nombres, sin contenido clínico (pendientes de revisión del usuario).
@@ -72,6 +76,7 @@ export const MOVIMIENTOS_3D = {
       base: { movimiento: 'flexion', angulo: 20 },
       carga: ['lca'],
       marcas: [{ valor: 5.8, texto: 'media en rodillas sanas' }, { valor: 13, texto: 'media sin LCA' }],
+      lesion: { pieza: 'lca', corto: 'LCA roto', valor: 13, fuente: 'Rohman 2016', texto: '13 mm: media sin LCA con el KT-1000 (Daniel, citado en Rohman 2016)' },
       fuente: 'Tanaka 2022',
       fuenteTexto: 'Tanaka 2022 (técnica) · Rohman 2016 (unos 20° y mm, KT-1000)',
       nota: 'Rodilla a unos 20° (15° en Tanaka 2022): una mano fija el fémur y la otra lleva la tibia hacia delante. Positivo: se desplaza más que en el lado sano; una diferencia de 2–3 mm según el aparato (Rohman 2016).',
@@ -87,6 +92,7 @@ export const MOVIMIENTOS_3D = {
       base: { movimiento: 'flexion', angulo: 90 },
       carga: ['lca'],
       marcas: [{ valor: 4.2, texto: 'rodillas sanas in vivo (Rolimeter)' }, { valor: 8.4, texto: 'rodilla intacta en cadáver (134 N)' }, { valor: 16, texto: 'sin LCA en cadáver' }],
+      lesion: { pieza: 'lca', corto: 'LCA roto', valor: 16, fuente: 'Nhan 2021', texto: '16 mm: sin LCA en cadáver, 134 N a 90° (Nhan 2021, tabla 1)' },
       fuente: 'Nhan 2021',
       fuenteTexto: 'Nhan 2021 (cadáver, 134 N, tabla 1) · Lorenz 2015 (rodillas sanas in vivo, Rolimeter) · Seon 2009 (menisco medial)',
       nota: 'A 90° el LCA es el freno principal de la traslación anterior; sin él la tibia avanza unos 16 mm en cadáver, el doble que intacta (Nhan 2021). El menisco medial frena de forma secundaria, más en flexión alta: quitarle el cuerpo y el cuerno posterior a una rodilla sin LCA la deja avanzar unos 6 mm más a 90° (Seon 2009); no va como tubo. Las cifras de cadáver son mayores que las de una rodilla viva medida con Rolimeter (unos 4 mm, Lorenz 2015). Compara siempre con el lado sano.',
@@ -101,6 +107,7 @@ export const MOVIMIENTOS_3D = {
       base: { movimiento: 'flexion', angulo: 90 },
       carga: ['lcp'],
       marcas: [{ valor: 8, texto: 'radiografía de estrés: rotura completa del LCP' }, { valor: 9.8, texto: 'LCP cortado en cadáver' }, { valor: 12, texto: 'radiografía: más, lesión combinada' }, { valor: 15.4, texto: 'LCP y complejo posteromedial cortados' }],
+      lesion: { pieza: 'lcp', corto: 'LCP roto', valor: 9.8, fuente: 'Briese 2025 (LCP)', texto: '9,8 mm de más que la rodilla intacta: LCP cortado en cadáver, Telos a 147 N (Briese 2025, LCP, tabla 1)' },
       fuente: 'Briese 2025 (LCP)',
       fuenteTexto: 'Briese 2025, LCP (cadáver, Telos a 147 N; de más que la rodilla intacta, tabla 1) · Wilebski 2026 (técnica, grados y umbrales)',
       nota: 'Paciente boca arriba, cadera a 45° y rodilla a 80–90°; antes de empujar se mira el escalón normal del platillo tibial medial por delante del cóndilo femoral, comparado con el otro lado, y luego se empuja la tibia proximal hacia atrás (Wilebski 2026). El LCP es el freno principal. En la radiografía de estrés en rodillas, 8–12 mm de más que el lado sano es una rotura completa del LCP y más de 12 mm, una lesión combinada (Wilebski 2026). En cadáver, cortar el LCP dejó 9,8 mm de más y añadir la esquina posterolateral, 12,2 mm (Briese 2025, LCP).',
@@ -133,6 +140,7 @@ export const MOVIMIENTOS_3D = {
       base: { movimiento: 'flexion', angulo: 0 },
       carga: ['lcm_superficial'],
       marcas: [{ valor: 3.2, texto: 'LCM superficial cortado' }, { valor: 6.4, texto: 'y el ligamento oblicuo posterior' }, { valor: 12, texto: 'y el LCA' }],
+      lesion: { pieza: 'lcm_superficial', corto: 'LCM roto', valor: 3.2, fuente: 'Briese 2025 (valgo)', texto: '3,2 mm de más que la rodilla intacta: LCM profundo y superficial cortados en cadáver, 10 Nm (Briese 2025, valgo, tabla 1)' },
       fuente: 'Briese 2025 (valgo)',
       fuenteTexto: 'Briese 2025, valgo (cadáver, 10 Nm; apertura medial de más que la rodilla intacta, tabla 1)',
       nota: 'En extensión el LCM superficial no frena solo el valgo: también el ligamento oblicuo posterior y los cruzados, que no van como tubo. Una apertura grande a 0° hace pensar en una lesión de varios ligamentos; la del LCM profundo aislado no abre la rodilla (Briese 2025, valgo). Compara siempre con el lado sano.',
@@ -144,6 +152,7 @@ export const MOVIMIENTOS_3D = {
       base: { movimiento: 'flexion', angulo: 30 },
       carga: ['lcm_superficial'],
       marcas: [{ valor: 6, texto: 'LCM superficial cortado' }, { valor: 10.7, texto: 'y el ligamento oblicuo posterior' }, { valor: 19.6, texto: 'y el LCA' }],
+      lesion: { pieza: 'lcm_superficial', corto: 'LCM roto', valor: 6, fuente: 'Briese 2025 (valgo)', texto: '6 mm de más que la rodilla intacta: LCM profundo y superficial cortados en cadáver, 10 Nm (Briese 2025, valgo, tabla 1)' },
       fuente: 'Briese 2025 (valgo)',
       fuenteTexto: 'Briese 2025, valgo (cadáver, 10 Nm; apertura medial de más que la rodilla intacta, tabla 1)',
       nota: 'Hacia 20–30° el LCM superficial es el que frena el valgo: si abre aquí y poco a 0°, se piensa en un LCM superficial aislado (Briese 2025, valgo). Hughston gradúa por milímetros de apertura: menos de 5, 5–10 y más de 10 (citado en Briese 2025, valgo, que avisa de que la rodilla intacta ya llega a sus grados I–II). Compara siempre con el lado sano.',
@@ -155,6 +164,9 @@ export const MOVIMIENTOS_3D = {
       base: { movimiento: 'flexion', angulo: 30 },
       carga: ['lle'],
       marcas: [{ valor: 4, texto: 'esquina posterolateral de grado III (radiografía a 20°)' }, { valor: 5.4, texto: 'mediana tras romper la esquina posterolateral' }],
+      // Solo nivel 1 (decisión conservadora, pendiente del usuario): las dos marcas son de la esquina posterolateral
+      // entera, no del LLE solo, así que la lesión no mueve el deslizador.
+      lesion: { pieza: 'lle', corto: 'LLE roto', sinCifra: 'Ninguna fuente leída da cuánto se abre la rodilla con solo el LLE roto: los 4 y 5,4 mm de las marcas son de la esquina posterolateral entera.' },
       fuente: 'Figueroa 2021',
       fuenteTexto: 'Figueroa 2021 (técnica y lectura; los 4 mm, de LaPrade a 20°) · Henningsen 2023 (cadáver, mediana de lo que se abre de más)',
       nota: 'A 30° el ligamento colateral lateral es el freno principal del varo; si abre también en extensión, se piensa en la esquina posterolateral y uno o más cruzados (Figueroa 2021). El tendón poplíteo y el ligamento popliteoperoneo, que también frenan el varo, no van como tubo. En cadáver, romper solo la cápsula lateral ya abrió 5,9 mm (Henningsen 2023). Compara siempre con el lado sano.',
