@@ -7952,6 +7952,11 @@ async function checkEntrena3dPanel(browser, errors) {
 // y lo dice, y Atrás vuelve al inicio. Esperas por condición, sin esperas fijas.
 async function checkEntrena3dEnlace(browser, errors) {
   const context = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  // Cada aviso que sale (el toast se borra a los 3,5 s: con la CI cargada podía irse antes de mirarlo)
+  await context.addInitScript(() => {
+    window.__avisos = [];
+    addEventListener('DOMContentLoaded', () => { const t = document.getElementById('toast'); if (t) new MutationObserver(() => { if (!t.hidden) window.__avisos.push(t.textContent); }).observe(t, { attributes: true, childList: true, subtree: true }); });
+  });
   const page = await context.newPage();
   page.on('pageerror', err => errors.push(`pageerror (entrena-3d-enlace): ${err.message}`));
   page.on('console', msg => { if (msg.type() === 'error' && !KNOWN_NOISE.some(n => msg.text().includes(n))) errors.push(`console (entrena-3d-enlace): ${msg.text()}`); });
@@ -7960,7 +7965,8 @@ async function checkEntrena3dEnlace(browser, errors) {
   const abrir = async hash => { await page.goto('about:blank'); await page.goto(base + hash, { waitUntil: 'networkidle' }); await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 }); };
   const esperarMov = (id, v) => page.waitForFunction(([id, v]) => { const m = document.querySelector('.visor-3d')?.estado?.()?.movimiento; return m && m.id === id && Math.abs(m.angulo - v) < 1e-6; }, [id, v], { timeout: 30000 });
   const estado = () => page.evaluate(() => document.querySelector('.visor-3d').estado());
-  const aviso = () => page.$eval('#toast', t => t.hidden ? '' : t.textContent);
+  const aviso = () => page.evaluate(() => window.__avisos.join(' | '));
+  const esperarAviso = () => page.waitForFunction(() => window.__avisos.length > 0, null, { timeout: 30000 });
   try {
     // Flexión a 90°: de lado, el deslizador en 90° y los cuatro ligamentos como tubos
     await abrir('#rodilla/3d/flexion?angulo=90');
@@ -7977,11 +7983,11 @@ async function checkEntrena3dEnlace(browser, errors) {
     // Fuera de rango: al límite, con aviso
     await abrir('#rodilla/3d/flexion?angulo=200');
     await esperarMov('flexion', 140);
-    await page.waitForFunction(() => !document.querySelector('#toast').hidden);
+    await esperarAviso();
     r.limite = /140/.test(await aviso());
     // Id desconocido: visor sin movimiento y aviso; Atrás vuelve al inicio
     await abrir('#rodilla/3d/nada');
-    await page.waitForFunction(() => !document.querySelector('#toast').hidden);
+    await esperarAviso();
     r.desconocido = !(await estado()).movimiento && /nada/.test(await aviso());
     await page.goBack();
     await page.waitForSelector('[data-modo="anat3d"], .ini3d', { timeout: 15000 });
