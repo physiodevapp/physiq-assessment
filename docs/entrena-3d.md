@@ -2533,6 +2533,14 @@ Para el proyecto de claude.ai donde el usuario practica tests ortopédicos en co
   ya muestran la apertura al cortar el LCA. Resaltar los cruzados en magenta pide releer en Briese 2025 qué mide
   para ellos y la revisión del usuario. La cápsula posterior no la nombra ninguna fuente leída de la escena: no se
   añade.
+- **Rotaciones de la tibia (test del dial) sin la esquina posterolateral** (usuario, 2026-12-11, tras revisarlo el
+  proyecto de tests ortopédicos): `rotacion_90` y `rotacion_30` resaltan como cargados el LCM superficial y el LCA
+  (Willinger 2020), no la esquina posterolateral, y se ven en una sola rodilla de frente. Enseñan el movimiento y el
+  ángulo del test del dial, pero no por qué es positivo en una lesión de la esquina ni la diferencia entre 30° y 90°
+  (esquina sola frente a esquina y LCP). El modelo ya tiene el poplíteo, el ligamento popliteoperoneo y el arqueado
+  (este último con su límite conocido: dentro de la tibia desde 60°). Resaltarlos pide una fuente leída de su
+  tensión o alargamiento en la rotación externa a 30° y a 90°, y la revisión del usuario; mientras, el catálogo
+  sigue igual y el proyecto las usa solo para el movimiento.
 
 **Patología en 3D (propuesta, pendiente).** Por niveles, de menos a más coste:
 
