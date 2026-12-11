@@ -1431,7 +1431,7 @@ console.log('\nEntrena 3D: patología (ligamento roto y cifra de la rodilla lesi
     assert(/if \(roto\(lig\)\) for \(const x of \[tubo, grupoMov\.getObjectByName\('forma:' \+ lig\)\]\.filter\(Boolean\)\) discontinuo\(x\.material, true, a, b\)/.test(src), 'el tubo y la forma del ligamento roto');
     assert(!/OPACIDAD_ROTO/.test(src), 'ya no es translúcido');
   });
-  test('freno secundario: el LCA en el valgo a 0° (Briese 2025, valgo), en rosa claro, no en magenta', () => {
+  test('freno secundario: el LCA en el valgo a 0° (Briese 2025, valgo), en violeta, no en magenta', () => {
     const conSec = MOVIMIENTOS_3D.rodilla.filter(m => m.secundaria);
     assert(JSON.stringify(conSec.map(m => [m.id, m.secundaria.piezas.join(), m.secundaria.fuente])) === JSON.stringify([['valgo_0', 'lca', 'Briese 2025 (valgo)']]));
     const v0 = conSec[0];
@@ -1441,7 +1441,7 @@ console.log('\nEntrena 3D: patología (ligamento roto y cifra de la rodilla lesi
     assert(p({ piezas: ['lcm_superficial'], fuente: 'Briese 2025 (valgo)' }).some(x => /ya es principal/.test(x)), 'lo que ya carga no es secundario');
     assert(p({ piezas: ['lca'] }).some(x => /sin fuente/.test(x)), 'sin fuente');
     const src = leer('entrena-3d.js'), color = +/const COLOR_SECUNDARIA = (0x[0-9a-f]{6})/.exec(src)[1];
-    assert(!MVp.ESCALA_ALARGAMIENTO.some(x => x.color === color) && color !== 0xff2bd6, 'el rosa del freno secundario no es de la escala ni el magenta');
+    assert(!MVp.ESCALA_ALARGAMIENTO.some(x => x.color === color) && color !== 0xff2bd6, 'el violeta del freno secundario no es de la escala ni el magenta');
   });
   test('esquina posterolateral (Nau 2005): el varo en grados, a 0° y a 30°, y el dial, con sus cifras y sin las marcas antiguas en mm', () => {
     const m = id => MOVIMIENTOS_3D.rodilla.find(x => x.id === id);

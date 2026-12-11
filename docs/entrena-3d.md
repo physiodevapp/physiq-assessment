@@ -2590,7 +2590,8 @@ Aprobado por el usuario el 2026-12-11, para mirarlo en el móvil.
   poplíteo-arqueado aumenta el varo». El test de la 4b «Varo forzado a unos 30° de flexión» lleva ahora
   `mov3d: ['varo_30', 'varo_0']` (su criterio ya pide repetirlo a 0°).
 - **La esquina posterolateral, como una estructura.** En los dos varos y en las dos rotaciones, el LLE carga (tubo)
-  y el poplíteo (su tendón va con el músculo: no hay pieza de tendón aparte) y el ligamento popliteoperoneo van en
+  y el poplíteo (su tendón va con el músculo: no hay pieza de tendón aparte; desde el 2026-12-11 solo se marca su
+  tendón proximal, abajo) y el ligamento popliteoperoneo van en
   magenta (`resaltar`), sin repartir por estructura. La lesión, «Esquina posterolateral rota» (`lesion.piezas`), las
   pinta las tres discontinuas; nivel 2 en las cifras de Nau.
 - **Test del dial** (`rotacion_30`, `rotacion_90`): Nau 2005 con par externo de 5 N·m (p. 1842, figs. 4-5): intacta
@@ -2609,6 +2610,32 @@ Aprobado por el usuario el 2026-12-11, para mirarlo en el móvil.
   como menú (`[data-v3-menu="movimiento"]`); desde que es un interruptor (2026-12-07) es `[data-v3="movimiento"]`, y
   `colateral.mjs` no arrancaba. Corregido en las tres; `rodilla-colateral.json` y `rodilla-meniscos.json`
   regenerados con los movimientos nuevos.
+
+### Tendón del poplíteo y violeta del freno secundario (2026-12-11; pendiente de revisión del usuario)
+
+Decisiones del usuario del 2026-12-11, para mirarlas en el móvil.
+
+- **Solo el tendón proximal del poplíteo.** Nau 2005 secciona el tendón del poplíteo (p. 1840), pero Z-Anatomy no
+  tiene el tendón como pieza: va con el músculo, y se resaltaba (o se rompía) el poplíteo entero. Ahora, en los dos
+  varos y en las dos rotaciones, solo su porción proximal va en magenta, o discontinua con «Esquina posterolateral
+  rota»; el vientre queda en su color, sin brillo ni discontinuo. Sin regenerar el `.glb`: al cargar, el visor da a
+  cada vértice del poplíteo su altura en reposo sobre la interlínea (`aTendon`, en mm, respecto al punto
+  `condilo_tibial_lateral` de `rodilla-puntos.json`, que da -78 mm) y el fragmento cambia el color por debajo de cero
+  (`tendonParcial()`, `TENDON_PROXIMAL`, `entrena-3d.js`; como es una distancia y no un 0/1, el corte sale recto y no
+  en dientes). Va con la piel, así que sigue a la tibia en el test. `inserciones.json` no tiene el poplíteo, y
+  `rodilla-puntos.json` no tiene su unión musculotendinosa; medido sobre la malla, el poplíteo es un cordón de
+  4–9 mm de ancho desde su origen en el cóndilo femoral lateral (-35 mm) hasta unos -65 mm y se abre por debajo, así
+  que la interlínea queda algo por debajo de donde la malla se ensancha. **El límite tendón–músculo es esquemático,
+  sin fuente**: lo dicen la leyenda del menú (`.v3-tendon-nota`), los chips y la leyenda («Tendón del poplíteo
+  (proximal)») y las notas de los cuatro tests. Si el usuario elige el poplíteo con el dedo, va entero en magenta,
+  como cualquier pieza elegida. Smoke `entrena-3d-lesion` (`estado().movimiento.tendon`).
+- **Freno secundario en violeta** (`COLOR_SECUNDARIA` #8b5cf6, antes rosa claro #f9a8d4). Comparado con capturas
+  (Playwright, 1280 px, vista anterior del valgo a 0°, fondo claro y oscuro, solo huesos y con todos los tejidos) con
+  #f9a8d4, #c084fc, #8b5cf6 y #f472b6: el rosa claro se distinguía bien del magenta del LCM en su tramo libre, pero
+  la parte del LCA detrás del fémur translúcido, con fondo claro, casi se fundía con el hueso; #f472b6 se acercaba
+  demasiado al magenta; el violeta se lee en los dos fondos y por detrás del hueso, y su tono está lejos del magenta.
+  No es de `ESCALA_ALARGAMIENTO` (que en un test no se pinta) ni el magenta. Con los tejidos a la vista el LCA queda
+  dentro y no se ve con ningún color: es lo esperado. El discontinuo de lo roto no cambia.
 
 **Patología en 3D, nivel 3 (propuesta, pendiente).** Geometría nueva dibujada (asa de cubo, fractura de Segond,
 lesión del cartílago, edema óseo): cara, solo si un punto de estudio concreto lo pide, con su fuente y la revisión

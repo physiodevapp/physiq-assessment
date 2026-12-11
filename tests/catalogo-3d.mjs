@@ -79,7 +79,7 @@ export function queSeVe(mov, { M = MODELOS_3D.rodilla, movimientos = MOVIMIENTOS
   if (!mov.tipo) return `De lado, solo los huesos (translúcidos, con su cartílago): ${mueve} giran de ${num(mov.rango[0])}° a ${num(mov.rango[1])}° de flexión alrededor del eje transepicondíleo y la rótula bascula y se mete en la escotadura; ${lista(curva.map(x => 'el ' + nombre(x)))}, como tubos, cambian de color según cuánto se acortan o alargan (azul, más corto; rojo, más largo; gris, igual).`;
   const sec = mov.secundaria?.piezas || [];
   const carga = (mov.carga || []).map(nombre), res = (mov.resaltar || []).map(nombre), gris = curva.filter(id => !(mov.carga || []).includes(id) && !sec.includes(id)).map(nombre);
-  const mag = [carga.length ? `${lista(carga.map(x => 'el ' + x))} en magenta (lo que carga)` : '', res.length ? `${lista(res.map(x => 'el ' + x))} en magenta (se estira)` : '', sec.length ? `${lista(sec.map(nombre).map(x => 'el ' + x))} en rosa claro (freno secundario)` : ''].filter(Boolean).join(' y ');
+  const mag = [carga.length ? `${lista(carga.map(x => 'el ' + x))} en magenta (lo que carga)` : '', res.length ? `${lista(res.map(x => 'el ' + x))} en magenta (se estira)` : '', sec.length ? `${lista(sec.map(nombre).map(x => 'el ' + x))} en violeta (freno secundario)` : ''].filter(Boolean).join(' y ');
   const tubos = `${mag}${gris.length ? `${mag ? '; ' : ''}en gris, ${lista(gris.map(x => 'el ' + x))}` : ''}`;
   const freno = mov.freno ? `; el freno, ${mov.freno.charAt(0).toLowerCase() + mov.freno.slice(1)}, no se dibuja` : '';
   const donde = mov.flechaEn === 'polo_inferior_rotula' ? 'el polo inferior de la rótula' : 'la tuberosidad tibial';

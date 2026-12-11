@@ -8019,7 +8019,7 @@ async function checkEntrena3dLesion(browser, errors) {
   const r = {};
   const base = BASE_URL.replace(/\/$/, '') + '/entrena.html';
   // Lo roto va discontinuo y en gris pizarra (usuario, 2026-12-11: el rojo translúcido era el «Más largo» de la escala).
-  const ROTO = '#334155', MAGENTA = '#ff2bd6', ROSA = '#f9a8d4';
+  const ROTO = '#334155', MAGENTA = '#ff2bd6', VIOLETA = '#8b5cf6';
   const preparar = async (opts, etiqueta) => {
     const context = await browser.newContext(opts);
     const page = await context.newPage();
@@ -8064,6 +8064,9 @@ async function checkEntrena3dLesion(browser, errors) {
       await esperar(page, 'varo_0', 5.18, true);
       const ev = await page.evaluate(() => document.querySelector('.visor-3d').estado().movimiento);
       const bEpl = await page.$eval('[data-v3-lesion="1"]', b => ({ t: b.textContent.trim(), cabe: b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= innerWidth }));
+      // Del poplíteo, solo su tendón proximal (el vientre en su color; usuario, 2026-12-11)
+      r.tendon = JSON.stringify(ev.tendon) === '["popliteo"]';
+      if (!r.tendon) r.tendonDetalle = ev.tendon;
       r.esquina = (await rotoLig(page, 'lle')) && ['popliteofibular', 'popliteo'].every(id => ev.piezasRotas.includes(id)) && JSON.stringify((await est(page)).rango) === '[0,5.18]'
         && (await page.textContent('#v3MovGrados')) === '5,2°' && bEpl.t === 'Esquina posterolateral rota' && bEpl.cabe;
       if (!r.esquina) r.esquinaDetalle = { ev: { tubos: ev.tubos.map(t => [t.id, t.color, t.discontinuo]), rotas: ev.piezasRotas }, b: bEpl, g: await page.textContent('#v3MovGrados') };
@@ -8073,15 +8076,18 @@ async function checkEntrena3dLesion(browser, errors) {
       await page.evaluate(() => { document.querySelector('[data-v3-mas]').open = true; });
       const ley = await page.textContent('.v3-lesion-nota');
       r.leyenda = /Esquina posterolateral rota/.test(ley) && /discontinuo/.test(ley) && /Nau 2005/.test(ley);
+      r.leyendaTendon = /tendón proximal/.test(await page.textContent('.v3-tendon-nota')) && /esquemático, sin fuente/.test(await page.textContent('.v3-tendon-nota'));
       // Sana otra vez: nada discontinuo (tampoco las piezas resaltadas)
       await page.keyboard.press('Escape');
       await page.tap('[data-v3-lesion="0"]');
       await esperar(page, 'varo_0', 5.18, false);
       r.sinCifra = (await enteroLig(page, 'lle')) && !(await page.evaluate(() => document.querySelector('.visor-3d').estado().movimiento.piezasRotas.length));
-      // El valgo a 0°: el LCA, freno secundario, en rosa claro
+      // Sana: el tendón sigue resaltado solo hasta la interlínea, ahora en magenta
+      r.tendonSana = JSON.stringify(await page.evaluate(() => document.querySelector('.visor-3d').estado().movimiento.tendon)) === '["popliteo"]';
+      // El valgo a 0°: el LCA, freno secundario, en violeta
       await abrir(page, '#rodilla/3d/valgo_0');
       await esperar(page, 'valgo_0', 13, false);
-      r.secundaria = (await tubo(page, 'lca')) === ROSA && (await tubo(page, 'lcm_superficial')) === MAGENTA;
+      r.secundaria = (await tubo(page, 'lca')) === VIOLETA && (await tubo(page, 'lcm_superficial')) === MAGENTA;
       // La flexión no tiene lesión
       await abrir(page, '#rodilla/3d/flexion?angulo=30');
       await page.waitForFunction(() => document.querySelector('.visor-3d')?.estado?.()?.movimiento?.id === 'flexion', null, { timeout: 30000 });
@@ -8102,7 +8108,7 @@ async function checkEntrena3dLesion(browser, errors) {
     } catch (e) { r.errorAncho = e.message; }
     await context.close();
   }
-  r.ok = !!(r.control && r.sanaMagenta && r.lesion && r.sinDesborde && r.sana && r.enlace && r.esquina && r.sinCifra && r.leyenda && r.secundaria && r.flexion && r.panel && r.panelLesion && !r.error && !r.errorAncho);
+  r.ok = !!(r.control && r.sanaMagenta && r.lesion && r.sinDesborde && r.sana && r.enlace && r.esquina && r.sinCifra && r.leyenda && r.tendon && r.leyendaTendon && r.tendonSana && r.secundaria && r.flexion && r.panel && r.panelLesion && !r.error && !r.errorAncho);
   return r;
 }
 async function checkEntrena3dTests(browser, errors) {
@@ -10103,7 +10109,7 @@ const SECCIONES = [
 
   { id: 'entrena-3d-lesion', titulo: 'Entrena: patología en 3D, ligamento roto y cifra de la rodilla lesionada (320 px y panel ancho):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dLesion(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} el cajón posterior lleva «Rodilla sana / LCP roto» sobre el deslizador (sana marcada, el LCP en magenta, los dos botones caben a 320 px); «LCP roto» pinta el LCP discontinuo y en gris oscuro, lleva el deslizador a 9,8 mm y lo acaba ahí, sin desbordar; «Rodilla sana» vuelve al rango de 16 mm, entero y en magenta; #rodilla/3d/lachman?lesion=1 abre el Lachman en 13 mm con el LCA roto; #rodilla/3d/varo_0?lesion=1 abre el varo a 0° en 5,18° con la esquina posterolateral (LLE, popliteoperoneo y poplíteo) discontinua, su botón cabe a 320 px y la leyenda nombra a Nau 2005; sana otra vez, nada discontinuo; el valgo a 0° pinta el LCA, freno secundario, en rosa claro; la flexión no tiene el control; en el panel ancho el valgo a 30° llega a 6 mm con el LCM roto${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} el cajón posterior lleva «Rodilla sana / LCP roto» sobre el deslizador (sana marcada, el LCP en magenta, los dos botones caben a 320 px); «LCP roto» pinta el LCP discontinuo y en gris oscuro, lleva el deslizador a 9,8 mm y lo acaba ahí, sin desbordar; «Rodilla sana» vuelve al rango de 16 mm, entero y en magenta; #rodilla/3d/lachman?lesion=1 abre el Lachman en 13 mm con el LCA roto; #rodilla/3d/varo_0?lesion=1 abre el varo a 0° en 5,18° con la esquina posterolateral (LLE, popliteoperoneo y poplíteo) discontinua — del poplíteo solo su tendón proximal, con la nota de que el límite es esquemático —, su botón cabe a 320 px y la leyenda nombra a Nau 2005; sana otra vez, nada discontinuo y el tendón aún solo; el valgo a 0° pinta el LCA, freno secundario, en violeta; la flexión no tiene el control; en el panel ancho el valgo a 30° llega a 6 mm con el LCM roto${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
 
