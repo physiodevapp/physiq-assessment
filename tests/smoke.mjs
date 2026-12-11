@@ -8630,7 +8630,8 @@ async function checkEntrena3d(browser, errors) {
     const titulosLumbar = await page.$$eval('section.grupo > h2', hs => hs.map(h => h.textContent));
     await page.goto(BASE_URL.replace(/\/$/, '') + '/entrena.html#rodilla', { waitUntil: 'networkidle' });
     await page.waitForSelector('[data-modo="anat3d"]', { timeout: 10000 });
-    r.perezoso = !pedidas.some(u => /three\.module|rodilla\.glb|entrena-3d/.test(u));
+    // entrena-3d.css sí se pide con la página (en su <head>, sin parpadeo; «Visor preparado para kinatomia»): lo perezoso es el módulo y el modelo
+    r.perezoso = !pedidas.some(u => /three\.module|rodilla\.glb|entrena-3d\.js/.test(u));
     // En rodilla, su sección va justo después de «Hoy»; en lumbar (más arriba) la ficha bloqueada se queda abajo
     const orden = () => page.$$eval('section.grupo > h2', hs => hs.map(h => h.textContent));
     const titulosRodilla = await orden();

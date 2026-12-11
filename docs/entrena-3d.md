@@ -2725,8 +2725,12 @@ Antes de tocar nada y después, con Playwright (escala 1), 103 estados fijos en 
 (1280 × 800, panel): el marcador de carga (con `entrena-3d.js` retenido), la entrada, cada una de las 9 capas, los
 menús Vista, Tejidos y Estructuras, seis piezas con su ficha y su «Relacionado», la flexión a 0/30/90/140° y los 10
 tests con y sin lesión. En cada uno, `caja.estado()` y `estadoTest()`, el HTML del visor, el estilo calculado y la
-caja de cada elemento, y la captura. La referencia salió idéntica en dos pasadas; el resultado de la comparación
-está en el mensaje del commit y en la PR.
+caja de cada elemento, y la captura. La referencia salió idéntica en dos pasadas. **Resultado:** las 103 capturas
+idénticas píxel a píxel; `estado()`, `estadoTest()` y el HTML del visor idénticos (salvo el `href` de la licencia,
+ahora absoluto, que resuelve a la misma URL); y los estilos calculados y las cajas de los 25 892 elementos medidos,
+iguales en todo salvo la presencia de las propias variables `--v3-*`. El smoke cambió una sola comprobación: «three.js
+y el modelo solo se piden al entrar» (`entrena-3d`) miraba cualquier petición con `entrena-3d` y ahora mira
+`entrena-3d.js`, porque la hoja `entrena-3d.css` se pide con la página a propósito.
 
 ### Pendiente para el paso (a)
 
