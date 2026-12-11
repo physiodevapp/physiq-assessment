@@ -1,7 +1,7 @@
 // Entrena · «Anatomía 3D» (docs/entrena-3d.md): visor del modelo de una región
 // con three.js (lib/vendor/three, MIT). Entrena lo carga con import() solo al
 // entrar en el modo. Paso 2 del documento: «Explorar» (girar, vistas, quitar
-// capas, tejidos, tocar para elegir, aislar, Kenhub), sin puntos. Nunca pide
+// capas, tejidos, tocar para elegir, aislar y los enlaces que le dé quien lo usa), sin puntos. Nunca pide
 // ni guarda datos del paciente.
 //
 // Interfaz al estilo de los atlas 3D (decisión del usuario, 2026-11): el modelo
@@ -14,7 +14,9 @@ import { GLTFLoader } from './lib/vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './lib/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, OPACIDAD_3D as OPACIDAD } from './data/modelo3d.js';
 import { esHueso, estadoInicial3d, capaEntrada, fraccionEnvolvente, pesosFormas, angulosFormas, juegosFormas, piezaVisible, piezaFondo, piezasVisibles, piezaOcultaVisible, ocultarPieza, mostrarPieza, mostrarUltima, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
-import { enlacesAnatomia } from './lib/tests-4b.js';
+// Preparado para irse a un repositorio aparte, kinatomia (docs/entrena-3d.md, «Visor preparado para kinatomia»): no
+// importa nada de PhysiQ fuera de su frontera (ni data/anatomia.js ni Kenhub ni el registro de referencias); lo que
+// carga (modelo, JSON, licencia, su CSS) se resuelve respecto a este módulo, no a la página que lo usa.
 import { poseHuesos, ejeDesdePuntos, insercionesEnPose, alargamientos, colorAlargamiento, ESCALA_ALARGAMIENTO, DIRECCIONES, aplicarGiros, gruposMovimientos, rangoTest, valorInicialLesion, piezasLesion } from './lib/movimiento3d.js';
 // El .glb va comprimido con meshopt (tools/modelo-3d/comprimir.mjs): el decodificador es el de three.js,
 // copiado sin cambios, sin red (wasm dentro del propio archivo).
@@ -79,6 +81,21 @@ const AYUDA_RATON = 'Arrastra: girar · Mayús o botón derecho + arrastra: move
 const AYUDA_TECLAS = 'Teclas: flechas, girar · W A S D, mover · + y −, acercar · 0, encuadrar · H, ocultar la elegida · Mayús + H, mostrar la última · I, aislar la elegida o mostrar todo · R, lo relacionado con la elegida';
 const TECLA_GIRO = Math.PI / 24, TECLA_PAN = 24, TECLA_ZOOM = 1.15;
 
+// Raíz del visor: los archivos de modelos/ y su hoja de estilos se piden respecto a este módulo, así que funciona igual
+// desde entrena.html, el hub, la vista previa o una futura carpeta vendor/kinatomia/.
+const RAIZ = new URL('./', import.meta.url);
+export const ruta = p => new URL(p, RAIZ).href;
+export const CSS_VISOR = ruta('entrena-3d.css');
+// Su hoja de estilos: Entrena la enlaza en el <head> (sin parpadeo mientras llega el módulo); si quien lo usa no lo
+// ha hecho, el visor la añade y espera a que cargue antes de pintarse.
+function asegurarCSS() {
+  if ([...document.querySelectorAll('link[rel="stylesheet"]')].some(l => l.href === CSS_VISOR)) return Promise.resolve();
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = CSS_VISOR;
+  return new Promise(ok => { l.onload = l.onerror = () => ok(); document.head.appendChild(l); });
+}
+// Para las herramientas de medida (tools/modelo-3d/), que necesitan la misma instancia de three.js que el visor.
+export { THREE };
+
 export function soporta3d() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
 }
@@ -95,6 +112,8 @@ export function soporta3d() {
 // tiene los datos de la región: el visor solo pinta el botón y abre el menú con ese HTML.
 // opciones.ver(clave) → { titulo, aviso, lugares, paso? } | null: lo que enseña en el modelo una tarjeta de
 // «Relacionado» (data-v3-ver); opciones.verEnlace(clave): «Abrir en Recorre el árbol» de un paso;
+// opciones.enlacesPieza(id) → [{ url, texto, titulo?, idioma? }]: enlaces de la ficha de una pieza (Entrena da
+// la Anatomía en Kenhub); el visor solo los pinta, en una pestaña nueva, con `idioma` como etiqueta («EN»).
 // opciones.historial = { abrir(fn), soltar(fn) }: la vista ocupa una entrada del historial de Entrena, así
 // que Atrás (o el gesto del borde) vuelve como «‹ <pieza>»; fn({ desdeAtras }) la cierra.
 // ¿Contador de fotogramas? Solo con ?fps=1 (o &fps=1) en la dirección de la página (bloque 0.6).
@@ -102,10 +121,11 @@ export function medirFps(busqueda = typeof location !== 'undefined' ? location.s
   try { return new URLSearchParams(busqueda).get('fps') === '1'; } catch { return false; }
 }
 
-export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda = () => {}, juego = null, indice = null, ver = null, verEnlace = null, historial = null, movimientos = [], panel = false } = {}) {
+export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda = () => {}, enlacesPieza = null, juego = null, indice = null, ver = null, verEnlace = null, historial = null, movimientos = [], panel = false } = {}) {
   let conAyuda = ayuda && !juego;
   const M = MODELOS_3D[region];
   if (!M) throw new Error('sin modelo 3D para ' + region);
+  await asegurarCSS();
   const E = estadoInicial3d(M), ENTRADA = capaEntrada(M);
   // Tejidos que se encienden y apagan en el menú (la piel no: va con su capa, la 1).
   const SIS_MENU = SISTEMAS_3D.filter(s => !s.fijo);
@@ -149,7 +169,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       <div class="v3-panel-pie" id="v3PanelPie"></div>
     </aside>` : ''}
     </div>
-    <details class="v3-credito"><summary>Modelo: Z-Anatomy y BodyParts3D (CC BY-SA)</summary><p>${esc(M.credito)} <a class="enlace-ext" href="modelos/LICENCIA.txt" target="_blank" rel="noopener noreferrer">Licencia</a></p></details>`;
+    <details class="v3-credito"><summary>Modelo: Z-Anatomy y BodyParts3D (CC BY-SA)</summary><p>${esc(M.credito)} <a class="enlace-ext" href="${esc(ruta('modelos/LICENCIA.txt'))}" target="_blank" rel="noopener noreferrer">Licencia</a></p></details>`;
 
   if (ancho) { const bl = raiz.querySelector('.v3-herr [data-v3-menu="lista"]'); if (bl) bl.hidden = true; }   // con el panel, Estructuras va en él
   const caja = raiz.querySelector('.visor-3d'), canvas = caja.querySelector('canvas'), pop = raiz.querySelector('#v3Pop');
@@ -164,12 +184,12 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
 
   // El tope del pliegue (modelos/<región>-pliegue.json, lo escribe tools/modelo-3d/medir-flexion.mjs --tope): por
   // vértice, cuánto pliegue admite sin entrar en un hueso o un menisco. Si falta, el pliegue va entero.
-  const [gltf, puntos, topePliegue, cruzadosGuardados, colateralGuardado, meniscosGuardados] = await Promise.all([cargador().loadAsync(M.archivo),
-    fetch(M.puntos).then(r => { if (!r.ok) throw new Error('puntos ' + r.status); return r.json(); }),
-    fetch(M.archivo.replace(/\.glb$/, '-pliegue.json')).then(r => r.ok ? r.json() : null).catch(() => null),
-    fetch(M.archivo.replace(/\.glb$/, '-cruzados.json')).then(r => r.ok ? r.json() : null).catch(() => null),
-    fetch(M.archivo.replace(/\.glb$/, '-colateral.json')).then(r => r.ok ? r.json() : null).catch(() => null),
-    fetch(M.archivo.replace(/\.glb$/, '-meniscos.json')).then(r => r.ok ? r.json() : null).catch(() => null)]);
+  const [gltf, puntos, topePliegue, cruzadosGuardados, colateralGuardado, meniscosGuardados] = await Promise.all([cargador().loadAsync(ruta(M.archivo)),
+    fetch(ruta(M.puntos)).then(r => { if (!r.ok) throw new Error('puntos ' + r.status); return r.json(); }),
+    fetch(ruta(M.archivo.replace(/\.glb$/, '-pliegue.json'))).then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(ruta(M.archivo.replace(/\.glb$/, '-cruzados.json'))).then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(ruta(M.archivo.replace(/\.glb$/, '-colateral.json'))).then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(ruta(M.archivo.replace(/\.glb$/, '-meniscos.json'))).then(r => r.ok ? r.json() : null).catch(() => null)]);
   const mallas = {};
   gltf.scene.traverse(o => {
     if (!o.isMesh) return;
@@ -861,7 +881,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   }
   async function entrarMovimiento(i = 0, { soloEsqueleto = false } = {}) {
     if (!INSERCIONES) {
-      INSERCIONES = await fetch(M.inserciones).then(r => { if (!r.ok) throw new Error('inserciones ' + r.status); return r.json(); });
+      INSERCIONES = await fetch(ruta(M.inserciones)).then(r => { if (!r.ok) throw new Error('inserciones ' + r.status); return r.json(); });
     }
     if (VISTA) salirVista();
     if (LUGAR) quitarLugares();
@@ -1314,7 +1334,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     return 'Toca fuera para verla en su color';
   }
   function fichaPiezaHTML(pz, { mas = '' } = {}) {
-      const an = pz.anatomia ? enlacesAnatomia({ anatomia: [pz.anatomia] }) : [];
+      const an = enlacesPieza ? enlacesPieza(pz.id) || [] : [];
       const rel = indice ? indice(pz.id).n : 0;
       const tubo = MOV && tubosIds().has(pz.id);
       return `${mas ? '' : '<div class="v3-ficha">'}
@@ -1324,7 +1344,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         ${LUGAR?.etiquetas.get(pz.id) ? `<p class="v3-de">De: ${LUGAR.etiquetas.get(pz.id).map(esc).join(' · ')}</p>` : ''}
         ${E.aislada ? '' : `<p class="v3-pista-ficha">${ICONO.toque}<span>${pistaFicha(pz)}</span></p>`}
         ${rel ? `<button class="v3-rel" data-v3-menu="indice" title="Relacionado (tecla R; en el móvil, mantén pulsada la pieza)" aria-haspopup="true" aria-expanded="${menu === 'indice'}">Relacionado (${rel}) ›</button>` : ''}
-        ${an.map(e => `<p class="anat"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" title="Abrir en Kenhub${e.ingles ? ' (sin versión en español)' : ''}${e.nota ? ' · ' + esc(e.nota) : ''}">Anatomía en Kenhub${e.ingles ? ' <span class="anat-en">EN</span>' : ''} ↗</a></p>`).join('')}</div>
+        ${an.map(e => `<p class="anat"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" title="${esc(e.titulo || e.texto)}">${esc(e.texto)}${e.idioma ? ` <span class="anat-en">${esc(e.idioma)}</span>` : ''} ↗</a></p>`).join('')}</div>
         ${botonesFicha()}${mas}
         <button class="v3-ficha-x" data-v3="soltar" aria-label="Quitar selección" title="Quitar selección">${ICONO.cerrar}</button>${mas ? '' : '</div>'}`;
   }

@@ -219,7 +219,9 @@ function inversa(m) {   // afín (giro + traslación, quizá con escala uniforme
 // ───────────────────────── En la página (visor real) ─────────────────────────
 const enPagina = {
   instalar: async () => {
-    const T = await import('/lib/vendor/three/three.module.js'); window.__T = T;
+    // La misma instancia de three.js que el visor, pedida a su módulo (entrena-3d.js la exporta): así no depende de
+    // dónde esté lib/vendor/three respecto a la página (docs/entrena-3d.md, «Visor preparado para kinatomia»).
+    const T = (await import(new URL('entrena-3d.js', location.href).href)).THREE; window.__T = T;
     T.Object3D.prototype.onBeforeRender = function (renderer, scene, camera) { if (this.isScene) window.__m = { renderer, scene, camera }; };
     // Los uniformes del pliegue, tal como los tiene el visor ahora
     window.__pliegue = () => {

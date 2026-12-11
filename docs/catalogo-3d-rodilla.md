@@ -1,6 +1,6 @@
 # Catálogo de escenas 3D · Rodilla
 
-<!-- Generado por `node tests/gen-catalogo-3d.mjs` desde data/movimientos3d.js, data/modelo3d.js, data/anatomia.js y los tests de la fase 4b (data/rodilla.js). No editar a mano: `node tests/unit.js` falla si no está al día. -->
+<!-- Generado por `node tests/gen-catalogo-3d.mjs` desde data/movimientos3d.js, data/modelo3d.js, data/anatomia3d.js, data/anatomia.js y los tests de la fase 4b (data/rodilla.js). No editar a mano: `node tests/unit.js` falla si no está al día. -->
 
 Escenas del visor 3D de Entrena (Explorar en 3D) con enlace fijo, para el proyecto de práctica de tests ortopédicos. Quien lea esto no ve la escena: «Qué se ve» sale tal cual de los datos de la escena.
 

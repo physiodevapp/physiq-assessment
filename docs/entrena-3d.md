@@ -775,7 +775,7 @@ Se hace en rodilla porque ya tiene modelo, revisión anatómica y `lugar` de las
   `data/modelo3d.js` lleva ahora `hueso`: la tuberosidad tibial sale al tocar la tibia), los tests de
   la región con una de sus claves `anatomia`, los pasos del árbol con una respuesta que activa esas
   hipótesis y las preguntas de cribado de los sistemas propios de la región (nunca los transversales)
-  con sus banderas enlazadas. Las claves que no tienen pieza propia van en `MODELOS_3D.rodilla.claves`
+  con sus banderas enlazadas. Las claves que no tienen pieza propia van en `MODELOS_3D.rodilla.claves` (desde el 2026-12-11, `ANATOMIA_3D.rodilla.claves`, `data/anatomia3d.js`)
   con su motivo: `art_patelofemoral` se enseña en la rótula y `fosa_poplitea` en la fascia poplítea
   (su techo); `tensor_fascia_lata`, `gluteo_medio`, `art_cadera` y `nervio_obturador` quedan fuera del
   recorte del modelo. En el visor, la ficha de la pieza lleva «Relacionado (N) ›», que abre un menú
@@ -1362,7 +1362,7 @@ Resultado: a 90–140° ninguna pieza con piel deja más de 2 vértices nuevos d
 
 **Teclas en las etiquetas (usuario, 2026-12-05).** En el ordenador, al dejar el ratón encima: «Encuadrar (tecla 0)», «Ocultar (tecla H)», «Mostrar última (Mayús + H)» y la ✕ de los menús, «Cerrar (Esc)». Las flechas, W A S D y + − siguen listadas al pie del menú Vista (no tienen botón).
 
-**Antes de hombro:** la migración acordada en la conversación de revisión de arquitectura («Knatomia architecture review»), cuando rodilla y su lista de revisión estén cerradas.
+**Antes de hombro:** la migración acordada en la conversación de revisión de arquitectura («Knatomia architecture review»), cuando rodilla y su lista de revisión estén cerradas. Preparación hecha el 2026-12-11: «Visor preparado para kinatomia», al final de este documento.
 
 **«Relacionado» con ✕ (usuario, 2026-12-05).** En el panel lateral, «Relacionado» se abría encima de la ficha sin forma de cerrarlo salvo Escape: no sale de un botón de la barra y en el panel no queda «fuera» donde tocar. Ahora él y «N ocultas ▾» llevan un ✕ en su cabecera, fija al desplazarse (`cabPop()`); smoke `entrena-3d-teclas`.
 
@@ -2640,3 +2640,103 @@ Decisiones del usuario del 2026-12-11, para mirarlas en el móvil.
 **Patología en 3D, nivel 3 (propuesta, pendiente).** Geometría nueva dibujada (asa de cubo, fractura de Segond,
 lesión del cartílago, edema óseo): cara, solo si un punto de estudio concreto lo pide, con su fuente y la revisión
 del usuario.
+
+## Visor preparado para kinatomia (2026-12-11; decisión del usuario)
+
+El visor 3D se trasladará a un repositorio aparte, `physiodevapp/kinatomia` (aún sin crear). Este paso es solo la
+preparación dentro de physiq-assessment: se resolvieron los cuatro bloqueos de la revisión de arquitectura del
+2026-12-04 sin cambiar nada de lo que se ve. Quedan el paso (a) (crear el repositorio y moverlo), el (b) (Entrena lo
+usa desde allí) y el (c) (las referencias que se van con él).
+
+### Frontera (actualizada)
+
+**Se irá a kinatomia:**
+
+- `entrena-3d.js` (el visor) y su hoja **`entrena-3d.css`** (nueva, abajo).
+- `lib/modelo3d.js`, `lib/movimiento3d.js`, la parte técnica de `data/modelo3d.js` (piezas sin claves de PhysiQ,
+  capas, sistemas, zonas, vistas, envolventes, crédito) y `data/movimientos3d.js`.
+- `lib/vendor/three/` (con su decodificador meshopt).
+- `modelos/`: además de `rodilla.glb`, `rodilla-puntos.json` y `rodilla-inserciones.json`, el visor lee desde el
+  2026-12-04 **`rodilla-pliegue.json`, `rodilla-cruzados.json`, `rodilla-colateral.json` y `rodilla-meniscos.json`**
+  (opcionales: sin ellos el visor funciona como antes de cada arreglo), y enlaza `LICENCIA.txt`.
+- `tools/modelo-3d/` entero (exportador, ajustes, envolventes, cartílago, meniscos, cruzados, colateral,
+  separar-tests, medir-flexion y su criterio, compresión). **Amplía la lista:** varias herramientas importan
+  `tests/dom-shim.mjs` de PhysiQ (ajustes, envolventes, cartílago, meniscos, separar-tests) y tres abren la página de
+  Entrena (`entrena.html#rodilla`: medir-flexion, cruzados, colateral): kinatomia necesitará su propio shim y una
+  página mínima que monte el visor.
+- La documentación técnica: este archivo (las partes del modelo, el motor y el visor) y
+  `docs/entrena-3d-medicion-flexion.md`.
+- Las pruebas del lado visor que hoy están en `tests/unit/entrena-3d.mjs` (el `.glb`, las formas, el motor, los JSON
+  de `modelos/`) y las secciones de smoke que solo miran el visor.
+
+**Se queda en Entrena:** `lib/indice3d.js` («Relacionado»), los `lugar` de las hipótesis (`data/<región>.js`),
+**`data/anatomia3d.js`** (nuevo: pieza → clave de Kenhub, alias de «Relacionado» y los colores de los lugares), los
+modos de juego de `entrena.js`, `PREFS`, los enlaces a Kenhub (`enlacesAnatomia`, `data/anatomia.js`), los enlaces
+fijos (`leerEnlace3d`) y `docs/catalogo-3d-rodilla.md` (sale de los tests de la 4b), y las reglas de
+`entrena.html` que encajan el visor en sus páginas (`#anat3d`, el inicio en 3D, los modos con puntos, la carga ancha
+reservada `data-panel3d`, «Relacionado», «Créditos» de la cabecera).
+
+### Los cuatro bloqueos
+
+1. **Kenhub.** El visor ya no importa `lib/tests-4b.js`. Las piezas no llevan `anatomia` ni el modelo `claves`: van
+   en `ANATOMIA_3D` (`data/anatomia3d.js`, lado Entrena), con el mismo contenido. `lib/indice3d.js` las recibe como
+   parámetro (`A`): `clavesPieza(A, id)`, `piezasDeClaves(A, claves)`, `indiceEstructura({ M, A, … })`,
+   `vistaIndice(clave, { A, … })`, `banderasRegion(M, A, cribado)`. La ficha de la pieza pinta lo que le da
+   **`opciones.enlacesPieza(id) → [{ url, texto, titulo?, idioma? }]`**; Entrena la pasa en sus siete
+   `montarVisor` (`enlacesPieza3d()`), con el mismo texto, título y «EN» de antes.
+2. **CSS.** Las reglas `.v3-*`, `.visor-3d` y `.visor-cargando` pasan de `entrena.html` a `entrena-3d.css`, que solo
+   usa variables `--v3-*` (con valores por defecto del tema claro en `:where(:root)`); `entrena.html` las asigna en
+   su `:root` desde sus colores (`--v3-surface: var(--surface)`…), así que siguen el tema claro u oscuro. Entrena la
+   enlaza en su `<head>`, antes de su `<style>`: sin parpadeo mientras llega el módulo (el marcador «Cargando el
+   modelo…» y la carga ancha reservada ya tienen sus estilos). Si una página no la enlaza, `montarVisor()` la añade
+   y espera a que cargue. Las barras de desplazamiento compartidas se partieron en dos reglas (la del visor y la de
+   Entrena). Quedan en Entrena las de lo que Entrena pinta dentro del visor («Relacionado»: `.v3-ind*` salvo las
+   etiquetas Urgencia/Derivación, que el visor también usa).
+3. **Rutas.** Todo lo que el visor carga se resuelve respecto a su módulo: `RAIZ = new URL('./', import.meta.url)`
+   y `ruta(p)` para el `.glb`, los JSON, `LICENCIA.txt` y su CSS (`CSS_VISOR`); three.js ya iba por `import`
+   relativos. Igual desde `entrena.html`, el hub, la vista previa o un `vendor/kinatomia/`. `deploy-to-hub.yml` copia
+   `entrena-3d.css`; `tools/artefacto-entrena.py` la copia y sustituye `cargador().loadAsync(ruta(M.archivo))`;
+   `medir-flexion.mjs` toma three.js del propio visor (`entrena-3d.js` exporta `THREE`) en vez de una ruta fija;
+   `sw.js` (caché en tiempo de ejecución del mismo origen) y `.assetsignore` no necesitaban cambios.
+4. **Referencias.** `problemasMovimiento()` ya recibía el registro como parámetro (`registro`), y nada del lado
+   kinatomia importa `data/referencias.js` (test unitario). El registro no se mueve aún (paso c).
+
+### Contrato de ids
+
+`idsModelo(region)` (`data/modelo3d.js`) da `{ piezas, zonas }` en su orden, y `tests/fixtures/ids-modelo3d.json`
+los fija: renombrar, quitar, añadir o reordenar uno hace fallar `node tests/unit.js` con un mensaje que dice qué
+actualizar (los `lugar`, `data/anatomia3d.js`, los enlaces de Entrena). El mismo test comprueba que todo lo que
+Entrena cita del modelo existe en él. Rodilla: 93 piezas y 15 zonas.
+
+### Referencias que se irán con kinatomia (paso c)
+
+Citadas **solo** por lo 3D (`data/movimientos3d.js` y `fuentes` de las piezas), 19: Bhimani 2022, Briese 2025 (LCP),
+Briese 2025 (valgo), Grelsamer 1994, Hancock 2013, Henningsen 2023, Kono 2018, Kono 2020, Lorenz 2015, Moewis 2016,
+Nau 2005, Nha 2008, Nhan 2021, Rajagopal 2016, Rohman 2016, Seon 2009, Wilebski 2026, Willinger 2020 y Zheng 2008.
+**Compartidas** con la 4b de rodilla (se quedan en el registro de PhysiQ y kinatomia necesitará una copia):
+Figueroa 2021 y Tanaka 2022. **Sin entrada en el registro**: las notas de las piezas citan en el texto Chen 2022
+(cartílago, *Front Endocrinol*; la clave `'Chen 2022'` del registro es otro artículo, del hematoma epidural),
+Kızılgöz 2023 y Rust 2026 (grasa subcutánea) y Peri 1991 (grasa poplítea); `tests/referencias.mjs` solo cuenta las
+`fuentes` de las piezas, así que no se detectaban.
+
+### Comprobación de que nada cambió
+
+Antes de tocar nada y después, con Playwright (escala 1), 103 estados fijos en móvil (390 × 780, táctil) y ancho
+(1280 × 800, panel): el marcador de carga (con `entrena-3d.js` retenido), la entrada, cada una de las 9 capas, los
+menús Vista, Tejidos y Estructuras, seis piezas con su ficha y su «Relacionado», la flexión a 0/30/90/140° y los 10
+tests con y sin lesión. En cada uno, `caja.estado()` y `estadoTest()`, el HTML del visor, el estilo calculado y la
+caja de cada elemento, y la captura. La referencia salió idéntica en dos pasadas; el resultado de la comparación
+está en el mensaje del commit y en la PR.
+
+### Pendiente para el paso (a)
+
+- Crear `physiodevapp/kinatomia` y mover lo de la frontera con su historial, y que Entrena lo use desde allí
+  (`vendor/kinatomia/` copiado en el despliegue, o submódulo; a decidir).
+- Una página mínima propia que monte el visor (para las herramientas que hoy abren `entrena.html`) y su propio
+  `dom-shim`.
+- La ficha usa aún tres clases del CSS de Entrena (`.anat`, `.anat-en` y `.enlace-ext`, en el enlace de la
+  licencia) y el título del nombre de la ficha del movimiento dice «Más: Relacionado y Kenhub»: pasarlos a la hoja
+  del visor y a un texto que dé quien lo usa.
+- Partir `tests/unit/entrena-3d.mjs` y las secciones de smoke entre los dos repositorios.
+- Paso (c): llevarse las 19 referencias de arriba (y una copia de las 2 compartidas) a un registro propio, y dar
+  entrada a las 4 que hoy solo están en el texto de las notas.

@@ -8,12 +8,15 @@ import { fileURLToPath } from 'node:url';
 const { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, TIPOS_PIEZA } = await import('../../data/modelo3d.js');
 const L = await import('../../lib/modelo3d.js');
 const { ESTRUCTURAS } = await import('../../data/anatomia.js');
+const { ANATOMIA_3D, COLORES_LUGARES: COLORES_3D } = await import('../../data/anatomia3d.js');
 const { HYPOTHESES } = await import('../../data.js');
 const PUNTOS = JSON.parse(readFileSync(fileURLToPath(new URL('../../modelos/rodilla-puntos.json', import.meta.url)), 'utf8'));
 
 const raiz = fileURLToPath(new URL('../../', import.meta.url));
 const bin = ruta => new Uint8Array(readFileSync(raiz + ruta));
 const R = MODELOS_3D.rodilla;
+const A = ANATOMIA_3D.rodilla;   // pieza → clave de anatomía y alias (lado Entrena; «Visor preparado para kinatomia»)
+const claveDe = p => A.piezas[p.id];
 const { tapasDe, LUZ } = await import('../../tools/modelo-3d/vasos-huecos.mjs');
 // Triángulos de un vaso cuyos tres vecinos tienen la normal opuesta (los discos de la luz, paso 7b3)
 function triangulosDelReves(P, I) {
@@ -147,7 +150,7 @@ test('anatomía 3D: el pliegue del hueco poplíteo no aplasta lo que cuelga de l
   assert.match(v3, /float kPl = uPliegueActivo \* abs\(lado\) \* \(1\.0 - aRotula\)/);
 });
 
-test('anatomía 3D: cada pieza con nombre, tipo, capa (1–9), sistema y, si la lleva, una clave de ESTRUCTURAS', () => {
+test('anatomía 3D: cada pieza con nombre, tipo, capa (1–9), sistema y, si Entrena le da una (data/anatomia3d.js), una clave de ESTRUCTURAS', () => {
   const sis = SISTEMAS_3D.map(s => s.id);
   assert.deepEqual(CAPAS_3D.map(c => c.n), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   for (const p of R.piezas) {
@@ -155,7 +158,8 @@ test('anatomía 3D: cada pieza con nombre, tipo, capa (1–9), sistema y, si la 
     assert.ok(TIPOS_PIEZA.includes(p.tipo), `${p.id}: tipo ${p.tipo}`);
     assert.ok(Number.isInteger(p.capa) && p.capa >= 1 && p.capa <= 9, p.id);
     assert.ok(sis.includes(p.sistema), `${p.id}: sistema ${p.sistema}`);
-    if (p.anatomia) assert.ok(ESTRUCTURAS[p.anatomia], `${p.id}: ${p.anatomia} no está en data/anatomia.js`);
+    if (claveDe(p)) assert.ok(ESTRUCTURAS[claveDe(p)], `${p.id}: ${claveDe(p)} no está en data/anatomia.js`);
+    assert.ok(!('anatomia' in p), `${p.id}: la clave de anatomía va en data/anatomia3d.js, no en el modelo`);
   }
   // Toda capa tiene algo y los huesos son la última
   for (const c of CAPAS_3D) assert.ok(R.piezas.some(p => p.capa === c.n), `capa ${c.n} vacía`);
@@ -173,7 +177,7 @@ test('anatomía 3D: cada pieza con nombre, tipo, capa (1–9), sistema y, si la 
   assert.equal(R.capaEntrada, 3);
   // Las estructuras de rodilla que enlazan los tests y tienen pieza: su pieza las enlaza también
   for (const k of ['rotula', 'tibia', 'perone', 'femur', 'lca', 'lcp', 'lcm', 'lle', 'menisco_medial', 'menisco_lateral', 'grasa_hoffa', 'tendon_rotuliano', 'banda_iliotibial', 'pata_ganso', 'popliteo', 'semimembranoso', 'biceps_femoral', 'gastrocnemio', 'nervio_peroneo_comun', 'arteria_poplitea', 'art_tibioperonea', 'bursa_prerrotuliana', 'cuadriceps'])
-    assert.ok(R.piezas.some(p => p.anatomia === k), `ninguna pieza enlaza ${k}`);
+    assert.ok(R.piezas.some(p => claveDe(p) === k), `ninguna pieza enlaza ${k}`);
 });
 
 test('anatomía 3D: las zonas están en el archivo de puntos que escribe el script', () => {
@@ -548,16 +552,16 @@ const MODELOS_3D_MOD = await import('../../data/modelo3d.js');
 const { CIF_TREES, SYSTEMIC_SCREENING } = await import('../../data.js');
 const { datosRegion } = await import('../../lib/entrena.js');
 const D = datosRegion('rodilla', CIF_TREES, HYPOTHESES), SIS = SYSTEMIC_SCREENING.rodilla.sistemas;
-const ind = id => I.indiceEstructura({ M: R, id, datos: D, hipotesis: HYPOTHESES, sistemas: SIS });
+const ind = id => I.indiceEstructura({ M: R, A, id, datos: D, hipotesis: HYPOTHESES, sistemas: SIS });
 
 test('anatomía 3D: toda clave de anatomía de los tests y el cribado de rodilla tiene pieza o motivo escrito', () => {
-  const conPieza = new Set(R.piezas.map(p => p.anatomia).filter(Boolean)), ids = new Set(R.piezas.map(p => p.id));
+  const conPieza = new Set(R.piezas.map(claveDe).filter(Boolean)), ids = new Set(R.piezas.map(p => p.id));
   const claves = new Set();
   for (const h of Object.values(HYPOTHESES).filter(h => h.region === 'rodilla')) h.tests.forEach(t => (t.anatomia || []).forEach(k => claves.add(k)));
   for (const s of SIS) for (const q of s.preguntas || []) (q.anatomia || []).forEach(k => claves.add(k));
-  const sin = [...claves].filter(k => !conPieza.has(k) && !R.claves[k]);
-  assert.deepEqual(sin, [], 'claves sin pieza ni entrada en MODELOS_3D.rodilla.claves');
-  for (const [k, c] of Object.entries(R.claves)) {
+  const sin = [...claves].filter(k => !conPieza.has(k) && !A.claves[k]);
+  assert.deepEqual(sin, [], 'claves sin pieza ni entrada en ANATOMIA_3D.rodilla.claves');
+  for (const [k, c] of Object.entries(A.claves)) {
     assert.ok(ESTRUCTURAS[k], `${k}: no es una clave de data/anatomia.js`);
     assert.ok(c.motivo && c.motivo.length > 20, `${k}: sin motivo`);
     (c.piezas || []).forEach(id => assert.ok(ids.has(id), `${k}: pieza ${id} no existe`));
@@ -595,8 +599,8 @@ test('anatomía 3D: «Relacionado» se monta desde Entrena y no toca la sesión'
 });
 
 test('anatomía 3D: cada tarjeta de «Relacionado» enseña en el modelo lo que le toca', () => {
-  const { COLORES_LUGARES } = MODELOS_3D_MOD;
-  const o = { M: R, datos: D, hipotesis: HYPOTHESES, sistemas: SIS, colores: COLORES_LUGARES };
+  const COLORES_LUGARES = COLORES_3D;
+  const o = { A, datos: D, hipotesis: HYPOTHESES, sistemas: SIS, colores: COLORES_LUGARES };
   const ids = new Set(R.piezas.map(p => p.id));
   for (const p of R.piezas) {
     const r = ind(p.id);
@@ -611,13 +615,13 @@ test('anatomía 3D: cada tarjeta de «Relacionado» enseña en el modelo lo que 
   // Hipótesis → su lugar; test → las piezas de sus claves, no el lugar; paso → una por hipótesis con lugar, en colores distintos.
   assert.deepEqual(I.vistaIndice('h:ro4', o).lugares[0].piezas, D.hyp.ro4.lugar.piezas);
   const ottawa = I.vistaIndice('t:ro11:0', o);
-  assert.deepEqual([...ottawa.lugares[0].piezas].sort(), I.piezasDeClaves(R, HYPOTHESES.ro11.tests[0].anatomia).sort());
+  assert.deepEqual([...ottawa.lugares[0].piezas].sort(), I.piezasDeClaves(A, HYPOTHESES.ro11.tests[0].anatomia).sort());
   const paso = I.vistaIndice('p:ro_step1', o);
   assert.equal(new Set(paso.lugares.map(l => l.color)).size, paso.lugares.length);
   assert.equal(paso.paso, 'ro_step1');
   // Cribado: la urgencia viaja con la vista; una clave fuera del modelo no se puede ver.
   assert.equal(I.vistaIndice('q:ro_vascular:r_v4', o).aviso, 'Urgencia');
-  assert.deepEqual(I.piezasDeClaves(R, ['gluteo_medio']), []);
+  assert.deepEqual(I.piezasDeClaves(A, ['gluteo_medio']), []);
   assert.equal(I.vistaIndice('x:nada', o), null);
 });
 
@@ -1075,7 +1079,7 @@ test('tests de la 4b con movimiento (paso 9): cada mov3d es un test de data/movi
 });
 
 test('banderas rojas en 3D (paso 10): las preguntas de rodilla que piden derivar con sitio en el modelo, sin las transversales', () => {
-  const B = I.banderasRegion(MODELOS_3D.rodilla, SYSTEMIC_SCREENING.rodilla);
+  const B = I.banderasRegion(MODELOS_3D.rodilla, A, SYSTEMIC_SCREENING.rodilla);
   assert(B.map(x => x.id).join() === 'r_v2,r_v4,r1,r_i3,ro_t2,ro_t3,ro_t4', `lista: ${B.map(x => x.id)}`);
   for (const x of B) {
     assert(x.texto && (x.urgencia || x.derivacion) && x.piezas.length, `${x.id}: sin texto, mensaje o piezas`);
@@ -1095,7 +1099,7 @@ test('anatomía 3D: la grasa del hueco poplíteo (dibujada sin cifra) va detrás
   assert(g.t.y > 0.02 && g.t.y < 0.13 && g.t.x > 0.01 && g.t.x < 0.08, `tamaño raro: ${g.t.toArray().map(x => (x * 1000).toFixed(0)).join(' × ')} mm`);
   const p = MODELOS_3D.rodilla.piezas.find(x => x.id === 'grasa_poplitea');
   assert(p && p.capa === 5 && p.tipo === 'grasa' && /dibujada por PhysiQ/.test(p.nombre) && /Sin cifra/.test(p.nota), 'datos de la pieza');
-  assert(MODELOS_3D.rodilla.claves.fosa_poplitea.piezas.includes('grasa_poplitea'), 'la fosa poplítea enseña su grasa');
+  assert(A.claves.fosa_poplitea.piezas.includes('grasa_poplitea'), 'la fosa poplítea enseña su grasa');
 });
 
 test('anatomía 3D: los vasos y nervios hondos del hueco poplíteo no se pliegan en el visor (el pliegue los metía en la tibia desde 115–130°)', () => {
@@ -1466,3 +1470,79 @@ console.log('\nEntrena 3D: patología (ligamento roto y cifra de la rodilla lesi
     for (const m of conLesion) assert(!app.includes(m.lesion.corto) && !(m.lesion.texto && app.includes(m.lesion.texto)), m.id);
   });
 }
+
+// ---- Visor preparado para kinatomia (docs/entrena-3d.md, «Visor preparado para kinatomia», 2026-12-11) ----
+const { idsModelo } = await import('../../data/modelo3d.js');
+
+test('kinatomia: los ids de pieza y de zona de cada modelo están fijados (tests/fixtures/ids-modelo3d.json)', () => {
+  const fijados = JSON.parse(leer('tests', 'fixtures', 'ids-modelo3d.json'));
+  assert.deepEqual(Object.keys(fijados).sort(), Object.keys(MODELOS_3D).sort(), 'un modelo nuevo o quitado: actualiza el fixture');
+  for (const r of Object.keys(MODELOS_3D))
+    assert.deepEqual(idsModelo(r), fijados[r], `${r}: cambió un id de pieza o de zona (renombrado, quitado, añadido o reordenado). Si es a propósito, actualiza tests/fixtures/ids-modelo3d.json y todo lo que lo cita: los \`lugar\` de las hipótesis (data/${r}.js), data/anatomia3d.js y los enlaces de Entrena`);
+  assert.equal(idsModelo('no_existe'), null);
+  // Lo que Entrena cita del modelo existe en él
+  for (const [r, an] of Object.entries(ANATOMIA_3D)) {
+    const ids = idsModelo(r); assert.ok(ids, `ANATOMIA_3D.${r} sin modelo`);
+    for (const id of Object.keys(an.piezas)) assert.ok(ids.piezas.includes(id), `ANATOMIA_3D.${r}.piezas: ${id} no es una pieza del modelo`);
+    for (const [k, c] of Object.entries(an.claves || {})) (c.piezas || []).forEach(id => assert.ok(ids.piezas.includes(id), `ANATOMIA_3D.${r}.claves.${k}: ${id}`));
+  }
+  const ids = idsModelo('rodilla');
+  for (const h of Object.values(HYPOTHESES).filter(h => h.region === 'rodilla' && h.lugar)) {
+    h.lugar.piezas.forEach(id => assert.ok(ids.piezas.includes(id), `${h.id}: pieza ${id}`));
+    h.lugar.zonas.forEach(z => assert.ok(ids.zonas.includes(z), `${h.id}: zona ${z}`));
+  }
+});
+
+test('kinatomia: el lado del visor no importa nada de PhysiQ fuera de su frontera', () => {
+  const LADO = ['entrena-3d.js', 'lib/modelo3d.js', 'lib/movimiento3d.js', 'data/modelo3d.js', 'data/movimientos3d.js'];
+  for (const f of LADO) {
+    const dir = f.includes('/') ? f.slice(0, f.lastIndexOf('/') + 1) : '';
+    const specs = [...leer(f).matchAll(/(?:^|\n)\s*import\s[^;]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]/g)].map(m => m[1] || m[2]);
+    for (const sp of specs) {
+      const r = new URL(sp, 'file:///r/' + dir).pathname.slice(3);
+      assert.ok(LADO.includes(r) || r.startsWith('lib/vendor/three/'), `${f} importa ${sp}: fuera de la frontera del visor`);
+    }
+    assert.ok(!/data\/referencias\.js'|tests-4b|data\/anatomia\.js'|lib\/citas/.test(leer(f).replace(/^\s*\/\/.*$/gm, '')), `${f}: nombra el registro, Kenhub o las citas`);
+  }
+  // Las piezas no llevan claves de PhysiQ: van en data/anatomia3d.js
+  assert.ok(R.piezas.every(p => !('anatomia' in p)) && !('claves' in R));
+});
+
+test('kinatomia: el visor pide modelos/ y su CSS respecto a su propio módulo, nunca a la página', () => {
+  const v = leer('entrena-3d.js');
+  assert.ok(/const RAIZ = new URL\('\.\/', import\.meta\.url\)/.test(v));
+  const fetches = [...v.matchAll(/fetch\(([^)]*)\)/g)].map(m => m[1]);
+  assert.ok(fetches.length >= 6 && fetches.every(a => a.startsWith('ruta(')), `fetch sin ruta(): ${fetches.filter(a => !a.startsWith('ruta('))}`);
+  assert.ok(/loadAsync\(ruta\(M\.archivo\)\)/.test(v) && /ruta\('modelos\/LICENCIA\.txt'\)/.test(v));
+  assert.ok(!/href="modelos\//.test(v), 'enlace a modelos/ relativo a la página');
+  // La hoja del visor: en entrena.html antes de su <style>, desplegada y en la copia de prueba
+  const h = leer('entrena.html');
+  assert.ok(h.indexOf('<link rel="stylesheet" href="entrena-3d.css">') > 0 && h.indexOf('<link rel="stylesheet" href="entrena-3d.css">') < h.indexOf('<style>'));
+  assert.ok(/entrena-3d\.css/.test(leer('.github', 'workflows', 'deploy-to-hub.yml')) && /entrena-3d\.css/.test(leer('tools', 'artefacto-entrena.py')));
+});
+
+test('kinatomia: entrena-3d.css solo usa variables --v3-* y Entrena las asigna todas desde su tema', () => {
+  const css = leer('entrena-3d.css'), h = leer('entrena.html');
+  const usadas = new Set([...css.matchAll(/var\(--([a-z0-9-]+)/g)].map(m => m[1]));
+  assert.deepEqual([...usadas].filter(n => !n.startsWith('v3-')), [], 'variables de Entrena en la hoja del visor');
+  const porDefecto = new Set([...css.matchAll(/(--v3-[a-z0-9-]+):/g)].map(m => m[1].slice(2)));
+  const deEntrena = new Set([...h.matchAll(/(--v3-[a-z0-9-]+): var\(--/g)].map(m => m[1].slice(2)));
+  for (const n of usadas) {
+    if (n === 'v3-pie-alto') continue;   // la pone entrena-3d.js (alto del pie, en px)
+    assert.ok(porDefecto.has(n), `--${n} sin valor por defecto en entrena-3d.css`);
+    assert.ok(deEntrena.has(n), `--${n} sin asignar en entrena.html`);
+  }
+  // Ninguna regla .v3-* del visor se queda en entrena.html salvo las de lo que pinta Entrena (Relacionado, Créditos)
+  const style = h.slice(h.indexOf('<style>'), h.indexOf('</style>'));
+  const sueltas = [...style.matchAll(/^([^{}\n]*\.v3-[^{}\n]*)\{/gm)].map(m => m[1].trim())
+    .filter(sel => !/\.v3-ind(?!-urg|-der)|v3-credito-cab|#anat3d|\.ini3d|\.app|::?-webkit|\.v3-marco\.v3-ancho\)|\.v3-marco\)/.test(sel));
+  assert.deepEqual(sueltas, [], 'reglas del visor en entrena.html');
+});
+
+test('kinatomia: la ficha de una pieza lleva los enlaces que da Entrena (enlacesPieza), sin Kenhub en el visor', () => {
+  const v = leer('entrena-3d.js'), e = leer('entrena.js');
+  assert.ok(/enlacesPieza = null/.test(v) && /enlacesPieza\(pz\.id\)/.test(v) && !/enlacesAnatomia/.test(v));
+  // Todos los visores de Entrena la llevan, así que la ficha sigue enlazando Kenhub en todos los modos
+  const llamadas = [...e.matchAll(/montarVisor\(.*?REG\.id, \{([^}]*)/g)].map(m => m[1]);
+  assert.ok(llamadas.length >= 7 && llamadas.every(o => /enlacesPieza: enlacesPieza3d/.test(o)), 'un montarVisor sin enlacesPieza');
+});

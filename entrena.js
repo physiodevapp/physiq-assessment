@@ -7,7 +7,9 @@ import { CIF_TREES, HYPOTHESES, SYSTEMIC_SCREENING } from './data.js';
 import { ORDEN_REGIONES } from './lib/esquemas.js';
 import { VERSION_SHA, textoVersion, esVersionNueva } from './lib/version.js';
 import { datosRegion, columnasPasos, segundosLectura, mulberry32, semilla, codigoResultado as codigoRes, leerCodigo as leerCod, leerEnlace3d } from './lib/entrena.js';
-import { MODELOS_3D, COLORES_LUGARES } from './data/modelo3d.js';
+import { MODELOS_3D } from './data/modelo3d.js';
+import { ANATOMIA_3D, COLORES_LUGARES } from './data/anatomia3d.js';
+import { enlacesAnatomia } from './lib/tests-4b.js';
 import { aciertaToque, zonaDetras, mismoLugar, lugarTexto, pieza as pieza3d } from './lib/modelo3d.js';
 import { indiceEstructura, vistaIndice, banderasRegion, piezasDeClaves } from './lib/indice3d.js';
 import { MOVIMIENTOS_3D } from './data/movimientos3d.js';
@@ -1700,7 +1702,7 @@ function webgl() {
 // que abre lo que el contenido de la región dice de ella (hipótesis con su sitio ahí, tests que la
 // exploran, pasos del árbol que llevan a esas hipótesis y preguntas de cribado). Nada nuevo: cruza los datos.
 function indice3d(id) {
-  const r = indiceEstructura({ M: MODELOS_3D[REG.id], id, datos: DATOS[REG.id], hipotesis: HYPOTHESES, sistemas: SYSTEMIC_SCREENING[REG.id]?.sistemas || [] });
+  const r = indiceEstructura({ M: MODELOS_3D[REG.id], A: ANATOMIA_3D[REG.id], id, datos: DATOS[REG.id], hipotesis: HYPOTHESES, sistemas: SYSTEMIC_SCREENING[REG.id]?.sistemas || [] });
   if (!r.total) return { n: 0, html: '' };
   const sec = (tit, items) => items.length ? `<p class="v3-ind-tit">${tit} <span class="v3-n">${items.length}</span></p><ul class="v3-ind">${items.join('')}</ul>` : '';
   // Cada tarjeta con algo que enseñar es un botón: la enseña en el modelo (vistaIndice, lib/indice3d.js).
@@ -1713,7 +1715,7 @@ function indice3d(id) {
 }
 const etiquetaVer = x => x.nombre ? x.nombre : x.titulo ? `paso ${x.num}, ${x.titulo}` : x.texto || '';
 // Lo que enseña en el modelo una tarjeta de «Relacionado» y, para un paso, «Abrir en Recorre el árbol».
-const ver3d = clave => vistaIndice(clave, { M: MODELOS_3D[REG.id], datos: DATOS[REG.id], hipotesis: HYPOTHESES, sistemas: SYSTEMIC_SCREENING[REG.id]?.sistemas || [], colores: COLORES_LUGARES });
+const ver3d = clave => vistaIndice(clave, { A: ANATOMIA_3D[REG.id], datos: DATOS[REG.id], hipotesis: HYPOTHESES, sistemas: SYSTEMIC_SCREENING[REG.id]?.sistemas || [], colores: COLORES_LUGARES });
 function enlace3d(clave) {
   const i = PASOS.findIndex(s => s.id === clave.slice(2)); if (i < 0) return;
   if (R3 && document.getElementById('r3Nav')) irRecorrer(i); else empezarRecorrer3d(i);
@@ -1721,6 +1723,14 @@ function enlace3d(clave) {
 // La vista de una tarjeta ocupa una entrada del historial: Atrás vuelve a la pieza, como «‹ <pieza>».
 const HISTORIAL_3D = { abrir: f => abrirCapa(f), soltar: f => soltarCapa(f) };
 const OPCIONES_INDICE_3D = { indice: indice3d, ver: ver3d, verEnlace: enlace3d, historial: HISTORIAL_3D };
+// Enlaces de la ficha de una pieza (opción enlacesPieza del visor; docs/entrena-3d.md, «Visor preparado para kinatomia»):
+// el visor no sabe de Kenhub ni de data/anatomia.js; Entrena le da, por pieza, la Anatomía en Kenhub de su clave
+// (data/anatomia3d.js), en español si la hay y si no en inglés, marcada «EN». Todos los visores la llevan.
+function enlacesPieza3d(id) {
+  const k = ANATOMIA_3D[REG.id]?.piezas?.[id];
+  return k ? enlacesAnatomia({ anatomia: [k] }).map(e => ({ url: e.url, texto: 'Anatomía en Kenhub', idioma: e.ingles ? 'EN' : '',
+    titulo: 'Abrir en Kenhub' + (e.ingles ? ' (sin versión en español)' : '') + (e.nota ? ' · ' + e.nota : '') })) : [];
+}
 // `escena` (enlace fijo #<región>/3d/<id>, leerEnlace3d): entra en ese movimiento con su valor al cargar el modelo.
 function empezarAnat3d({ escena = null } = {}) {
   cerrar3d(); pararReloj(); J = null; window.scrollTo(0, 0);
@@ -1730,7 +1740,7 @@ function empezarAnat3d({ escena = null } = {}) {
   import('./entrena-3d.js').then(m => {
     const raiz = document.getElementById('anat3d');
     if (gen !== _visor3dGen || !raiz) return;
-    return m.montarVisor(raiz, REG.id, { ayuda: PREFS.ayuda3d !== false, alCambiarAyuda: v => { PREFS.ayuda3d = v; guardarPrefs(); }, ...OPCIONES_INDICE_3D, movimientos: MOVIMIENTOS_3D[REG.id] || [], panel: true }).then(v => {
+    return m.montarVisor(raiz, REG.id, { enlacesPieza: enlacesPieza3d, ayuda: PREFS.ayuda3d !== false, alCambiarAyuda: v => { PREFS.ayuda3d = v; guardarPrefs(); }, ...OPCIONES_INDICE_3D, movimientos: MOVIMIENTOS_3D[REG.id] || [], panel: true }).then(v => {
       if (gen !== _visor3dGen) return v.destruir();
       _visor3d = v;
       // El aviso del enlace (id desconocido, valor fuera del rango), ya con la escena puesta: antes se borraba solo
@@ -1851,7 +1861,7 @@ ${hoy}${mapa}${resto}${final}
   import('./entrena-3d.js').then(m => {
     const raiz = document.getElementById('anat3d');
     if (gen !== _visor3dGen || !raiz) return;
-    return m.montarVisor(raiz, REG.id, { ayuda: PREFS.ayuda3d !== false, alCambiarAyuda: v => { PREFS.ayuda3d = v; guardarPrefs(); }, ...OPCIONES_INDICE_3D, movimientos: MOVIMIENTOS_3D[REG.id] || [], panel: true }).then(v => {
+    return m.montarVisor(raiz, REG.id, { enlacesPieza: enlacesPieza3d, ayuda: PREFS.ayuda3d !== false, alCambiarAyuda: v => { PREFS.ayuda3d = v; guardarPrefs(); }, ...OPCIONES_INDICE_3D, movimientos: MOVIMIENTOS_3D[REG.id] || [], panel: true }).then(v => {
       if (gen !== _visor3dGen || !document.body.contains(raiz)) return v.destruir();
       _visor3d = v;
       // El crédito, arriba a la derecha de la cabecera: el visor llega al pie (usuario, 2026-12-05). «Créditos»
@@ -1909,7 +1919,7 @@ function preguntasDeQuien3d() {
   const M3 = MODELOS_3D[REG.id]; if (!M3) return [];
   const out = [];
   for (const [hid, h] of Object.entries(HIP)) h.tests.forEach((x, ti) => {
-    const piezas = piezasDeClaves(M3, x.ak).filter(id => M3.piezas.some(p => p.id === id));
+    const piezas = piezasDeClaves(ANATOMIA_3D[REG.id], x.ak).filter(id => M3.piezas.some(p => p.id === id));
     const mov = (x.m3 || []).find(id => testMov3d(id));
     // La cápsula sola («articulación de la rodilla») no dice nada que distinga una hipótesis de otra.
     if ((piezas.length && !(piezas.length === 1 && piezas[0] === 'capsula')) || mov) out.push({ hid, ti, n: x.n, piezas, mov: mov || null, clave: `3dq:${hid}:${ti}` });
@@ -1973,7 +1983,7 @@ function empezar3d(modo) {
   import('./entrena-3d.js').then(m => {
     const raiz = document.getElementById('anat3d');
     if (gen !== _visor3dGen || J !== partida || !raiz) return;
-    return m.montarVisor(raiz, REG.id, { juego: { alTocar: tocado3d }, movimientos: modo === 'quetest3d' || modo === 'dequien3d' ? MOVIMIENTOS_3D[REG.id] || [] : [] }).then(v => {
+    return m.montarVisor(raiz, REG.id, { enlacesPieza: enlacesPieza3d, juego: { alTocar: tocado3d }, movimientos: modo === 'quetest3d' || modo === 'dequien3d' ? MOVIMIENTOS_3D[REG.id] || [] : [] }).then(v => {
       if (gen !== _visor3dGen || J !== partida) return v.destruir();
       _visor3d = v;
       // El crédito del modelo, debajo del panel de la pregunta (no entre el visor y Comprobar).
@@ -2116,7 +2126,7 @@ function abrirRepaso3d(i0) {
   });
   document.body.appendChild(capa); abrirCapa(cerrar); document.addEventListener('keydown', tecla);
   pintar(); capa.querySelector('[data-r3="cerrar"]').focus({ preventScroll: true });
-  import('./entrena-3d.js').then(m => m.montarVisor(capa.querySelector('#r3Visor'), REG.id, { ayuda: false }))
+  import('./entrena-3d.js').then(m => m.montarVisor(capa.querySelector('#r3Visor'), REG.id, { enlacesPieza: enlacesPieza3d, ayuda: false }))
     .then(v => { if (!vivo) return v.destruir(); visor = v; pintar(); })
     .catch(err => { const r = capa.querySelector('#r3Visor'); if (vivo && r) r.innerHTML = `<p class="aviso aviso-mal">No se ha podido cargar el modelo 3D: ${esc(err && err.message || err)}</p>`; });
 }
@@ -2157,7 +2167,7 @@ function abrirCapa3d({ etiqueta, vistas, movimientos = [], cabecera = '' }) {
   });
   document.body.appendChild(capa); abrirCapa(cerrar); document.addEventListener('keydown', tecla);
   pintar(); capa.querySelector('[data-t3="cerrar"]').focus({ preventScroll: true });
-  import('./entrena-3d.js').then(m => m.montarVisor(capa.querySelector('#t3Visor'), REG.id, { ayuda: false, movimientos }))
+  import('./entrena-3d.js').then(m => m.montarVisor(capa.querySelector('#t3Visor'), REG.id, { enlacesPieza: enlacesPieza3d, ayuda: false, movimientos }))
     .then(v => { if (!vivo) return v.destruir(); visor = v; pintar(); })
     .catch(err => { const r = capa.querySelector('#t3Visor'); if (vivo && r) r.innerHTML = `<p class="aviso aviso-mal">No se ha podido cargar el modelo 3D: ${esc(err && err.message || err)}</p>`; });
 }
@@ -2215,7 +2225,7 @@ function empezarRecorrer3d(i0 = 0) {
     const raiz = document.getElementById('anat3d');
     if (gen !== _visor3dGen || !raiz) return;
     // Sin la línea de gestos (queda el ⓘ): con el visor más bajo, tapaba el último botón de la barra.
-    return m.montarVisor(raiz, REG.id, { ayuda: false, ...OPCIONES_INDICE_3D }).then(v => {
+    return m.montarVisor(raiz, REG.id, { enlacesPieza: enlacesPieza3d, ayuda: false, ...OPCIONES_INDICE_3D }).then(v => {
       if (gen !== _visor3dGen) return v.destruir();
       _visor3d = v;
       const cr = raiz.querySelector('.v3-credito'), cuerpo = document.getElementById('r3Cuerpo'); if (cr && cuerpo) cuerpo.after(cr);
@@ -2256,7 +2266,7 @@ function irRecorrer(i) {
 // región que piden derivar y tienen sitio en el modelo (`banderasRegion()`), ese sitio en rojo y quieto, con la
 // pregunta y su mensaje. ‹ › entre ellas. Nada nuevo: es el cribado de la fase 2 y sus claves de anatomía.
 const COLOR_BANDERA = '#ef4444';
-const banderas3d = () => MODELOS_3D[REG.id] ? banderasRegion(MODELOS_3D[REG.id], SYSTEMIC_SCREENING[REG.id]) : [];
+const banderas3d = () => MODELOS_3D[REG.id] ? banderasRegion(MODELOS_3D[REG.id], ANATOMIA_3D[REG.id], SYSTEMIC_SCREENING[REG.id]) : [];
 let B3 = null;
 function empezarBanderas3d(i0 = 0) {
   cerrar3d(); pararReloj(); J = null; window.scrollTo(0, 0);
@@ -2271,7 +2281,7 @@ function empezarBanderas3d(i0 = 0) {
   import('./entrena-3d.js').then(m => {
     const raiz = document.getElementById('anat3d');
     if (gen !== _visor3dGen || !raiz) return;
-    return m.montarVisor(raiz, REG.id, { ayuda: false, ...OPCIONES_INDICE_3D }).then(v => {
+    return m.montarVisor(raiz, REG.id, { enlacesPieza: enlacesPieza3d, ayuda: false, ...OPCIONES_INDICE_3D }).then(v => {
       if (gen !== _visor3dGen) return v.destruir();
       _visor3d = v;
       const cr = raiz.querySelector('.v3-credito'), cuerpo = document.getElementById('b3Cuerpo'); if (cr && cuerpo) cuerpo.after(cr);
