@@ -1975,7 +1975,7 @@ fuera y ≤ 8 mm, sin saltos entre valores guardados, 0 en reposo, el archivo se
 esas cuatro piezas que en reposo. `node tests/unit.js`: 972 de 972. **Si cambia `rodilla.glb`, las inserciones, la
 flexión o los tests de `data/movimientos3d.js`, volver a lanzar `colateral.mjs`** (unos 5 min con su comprobación).
 
-### La inserción femoral del colateral medial queda pegada al epicóndilo (usuario, 2026-12-07, captura a 118°; pendiente de revisión del usuario)
+### La inserción femoral del colateral medial queda pegada al epicóndilo (usuario, 2026-12-07, captura a 118°; revisado por el usuario (2026-12-11))
 
 El usuario, tras revisar el cierre en el móvil: al final de la flexión (captura a 118°, vista anterior) la inserción
 femoral del LCM superficial queda oblicua y solo toca el cóndilo por un punto, en vez de apoyar con toda su anchura.
@@ -2379,7 +2379,7 @@ hornear formas por ángulo para todos los tejidos; en el hombro, con más grados
 se multiplican (elevación × plano × rotación), así que conviene elegir pocos movimientos con fuente y hornear solo
 esos.
 
-### La cabecera del inicio en 3D en pantalla ancha (usuario, 2026-12-06; arreglada 2026-12-07, pendiente de su revisión)
+### La cabecera del inicio en 3D en pantalla ancha (usuario, 2026-12-06; arreglada 2026-12-07, revisado por el usuario (2026-12-11))
 
 En la disposición ancha (`MQ_ANCHO_3D`: desde 1024 px en horizontal) la cabecera va en una sola línea, y
 `.v3-credito-cab`, en posición absoluta arriba a la derecha, caía **encima de la racha**: se leían los dos textos
@@ -2430,7 +2430,7 @@ de arriba a la derecha: ahí va el ✕ de cerrar en las demás fichas, y volver 
 Herramientas» en la app). Ahora «‹ <pieza>» va arriba a la izquierda, delante de «Viendo · Urgencia», y el título usa
 todo el ancho; sigue con 44 px de alto. Smoke `entrena-3d`.
 
-### Movimiento como interruptor y «Más ▾» en la ficha del movimiento (usuario, 2026-12-07; pendiente de su revisión)
+### Movimiento como interruptor y «Más ▾» en la ficha del movimiento (usuario, 2026-12-07; revisado por el usuario (2026-12-11))
 
 Dos cambios de interfaz pedidos juntos (encargo `docs/encargos/entrena-3d-ficha-en-movimiento.md`, rama de las capturas
 `ccr-6f05e0a2-i1hynl`; maqueta aprobada por el usuario).
@@ -2465,7 +2465,7 @@ al final), `leyendaCierra` (tocar fuera cierra la lista sin salir), `fichaMas` (
 a 13 mm; otro toque sale). Comprobado además a mano a 320, 360 y 390 px en vertical y en horizontal (844 × 390, 667 ×
 375), con letra normal y grande: nada cortado y el deslizador dentro del visor con la ficha desplegada.
 
-### «Toca fuera para verla en su color» dice la verdad en el movimiento (usuario, 2026-12-07; pendiente de su revisión)
+### «Toca fuera para verla en su color» dice la verdad en el movimiento (usuario, 2026-12-07; revisado por el usuario (2026-12-11))
 
 En el movimiento los huesos y su cartílago van translúcidos (salvo con «Hueso» pulsado), así que tocar fuera dejaba el
 fémur elegido translúcido y la pista «Toca fuera para verla en su color» engañaba (captura del usuario: fémur a 75°).
@@ -2495,3 +2495,52 @@ three.js solo las actualiza al pintar, en el siguiente `requestAnimationFrame`, 
 deslizador o la cámara podía lanzarse contra la pose anterior. Y en las pruebas, un punto de la pantalla se calcula
 justo antes de tocarlo: tocar un elemento de una lista hace que Playwright desplace la página para verlo, y unas
 coordenadas calculadas antes ya no caen en la pieza (el LCM se movió 23 px y el toque eligió el fémur de detrás).
+
+### Enlaces fijos a las escenas y su catálogo (2026-12-11; pendiente de revisión del usuario)
+
+Para el proyecto de claude.ai donde el usuario practica tests ortopédicos en conversación
+(`docs/encargos/entrena-3d-enlaces-catalogo-rodilla.md`, en la rama del encargo).
+
+- **Enlace fijo**: `entrena.html#rodilla/3d/<id>[?angulo=N]`, con los `id` de `data/movimientos3d.js`.
+  `leerEnlace3d()` (`lib/entrena.js`, puro) lo lee; `N` es el valor del deslizador en la unidad del movimiento
+  (grados en la flexión y las rotaciones, mm en los demás; acepta coma decimal), llevado al rango si se pasa, con
+  aviso. Sin valor, la flexión a 0° (su referencia) y cada test al final de su recorrido, como acaba «Ver el
+  movimiento en 3D». Abre Explorar en 3D (`empezarAnat3d({ escena })`, `entrena.js`) y el visor entra en la escena
+  con `escena(id, valor)` (`entrena-3d.js`): solo huesos y los ligamentos como tubos (como «Ver en 3D»), de lado la
+  flexión y las traslaciones hacia delante y atrás, de frente lo demás, quieto en ese valor y con el deslizador.
+  Un `id` desconocido abre el visor sin movimiento y lo avisa; una región sin modelo o sin WebGL, el inicio con
+  aviso. Atrás vuelve al inicio, como desde cualquier modo. Unit «enlace 3D», smoke `entrena-3d-enlace`.
+- **Catálogo**: `docs/catalogo-3d-rodilla.md`, generado por `node tests/gen-catalogo-3d.mjs` (lógica en
+  `tests/catalogo-3d.mjs`); `node tests/unit.js` falla si no está al día — **regenéralo tras cambiar una escena de
+  `data/movimientos3d.js`, un test con `mov3d` o una hipótesis de rodilla**. Orden: Lachman, valgo a 0° y a 30°,
+  varo a 30°, cajón posterior, cajón anterior, flexión, rotaciones a 90° y 30°, deslizamiento de la rótula.
+  «Qué se ve» se genera de los datos de la escena y de lo que el visor pinta en ella (comprobado con capturas).
+  «Filtro», «Qué mirar» y «Posición» son frases **literales** del criterio o el razonamiento del test, o de la nota
+  de la escena; el generador falla si una deja de estar. El filtro es una propuesta con la frase que lo apoya. Lo que
+  PhysiQ no dice (sobre todo la postura del paciente y dónde van las manos) queda marcado ⚠ para revisar, sin
+  inventarlo. Los nombres en inglés: `alias` de cada escena (solo nombres, pendientes de revisión) y el artículo
+  propio de Kenhub de cada estructura (`data/anatomia.js`).
+
+**Pendientes (no hacer sin fuente leída y revisión del usuario):**
+
+- **Varo a 0°**: no existe (solo `varo_30`). Sería un movimiento nuevo de tipo `apertura`; necesita una fuente
+  leída para la apertura y para lo que frena a 0°. El criterio del test de PhysiQ ya pide repetirlo a 0°
+  («repetir a 0° para valorar el LCA») y Figueroa 2021 interpreta la apertura en extensión, pero ninguna fuente
+  leída da cuánto se abre la rodilla a 0°.
+- **Valgo a 0°**: el proyecto quiere que se vea que a 0° frenan también los cruzados y la cápsula posterior, y a
+  30° casi solo el LCM. Hoy `valgo_0` solo carga el LCM superficial; su nota (Briese 2025, valgo) dice que en
+  extensión frenan también el ligamento oblicuo posterior (que no es pieza del modelo) y los cruzados, y sus marcas
+  ya muestran la apertura al cortar el LCA. Resaltar los cruzados en magenta pide releer en Briese 2025 qué mide
+  para ellos y la revisión del usuario. La cápsula posterior no la nombra ninguna fuente leída de la escena: no se
+  añade.
+
+**Patología en 3D (propuesta, pendiente).** Por niveles, de menos a más coste:
+
+1. **Estructura marcada como rota en su test**, sin geometría nueva y sin cifras: en el test, el ligamento que
+   carga se pinta como roto (otro color o discontinuo) en vez de en magenta. Candidatos: LCA (Lachman, cajón
+   anterior), LCP (cajón posterior), LCM (valgo), LLE (varo).
+2. **El test con más desplazamiento**: el deslizador llega a la cifra de la rodilla lesionada, solo donde hay una
+   cifra con fuente leída (hoy ya son marcas: 13 mm sin LCA en el Lachman, Rohman 2016; 16 mm sin LCA en el cajón
+   anterior, Nhan 2021; 9,8 mm con el LCP cortado, Briese 2025; las aperturas de Briese 2025 y Henningsen 2023).
+3. **Geometría nueva dibujada** (asa de cubo, fractura de Segond, lesión del cartílago, edema óseo): cara, solo si
+   un punto de estudio concreto lo pide, con su fuente y la revisión del usuario.

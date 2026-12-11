@@ -1321,3 +1321,43 @@ test('anatomía 3D: meniscos amoldados — en los tests tampoco entra (el cajón
     for (let k = 0; k < n; k++) for (const id of MEN.MENISCOS) { const v = g.desde + k * g.paso, d = MEN.dentroDe(menE.M[id], menE.F, menE.hacer, menGiros(mov, v), menEn(mov, id, v));
       assert.ok(d.prof <= (CONOCIDOS[mov] ?? 0.15), `${mov} ${v.toFixed(1)}, ${id}: ${d.prof.toFixed(2)} mm dentro`); } }
 });
+
+// ── Enlaces fijos a las escenas y su catálogo (docs/catalogo-3d-rodilla.md) ───
+console.log('\nEntrena 3D: enlaces fijos a las escenas y catálogo');
+{
+  const { leerEnlace3d, enlaceEscena3d } = await import('../../lib/entrena.js');
+  const { MOVIMIENTOS_3D } = await import('../../data/movimientos3d.js');
+  const { catalogo3d, catalogoMarkdown, ESCENAS, RUTA_CATALOGO, FILTROS } = await import('../catalogo-3d.mjs');
+  test('enlace 3D: #rodilla/3d/<id> con ángulo opcional, dentro del rango', () => {
+    assert(leerEnlace3d('#rodilla', MOVIMIENTOS_3D) === null && leerEnlace3d('#reto-1234', MOVIMIENTOS_3D) === null, 'un hash que no es 3D');
+    const l = leerEnlace3d('#rodilla/3d/lachman', MOVIMIENTOS_3D);
+    assert(l.region === 'rodilla' && l.movimiento.id === 'lachman' && l.valor === 13 && !l.aviso, 'un test sin valor, al final de su recorrido');
+    assert(leerEnlace3d('#rodilla/3d/flexion', MOVIMIENTOS_3D).valor === 0, 'la flexión sin valor, a 0°');
+    const f = leerEnlace3d('#rodilla/3d/flexion?angulo=90', MOVIMIENTOS_3D);
+    assert(f.valor === 90 && !f.aviso, 'con ángulo');
+    assert(leerEnlace3d('#rodilla/3d/lachman?angulo=6,5', MOVIMIENTOS_3D).valor === 6.5, 'coma decimal');
+    const alto = leerEnlace3d('#rodilla/3d/flexion?angulo=200', MOVIMIENTOS_3D);
+    assert(alto.valor === 140 && /140°/.test(alto.aviso), 'fuera del rango, al límite y con aviso');
+    assert(leerEnlace3d('#rodilla/3d/rotacion_30?angulo=-50', MOVIMIENTOS_3D).valor === -10, 'rotación interna al límite');
+    const nan = leerEnlace3d('#rodilla/3d/flexion?angulo=abc', MOVIMIENTOS_3D);
+    assert(nan.valor === 0 && nan.aviso, 'un ángulo que no es número');
+    const x = leerEnlace3d('#rodilla/3d/nada', MOVIMIENTOS_3D);
+    assert(x.region === 'rodilla' && !x.movimiento && /nada/.test(x.aviso), 'id desconocido: visor normal con aviso');
+    assert(/aún no tiene/.test(leerEnlace3d('#hombro/3d/lachman', MOVIMIENTOS_3D).aviso), 'región sin escenas');
+    assert(enlaceEscena3d('rodilla', 'flexion', 90) === 'https://physiodevapp.github.io/physiq/assessment/entrena.html#rodilla/3d/flexion?angulo=90', 'URL de producción');
+    for (const m of MOVIMIENTOS_3D.rodilla) assert(leerEnlace3d(new URL(enlaceEscena3d('rodilla', m.id)).hash, MOVIMIENTOS_3D).movimiento === m, `ida y vuelta: ${m.id}`);
+  });
+  test('catálogo 3D: todas las escenas, en el orden pedido, con frases literales de PhysiQ', () => {
+    const c = catalogo3d();
+    assert(!c.errores.length, c.errores.join('; '));
+    assert(ESCENAS.map(e => e.id).join() === 'lachman,valgo_0,valgo_30,varo_30,cajon_posterior,cajon_anterior,flexion,rotacion_90,rotacion_30,glide_rotula', 'orden del encargo');
+    for (const e of c.escenas) {
+      assert(!e.filtro || FILTROS.includes(e.filtro), `filtro de ${e.id}`);
+      assert(e.claves.en.length, `alias en inglés de ${e.id}`);
+      assert(e.noTest || e.mirar.length || e.falta, `${e.id}: qué mirar o lo que falta`);
+    }
+  });
+  test(`${RUTA_CATALOGO} al día (node tests/gen-catalogo-3d.mjs)`, () => {
+    assert(leer(RUTA_CATALOGO) === catalogoMarkdown() + '\n', `${RUTA_CATALOGO} no está al día: node tests/gen-catalogo-3d.mjs`);
+  });
+}

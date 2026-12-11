@@ -20,6 +20,8 @@
 //     marcas?: [{ valor, texto }], freno?: '<freno sin pieza en el modelo, con carga: []>',
 //     resaltar?: [<pieza sin tubo que se pinta en magenta>],
 //     flechaEn?: '<punto de la flecha; por defecto, la tuberosidad tibial>', fuente, fuenteTexto, nota }
+//   alias (todos): nombres en inglés para buscar la escena (palabras clave de docs/catalogo-3d-rodilla.md);
+//     solo nombres, sin contenido clínico (pendientes de revisión del usuario).
 // Cada movimiento, su rango, su eje y cada «se tensa en…» salen de una fuente leída y pasan por la
 // revisión del usuario (decisiones 2, 3 y 7 del plan).
 // ============================================================
@@ -27,7 +29,7 @@
 export const MOVIMIENTOS_3D = {
   rodilla: [
     {
-      id: 'flexion', plano: 'sagital', nombre: 'Flexión de rodilla', articulacion: 'rodilla',
+      id: 'flexion', alias: ['knee flexion'], plano: 'sagital', nombre: 'Flexión de rodilla', articulacion: 'rodilla',
       mueve: ['tibia', 'perone'],
       // Eje transepicondíleo: una aproximación. Kono 2018 lo da por más cercano al de flexión; Hancock
       // 2013 (cadáver) prefiere el cilíndrico, del que el transepicondíleo se separa una media de 5°.
@@ -64,7 +66,7 @@ export const MOVIMIENTOS_3D = {
       },
     },
     {
-      id: 'lachman', plano: 'sagital', nombre: 'Test de Lachman', tipo: 'traslacion', articulacion: 'rodilla',
+      id: 'lachman', alias: ['Lachman test'], plano: 'sagital', nombre: 'Test de Lachman', tipo: 'traslacion', articulacion: 'rodilla',
       mueve: ['tibia', 'perone'], direccion: 'anterior', unidad: 'mm',
       rango: [0, 13], referencia: 0,
       base: { movimiento: 'flexion', angulo: 20 },
@@ -79,7 +81,7 @@ export const MOVIMIENTOS_3D = {
     // con Rolimeter, Lorenz 2015). El posterior, como el valgo, en mm DE MÁS que la rodilla intacta (cadáver con
     // Telos a 147 N, Briese 2025, LCP, tabla 1), con los umbrales de la radiografía de estrés de Wilebski 2026.
     {
-      id: 'cajon_anterior', plano: 'sagital', nombre: 'Cajón anterior a 90°', tipo: 'traslacion', articulacion: 'rodilla',
+      id: 'cajon_anterior', alias: ['anterior drawer test'], plano: 'sagital', nombre: 'Cajón anterior a 90°', tipo: 'traslacion', articulacion: 'rodilla',
       mueve: ['tibia', 'perone'], direccion: 'anterior', unidad: 'mm',
       rango: [0, 16], referencia: 0,
       base: { movimiento: 'flexion', angulo: 90 },
@@ -90,7 +92,7 @@ export const MOVIMIENTOS_3D = {
       nota: 'A 90° el LCA es el freno principal de la traslación anterior; sin él la tibia avanza unos 16 mm en cadáver, el doble que intacta (Nhan 2021). El menisco medial frena de forma secundaria, más en flexión alta: quitarle el cuerpo y el cuerno posterior a una rodilla sin LCA la deja avanzar unos 6 mm más a 90° (Seon 2009); no va como tubo. Las cifras de cadáver son mayores que las de una rodilla viva medida con Rolimeter (unos 4 mm, Lorenz 2015). Compara siempre con el lado sano.',
     },
     {
-      id: 'cajon_posterior', plano: 'sagital', nombre: 'Cajón posterior a 90°', tipo: 'traslacion', articulacion: 'rodilla',
+      id: 'cajon_posterior', alias: ['posterior drawer test'], plano: 'sagital', nombre: 'Cajón posterior a 90°', tipo: 'traslacion', articulacion: 'rodilla',
       mueve: ['tibia', 'perone'], direccion: 'posterior', unidad: 'mm',
       rango: [0, 16], referencia: 0,
       // `separa` (H18, 2026-12-07; pendiente de revisión del usuario): lo que el hueso se aparta para no entrar en el de
@@ -108,7 +110,7 @@ export const MOVIMIENTOS_3D = {
     // es una pieza del modelo: va en `freno` (sin tubo); el retináculo medial, que se estira con la piel, va en
     // magenta (`resaltar`, a petición del usuario, 2026-11-29).
     {
-      id: 'glide_rotula', plano: 'frontal', nombre: 'Deslizamiento lateral de la rótula a 30°', tipo: 'traslacion', articulacion: 'rodilla',
+      id: 'glide_rotula', alias: ['lateral patellar glide test', 'patellar glide'], plano: 'frontal', nombre: 'Deslizamiento lateral de la rótula a 30°', tipo: 'traslacion', articulacion: 'rodilla',
       mueve: ['rotula'], direccion: 'lateral', unidad: 'mm', flechaEn: 'polo_inferior_rotula',
       rango: [0, 15], referencia: 0,
       separa: { direccion: 'anterior', tabla: [[0, 0], [4.69, 0], [5.63, 0.3], [6.56, 0.6], [7.5, 0.9], [8.44, 1.1], [9.38, 1.3], [10.31, 1.6], [11.25, 1.8], [12.19, 2.1], [13.13, 2.3], [14.06, 2.6], [15, 2.7]] },
@@ -125,7 +127,7 @@ export const MOVIMIENTOS_3D = {
     // 10 Nm (Briese 2025, valgo, tabla 1) o con una carga que rompe la esquina posterolateral (Henningsen 2023): no son
     // las cifras de un test hecho a mano.
     {
-      id: 'valgo_0', plano: 'frontal', nombre: 'Estrés en valgo a 0°', tipo: 'apertura', articulacion: 'rodilla',
+      id: 'valgo_0', alias: ['valgus stress test at 0°', 'MCL stress test'], plano: 'frontal', nombre: 'Estrés en valgo a 0°', tipo: 'apertura', articulacion: 'rodilla',
       mueve: ['tibia', 'perone'], lado: 'medial', direccion: 'lateral', unidad: 'mm',
       rango: [0, 13], referencia: 0,
       base: { movimiento: 'flexion', angulo: 0 },
@@ -136,7 +138,7 @@ export const MOVIMIENTOS_3D = {
       nota: 'En extensión el LCM superficial no frena solo el valgo: también el ligamento oblicuo posterior y los cruzados, que no van como tubo. Una apertura grande a 0° hace pensar en una lesión de varios ligamentos; la del LCM profundo aislado no abre la rodilla (Briese 2025, valgo). Compara siempre con el lado sano.',
     },
     {
-      id: 'valgo_30', plano: 'frontal', nombre: 'Estrés en valgo a 30°', tipo: 'apertura', articulacion: 'rodilla',
+      id: 'valgo_30', alias: ['valgus stress test at 30°', 'MCL stress test'], plano: 'frontal', nombre: 'Estrés en valgo a 30°', tipo: 'apertura', articulacion: 'rodilla',
       mueve: ['tibia', 'perone'], lado: 'medial', direccion: 'lateral', unidad: 'mm',
       rango: [0, 20], referencia: 0,
       base: { movimiento: 'flexion', angulo: 30 },
@@ -147,7 +149,7 @@ export const MOVIMIENTOS_3D = {
       nota: 'Hacia 20–30° el LCM superficial es el que frena el valgo: si abre aquí y poco a 0°, se piensa en un LCM superficial aislado (Briese 2025, valgo). Hughston gradúa por milímetros de apertura: menos de 5, 5–10 y más de 10 (citado en Briese 2025, valgo, que avisa de que la rodilla intacta ya llega a sus grados I–II). Compara siempre con el lado sano.',
     },
     {
-      id: 'varo_30', plano: 'frontal', nombre: 'Estrés en varo a 30°', tipo: 'apertura', articulacion: 'rodilla',
+      id: 'varo_30', alias: ['varus stress test at 30°', 'LCL stress test'], plano: 'frontal', nombre: 'Estrés en varo a 30°', tipo: 'apertura', articulacion: 'rodilla',
       mueve: ['tibia', 'perone'], lado: 'lateral', direccion: 'medial', unidad: 'mm',
       rango: [0, 12], referencia: 0,
       base: { movimiento: 'flexion', angulo: 30 },
@@ -162,7 +164,7 @@ export const MOVIMIENTOS_3D = {
     // pose de la flexión base. Positivo = externa. Rango y marcas de Moewis 2016: in vivo, con fluoroscopia, par
     // de 2,5 Nm; las rodillas sanas son las contralaterales de 9 pacientes sin LCA.
     {
-      id: 'rotacion_90', plano: 'transversal', nombre: 'Rotación de la tibia a 90°', tipo: 'rotacion', articulacion: 'rodilla',
+      id: 'rotacion_90', alias: ['tibial rotation at 90°', 'dial test'], plano: 'transversal', nombre: 'Rotación de la tibia a 90°', tipo: 'rotacion', articulacion: 'rodilla',
       mueve: ['tibia', 'perone'], unidad: '°',
       rango: [-10, 17], referencia: 0,
       separa: { direccion: 'distal', tabla: [[-10, 0.8], [-8.31, 0.7], [-6.63, 0.4], [-4.94, 0.1], [-3.25, 0], [1.81, 0], [3.5, 0.1], [5.19, 0.2], [6.88, 0.3], [8.56, 0.4], [15.31, 0.4], [17, 0.3]] },
@@ -174,7 +176,7 @@ export const MOVIMIENTOS_3D = {
       nota: 'A 90° la tibia gira más que a 30°, hacia fuera más que hacia dentro (Moewis 2016). Sin LCA gira más en los dos sentidos. La rotación externa alarga las fibras anteriores del LCM superficial y del profundo; la interna, sus fibras posteriores (Willinger 2020, cadáver con 5 Nm). Eje: la vertical del modelo por el centro de los cóndilos tibiales, una aproximación (el recorte no trae la tibia distal).',
     },
     {
-      id: 'rotacion_30', plano: 'transversal', nombre: 'Rotación de la tibia a 30°', tipo: 'rotacion', articulacion: 'rodilla',
+      id: 'rotacion_30', alias: ['tibial rotation at 30°', 'dial test'], plano: 'transversal', nombre: 'Rotación de la tibia a 30°', tipo: 'rotacion', articulacion: 'rodilla',
       mueve: ['tibia', 'perone'], unidad: '°',
       rango: [-10, 13], referencia: 0,
       base: { movimiento: 'flexion', angulo: 30 },
