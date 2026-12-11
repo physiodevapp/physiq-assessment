@@ -2299,7 +2299,7 @@ rodillas vivas. Mientras, la rodilla sigue siendo una bisagra con acoplamientos,
 | El LCM roza lo que le pasa por encima y, al final de la flexión, hace un gancho junto al epicóndilo | Hasta 1,6 mm (grácil); gira unos 120° en 5 mm de radio | Precio de sacarlo del hueso y de que su huella femoral no gire ni se separe (2026-12-07, pendiente de revisión del usuario) | Más vértices a lo largo de la banda, o una malla propia |
 | La cápsula entra en fémur y tibia | Hasta 14 vértices, 3,6 mm | Malla abierta con piel lineal | Forma por ángulo |
 | Compartimento lateral con 4,7 mm de hueco en reposo y medial con 0,3 | — | Los huesos de Z-Anatomy no son coherentes entre compartimentos; no se ha movido ninguno | Recolocar la tibia o el fémur (rehace todo) |
-| Cartílago: el cuarto inferior de la rótula sin cartílago y el reparto por tercios son nuestros | — | Chen 2022 da grosores, no límites | Fuente para el límite articular de la rótula: sería Grelsamer, Proctor y Bazos 1994 (Am J Sports Med 22(1):61-6, doi 10.1177/036354659402200111), pendiente de que el usuario aporte el PDF o un texto de anatomía |
+| Cartílago: el cuarto inferior de la rótula sin cartílago y el reparto por tercios son nuestros | — | Chen 2022 da grosores, no límites | Apoyo aproximado del cuarto inferior (usuario, 2026-12-11; `APICE` sigue en 0,25, sin regenerar el modelo): Grelsamer 1994, radiografías laterales de 500 pacientes (pp. 61-62); en su tabla 1 (n = 200) el tipo I, el 85 % (tabla 2), mide 4,5 ± 0,5 cm de rótula y 3,3 ± 0,4 cm de superficie articular (cociente 1,4 ± 0,1; tipo II 4,5 y 2,8, 1,6; tipo III 4,0 y 3,4, 1,2). El polo no articular, ≈27 % en el tipo I, sale de una diferencia de medias (cuenta nuestra) y de radiografías, no de anatomía. El reparto por tercios sigue sin fuente |
 | La separación de los tres tests (`separa`) es del modelo | ≤ 2,7 mm | Bisagra sin rodadura: el hueco está casi cerrado a 90° | Con la rodadura, recalcular |
 | Piezas aisladas en ángulos extremos (gemelo medial sin formas de doblado, gemelo lateral aislado dentro del peroné de 30 a 92°, acordeón del tendón del poplíteo: H13, H16, H17) | — | El pliegue actúa también sobre una pieza aislada; pesos que saltan en una arista | Aceptado por el criterio |
 | Bordes de malla de origen de Z-Anatomy; un vértice del extensor largo de los dedos dentro de la tibia en reposo | — | Modelo de origen | Paso 7a de `ajustes.mjs` al reexportar |
@@ -2505,7 +2505,9 @@ Para el proyecto de claude.ai donde el usuario practica tests ortopédicos en co
   `leerEnlace3d()` (`lib/entrena.js`, puro) lo lee; `N` es el valor del deslizador en la unidad del movimiento
   (grados en la flexión y las rotaciones, mm en los demás; acepta coma decimal), llevado al rango si se pasa, con
   aviso. Sin valor, la flexión a 0° (su referencia) y cada test al final de su recorrido, como acaba «Ver el
-  movimiento en 3D». Abre Explorar en 3D (`empezarAnat3d({ escena })`, `entrena.js`) y el visor entra en la escena
+  movimiento en 3D». En el panel ancho (1280 px), el nombre del selector `.v3-mov-sel` se veía aplastado a «▾»
+  entrando por un enlace: las etiquetas «esquema» no encogían; `.v3-mov-cab` ahora pasa a otra línea (`flex-wrap`,
+  2026-12-11; smoke `entrena-3d-enlace` a 1280 px). Abre Explorar en 3D (`empezarAnat3d({ escena })`, `entrena.js`) y el visor entra en la escena
   con `escena(id, valor)` (`entrena-3d.js`): solo huesos y los ligamentos como tubos (como «Ver en 3D»), de lado la
   flexión y las traslaciones hacia delante y atrás, de frente lo demás, quieto en ese valor y con el deslizador.
   Un `id` desconocido abre el visor sin movimiento y lo avisa; una región sin modelo o sin WebGL, el inicio con
@@ -2513,7 +2515,7 @@ Para el proyecto de claude.ai donde el usuario practica tests ortopédicos en co
 - **Catálogo**: `docs/catalogo-3d-rodilla.md`, generado por `node tests/gen-catalogo-3d.mjs` (lógica en
   `tests/catalogo-3d.mjs`); `node tests/unit.js` falla si no está al día — **regenéralo tras cambiar una escena de
   `data/movimientos3d.js`, un test con `mov3d` o una hipótesis de rodilla**. Orden: Lachman, valgo a 0° y a 30°,
-  varo a 30°, cajón posterior, cajón anterior, flexión, rotaciones a 90° y 30°, deslizamiento de la rótula.
+  varo a 30° y a 0°, cajón posterior, cajón anterior, flexión, rotaciones a 90° y 30°, deslizamiento de la rótula.
   «Qué se ve» se genera de los datos de la escena y de lo que el visor pinta en ella (comprobado con capturas).
   «Filtro», «Qué mirar» y «Posición» son frases **literales** del criterio o el razonamiento del test, o de la nota
   de la escena; el generador falla si una deja de estar. El filtro es una propuesta con la frase que lo apoya. Lo que
@@ -2521,26 +2523,16 @@ Para el proyecto de claude.ai donde el usuario practica tests ortopédicos en co
   inventarlo. Los nombres en inglés: `alias` de cada escena (solo nombres, pendientes de revisión) y el artículo
   propio de Kenhub de cada estructura (`data/anatomia.js`).
 
-**Pendientes (no hacer sin fuente leída y revisión del usuario):**
+**Pendientes (no hacer sin fuente leída y revisión del usuario):** el varo a 0°, el LCA del valgo a 0° y la esquina
+posterolateral del test del dial están hechos (2026-12-11, «Esquina posterolateral, freno secundario y lesión
+discontinua», abajo). Sigue pendiente:
 
-- **Varo a 0°**: no existe (solo `varo_30`). Sería un movimiento nuevo de tipo `apertura`; necesita una fuente
-  leída para la apertura y para lo que frena a 0°. El criterio del test de PhysiQ ya pide repetirlo a 0°
-  («repetir a 0° para valorar el LCA») y Figueroa 2021 interpreta la apertura en extensión, pero ninguna fuente
-  leída da cuánto se abre la rodilla a 0°.
-- **Valgo a 0°**: el proyecto quiere que se vea que a 0° frenan también los cruzados y la cápsula posterior, y a
-  30° casi solo el LCM. Hoy `valgo_0` solo carga el LCM superficial; su nota (Briese 2025, valgo) dice que en
-  extensión frenan también el ligamento oblicuo posterior (que no es pieza del modelo) y los cruzados, y sus marcas
-  ya muestran la apertura al cortar el LCA. Resaltar los cruzados en magenta pide releer en Briese 2025 qué mide
-  para ellos y la revisión del usuario. La cápsula posterior no la nombra ninguna fuente leída de la escena: no se
-  añade.
-- **Rotaciones de la tibia (test del dial) sin la esquina posterolateral** (usuario, 2026-12-11, tras revisarlo el
-  proyecto de tests ortopédicos): `rotacion_90` y `rotacion_30` resaltan como cargados el LCM superficial y el LCA
-  (Willinger 2020), no la esquina posterolateral, y se ven en una sola rodilla de frente. Enseñan el movimiento y el
-  ángulo del test del dial, pero no por qué es positivo en una lesión de la esquina ni la diferencia entre 30° y 90°
-  (esquina sola frente a esquina y LCP). El modelo ya tiene el poplíteo, el ligamento popliteoperoneo y el arqueado
-  (este último con su límite conocido: dentro de la tibia desde 60°). Resaltarlos pide una fuente leída de su
-  tensión o alargamiento en la rotación externa a 30° y a 90°, y la revisión del usuario; mientras, el catálogo
-  sigue igual y el proyecto las usa solo para el movimiento.
+- **Test del dial, 30° frente a 90°**: por qué un aumento solo a 30° es la esquina sola y a 30° y 90° la esquina con
+  el LCP. Nau 2005 deja el LCP intacto (cifras parecidas a 30° y a 90°); pide leer Grood 1988 (doi
+  10.2106/00004623-198870010-00014) y Gollehon 1987 (doi 10.2106/00004623-198769020-00010).
+- **Cápsula posterior y LCP en el valgo a 0°**: Briese 2025 (valgo) no los corta ni da cifras; no se añaden.
+- **Ligamento poplíteo arqueado**: no va en la esquina posterolateral del varo ni del dial (Nau 2005 secciona el
+  poplíteo, el popliteoperoneo y el LLE) y tiene su límite conocido (dentro de la tibia desde 60°).
 
 ### Patología en 3D, niveles 1 y 2 (2026-12-11; pendiente de revisión del usuario)
 
@@ -2549,14 +2541,17 @@ pendiente.
 
 1. **Estructura marcada como rota en su test**, sin geometría nueva y sin cifras. Los tests con `lesion` en
    `data/movimientos3d.js` llevan, sobre el deslizador, dos botones del mismo ancho: «Rodilla sana» (al entrar) y
-   «<ligamento> roto» (`lesion.corto`): «LCA roto» en el Lachman y el cajón anterior, «LCP roto» en el cajón
-   posterior, «LCM roto» en los valgos a 0° y 30°, «LLE roto» en el varo a 30°. Con la lesión, ese ligamento (uno de
-   `carga`) deja el magenta de «cargado» y se pinta en el rojo de «mal» de los juegos (`COLOR_ROTO`, #ff3b30) y
-   translúcido (`OPACIDAD_ROTO`, 0,45), su chip dice «Roto» y la leyenda «Roto: …». Es un esquema: no se corta ni se
-   deshilacha la forma. En el movimiento solo se ven huesos y ligamentos al entrar desde un enlace o «Ver en 3D», así
-   que el rojo no se confunde con las arterias; con Tejidos a la vista, el rojo translúcido sigue siendo distinto del
-   músculo (pendiente de mirarlo en el móvil). Nunca en «¿Qué test es?» (el test va sin nombre). No sale en la flexión
-   ni en las rotaciones o el deslizamiento de la rótula (no son candidatos).
+   «<lesión>» (`lesion.corto`): «LCA roto» en el Lachman y el cajón anterior, «LCP roto» en el cajón posterior, «LCM
+   roto» en los valgos a 0° y 30°, «Esquina posterolateral rota» en los varos a 0° y 30° y en las rotaciones (test
+   del dial). Con la lesión, lo roto (`pieza`, una de `carga`, o `piezas`, de `carga` o `resaltar`; `piezasLesion()`)
+   deja el magenta de «cargado» y se pinta **discontinuo** (usuario, 2026-12-11: el rojo translúcido de antes se
+   confundía con el «Más largo» de `ESCALA_ALARGAMIENTO`): tramos alternos transparentes cada 4 mm a lo largo de la
+   pieza (`discontinuo()`, `entrena-3d.js`, un `discard` en el fragmento que se encadena con el pliegue; en el tubo y
+   la forma, a lo largo de la recta entre inserciones; en el poplíteo y el popliteoperoneo, a lo largo del lado mayor
+   de su caja), en un gris pizarra oscuro (`COLOR_ROTO`, #334155: no está en la escala, no es el magenta ni el gris
+   claro de «no lo carga»). Su chip dice «Roto» y la leyenda «Roto (discontinuo): …». Es un esquema: sin geometría
+   nueva. Nunca en «¿Qué test es?» (el test va sin nombre). No sale en la flexión ni en el deslizamiento de la
+   rótula. El botón de la lesión pasa a dos líneas si no cabe, nunca con «…».
 2. **El test con más desplazamiento**: con la lesión elegida, el deslizador acaba en la cifra de la rodilla
    lesionada y se pone ahí (`rangoTest()`, `valorInicialLesion()`, `lib/movimiento3d.js`), solo donde esa cifra ya era
    una marca del test con fuente leída — `problemasMovimiento()` rechaza una `lesion.valor` que no sea una marca, una
@@ -2564,14 +2559,13 @@ pendiente.
    - Lachman: 13 mm, media sin LCA con el KT-1000 (Daniel, citado en Rohman 2016);
    - cajón anterior a 90°: 16 mm sin LCA en cadáver, 134 N (Nhan 2021, tabla 1);
    - cajón posterior a 90°: 9,8 mm de más que la rodilla intacta con el LCP cortado (Briese 2025, LCP, tabla 1);
-   - valgo a 0° y 30°: 3,2 y 6 mm de más con el LCM profundo y superficial cortados (Briese 2025, valgo, tabla 1).
+   - valgo a 0° y 30°: 3,2 y 6 mm de más con el LCM profundo y superficial cortados (Briese 2025, valgo, tabla 1);
+   - varo a 0° y 30°: 5,18° y 6,12° de varo con poplíteo, popliteoperoneo y LLE seccionados (Nau 2005);
+   - rotación a 30° y 90°: 22,63° y 21,87° de rotación externa con la esquina seccionada y el LCP intacto (Nau 2005).
    «Rodilla sana» vuelve al rango de siempre y deja el valor donde estaba. La leyenda del menú (plegada, «Leyenda,
    cómo está hecho y fuentes») dice de dónde sale la cifra (`lesion.texto`).
-   **Decisión conservadora pendiente del usuario — varo a 30°**: sus dos marcas (4 mm, LaPrade citado en Figueroa
-   2021; 5,4 mm, Henningsen 2023) son de la esquina posterolateral entera, no del LLE solo, y ninguna fuente leída da
-   la apertura con solo el LLE roto. Así que su lesión es solo de nivel 1 (`sinCifra`, que la leyenda muestra): el LLE
-   en rojo y el deslizador como siempre. Si el usuario prefiere «Lesión de la esquina posterolateral» con los 5,4 mm,
-   habría que decir qué se pinta roto, porque el tendón poplíteo y el ligamento popliteoperoneo no van como tubo.
+   La decisión conservadora de antes (varo a 30° solo de nivel 1, con el LLE solo) queda sustituida por la esquina
+   posterolateral de Nau 2005 (abajo). El motor sigue aceptando `sinCifra` para una lesión sin cifra leída.
 - **Enlace fijo**: `?lesion=1` (`leerEnlace3d()`, `enlaceEscena3d(…, { lesion: true })`, `lib/entrena.js`) abre la
   escena con la lesión y, sin `angulo`, en su cifra (sin cifra, al final de siempre); `angulo` se lleva al rango de la
   rodilla lesionada, con aviso; `lesion=0` o una escena sin lesión la abren sana (esta última con aviso). El catálogo
@@ -2579,6 +2573,42 @@ pendiente.
 - Al salir y volver a entrar con el botón Movimiento, vuelve con la lesión si estaba (`ULTIMO_MOV.lesion`).
 - Dato del juego: nunca en el payload, los resúmenes ni el prompt de IA (unit: ningún módulo de la valoración importa
   los movimientos 3D ni sus textos). Unit «Entrena 3D: patología», smoke `entrena-3d-lesion` (320 px y panel ancho).
+
+### Esquina posterolateral, freno secundario y lesión discontinua (2026-12-11; pendiente de revisión del usuario)
+
+Aprobado por el usuario el 2026-12-11, para mirarlo en el móvil.
+
+- **Varo en grados y varo a 0°.** Nau 2005 (Am J Sports Med 33(12):1838-45, PDF del usuario, leído entero en la
+  sesión principal): 10 rodillas de cadáver, par en varo de 5 N·m (pp. 1839, 1842, figs. 6-7): intacta 2,59 ± 0,88° a
+  0° y 3,23 ± 0,75° a 30°; con el poplíteo, el ligamento popliteoperoneo y el LLE seccionados en bloque (p. 1840),
+  5,18 ± 1,32° y 6,12 ± 1,74°. Sin cifras por estructura. `varo_30` pasa a grados (`unidad: '°'`; `giroApertura()`
+  bascula la tibia esos grados, sin pasar por medidas del modelo) y se añade `varo_0` (mismo motor, base 0°), los dos
+  de 0 a 8°, con las marcas de Nau. Las marcas antiguas en mm (los 4 mm de LaPrade, citado en Figueroa 2021, y los
+  5,4 mm de Henningsen 2023) no tienen cifra en grados con fuente: salen de las marcas y quedan en la nota, sin
+  convertir. Qué frena a 0°, como lo dice Nau citando a otros: «según Nau 2005, citando a Nielsen y Helmig, el LLE
+  es el freno principal; y citando a Gollehon y cols., solo la sección combinada del LLE y del complejo
+  poplíteo-arqueado aumenta el varo». El test de la 4b «Varo forzado a unos 30° de flexión» lleva ahora
+  `mov3d: ['varo_30', 'varo_0']` (su criterio ya pide repetirlo a 0°).
+- **La esquina posterolateral, como una estructura.** En los dos varos y en las dos rotaciones, el LLE carga (tubo)
+  y el poplíteo (su tendón va con el músculo: no hay pieza de tendón aparte) y el ligamento popliteoperoneo van en
+  magenta (`resaltar`), sin repartir por estructura. La lesión, «Esquina posterolateral rota» (`lesion.piezas`), las
+  pinta las tres discontinuas; nivel 2 en las cifras de Nau.
+- **Test del dial** (`rotacion_30`, `rotacion_90`): Nau 2005 con par externo de 5 N·m (p. 1842, figs. 4-5): intacta
+  11,01 ± 4,15° a 30° y 10,97 ± 3,49° a 90°; seccionada 22,63 ± 5,94° y 21,87 ± 4,39°, con el LCP intacto. El
+  deslizador ya iba en grados de rotación externa (positivo), así que hay nivel 2: el rango sube a 23° y 22°, y la
+  rotación a 90° recalculó su `separa` (`separar-tests.mjs`; a 30° no hace falta). Las cifras de Moewis 2016 (in
+  vivo, 2,5 Nm) y las de Nau (cadáver, 5 N·m) conviven como marcas: la nota avisa de que no se comparan entre sí.
+- **LCA, freno secundario del valgo a 0°** (`secundaria: { piezas: ['lca'], fuente: 'Briese 2025 (valgo)' }`): en
+  rosa claro (`COLOR_SECUNDARIA`, #f9a8d4), con chip «Freno secundario» y su línea en la leyenda. Briese 2025 (valgo),
+  tabla 1, p. 2442, apertura medial a 0°/30° con 10 N·m: intacta 5,0/6,0 mm; tras el LCM profundo 5,3/6,3; tras el
+  superficial 8,2/12,0; tras el oblicuo posterior 11,4/16,7; tras el LCA 16,9/25,5. El LCA se cortó el último, en un
+  orden fijo (limitación, p. 2444): su aporte es acumulado. Es una restricción secundaria (introducción, p. 2439); más
+  de 10 mm en extensión sugiere una lesión añadida del oblicuo posterior (p. 2443). Del LCP y de la cápsula posterior
+  no dice nada: no se añaden.
+- **Herramientas**: `colateral.mjs`, `cruzados.mjs` y `medir-flexion.mjs` buscaban el botón Movimiento de la barra
+  como menú (`[data-v3-menu="movimiento"]`); desde que es un interruptor (2026-12-07) es `[data-v3="movimiento"]`, y
+  `colateral.mjs` no arrancaba. Corregido en las tres; `rodilla-colateral.json` y `rodilla-meniscos.json`
+  regenerados con los movimientos nuevos.
 
 **Patología en 3D, nivel 3 (propuesta, pendiente).** Geometría nueva dibujada (asa de cubo, fractura de Segond,
 lesión del cartílago, edema óseo): cara, solo si un punto de estudio concreto lo pide, con su fuente y la revisión

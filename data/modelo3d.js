@@ -81,7 +81,7 @@ const PIEZAS_RODILLA = [
   { ...P('cartilago_tibia', 'Cartílago articular de la tibia (esquemático, dibujado por PhysiQ)', 'cartilago', 9, 'hueso'), de: 'tibia',
     nota: 'Las dos mesetas, hasta la periferia de cada menisco. Grosor: meseta medial 1,4–1,8 mm; lateral 1,7–2,5 (Chen 2022).' },
   { ...P('cartilago_rotula', 'Cartílago articular de la rótula (esquemático, dibujado por PhysiQ)', 'cartilago', 9, 'hueso'), de: 'rotula',
-    nota: 'Cara posterior, sin el vértice. Grosor: 1,7–3,1 mm, el mayor de la rodilla, en el centro de la carilla medial (Chen 2022).' },
+    nota: 'Cara posterior, sin el cuarto inferior (el vértice, no articular). Grosor: 1,7–3,1 mm, el mayor de la rodilla, en el centro de la carilla medial (Chen 2022). Ese cuarto es aproximado: en radiografías laterales, la superficie articular de la rótula más frecuente mide unos 3,3 de sus 4,5 cm (Grelsamer 1994); el resto, ≈27 %, es una cuenta nuestra.', fuentes: ['Grelsamer 1994'] },
   // Interior de la articulación
   P('lca', 'Ligamento cruzado anterior', 'ligamento', 8, 'articular', 'lca'),
   P('lcp', 'Ligamento cruzado posterior', 'ligamento', 8, 'articular', 'lcp'),

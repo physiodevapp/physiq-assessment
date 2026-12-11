@@ -20,9 +20,10 @@ const { BLOQUES_EJERCICIO: EJERCICIO } = await import('../data/ejercicio.js');
 const { IMPLANTES } = await import('../data/comun.js');
 const NEURO = await import('../data/neuro.js');
 const { MOVIMIENTOS_3D: MOVIMIENTOS } = await import('../data/movimientos3d.js');
+const { MODELOS_3D: MODELOS } = await import('../data/modelo3d.js');
 const { testPuntua } = await import('../phase4b.js');
 const { construirReferencias } = await import('./referencias.mjs');
 
 const outPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'referencias.md');
-writeFileSync(outPath, construirReferencias({ ...datos, PLAN_TRATAMIENTO, IRRITABILIDAD, CONDICIONES, FARMACOS, EJERCICIO, IMPLANTES, NEURO, MOVIMIENTOS, REFERENCIAS, testPuntua }));
+writeFileSync(outPath, construirReferencias({ ...datos, PLAN_TRATAMIENTO, IRRITABILIDAD, CONDICIONES, FARMACOS, EJERCICIO, IMPLANTES, NEURO, MOVIMIENTOS, MODELOS, REFERENCIAS, testPuntua }));
 console.log(`Wrote ${outPath}`);

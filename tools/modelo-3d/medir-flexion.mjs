@@ -363,7 +363,7 @@ async function capturarTodo() {
   const estado = () => page.evaluate(() => document.querySelector('.visor-3d').estado());
   const preparar = o => page.evaluate(o => document.querySelector('.visor-3d').preparar(o), o);
   const poner = async a => { await page.$eval('#v3MovRango', (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, a); await page.waitForTimeout(250); };
-  await page.click('.v3-herr [data-v3-menu="movimiento"]');
+  await page.click('.v3-herr [data-v3="movimiento"]');
   await page.waitForSelector('#v3MovRango');
   const e0 = await estado(); if (e0.movimiento?.id !== 'flexion') throw new Error('no ha entrado en la flexión');
   const dirGeo = path.join(SALIDA, 'geo'), dirFotos = path.join(SALIDA, 'capturas'); fs.mkdirSync(dirGeo, { recursive: true }); fs.mkdirSync(dirFotos, { recursive: true });

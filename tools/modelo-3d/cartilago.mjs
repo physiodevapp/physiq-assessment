@@ -41,7 +41,11 @@ export const ARISTA_MM = 4;        // aristas más largas se parten
 export const FRENTE_MM = { condilos: 7, troclea: 7 };   // «frente a»: a menos de esto de la otra superficie
 export const CRUZADOS_MM = 1.5, HOFFA_MM = 1.0, ISLA_MM2 = 40;
 export const FI_MAX = 140;         // el cartílago de los cóndilos no pasa, hacia atrás y arriba, del ángulo del final de la flexión del modelo
-export const APICE = 0.25;         // cuarto inferior de la cara posterior de la rótula, no articular (regla anatómica general, sin fuente leída)
+// Cuarto inferior de la cara posterior de la rótula, no articular. Apoyo aproximado (usuario, 2026-12-11): Grelsamer
+// 1994 (Am J Sports Med 22(1):61-66, tabla 1, radiografías laterales): en el tipo I, el 85 % (tabla 2), la rótula mide
+// 4,5 ± 0,5 cm y su superficie articular 3,3 ± 0,4 cm, así que el polo no articular sería ≈27 % de la altura; esa
+// cuenta es nuestra (una diferencia de medias) y sale de radiografías, no de anatomía. No se regenera el modelo.
+export const APICE = 0.25;
 export const AGUJERO_VERTICES = 40; // un agujero con menos vértices se rellena
 export const ANGULOS = Array.from({ length: 29 }, (_, i) => i * 5);
 

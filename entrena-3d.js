@@ -15,7 +15,7 @@ import { MeshoptDecoder } from './lib/vendor/three/addons/libs/meshopt_decoder.m
 import { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, OPACIDAD_3D as OPACIDAD } from './data/modelo3d.js';
 import { esHueso, estadoInicial3d, capaEntrada, fraccionEnvolvente, pesosFormas, angulosFormas, juegosFormas, piezaVisible, piezaFondo, piezasVisibles, piezaOcultaVisible, ocultarPieza, mostrarPieza, mostrarUltima, quitarCapa, ponerCapa, capaConPiezas, pieza, gruposLista, RADIO_ZONA } from './lib/modelo3d.js';
 import { enlacesAnatomia } from './lib/tests-4b.js';
-import { poseHuesos, ejeDesdePuntos, insercionesEnPose, alargamientos, colorAlargamiento, ESCALA_ALARGAMIENTO, DIRECCIONES, aplicarGiros, gruposMovimientos, rangoTest, valorInicialLesion } from './lib/movimiento3d.js';
+import { poseHuesos, ejeDesdePuntos, insercionesEnPose, alargamientos, colorAlargamiento, ESCALA_ALARGAMIENTO, DIRECCIONES, aplicarGiros, gruposMovimientos, rangoTest, valorInicialLesion, piezasLesion } from './lib/movimiento3d.js';
 // El .glb va comprimido con meshopt (tools/modelo-3d/comprimir.mjs): el decodificador es el de three.js,
 // copiado sin cambios, sin red (wasm dentro del propio archivo).
 const cargador = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -435,17 +435,45 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   const conCurva = mov => baseDe(mov)?.ligamentos || null;
   const ligamentosMov = () => Object.entries(INSERCIONES || {}).filter(([lig, ins]) => (!conCurva(MOV.mov) || conCurva(MOV.mov)[lig]) && !ocultos(MOV.mov).includes(lig) && Object.keys(ins).every(h => !ocultos(MOV.mov).includes(h)));
   const COLOR_CARGA = COLOR_ELEGIDA, COLOR_SIN_CARGA = 0x9ca3af;
-  // «Patología en 3D», nivel 1 (pendiente de revisión del usuario): el ligamento roto del test, en rojo y translúcido
-  // en vez del magenta de «cargado» (sin geometría nueva). El rojo es el de «mal» de los juegos; en el movimiento solo
-  // se ven huesos y ligamentos, así que no se confunde con las arterias.
-  const COLOR_ROTO = 0xff3b30, OPACIDAD_ROTO = 0.45;
+  // «Patología en 3D», nivel 1 (pendiente de revisión del usuario): lo roto del test, discontinuo (tramos alternos
+  // transparentes a lo largo de la pieza, `discontinuo()`) y en un gris pizarra oscuro en vez del magenta de «cargado»
+  // (usuario, 2026-12-11: el rojo translúcido se confundía con el «Más largo» de ESCALA_ALARGAMIENTO). Sin geometría
+  // nueva. Ese gris no está en la escala ni es el magenta, ni el gris claro de «no lo carga».
+  const COLOR_ROTO = 0x334155, PASO_ROTO = 0.004;   // un tramo lleno y uno vacío cada 4 mm
+  // Freno secundario (`secundaria`: el LCA en el valgo a 0°): carga, pero menos; un rosa claro, de la familia del magenta.
+  const COLOR_SECUNDARIA = 0xf9a8d4;
   const lesionActiva = () => !!(MOV && esTest() && !MOV.oculto && MOV.lesion && MOV.mov.lesion);
-  const roto = lig => lesionActiva() && MOV.mov.lesion.pieza === lig;
+  const roto = lig => lesionActiva() && piezasLesion(MOV.mov.lesion).includes(lig);
+  const secundaria = lig => esTest() && !MOV.oculto && (MOV.mov.secundaria?.piezas || []).includes(lig);
+  // Tramos alternos transparentes a lo largo del eje A→B (en el mundo), en el fragmento: vale para el tubo, la forma del
+  // ligamento y las piezas resaltadas (con piel y pliegue, así que se encadena con su onBeforeCompile). `activo` lo
+  // enciende y lo apaga sin recompilar.
+  function discontinuo(mat, activo, a, b) {
+    if (!mat.userData.disc) {
+      const u = { uDisc: { value: 0 }, uDiscA: { value: new THREE.Vector3() }, uDiscD: { value: new THREE.Vector3(0, 1, 0) }, uDiscPaso: { value: PASO_ROTO } };
+      mat.userData.disc = u;
+      const previo = mat.onBeforeCompile, clave = mat.customProgramCacheKey;
+      mat.onBeforeCompile = (sh, r) => {
+        previo.call(mat, sh, r);
+        Object.assign(sh.uniforms, u);
+        sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vDiscW;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n  vDiscW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uDisc;\nuniform vec3 uDiscA;\nuniform vec3 uDiscD;\nuniform float uDiscPaso;\nvarying vec3 vDiscW;\nvoid main() {\n  if (uDisc > 0.5 && fract(dot(vDiscW - uDiscA, uDiscD) / uDiscPaso) > 0.5) discard;');
+      };
+      mat.customProgramCacheKey = () => clave.call(mat) + '|disc';
+      mat.needsUpdate = true;
+    }
+    const u = mat.userData.disc;
+    u.uDisc.value = activo ? 1 : 0;
+    if (activo && a && b) { u.uDiscA.value.copy(a); u.uDiscD.value.copy(b).sub(a).normalize(); }
+  }
+  // El eje de una pieza sin tubo (las de `resaltar`): la diagonal más larga de su caja en el mundo.
+  const ejePieza = m => { const c = new THREE.Box3().setFromObject(m), t = c.getSize(new THREE.Vector3()), k = t.x >= t.y && t.x >= t.z ? 'x' : t.y >= t.z ? 'y' : 'z';
+    const a = c.min.clone(), b = c.max.clone(); for (const j of ['x', 'y', 'z']) if (j !== k) a[j] = b[j] = (c.min[j] + c.max[j]) / 2; return [a, b]; };
   const rangoMov = () => esTest() ? rangoTest(MOV.mov, lesionActiva()) : MOV.mov.rango;
   const numero = v => String(Math.round(v * 10) / 10).replace('.', ',');
   // Rotación: el sentido va con el valor («10° ext.», «4° int.»); los tests en mm, con decimales.
   const textoValor = (largo = false) => MOV.mov.tipo === 'rotacion' ? `${numero(Math.abs(MOV.angulo))}${largo ? ' grados' : '°'}${MOV.angulo > 0 ? (largo ? ' de rotación externa' : ' ext.') : MOV.angulo < 0 ? (largo ? ' de rotación interna' : ' int.') : ''}`
-    : esTest() && !enGrados() ? `${numero(MOV.angulo)}${largo ? ' milímetros' : ' mm'}` : `${Math.round(MOV.angulo)}${largo ? ' grados' : '°'}`;
+    : esTest() && !enGrados() ? `${numero(MOV.angulo)}${largo ? ' milímetros' : ' mm'}` : esTest() ? `${numero(MOV.angulo)}${largo ? ' grados' : '°'}` : `${Math.round(MOV.angulo)}${largo ? ' grados' : '°'}`;
   const insignia = () => MOV.mov.tipo === 'rotacion' ? numero(MOV.angulo) + '°' : esTest() ? numero(MOV.angulo) : Math.round(MOV.angulo) + '°';
   const esTest = () => ['traslacion', 'apertura', 'rotacion'].includes(MOV?.mov.tipo);
   const enGrados = () => !esTest() || MOV.mov.unidad === '°';
@@ -711,7 +739,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     // carga (en magenta) y las demás en gris.
     const ligs = ligamentosMov(), e = esTest() ? {} : alargamientos(MOV.mov, MOV.angulo, puntos, Object.fromEntries(ligs), movimientos);
     MOV.alargamiento = e;
-    const colorLig = lig => roto(lig) ? COLOR_ROTO : esTest() ? (!MOV.oculto && MOV.mov.carga.includes(lig) ? COLOR_CARGA : COLOR_SIN_CARGA) : colorAlargamiento(e[lig]);
+    const colorLig = lig => roto(lig) ? COLOR_ROTO : secundaria(lig) ? COLOR_SECUNDARIA : esTest() ? (!MOV.oculto && MOV.mov.carga.includes(lig) ? COLOR_CARGA : COLOR_SIN_CARGA) : colorAlargamiento(e[lig]);
     curvasPose.clear();
     for (const [lig, ins] of ligs) if (LIG_CURVOS.has(lig) && mallas[lig]) curvasPose.set(lig, curvaCruzado(lig, ins, giros));
     if (curvasPose.size === 2) {
@@ -738,8 +766,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       toque.name = 'toque:' + lig; tubo.add(toque);
       grupoMov.add(tubo);
       if (LIG_MALLA.has(lig) && mallas[lig]) grupoMov.add(LIG_CURVOS.has(lig) ? formaCruzado(lig, ins, giros, colorLig(lig)) : formaLigamento(lig, ins, giros, colorLig(lig), colateralAparta(lig)));
-      // Roto: translúcido (la forma, o el tubo si no la tiene), para que se lea «no frena» y no «carga».
-      if (roto(lig)) for (const x of [tubo, grupoMov.getObjectByName('forma:' + lig)].filter(Boolean)) Object.assign(x.material, { transparent: true, opacity: OPACIDAD_ROTO, depthWrite: false });
+      // Roto: discontinuo (la forma y el tubo), para que se lea «no frena» y no «carga».
+      if (roto(lig)) for (const x of [tubo, grupoMov.getObjectByName('forma:' + lig)].filter(Boolean)) discontinuo(x.material, true, a, b);
     }
     // Un test: una flecha en la tuberosidad tibial hacia donde la mano lleva la tibia (decisión 7: las
     // manos del examinador como flechas, nunca un avatar).
@@ -775,9 +803,9 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   }
   const tubosIds = () => new Set(MOV ? ligamentosMov().map(([lig]) => lig) : []);
   // El estado de un ligamento en este momento (chips de la leyenda y su ficha).
-  const estadoLig = lig => roto(lig) ? 'Roto' : resaltados().includes(lig) ? 'Se estira' : esTest() ? (MOV.mov.carga.includes(lig) ? 'Lo pone a prueba' : 'No lo carga') : (ESCALA_ALARGAMIENTO.find(k => (MOV.alargamiento || {})[lig] <= k.hasta)?.texto || '');
+  const estadoLig = lig => roto(lig) ? 'Roto' : secundaria(lig) ? 'Freno secundario' : resaltados().includes(lig) ? 'Se estira' : esTest() ? (MOV.mov.carga.includes(lig) ? 'Lo pone a prueba' : 'No lo carga') : (ESCALA_ALARGAMIENTO.find(k => (MOV.alargamiento || {})[lig] <= k.hasta)?.texto || '');
   const resaltados = () => esTest() && !MOV.oculto ? (MOV.mov.resaltar || []) : [];
-  const colorChip = lig => resaltados().includes(lig) ? '#' + new THREE.Color(COLOR_CARGA).getHexString() : '#' + new THREE.Color(grupoMov.getObjectByName('tubo:' + lig)?.userData.color ?? COLOR_SIN_CARGA).getHexString();
+  const colorChip = lig => resaltados().includes(lig) ? '#' + new THREE.Color(roto(lig) ? COLOR_ROTO : COLOR_CARGA).getHexString() : '#' + new THREE.Color(grupoMov.getObjectByName('tubo:' + lig)?.userData.color ?? COLOR_SIN_CARGA).getHexString();
   // En un test, primero lo que carga (en magenta): es lo que importa y no debe quedar fuera de la fila.
   const chipsHTML = () => [...resaltados().map(id => [id]), ...ligamentosMov()].sort(([a], [b]) => esTest() ? MOV.mov.carga.includes(b) - MOV.mov.carga.includes(a) : 0).map(([lig]) => { const pz = pieza(M, lig); return `<button class="v3-chip" data-v3-pieza="${lig}" aria-pressed="${E.elegida === lig}"><i data-chip-color="${lig}" style="background:${colorChip(lig)}"></i><b>${esc(pz?.corto || pz?.nombre || lig)}</b><span data-chip-txt="${lig}">${esc(estadoLig(lig))}</span></button>`; }).join('');
   // Tras los ligamentos con curva, los demás tejidos que se ven, en su color y sin estado: se mueven con la
@@ -845,7 +873,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     const m = MOV.mov, e = MOV.alargamiento || {};
     const chip = c => `<i style="background:#${new THREE.Color(c).getHexString()}"></i>`;
     const escala = esTest()
-      ? `${lesionActiva() ? `<span class="v3-mov-ley">${chip(COLOR_ROTO)}Roto: ${esc(nombreLig(m.lesion.pieza))}</span>` : ''}${m.carga.filter(l => !roto(l)).length ? `<span class="v3-mov-ley">${chip(COLOR_CARGA)}Carga: ${esc(m.carga.filter(l => !roto(l)).map(nombreLig).join(', '))}</span>` : ''}${(m.resaltar || []).length ? `<span class="v3-mov-ley">${chip(COLOR_CARGA)}Se estira: ${esc(m.resaltar.map(nombreLig).join(', '))}</span>` : ''}${m.freno ? `<span class="v3-mov-ley">Freno: ${esc(m.freno)}</span>` : ''}<span class="v3-mov-ley">${chip(COLOR_SIN_CARGA)}${m.carga.length ? 'Los demás' : 'Ligamentos (no los carga)'}</span>`
+      ? `${lesionActiva() ? `<span class="v3-mov-ley">${chip(COLOR_ROTO)}Roto (discontinuo): ${esc(piezasLesion(m.lesion).map(nombreLig).join(', '))}</span>` : ''}${m.carga.filter(l => !roto(l)).length ? `<span class="v3-mov-ley">${chip(COLOR_CARGA)}Carga: ${esc(m.carga.filter(l => !roto(l)).map(nombreLig).join(', '))}</span>` : ''}${(m.secundaria?.piezas || []).length && !MOV.oculto ? `<span class="v3-mov-ley">${chip(COLOR_SECUNDARIA)}Freno secundario: ${esc(m.secundaria.piezas.map(nombreLig).join(', '))}</span>` : ''}${(m.resaltar || []).filter(l => !roto(l)).length ? `<span class="v3-mov-ley">${chip(COLOR_CARGA)}Se estira: ${esc(m.resaltar.filter(l => !roto(l)).map(nombreLig).join(', '))}</span>` : ''}${m.freno ? `<span class="v3-mov-ley">Freno: ${esc(m.freno)}</span>` : ''}<span class="v3-mov-ley">${chip(COLOR_SIN_CARGA)}${m.carga.length ? 'Los demás' : 'Ligamentos (no los carga)'}</span>`
       : ESCALA_ALARGAMIENTO.map(x => `<span class="v3-mov-ley">${chip(x.color)}${esc(x.texto)}</span>`).join('');
     const notas = esTest() ? '' : Object.entries(conCurva(m) || {}).filter(([, c]) => c.nota).map(([lig, c]) => `<p class="v3-pop-nota"><b>${esc(nombreLig(lig))}:</b> ${esc(c.nota)}</p>`).join('');
     // Se abre desde el nombre del panel (usuario, 2026-12-07): primero la lista agrupada (su primer grupo,
@@ -869,7 +897,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   };
   // La lesión en la leyenda: qué se ve roto y de dónde sale la cifra a la que llega el deslizador (o por qué no hay).
   const lesionPopHTML = m => !m.lesion || MOV.oculto ? '' : lesionActiva()
-    ? `<p class="v3-pop-nota v3-lesion-nota"><b>${esc(m.lesion.corto)}</b> (esquema): en rojo y translúcido, sin geometría nueva. ${m.lesion.texto ? `El deslizador llega a ${esc(m.lesion.texto)}.` : esc(m.lesion.sinCifra)}</p>`
+    ? `<p class="v3-pop-nota v3-lesion-nota"><b>${esc(m.lesion.corto)}</b> (esquema): ${piezasLesion(m.lesion).length > 1 ? 'lo roto va' : 'va'} discontinuo, en gris oscuro, sin geometría nueva. ${m.lesion.texto ? `El deslizador llega a ${esc(m.lesion.texto)}.` : esc(m.lesion.sinCifra)}</p>`
     : `<p class="v3-pop-nota">«${esc(m.lesion.corto)}», junto al deslizador, enseña la rodilla con esa lesión${m.lesion.texto ? ' y la lleva a su cifra con fuente' : ''}.</p>`;
   const ligamentosMovHTML = e => ligamentosMov().map(([lig]) => { const x = ESCALA_ALARGAMIENTO.find(k => e[lig] <= k.hasta); return `<li><i style="background:#${new THREE.Color(x.color).getHexString()}"></i><span>${esc(nombreLig(lig))}</span><small>${esc(x.texto)}</small></li>`; }).join('');
   // El deslizador va abajo, dentro del visor (pintarPie0), para mover sin tapar el modelo; Leyenda abre el
@@ -1054,6 +1082,8 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
     for (const p of M.piezas) {
       // El cartílago articular (`de`: su hueso) se pinta con él: en su lugar, translúcido en el movimiento, de fondo.
       const m = mallas[p.id], b = m.userData.base, idLugar = LUGAR && (LUGAR.color.has(p.id) ? p.id : p.de && LUGAR.color.has(p.de) ? p.de : null), enLugar = !!idLugar;
+      // Fuera del movimiento no hay nada roto: la pieza vuelve a estar entera.
+      if (!MOV && m.material.userData.disc?.uDisc.value) { discontinuo(m.material, false); if (m.userData.dentro) discontinuo(m.userData.dentro.material, false); }
       // Movimiento: solo los huesos (menos los que el movimiento oculta) y los ligamentos como tubos.
       if (MOV) {
         // Los ligamentos con tubo no se ven como malla; los huesos, translúcidos (los cruzados van por la
@@ -1067,7 +1097,10 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
         const fondoOpaco = fondo && huesoFondoOpaco();
         m.visible = !tubo && !ocultos(MOV.mov).includes(p.id) && (fondo || resalte || piezaVisible(p, E)); m.userData.fondo = fondo && !fondoOpaco;
         const el = E.elegida === p.id, resaltada = (el && (!E.aislada || E.aislada !== p.id) || resalte) && !E.natural, apagada = E.elegida && !el && !E.aislada && !hueso && !resalte;
-        m.material.color.set(resaltada ? COLOR_ELEGIDA : b.color); m.material.emissive.set(resaltada ? COLOR_ELEGIDA : 0x000000); m.material.emissiveIntensity = resaltada ? 0.35 : 0;
+        // Una pieza resaltada que la lesión rompe (la esquina posterolateral): discontinua y en el gris de lo roto.
+        const rotaP = resalte && roto(p.id) && !E.natural, colorP = rotaP ? COLOR_ROTO : resaltada ? COLOR_ELEGIDA : b.color;
+        m.material.color.set(colorP); m.material.emissive.set(resaltada && !rotaP ? COLOR_ELEGIDA : 0x000000); m.material.emissiveIntensity = resaltada && !rotaP ? 0.35 : 0;
+        if (rotaP || m.material.userData.disc) { const [ea, eb] = rotaP ? ejePieza(m) : []; discontinuo(m.material, rotaP, ea, eb); if (m.userData.dentro) discontinuo(m.userData.dentro.material, rotaP, ea, eb); }
         // Tocar fuera con un hueso (o su cartílago) elegido lo enseña opaco y en su color, como fuera del movimiento
         // (usuario, 2026-12-07: translúcido, la pista «en su color» engañaba); los demás huesos siguen como estaban.
         const op = fondo ? (fondoOpaco ? 1 : OPACIDAD_FONDO) : hueso ? (el && (E.aislada || E.natural) ? 1 : huesoOpaco() ? 1 : OPACIDAD_HUESO_MOV) : apagada ? Math.min(b.opacidad, 0.18) : resalte ? Math.max(b.opacidad, 0.85) : b.opacidad;
@@ -1161,7 +1194,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   // Dos botones del mismo ancho: «Rodilla sana» y «<ligamento> roto» (solo en los tests con `lesion`, nunca en ¿Qué
   // test es?, donde el test va sin nombre).
   const lesionHTML = m => !m.lesion || MOV.oculto ? '' : `<div class="v3-mov-lesion" role="group" aria-label="Rodilla sana o con lesión">
-        <button class="v3-ficha-btn" data-v3="lesion" data-v3-lesion="0" aria-pressed="${!MOV.lesion}">Rodilla sana</button><button class="v3-ficha-btn v3-lesion-btn" data-v3="lesion" data-v3-lesion="1" aria-pressed="${!!MOV.lesion}" title="${esc(m.lesion.texto ? `Ver el ${nombreLig(m.lesion.pieza)} roto y llegar a ${m.lesion.texto}` : `Ver el ${nombreLig(m.lesion.pieza)} roto (sin cifra con fuente)`)}">${esc(m.lesion.corto)}</button></div>`;
+        <button class="v3-ficha-btn" data-v3="lesion" data-v3-lesion="0" aria-pressed="${!MOV.lesion}">Rodilla sana</button><button class="v3-ficha-btn v3-lesion-btn" data-v3="lesion" data-v3-lesion="1" aria-pressed="${!!MOV.lesion}" title="${esc(`Ver ${m.lesion.corto.toLowerCase()} (${piezasLesion(m.lesion).map(nombreLig).join(', ')})${m.lesion.texto ? ` y llegar a ${m.lesion.texto}` : ' (sin cifra con fuente)'}`)}">${esc(m.lesion.corto)}</button></div>`;
   function movHTML() {
     const m = MOV.mov, leyenda = ancho || MOV.leyenda;
     if (fichaMas && !ancho) return `<div class="v3-ficha v3-mov-pie v3-mov-corto"><div class="v3-mov-fila">${rangoHTML(m)}</div>
@@ -1799,7 +1832,7 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
   };
   // Cómo está pintada una pieza (para el humo: el cartílago articular va con su hueso)
   caja.pintada = id => { const m = mallas[id]; return m ? { visible: m.visible, opacidad: +m.material.opacity.toFixed(2), fondo: !!m.userData.fondo } : null; };
-  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda, #v3PanelPie .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info, #v3PanelPie .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de, #v3PanelFicha .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn:not([hidden])')].map(b => b.dataset.v3Menu || b.dataset.v3), panel: ancho, sistemas: [...E.sistemas], movimiento: MOV ? { id: MOV.mov.id, angulo: MOV.angulo, flecha: !!grupoMov.getObjectByName('flecha'), formasLig: grupoMov.children.filter(t => t.name.startsWith('forma:')).map(t => ({ id: t.name.slice(6), visible: t.visible, color: '#' + t.material.color.getHexString() })), tubos: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => ({ id: t.name.slice(5), visible: t.visible, pintado: t.material.visible, centro: t.position.toArray(), color: '#' + t.material.color.getHexString(), largo: +t.scale.y.toFixed(5) })), alargamiento: MOV.alargamiento, resaltados: resaltados().filter(id => mallas[id]?.visible).map(id => '#' + mallas[id].material.color.getHexString()), leyenda: MOV.leyenda, chips: [...raiz.querySelectorAll('button.v3-chip')].map(c => c.textContent.trim()), tipos: [...raiz.querySelectorAll('.v3-chip-tipo')].map(c => c.textContent.trim()) } : null, visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length, camara: camara.position.toArray().map(v => +v.toFixed(4)), huesoOpaco: MOV ? huesoOpaco() : null, ocultas: [...E.ocultas], opacidadFemur: mallas.femur ? +mallas.femur.material.opacity.toFixed(2) : null });
+  caja.estado = () => ({ ayuda: !!raiz.querySelector('#v3Elegida .v3-ayuda, #v3PanelPie .v3-ayuda'), info: !!raiz.querySelector('#v3Elegida .v3-info, #v3PanelPie .v3-info'), objetivo: controles.target.toArray().map(v => +v.toFixed(4)), distancia: +camara.position.distanceTo(controles.target).toFixed(4), vista: vistaActual, menu, capa: E.capa, soloCapa: E.soloCapa, interiores: Object.values(mallas).filter(m => m.userData.dentro).length, elegida: E.elegida, aislada: E.aislada, natural: !!E.natural, colorElegida: E.elegida ? '#' + mallas[E.elegida].material.color.getHexString() : null, lugar: LUGAR ? [...LUGAR.color.keys()] : null, coloresLugar: LUGAR ? [...new Set([...LUGAR.color.values()].map(c => '#' + new THREE.Color(c).getHexString()).concat(grupoLugar.children.map(m => '#' + m.material.color.getHexString())))] : [], zonasLugar: grupoLugar.children.length / 2, toque: ultimoToque, deFicha: raiz.querySelector('#v3Elegida .v3-de, #v3PanelFicha .v3-de')?.textContent || null, marca: marcaMalla.visible ? '#' + marcaMalla.material.color.getHexString() : null, bloqueado, viendo: VISTA ? VISTA.clave : null, herramientas: [...raiz.querySelectorAll('.v3-herr-btn:not([hidden])')].map(b => b.dataset.v3Menu || b.dataset.v3), panel: ancho, sistemas: [...E.sistemas], movimiento: MOV ? { id: MOV.mov.id, angulo: MOV.angulo, flecha: !!grupoMov.getObjectByName('flecha'), formasLig: grupoMov.children.filter(t => t.name.startsWith('forma:')).map(t => ({ id: t.name.slice(6), visible: t.visible, color: '#' + t.material.color.getHexString(), discontinuo: !!t.material.userData.disc?.uDisc.value })), tubos: grupoMov.children.filter(t => t.name.startsWith('tubo:')).map(t => ({ id: t.name.slice(5), visible: t.visible, pintado: t.material.visible, centro: t.position.toArray(), color: '#' + t.material.color.getHexString(), largo: +t.scale.y.toFixed(5), discontinuo: !!t.material.userData.disc?.uDisc.value })), piezasRotas: Object.keys(mallas).filter(id => mallas[id].material.userData.disc?.uDisc.value), alargamiento: MOV.alargamiento, resaltados: resaltados().filter(id => mallas[id]?.visible).map(id => '#' + mallas[id].material.color.getHexString()), leyenda: MOV.leyenda, chips: [...raiz.querySelectorAll('button.v3-chip')].map(c => c.textContent.trim()), tipos: [...raiz.querySelectorAll('.v3-chip-tipo')].map(c => c.textContent.trim()) } : null, visibles: Object.values(mallas).filter(m => m.visible && !m.userData.fondo).length, fondo: Object.values(mallas).filter(m => m.visible && m.userData.fondo).length, camara: camara.position.toArray().map(v => +v.toFixed(4)), huesoOpaco: MOV ? huesoOpaco() : null, ocultas: [...E.ocultas], opacidadFemur: mallas.femur ? +mallas.femur.material.opacity.toFixed(2) : null });
 
   // Pasar de una disposición a otra (girar la tableta, cambiar el tamaño de la ventana) sin recargar.
   const marco = raiz.querySelector('.v3-marco');
