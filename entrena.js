@@ -1735,7 +1735,7 @@ function empezarAnat3d({ escena = null } = {}) {
       _visor3d = v;
       // El aviso del enlace (id desconocido, valor fuera del rango), ya con la escena puesta: antes se borraba solo
       // mientras cargaba el modelo.
-      return (escena?.movimiento ? v.escena(escena.id, escena.valor) : Promise.resolve()).then(() => { if (escena?.aviso && gen === _visor3dGen) avisar(escena.aviso, { trofeo: false }); });
+      return (escena?.movimiento ? v.escena(escena.id, escena.valor, { lesion: !!escena.lesion }) : Promise.resolve()).then(() => { if (escena?.aviso && gen === _visor3dGen) avisar(escena.aviso, { trofeo: false }); });
     });
   }).catch(err => {
     const raiz = document.getElementById('anat3d');

@@ -733,6 +733,13 @@ span.chips { display: inline-flex; vertical-align: middle; }
 .v3-mov-fila { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
 .v3-mov-fila .v3-ficha-btn { flex: none; padding: 6px 12px; }
 .v3-mov-fila .v3-mov-rango { flex: 1; min-width: 0; }
+/* «Rodilla sana / LCA roto» (Patología en 3D, niveles 1 y 2; pendiente de revisión del usuario): dos botones del mismo
+   ancho en una fila propia sobre el deslizador; cabe a 320 px. La lesión, en el rojo de «mal». */
+.v3-mov-lesion { grid-column: 1 / -1; display: flex; gap: 6px; margin: 2px 0 4px; }
+/* En dos líneas si hace falta («Esquina posterolateral rota», 2026-12-11), nunca cortado con «…». */
+.v3-mov-lesion .v3-ficha-btn { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 4px 8px; white-space: normal; line-height: 1.15; overflow-wrap: anywhere; }
+.v3-mov-lesion .v3-lesion-btn[aria-pressed="true"] { border-color: var(--mal); background: var(--mal-bg); color: var(--mal); }
+.v3-panel .v3-mov-panel .v3-mov-lesion { order: 3; }
 .v3-ficha-btn[aria-pressed="true"] { border-color: var(--q); background: var(--q-bg); color: var(--q); }
 .v3-mov-pie .v3-mov-etq { margin: 0; min-width: 0; }
 .v3-mov-pie .v3-mov-rango { grid-column: 1 / -1; }
@@ -791,7 +798,10 @@ span.chips { display: inline-flex; vertical-align: middle; }
    sale del nombre del panel, un selector que se nota tocable («Flexión de rodilla ▾»). */
 .v3-herr-btn[aria-pressed="true"], .v3-marco:not(.v3-ancho) .v3-herr-btn[aria-pressed="true"] { background: var(--q); border-color: var(--q); color: var(--sobre); }
 .v3-herr-btn[aria-pressed="true"] .v3-insignia { box-shadow: 0 0 0 2px var(--surface); }
-.v3-mov-cab { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* Con flex-wrap, las etiquetas «esquema» pasan a otra línea en vez de aplastar el nombre del selector (panel ancho de
+   340 px entrando por un enlace fijo: solo se veía «▾», 2026-12-11). */
+.v3-mov-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.v3-mov-cab .v3-mov-sel { flex: 0 1 auto; }
 .v3-mov-pie .v3-mov-sel { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; min-height: 40px; padding: 4px 12px; border: 1.5px solid var(--q); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-weight: 700; font-size: .9rem; cursor: pointer; }
 .v3-mov-sel-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v3-mov-sel-ind { flex: none; color: var(--q); font-size: .8rem; }

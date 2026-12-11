@@ -692,7 +692,7 @@ test('menú Movimiento: la flexión va en «Movimiento» y los tests por plano (
   const ids = t => g.find(x => x.titulo === t).items.map(x => x.m.id).join(',');
   assert(ids('Movimiento') === 'flexion', ids('Movimiento'));
   assert(ids('Sagital') === 'lachman,cajon_anterior,cajon_posterior', ids('Sagital'));
-  assert(ids('Frontal (coronal)') === 'glide_rotula,valgo_0,valgo_30,varo_30', ids('Frontal (coronal)'));
+  assert(ids('Frontal (coronal)') === 'glide_rotula,valgo_0,valgo_30,varo_0,varo_30', ids('Frontal (coronal)'));
   assert(ids('Transversal') === 'rotacion_90,rotacion_30', ids('Transversal'));
   const todos = g.flatMap(x => x.items.map(y => y.i)).sort((a, b) => a - b);
   assert(todos.join() === lista.map((_, i) => i).join(), 'cada movimiento una vez, con su índice');
@@ -814,16 +814,18 @@ test('motor de movimiento: al meterse en la escotadura, la rótula nunca atravie
   for (let a = 10; a <= 140; a += 10) assert.ok(minimo(a) >= hueco0 - 0.5, `a ${a}°: ${minimo(a).toFixed(2)} mm del fémur (a 0°, ${hueco0.toFixed(2)})`);
 });
 
-test('motor de movimiento: estrés en valgo y en varo — abre el lado que toca los mm del deslizador y estira su colateral', () => {
+test('motor de movimiento: estrés en valgo y en varo — abre el lado que toca (mm en el valgo, grados en el varo) y estira su colateral', () => {
   const lista = MOVIMIENTOS_3D.rodilla;
   const ligs = Object.fromEntries(Object.entries(INS).filter(([k]) => ['lca', 'lcp', 'lcm_superficial', 'lle'].includes(k)));
-  for (const [id, lado, col, otro] of [['valgo_0', 'medial', 'lcm_superficial', 'lle'], ['valgo_30', 'medial', 'lcm_superficial', 'lle'], ['varo_30', 'lateral', 'lle', 'lcm_superficial']]) {
+  for (const [id, lado, col, otro, unidad] of [['valgo_0', 'medial', 'lcm_superficial', 'lle', 'mm'], ['valgo_30', 'medial', 'lcm_superficial', 'lle', 'mm'], ['varo_0', 'lateral', 'lle', 'lcm_superficial', '°'], ['varo_30', 'lateral', 'lle', 'lcm_superficial', '°']]) {
     const m = lista.find(x => x.id === id);
-    assert.ok(m && m.tipo === 'apertura' && m.lado === lado && m.carga.join() === col, id);
-    // Sin la base: el cóndilo del lado que se abre baja justo los mm del deslizador; el de la bisagra no se mueve
-    const g = MV.giroApertura(m, 8, PUNTOS), abre = PUNTOS[MV.CONDILOS[lado]], bis = PUNTOS[MV.CONDILOS[lado === 'medial' ? 'lateral' : 'medial']];
+    assert.ok(m && m.tipo === 'apertura' && m.lado === lado && m.carga.join() === col && m.unidad === unidad, id);
+    // Sin la base: en mm, el cóndilo del lado que se abre baja justo los mm del deslizador; en grados (el varo de
+    // Nau 2005), la tibia bascula justo esos grados. La bisagra no se mueve.
+    const v = unidad === 'mm' ? 8 : 6, g = MV.giroApertura(m, v, PUNTOS), abre = PUNTOS[MV.CONDILOS[lado]], bis = PUNTOS[MV.CONDILOS[lado === 'medial' ? 'lateral' : 'medial']];
     const a2 = MV.rotarPunto(abre, g.pivote, g.eje, g.grados);
-    assert.ok(Math.abs((abre[1] - a2[1]) * 1000 - 8) < 0.5, `${id}: el lado ${lado} baja 8 mm (${((abre[1] - a2[1]) * 1000).toFixed(2)})`);
+    if (unidad === 'mm') assert.ok(Math.abs((abre[1] - a2[1]) * 1000 - 8) < 0.5, `${id}: el lado ${lado} baja 8 mm (${((abre[1] - a2[1]) * 1000).toFixed(2)})`);
+    else assert.ok(Math.abs(Math.abs(g.grados) - 6) < 1e-9 && abre[1] - a2[1] > 0, `${id}: la tibia bascula 6° y el lado ${lado} baja (${g.grados})`);
     assert.ok(MV.distancia(MV.rotarPunto(bis, g.pivote, g.eje, g.grados), bis) < 1e-9, `${id}: la bisagra no se mueve`);
     // En la geometría del modelo, el colateral que carga se alarga y el del otro lado no
     const e = MV.alargamientos({ ...m, ligamentos: undefined }, m.rango[1], PUNTOS, ligs, lista);
@@ -1067,7 +1069,7 @@ test('tests de la 4b con movimiento (paso 9): cada mov3d es un test de data/movi
       vistos.push(`${h.id}:${id}`);
     }
   });
-  assert(vistos.length === 8 && ['lachman', 'cajon_anterior', 'valgo_30', 'cajon_posterior', 'varo_30', 'rotacion_30', 'rotacion_90', 'glide_rotula'].every(id => vistos.some(v => v.endsWith(':' + id))), `lista: ${vistos}`);
+  assert(vistos.length === 9 && ['lachman', 'cajon_anterior', 'valgo_30', 'cajon_posterior', 'varo_30', 'varo_0', 'rotacion_30', 'rotacion_90', 'glide_rotula'].every(id => vistos.some(v => v.endsWith(':' + id))), `lista: ${vistos}`);
   const lach = Object.values(D.hyp).flatMap(x => x.tests).find(x => x.n === 'Test de Lachman');
   assert(lach && lach.m3.join() === 'lachman', 'datosRegion lleva m3');
 });
@@ -1350,7 +1352,7 @@ console.log('\nEntrena 3D: enlaces fijos a las escenas y catálogo');
   test('catálogo 3D: todas las escenas, en el orden pedido, con frases literales de PhysiQ', () => {
     const c = catalogo3d();
     assert(!c.errores.length, c.errores.join('; '));
-    assert(ESCENAS.map(e => e.id).join() === 'lachman,valgo_0,valgo_30,varo_30,cajon_posterior,cajon_anterior,flexion,rotacion_90,rotacion_30,glide_rotula', 'orden del encargo');
+    assert(ESCENAS.map(e => e.id).join() === 'lachman,valgo_0,valgo_30,varo_30,varo_0,cajon_posterior,cajon_anterior,flexion,rotacion_90,rotacion_30,glide_rotula', 'orden del encargo');
     for (const e of c.escenas) {
       assert(!e.filtro || FILTROS.includes(e.filtro), `filtro de ${e.id}`);
       assert(e.claves.en.length, `alias en inglés de ${e.id}`);
@@ -1359,5 +1361,108 @@ console.log('\nEntrena 3D: enlaces fijos a las escenas y catálogo');
   });
   test(`${RUTA_CATALOGO} al día (node tests/gen-catalogo-3d.mjs)`, () => {
     assert(leer(RUTA_CATALOGO) === catalogoMarkdown() + '\n', `${RUTA_CATALOGO} no está al día: node tests/gen-catalogo-3d.mjs`);
+  });
+}
+
+// ── Patología en 3D, niveles 1 y 2 (docs/entrena-3d.md; pendiente de revisión del usuario) ───
+console.log('\nEntrena 3D: patología (ligamento roto y cifra de la rodilla lesionada)');
+{
+  const { MOVIMIENTOS_3D } = await import('../../data/movimientos3d.js');
+  const { leerEnlace3d, enlaceEscena3d } = await import('../../lib/entrena.js');
+  const MVp = await import('../../lib/movimiento3d.js');
+  const conLesion = MOVIMIENTOS_3D.rodilla.filter(m => m.lesion);
+  const MODELOS_REF = await import('../../data/modelo3d.js');
+  test('lesión: los tests candidatos la llevan, sobre lo que cargan, y la lista está fijada', () => {
+    const EPL = 'lle+popliteofibular+popliteo';
+    assert(JSON.stringify(conLesion.map(m => [m.id, MVp.piezasLesion(m.lesion).join('+'), m.lesion.valor ?? null])) === JSON.stringify([
+      ['lachman', 'lca', 13], ['cajon_anterior', 'lca', 16], ['cajon_posterior', 'lcp', 9.8], ['valgo_0', 'lcm_superficial', 3.2], ['valgo_30', 'lcm_superficial', 6],
+      ['varo_0', EPL, 5.18], ['varo_30', EPL, 6.12], ['rotacion_90', EPL, 21.87], ['rotacion_30', EPL, 22.63]]), JSON.stringify(conLesion.map(m => m.id)));
+    // La esquina posterolateral entera (Nau 2005, seccionada en bloque): el LLE carga y lo demás va resaltado
+    for (const m of conLesion) for (const x of MVp.piezasLesion(m.lesion)) assert(m.carga.includes(x) || (m.resaltar || []).includes(x), `${m.id}: la lesión es de lo que carga o resalta (${x})`);
+    for (const m of conLesion.filter(x => x.lesion.piezas)) assert(m.lesion.corto === 'Esquina posterolateral rota' && m.lesion.fuente === 'Nau 2005', m.id);
+  });
+  test('lesión: ninguna cifra nueva (cada valor es una marca del test, con fuente del registro y texto); sin cifra, dice por qué', () => {
+    for (const m of conLesion) {
+      if (m.lesion.valor === undefined) { assert(m.lesion.sinCifra && !m.lesion.texto && !m.lesion.fuente, `${m.id}: sin cifra`); continue; }
+      assert(m.marcas.some(x => x.valor === m.lesion.valor), `${m.id}: ${m.lesion.valor} no es una marca`);
+      assert(m.lesion.texto.includes(m.lesion.fuente.replace(' (', ', ').replace(')', '')) || m.lesion.texto.includes(m.lesion.fuente), `${m.id}: el texto nombra su fuente`);
+    }
+    const lach = MOVIMIENTOS_3D.rodilla.find(m => m.id === 'lachman');
+    const p = x => MVp.problemasMovimiento({ ...lach, lesion: x }, { puntos: PUNTOS, huesos: ['tibia', 'perone'], registro: { [lach.fuente]: {}, 'Rohman 2016': {} }, todos: MOVIMIENTOS_3D.rodilla, ligamentos: ['lca'] });
+    assert(!p(lach.lesion).length, p(lach.lesion).join('; '));
+    assert(p({ ...lach.lesion, valor: 12 }).some(x => /marcas/.test(x)), 'una cifra que no es marca se rechaza');
+    assert(p({ ...lach.lesion, pieza: 'lcp' }).some(x => /no carga/.test(x)), 'una lesión de lo que no carga se rechaza');
+    assert(p({ ...lach.lesion, pieza: undefined, piezas: ['lca', 'lcp'] }).some(x => /no carga/.test(x)), 'piezas: cada una tiene que cargar o resaltarse');
+    assert(p({ ...lach.lesion, piezas: ['lca'] }).some(x => /a la vez/.test(x)), 'pieza y piezas a la vez se rechaza');
+    assert(p({ pieza: 'lca', corto: 'LCA roto' }).some(x => /sinCifra/.test(x)), 'sin cifra ni motivo se rechaza');
+    assert(p({ ...lach.lesion, fuente: 'Nadie 2099' }).some(x => /registro/.test(x)), 'fuente fuera del registro');
+  });
+  test('lesión: el deslizador acaba en la cifra de la rodilla lesionada solo con cifra; sana, el rango de siempre', () => {
+    for (const m of MOVIMIENTOS_3D.rodilla.filter(x => x.tipo)) {
+      assert(JSON.stringify(MVp.rangoTest(m, false)) === JSON.stringify(m.rango), `${m.id}: sana`);
+      const r = MVp.rangoTest(m, true);
+      assert(r[1] === (typeof m.lesion?.valor === 'number' ? m.lesion.valor : m.rango[1]) && r[0] === m.rango[0], `${m.id}: lesionada`);
+    }
+    assert(MVp.valorInicialLesion(MOVIMIENTOS_3D.rodilla.find(m => m.id === 'cajon_posterior')) === 9.8);
+    assert(MVp.valorInicialLesion(MOVIMIENTOS_3D.rodilla.find(m => m.id === 'varo_30')) === 6.12);
+    const sinCifra = { ...MOVIMIENTOS_3D.rodilla.find(m => m.id === 'varo_30'), lesion: { pieza: 'lle', corto: 'LLE roto', sinCifra: 'Sin cifra leída.' } };
+    assert(MVp.valorInicialLesion(sinCifra) === 8 && MVp.rangoTest(sinCifra, true)[1] === 8, 'sin cifra, el final de siempre');
+  });
+  test('lesión: enlace fijo con ?lesion=1 (ida y vuelta, ángulo dentro del rango lesionado, aviso sin lesión)', () => {
+    const l = leerEnlace3d('#rodilla/3d/cajon_posterior?lesion=1', MOVIMIENTOS_3D);
+    assert(l.lesion === true && l.valor === 9.8 && !l.aviso, JSON.stringify(l));
+    const a = leerEnlace3d('#rodilla/3d/cajon_posterior?angulo=14&lesion=1', MOVIMIENTOS_3D);
+    assert(a.valor === 9.8 && /LCP roto/.test(a.aviso), 'con lesión, el ángulo se queda en la cifra');
+    assert(leerEnlace3d('#rodilla/3d/lachman?lesion=1&angulo=6', MOVIMIENTOS_3D).valor === 6, 'ángulo dentro');
+    assert(!leerEnlace3d('#rodilla/3d/lachman?lesion=0', MOVIMIENTOS_3D).lesion, 'lesion=0, sana');
+    const v = leerEnlace3d('#rodilla/3d/varo_0?lesion=1', MOVIMIENTOS_3D);
+    assert(v.lesion && v.valor === 5.18 && !v.aviso, 'varo a 0°: la esquina posterolateral rota, en 5,18° (Nau 2005)');
+    const d = leerEnlace3d('#rodilla/3d/rotacion_30?lesion=1', MOVIMIENTOS_3D);
+    assert(d.lesion && d.valor === 22.63 && !d.aviso, 'dial a 30°: 22,63° de rotación externa (Nau 2005)');
+    const f = leerEnlace3d('#rodilla/3d/flexion?lesion=1', MOVIMIENTOS_3D);
+    assert(!f.lesion && /no tiene lesión/.test(f.aviso) && f.valor === 0, 'una escena sin lesión se abre sana, con aviso');
+    for (const m of conLesion) { const r = leerEnlace3d(new URL(enlaceEscena3d('rodilla', m.id, null, { lesion: true })).hash, MOVIMIENTOS_3D); assert(r.lesion && r.movimiento === m, `ida y vuelta: ${m.id}`); }
+    assert(enlaceEscena3d('rodilla', 'lachman', 6, { lesion: true }).endsWith('#rodilla/3d/lachman?angulo=6&lesion=1'));
+  });
+  test('lesión: el ligamento roto va discontinuo y en un gris que no está en la escala de alargamiento ni es el magenta de «carga»', () => {
+    const src = leer('entrena-3d.js'), color = +/const COLOR_ROTO = (0x[0-9a-f]{6})/.exec(src)[1];
+    assert(!MVp.ESCALA_ALARGAMIENTO.some(x => x.color === color) && color !== 0xff2bd6 && color !== 0x9ca3af, 'COLOR_ROTO se confunde con la escala, la carga o «no lo carga»');
+    assert(/function discontinuo\(mat, activo, a, b\)/.test(src) && /fract\(dot\(vDiscW - uDiscA, uDiscD\) \/ uDiscPaso\) > 0\.5\) discard/.test(src), 'tramos alternos transparentes en el fragmento');
+    assert(/if \(roto\(lig\)\) for \(const x of \[tubo, grupoMov\.getObjectByName\('forma:' \+ lig\)\]\.filter\(Boolean\)\) discontinuo\(x\.material, true, a, b\)/.test(src), 'el tubo y la forma del ligamento roto');
+    assert(!/OPACIDAD_ROTO/.test(src), 'ya no es translúcido');
+  });
+  test('freno secundario: el LCA en el valgo a 0° (Briese 2025, valgo), en violeta, no en magenta', () => {
+    const conSec = MOVIMIENTOS_3D.rodilla.filter(m => m.secundaria);
+    assert(JSON.stringify(conSec.map(m => [m.id, m.secundaria.piezas.join(), m.secundaria.fuente])) === JSON.stringify([['valgo_0', 'lca', 'Briese 2025 (valgo)']]));
+    const v0 = conSec[0];
+    for (const t of ['5,0 y 6,0 mm', '16,9 y 25,5', 'se cortó el último', 'Más de 10 mm en extensión']) assert(v0.nota.includes(t), t);
+    const p = x => MVp.problemasMovimiento({ ...v0, secundaria: x }, { puntos: PUNTOS, huesos: ['tibia', 'perone'], registro: REFERENCIAS, todos: MOVIMIENTOS_3D.rodilla, ligamentos: ['lca', 'lcm_superficial'] });
+    assert(!p(v0.secundaria).length, p(v0.secundaria).join('; '));
+    assert(p({ piezas: ['lcm_superficial'], fuente: 'Briese 2025 (valgo)' }).some(x => /ya es principal/.test(x)), 'lo que ya carga no es secundario');
+    assert(p({ piezas: ['lca'] }).some(x => /sin fuente/.test(x)), 'sin fuente');
+    const src = leer('entrena-3d.js'), color = +/const COLOR_SECUNDARIA = (0x[0-9a-f]{6})/.exec(src)[1];
+    assert(!MVp.ESCALA_ALARGAMIENTO.some(x => x.color === color) && color !== 0xff2bd6, 'el violeta del freno secundario no es de la escala ni el magenta');
+  });
+  test('esquina posterolateral (Nau 2005): el varo en grados, a 0° y a 30°, y el dial, con sus cifras y sin las marcas antiguas en mm', () => {
+    const m = id => MOVIMIENTOS_3D.rodilla.find(x => x.id === id);
+    assert(JSON.stringify(m('varo_0').marcas.map(x => x.valor)) === '[2.59,5.18]' && JSON.stringify(m('varo_30').marcas.map(x => x.valor)) === '[3.23,6.12]');
+    for (const id of ['varo_0', 'varo_30']) assert(m(id).unidad === '°' && m(id).fuente === 'Nau 2005' && m(id).resaltar.join() === 'popliteofibular,popliteo', id);
+    assert(m('varo_30').nota.includes('4 mm') && m('varo_30').nota.includes('5,4 mm'), 'las cifras en mm, solo en la nota');
+    assert(m('varo_0').nota.includes('citando a Nielsen y Helmig') && m('varo_0').nota.includes('citando a Gollehon'), 'qué frena a 0°, según Nau citando a otros');
+    for (const [id, a, b] of [['rotacion_30', 11.01, 22.63], ['rotacion_90', 10.97, 21.87]]) {
+      const x = m(id); assert(x.carga.includes('lle') && x.resaltar.join() === 'popliteofibular,popliteo', id);
+      assert(x.marcas.some(k => k.valor === a) && x.marcas.some(k => k.valor === b) && b <= x.rango[1], `${id}: ${a} y ${b}`);
+    }
+  });
+  test('cartílago de la rótula: el cuarto inferior sin cartílago, con Grelsamer 1994 como apoyo aproximado (sin regenerar el modelo)', () => {
+    const { MODELOS_3D: MD } = MODELOS_REF, pz = MD.rodilla.piezas.find(p => p.id === 'cartilago_rotula');
+    assert(pz.fuentes?.join() === 'Grelsamer 1994' && /≈27 %/.test(pz.nota) && /cuenta nuestra/.test(pz.nota), pz.nota);
+    const t = leer('tools', 'modelo-3d', 'cartilago.mjs');
+    assert(/export const APICE = 0\.25;/.test(t) && /Grelsamer\s*\/\/ 1994/.test(t) && /radiografías, no de anatomía/.test(t), 'APICE sigue en 0,25 y cita a Grelsamer');
+  });
+  test('lesión: dato del juego, nunca en la app (ningún módulo de la valoración importa los movimientos 3D ni sus textos)', () => {
+    const app = ['app.js', 'informe-ia.js', 'plan.js', 'plan-ia.js', 'lib/resumenes.js', 'lib/informe-narrativo.js', 'lib/plan-tratamiento.js', 'lib/plan-ia.js', 'data.js', 'state.js'].map(f => leer(f)).join('\n');
+    assert(!/movimientos3d|movimiento3d/.test(app.replace(/\/\/.*$/gm, '')), 'importa los movimientos 3D');
+    for (const m of conLesion) assert(!app.includes(m.lesion.corto) && !(m.lesion.texto && app.includes(m.lesion.texto)), m.id);
   });
 }

@@ -19,6 +19,15 @@
 //     separa?: { direccion, tabla: [[valor, mm]…] },   // contacto: lo que se aparta para no entrar en el otro hueso
 //     marcas?: [{ valor, texto }], freno?: '<freno sin pieza en el modelo, con carga: []>',
 //     resaltar?: [<pieza sin tubo que se pinta en magenta>],
+//     secundaria?: { piezas: [<ligamento>], fuente },  // freno secundario: carga, pero menos (violeta, no magenta)
+//     lesion?: { pieza | piezas, corto, valor?, fuente?, texto? } | { pieza | piezas, corto, sinCifra }  // «Patología
+//                                            // en 3D», niveles 1 y 2: `pieza` (una de `carga`) o `piezas` (de `carga`
+//                                            // o `resaltar`, una estructura entera como la esquina posterolateral) se
+//                                            // pintan rotas (discontinuas); `valor`, si lo hay, es una de las marcas
+//                                            // (nunca una cifra nueva) y el deslizador acaba ahí; `texto`, de dónde
+//                                            // sale. Sin cifra leída, `sinCifra` dice por qué.
+//   Test (apertura): como la traslación, con `lado` (el que se abre) y `unidad`: 'mm' (lo que se separa ese lado) o
+//     '°' (los grados que bascula la tibia, como el varo de Nau 2005).
 //     flechaEn?: '<punto de la flecha; por defecto, la tuberosidad tibial>', fuente, fuenteTexto, nota }
 //   alias (todos): nombres en inglés para buscar la escena (palabras clave de docs/catalogo-3d-rodilla.md);
 //     solo nombres, sin contenido clínico (pendientes de revisión del usuario).
@@ -72,6 +81,7 @@ export const MOVIMIENTOS_3D = {
       base: { movimiento: 'flexion', angulo: 20 },
       carga: ['lca'],
       marcas: [{ valor: 5.8, texto: 'media en rodillas sanas' }, { valor: 13, texto: 'media sin LCA' }],
+      lesion: { pieza: 'lca', corto: 'LCA roto', valor: 13, fuente: 'Rohman 2016', texto: '13 mm: media sin LCA con el KT-1000 (Daniel, citado en Rohman 2016)' },
       fuente: 'Tanaka 2022',
       fuenteTexto: 'Tanaka 2022 (técnica) · Rohman 2016 (unos 20° y mm, KT-1000)',
       nota: 'Rodilla a unos 20° (15° en Tanaka 2022): una mano fija el fémur y la otra lleva la tibia hacia delante. Positivo: se desplaza más que en el lado sano; una diferencia de 2–3 mm según el aparato (Rohman 2016).',
@@ -87,6 +97,7 @@ export const MOVIMIENTOS_3D = {
       base: { movimiento: 'flexion', angulo: 90 },
       carga: ['lca'],
       marcas: [{ valor: 4.2, texto: 'rodillas sanas in vivo (Rolimeter)' }, { valor: 8.4, texto: 'rodilla intacta en cadáver (134 N)' }, { valor: 16, texto: 'sin LCA en cadáver' }],
+      lesion: { pieza: 'lca', corto: 'LCA roto', valor: 16, fuente: 'Nhan 2021', texto: '16 mm: sin LCA en cadáver, 134 N a 90° (Nhan 2021, tabla 1)' },
       fuente: 'Nhan 2021',
       fuenteTexto: 'Nhan 2021 (cadáver, 134 N, tabla 1) · Lorenz 2015 (rodillas sanas in vivo, Rolimeter) · Seon 2009 (menisco medial)',
       nota: 'A 90° el LCA es el freno principal de la traslación anterior; sin él la tibia avanza unos 16 mm en cadáver, el doble que intacta (Nhan 2021). El menisco medial frena de forma secundaria, más en flexión alta: quitarle el cuerpo y el cuerno posterior a una rodilla sin LCA la deja avanzar unos 6 mm más a 90° (Seon 2009); no va como tubo. Las cifras de cadáver son mayores que las de una rodilla viva medida con Rolimeter (unos 4 mm, Lorenz 2015). Compara siempre con el lado sano.',
@@ -101,6 +112,7 @@ export const MOVIMIENTOS_3D = {
       base: { movimiento: 'flexion', angulo: 90 },
       carga: ['lcp'],
       marcas: [{ valor: 8, texto: 'radiografía de estrés: rotura completa del LCP' }, { valor: 9.8, texto: 'LCP cortado en cadáver' }, { valor: 12, texto: 'radiografía: más, lesión combinada' }, { valor: 15.4, texto: 'LCP y complejo posteromedial cortados' }],
+      lesion: { pieza: 'lcp', corto: 'LCP roto', valor: 9.8, fuente: 'Briese 2025 (LCP)', texto: '9,8 mm de más que la rodilla intacta: LCP cortado en cadáver, Telos a 147 N (Briese 2025, LCP, tabla 1)' },
       fuente: 'Briese 2025 (LCP)',
       fuenteTexto: 'Briese 2025, LCP (cadáver, Telos a 147 N; de más que la rodilla intacta, tabla 1) · Wilebski 2026 (técnica, grados y umbrales)',
       nota: 'Paciente boca arriba, cadera a 45° y rodilla a 80–90°; antes de empujar se mira el escalón normal del platillo tibial medial por delante del cóndilo femoral, comparado con el otro lado, y luego se empuja la tibia proximal hacia atrás (Wilebski 2026). El LCP es el freno principal. En la radiografía de estrés en rodillas, 8–12 mm de más que el lado sano es una rotura completa del LCP y más de 12 mm, una lesión combinada (Wilebski 2026). En cadáver, cortar el LCP dejó 9,8 mm de más y añadir la esquina posterolateral, 12,2 mm (Briese 2025, LCP).',
@@ -122,20 +134,23 @@ export const MOVIMIENTOS_3D = {
       nota: 'Se empuja la rótula hacia fuera. El ligamento patelofemoral medial es el freno principal del deslizamiento lateral; más de 2 cuadrantes de la anchura de la rótula sugiere que el complejo patelofemoral medial no frena (Bhimani 2022). En cadáver a 30° con 22 N la rótula se desplazó 9,3 mm intacta y 13,8 mm con el ligamento cortado (Hautamaa, citado en Bhimani 2022). En rodillas sanas vivas, en extensión y con unos 18 N, unos 11 mm (Zheng 2008). Compara siempre con el lado sano.',
     },
     // Estrés en valgo y en varo (bloque 0.4b, paso 3; pendientes de revisión del usuario). Tipo 'apertura': la
-    // tibia bascula sobre el cóndilo del otro lado hasta que el lado que se abre se separa los mm del
-    // deslizador. Las marcas son lo que se abre DE MÁS que la rodilla intacta, medido en cadáver con un par de
-    // 10 Nm (Briese 2025, valgo, tabla 1) o con una carga que rompe la esquina posterolateral (Henningsen 2023): no son
-    // las cifras de un test hecho a mano.
+    // tibia bascula sobre el cóndilo del otro lado. El valgo, en mm: hasta que el lado medial se separa los mm del
+    // deslizador, y sus marcas son lo que se abre DE MÁS que la rodilla intacta, en cadáver con 10 Nm (Briese 2025,
+    // valgo, tabla 1). El varo, en grados de varo (usuario, 2026-12-11): sus marcas son las de Nau 2005, en cadáver
+    // con 5 N·m, intacta y con la esquina posterolateral seccionada. No son las cifras de un test hecho a mano.
     {
       id: 'valgo_0', alias: ['valgus stress test at 0°', 'MCL stress test'], plano: 'frontal', nombre: 'Estrés en valgo a 0°', tipo: 'apertura', articulacion: 'rodilla',
       mueve: ['tibia', 'perone'], lado: 'medial', direccion: 'lateral', unidad: 'mm',
       rango: [0, 13], referencia: 0,
       base: { movimiento: 'flexion', angulo: 0 },
       carga: ['lcm_superficial'],
+      // El LCA, freno secundario del valgo (usuario, 2026-12-11; Briese 2025, valgo, introducción, p. 2439).
+      secundaria: { piezas: ['lca'], fuente: 'Briese 2025 (valgo)' },
       marcas: [{ valor: 3.2, texto: 'LCM superficial cortado' }, { valor: 6.4, texto: 'y el ligamento oblicuo posterior' }, { valor: 12, texto: 'y el LCA' }],
+      lesion: { pieza: 'lcm_superficial', corto: 'LCM roto', valor: 3.2, fuente: 'Briese 2025 (valgo)', texto: '3,2 mm de más que la rodilla intacta: LCM profundo y superficial cortados en cadáver, 10 Nm (Briese 2025, valgo, tabla 1)' },
       fuente: 'Briese 2025 (valgo)',
       fuenteTexto: 'Briese 2025, valgo (cadáver, 10 Nm; apertura medial de más que la rodilla intacta, tabla 1)',
-      nota: 'En extensión el LCM superficial no frena solo el valgo: también el ligamento oblicuo posterior y los cruzados, que no van como tubo. Una apertura grande a 0° hace pensar en una lesión de varios ligamentos; la del LCM profundo aislado no abre la rodilla (Briese 2025, valgo). Compara siempre con el lado sano.',
+      nota: 'En extensión el LCM superficial no frena solo el valgo: también el ligamento oblicuo posterior, que no va como tubo, y el LCA, un freno secundario (en violeta). Una apertura grande a 0° hace pensar en una lesión de varios ligamentos; la del LCM profundo aislado no abre la rodilla (Briese 2025, valgo). En cadáver con 10 Nm, la apertura medial a 0° y a 30° fue de 5,0 y 6,0 mm intacta; 5,3 y 6,3 tras cortar el LCM profundo; 8,2 y 12,0 tras el superficial; 11,4 y 16,7 tras el oblicuo posterior, y 16,9 y 25,5 tras el LCA. El LCA se cortó el último, en un orden fijo, así que lo que añade va sumado a lo anterior. Más de 10 mm en extensión hace pensar en una lesión añadida del oblicuo posterior (Briese 2025, valgo, tabla 1). Del LCP y de la cápsula posterior no da cifras. Compara siempre con el lado sano.',
     },
     {
       id: 'valgo_30', alias: ['valgus stress test at 30°', 'MCL stress test'], plano: 'frontal', nombre: 'Estrés en valgo a 30°', tipo: 'apertura', articulacion: 'rodilla',
@@ -144,20 +159,37 @@ export const MOVIMIENTOS_3D = {
       base: { movimiento: 'flexion', angulo: 30 },
       carga: ['lcm_superficial'],
       marcas: [{ valor: 6, texto: 'LCM superficial cortado' }, { valor: 10.7, texto: 'y el ligamento oblicuo posterior' }, { valor: 19.6, texto: 'y el LCA' }],
+      lesion: { pieza: 'lcm_superficial', corto: 'LCM roto', valor: 6, fuente: 'Briese 2025 (valgo)', texto: '6 mm de más que la rodilla intacta: LCM profundo y superficial cortados en cadáver, 10 Nm (Briese 2025, valgo, tabla 1)' },
       fuente: 'Briese 2025 (valgo)',
       fuenteTexto: 'Briese 2025, valgo (cadáver, 10 Nm; apertura medial de más que la rodilla intacta, tabla 1)',
       nota: 'Hacia 20–30° el LCM superficial es el que frena el valgo: si abre aquí y poco a 0°, se piensa en un LCM superficial aislado (Briese 2025, valgo). Hughston gradúa por milímetros de apertura: menos de 5, 5–10 y más de 10 (citado en Briese 2025, valgo, que avisa de que la rodilla intacta ya llega a sus grados I–II). Compara siempre con el lado sano.',
     },
     {
+      id: 'varo_0', alias: ['varus stress test at 0°', 'LCL stress test'], plano: 'frontal', nombre: 'Estrés en varo a 0°', tipo: 'apertura', articulacion: 'rodilla',
+      mueve: ['tibia', 'perone'], lado: 'lateral', direccion: 'medial', unidad: '°',
+      rango: [0, 8], referencia: 0,
+      base: { movimiento: 'flexion', angulo: 0 },
+      // La esquina posterolateral entera (usuario, 2026-12-11): Nau 2005 la secciona en bloque y no da cifras por estructura.
+      carga: ['lle'], resaltar: ['popliteofibular', 'popliteo'],
+      marcas: [{ valor: 2.59, texto: 'rodilla intacta en cadáver (5 N·m)' }, { valor: 5.18, texto: 'esquina posterolateral seccionada' }],
+      lesion: { piezas: ['lle', 'popliteofibular', 'popliteo'], corto: 'Esquina posterolateral rota', valor: 5.18, fuente: 'Nau 2005', texto: '5,18° de varo: poplíteo, ligamento popliteoperoneo y LLE seccionados en cadáver, 5 N·m a 0° (Nau 2005, fig. 6)' },
+      fuente: 'Nau 2005',
+      fuenteTexto: 'Nau 2005 (cadáver, 5 N·m; grados de varo, intacta y con la esquina posterolateral seccionada en bloque) · Figueroa 2021 (lectura)',
+      nota: 'En extensión el varo lo frenan el LLE y el resto de la esquina posterolateral (el tendón del poplíteo y el ligamento popliteoperoneo, en magenta; del poplíteo solo se marca su tendón proximal, hasta la interlínea, con un límite tendón–músculo esquemático, sin fuente). Según Nau 2005, citando a Nielsen y Helmig, el LLE es el freno principal; y citando a Gollehon y cols., solo la sección combinada del LLE y del complejo poplíteo-arqueado aumenta el varo. En cadáver con 5 N·m, la rodilla intacta bascula 2,59° en varo y 5,18° con poplíteo, ligamento popliteoperoneo y LLE seccionados (Nau 2005, sin cifras por estructura). Si abre también en extensión, se piensa en la esquina posterolateral y uno o más cruzados (Figueroa 2021). Compara siempre con el lado sano.',
+    },
+    {
       id: 'varo_30', alias: ['varus stress test at 30°', 'LCL stress test'], plano: 'frontal', nombre: 'Estrés en varo a 30°', tipo: 'apertura', articulacion: 'rodilla',
-      mueve: ['tibia', 'perone'], lado: 'lateral', direccion: 'medial', unidad: 'mm',
-      rango: [0, 12], referencia: 0,
+      mueve: ['tibia', 'perone'], lado: 'lateral', direccion: 'medial', unidad: '°',
+      rango: [0, 8], referencia: 0,
       base: { movimiento: 'flexion', angulo: 30 },
-      carga: ['lle'],
-      marcas: [{ valor: 4, texto: 'esquina posterolateral de grado III (radiografía a 20°)' }, { valor: 5.4, texto: 'mediana tras romper la esquina posterolateral' }],
-      fuente: 'Figueroa 2021',
-      fuenteTexto: 'Figueroa 2021 (técnica y lectura; los 4 mm, de LaPrade a 20°) · Henningsen 2023 (cadáver, mediana de lo que se abre de más)',
-      nota: 'A 30° el ligamento colateral lateral es el freno principal del varo; si abre también en extensión, se piensa en la esquina posterolateral y uno o más cruzados (Figueroa 2021). El tendón poplíteo y el ligamento popliteoperoneo, que también frenan el varo, no van como tubo. En cadáver, romper solo la cápsula lateral ya abrió 5,9 mm (Henningsen 2023). Compara siempre con el lado sano.',
+      carga: ['lle'], resaltar: ['popliteofibular', 'popliteo'],
+      // En grados (usuario, 2026-12-11). Las marcas antiguas, en mm (los 4 mm de LaPrade, citado en Figueroa 2021, y los
+      // 5,4 de Henningsen 2023), no se convierten a grados con medidas del modelo: quedan en la nota.
+      marcas: [{ valor: 3.23, texto: 'rodilla intacta en cadáver (5 N·m)' }, { valor: 6.12, texto: 'esquina posterolateral seccionada' }],
+      lesion: { piezas: ['lle', 'popliteofibular', 'popliteo'], corto: 'Esquina posterolateral rota', valor: 6.12, fuente: 'Nau 2005', texto: '6,12° de varo: poplíteo, ligamento popliteoperoneo y LLE seccionados en cadáver, 5 N·m a 30° (Nau 2005, fig. 7)' },
+      fuente: 'Nau 2005',
+      fuenteTexto: 'Nau 2005 (cadáver, 5 N·m; grados de varo, intacta y con la esquina posterolateral seccionada en bloque) · Figueroa 2021 (técnica y lectura; los 4 mm, de LaPrade a 20°) · Henningsen 2023 (cadáver, mediana de lo que se abre de más)',
+      nota: 'A 30° el ligamento colateral lateral es el freno principal del varo; si abre también en extensión, se piensa en la esquina posterolateral y uno o más cruzados (Figueroa 2021). El tendón del poplíteo (solo su porción proximal, hasta la interlínea: el límite tendón–músculo es esquemático, sin fuente) y el ligamento popliteoperoneo, que también frenan el varo, van en magenta. En cadáver con 5 N·m, la rodilla intacta bascula 3,23° en varo y 6,12° con poplíteo, ligamento popliteoperoneo y LLE seccionados en bloque (Nau 2005, sin cifras por estructura). En milímetros, sin pasar a grados: una apertura de 4 mm en la radiografía de estrés a 20° es una lesión de grado III de la esquina posterolateral (LaPrade, citado en Figueroa 2021), y en cadáver la mediana tras romperla fue de 5,4 mm de más; romper solo la cápsula lateral ya abrió 5,9 mm (Henningsen 2023). Compara siempre con el lado sano.',
     },
     // Rotación de la tibia (bloque 0.4b, paso 3; pendiente de revisión del usuario). Tipo 'rotacion': alrededor
     // del eje largo de la tibia (aproximado como la vertical del modelo por el centro de sus cóndilos), en la
@@ -166,25 +198,27 @@ export const MOVIMIENTOS_3D = {
     {
       id: 'rotacion_90', alias: ['tibial rotation at 90°', 'dial test'], plano: 'transversal', nombre: 'Rotación de la tibia a 90°', tipo: 'rotacion', articulacion: 'rodilla',
       mueve: ['tibia', 'perone'], unidad: '°',
-      rango: [-10, 17], referencia: 0,
-      separa: { direccion: 'distal', tabla: [[-10, 0.8], [-8.31, 0.7], [-6.63, 0.4], [-4.94, 0.1], [-3.25, 0], [1.81, 0], [3.5, 0.1], [5.19, 0.2], [6.88, 0.3], [8.56, 0.4], [15.31, 0.4], [17, 0.3]] },
+      rango: [-10, 22], referencia: 0,
+      separa: { direccion: 'distal', tabla: [[-10, 0.8], [-8, 0.7], [-6, 0.4], [-4, 0], [-2, 0], [0, 0], [2, 0.1], [4, 0.2], [6, 0.2], [8, 0.4], [10, 0.4], [12, 0.4], [14, 0.4], [16, 0.4], [18, 0.3], [20, 0.3], [22, 0.3]] },
       base: { movimiento: 'flexion', angulo: 90 },
-      carga: ['lcm_superficial', 'lca'],
-      marcas: [{ valor: -9.3, texto: 'interna sin LCA' }, { valor: -4, texto: 'interna, rodilla sana' }, { valor: 10, texto: 'externa, rodilla sana' }, { valor: 16.8, texto: 'externa sin LCA' }],
+      carga: ['lcm_superficial', 'lca', 'lle'], resaltar: ['popliteofibular', 'popliteo'],
+      marcas: [{ valor: -9.3, texto: 'interna sin LCA' }, { valor: -4, texto: 'interna, rodilla sana' }, { valor: 10, texto: 'externa, rodilla sana' }, { valor: 10.97, texto: 'externa intacta en cadáver (5 N·m)' }, { valor: 16.8, texto: 'externa sin LCA' }, { valor: 21.87, texto: 'externa, esquina posterolateral seccionada (cadáver)' }],
+      lesion: { piezas: ['lle', 'popliteofibular', 'popliteo'], corto: 'Esquina posterolateral rota', valor: 21.87, fuente: 'Nau 2005', texto: '21,87° de rotación externa: poplíteo, ligamento popliteoperoneo y LLE seccionados en cadáver, 5 N·m a 90°, con el LCP intacto (Nau 2005, fig. 5)' },
       fuente: 'Moewis 2016',
-      fuenteTexto: 'Moewis 2016 (in vivo, 2,5 Nm; media de cada rotación) · Willinger 2020 (qué fibras del LCM se alargan)',
-      nota: 'A 90° la tibia gira más que a 30°, hacia fuera más que hacia dentro (Moewis 2016). Sin LCA gira más en los dos sentidos. La rotación externa alarga las fibras anteriores del LCM superficial y del profundo; la interna, sus fibras posteriores (Willinger 2020, cadáver con 5 Nm). Eje: la vertical del modelo por el centro de los cóndilos tibiales, una aproximación (el recorte no trae la tibia distal).',
+      fuenteTexto: 'Moewis 2016 (in vivo, 2,5 Nm; media de cada rotación) · Willinger 2020 (qué fibras del LCM se alargan) · Nau 2005 (cadáver, 5 N·m; esquina posterolateral, rotación externa)',
+      nota: 'A 90° la tibia gira más que a 30°, hacia fuera más que hacia dentro (Moewis 2016). Sin LCA gira más en los dos sentidos. La rotación externa alarga las fibras anteriores del LCM superficial y del profundo; la interna, sus fibras posteriores (Willinger 2020, cadáver con 5 Nm). La esquina posterolateral (tendón del poplíteo, ligamento popliteoperoneo y LLE, en magenta) frena la rotación externa: en cadáver con 5 N·m, 10,97° intacta y 21,87° con las tres seccionadas en bloque, con el LCP intacto (Nau 2005, sin repartir por estructura). Las cifras de Moewis 2016 son in vivo con 2,5 Nm y las de Nau, en cadáver con 5 N·m: no se comparan entre sí. Eje: la vertical del modelo por el centro de los cóndilos tibiales, una aproximación (el recorte no trae la tibia distal).',
     },
     {
       id: 'rotacion_30', alias: ['tibial rotation at 30°', 'dial test'], plano: 'transversal', nombre: 'Rotación de la tibia a 30°', tipo: 'rotacion', articulacion: 'rodilla',
       mueve: ['tibia', 'perone'], unidad: '°',
-      rango: [-10, 13], referencia: 0,
+      rango: [-10, 23], referencia: 0,
       base: { movimiento: 'flexion', angulo: 30 },
-      carga: ['lcm_superficial', 'lca'],
-      marcas: [{ valor: -8.7, texto: 'interna sin LCA' }, { valor: -3.7, texto: 'interna, rodilla sana' }, { valor: 7.6, texto: 'externa, rodilla sana' }, { valor: 11.6, texto: 'externa sin LCA' }],
+      carga: ['lcm_superficial', 'lca', 'lle'], resaltar: ['popliteofibular', 'popliteo'],
+      marcas: [{ valor: -8.7, texto: 'interna sin LCA' }, { valor: -3.7, texto: 'interna, rodilla sana' }, { valor: 7.6, texto: 'externa, rodilla sana' }, { valor: 11.01, texto: 'externa intacta en cadáver (5 N·m)' }, { valor: 11.6, texto: 'externa sin LCA' }, { valor: 22.63, texto: 'externa, esquina posterolateral seccionada (cadáver)' }],
+      lesion: { piezas: ['lle', 'popliteofibular', 'popliteo'], corto: 'Esquina posterolateral rota', valor: 22.63, fuente: 'Nau 2005', texto: '22,63° de rotación externa: poplíteo, ligamento popliteoperoneo y LLE seccionados en cadáver, 5 N·m a 30°, con el LCP intacto (Nau 2005, fig. 4)' },
       fuente: 'Moewis 2016',
-      fuenteTexto: 'Moewis 2016 (in vivo, 2,5 Nm; media de cada rotación) · Willinger 2020 (qué fibras del LCM se alargan)',
-      nota: 'A 30° la tibia gira menos que a 90° (Moewis 2016); en extensión casi no gira, por el bloqueo de la rodilla, y por eso no se mide a 0°. La rotación externa alarga las fibras anteriores del LCM superficial y del profundo; la interna, sus fibras posteriores (Willinger 2020, cadáver con 5 Nm). Mismo eje aproximado que a 90°.',
+      fuenteTexto: 'Moewis 2016 (in vivo, 2,5 Nm; media de cada rotación) · Willinger 2020 (qué fibras del LCM se alargan) · Nau 2005 (cadáver, 5 N·m; esquina posterolateral, rotación externa)',
+      nota: 'A 30° la tibia gira menos que a 90° (Moewis 2016); en extensión casi no gira, por el bloqueo de la rodilla, y por eso no se mide a 0°. La rotación externa alarga las fibras anteriores del LCM superficial y del profundo; la interna, sus fibras posteriores (Willinger 2020, cadáver con 5 Nm). La esquina posterolateral (tendón del poplíteo, ligamento popliteoperoneo y LLE, en magenta) frena la rotación externa: en cadáver con 5 N·m, 11,01° intacta y 22,63° con las tres seccionadas en bloque, con el LCP intacto (Nau 2005, sin repartir por estructura). Con el LCP intacto da cifras parecidas a 30° y a 90°; qué añade a 90° romper también el LCP está pendiente de leer las fuentes originales. Las cifras de Moewis 2016 son in vivo con 2,5 Nm y las de Nau, en cadáver con 5 N·m: no se comparan entre sí. Mismo eje aproximado que a 90°.',
     },
   ],
 };

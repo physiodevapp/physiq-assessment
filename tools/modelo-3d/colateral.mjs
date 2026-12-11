@@ -57,7 +57,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     await page.goto(`http://127.0.0.1:${srv.address().port}/entrena.html#rodilla`, { waitUntil: 'networkidle' });
     await page.click('[data-modo="anat3d"]');
     await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 120000 });
-    await page.click('.v3-herr [data-v3-menu="movimiento"]');
+    await page.click('.v3-herr [data-v3="movimiento"]');
     await page.waitForSelector('#v3MovRango');
     return page;
   };

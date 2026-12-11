@@ -13,6 +13,7 @@ import { MODELOS_3D } from '../data/modelo3d.js';
 import { ESTRUCTURAS } from '../data/anatomia.js';
 import { HYPOTHESES } from '../data.js';
 import { enlaceEscena3d, valorPorDefecto, unidadTxt } from '../lib/entrena.js';
+import { piezasLesion } from '../lib/movimiento3d.js';
 
 export const RUTA_CATALOGO = 'docs/catalogo-3d-rodilla.md';
 export const FILTROS = ['1 ¿Es mío?', '2 ¿Está roto?', '3 ¿Se sale?', '4 ¿Qué lo cambia?'];
@@ -33,6 +34,9 @@ export const ESCENAS = [
     posicion: ['Valgo forzado a 30° de flexión'], falta: 'la postura del paciente y dónde van las manos' },
   { id: 'varo_30', filtro: '2 ¿Está roto?', apoyo: 'Laxitud y pérdida del tope firme',
     mirar: ['con un dedo en la interlínea externa para notar la apertura; se gradúa por la apertura, no por el dolor', 'repetir a 0° para valorar el LCA'],
+    posicion: ['Varo a 30° y a 0°, frente al lado sano'], falta: 'la postura del paciente («Ninguna fuente leída describe dónde van las manos»)' },
+  { id: 'varo_0', filtro: '2 ¿Está roto?', apoyo: 'Laxitud y pérdida del tope firme',
+    mirar: ['con un dedo en la interlínea externa para notar la apertura; se gradúa por la apertura, no por el dolor', 'Si abre también en extensión, se piensa en la esquina posterolateral y uno o más cruzados'],
     posicion: ['Varo a 30° y a 0°, frente al lado sano'], falta: 'la postura del paciente («Ninguna fuente leída describe dónde van las manos»)' },
   { id: 'cajon_posterior', filtro: '2 ¿Está roto?', apoyo: 'con el LCP roto, la tibia se ve hundida hacia atrás',
     mirar: ['antes de empujar se mira el escalón normal del platillo tibial medial por delante del cóndilo femoral, comparado con el otro lado', 'Carga tibial posterior comparando con la rodilla sana'],
@@ -73,15 +77,16 @@ export function queSeVe(mov, { M = MODELOS_3D.rodilla, movimientos = MOVIMIENTOS
   const mueve = lista(mov.mueve.map(h => HUESO[h] || h)), plural = mov.mueve.length > 1;
   const curva = Object.keys((mov.tipo ? movimientos.find(m => m.id === mov.base.movimiento) : mov)?.ligamentos || {});
   if (!mov.tipo) return `De lado, solo los huesos (translúcidos, con su cartílago): ${mueve} giran de ${num(mov.rango[0])}° a ${num(mov.rango[1])}° de flexión alrededor del eje transepicondíleo y la rótula bascula y se mete en la escotadura; ${lista(curva.map(x => 'el ' + nombre(x)))}, como tubos, cambian de color según cuánto se acortan o alargan (azul, más corto; rojo, más largo; gris, igual).`;
-  const carga = (mov.carga || []).map(nombre), res = (mov.resaltar || []).map(nombre), gris = curva.filter(id => !(mov.carga || []).includes(id)).map(nombre);
-  const mag = [carga.length ? `${lista(carga.map(x => 'el ' + x))} en magenta (lo que carga)` : '', res.length ? `${lista(res.map(x => 'el ' + x))} en magenta (se estira)` : ''].filter(Boolean).join(' y ');
+  const sec = mov.secundaria?.piezas || [];
+  const carga = (mov.carga || []).map(nombre), res = (mov.resaltar || []).map(nombre), gris = curva.filter(id => !(mov.carga || []).includes(id) && !sec.includes(id)).map(nombre);
+  const mag = [carga.length ? `${lista(carga.map(x => 'el ' + x))} en magenta (lo que carga)` : '', res.length ? `${lista(res.map(x => 'el ' + x))} en magenta (se estira)` : '', sec.length ? `${lista(sec.map(nombre).map(x => 'el ' + x))} en violeta (freno secundario)` : ''].filter(Boolean).join(' y ');
   const tubos = `${mag}${gris.length ? `${mag ? '; ' : ''}en gris, ${lista(gris.map(x => 'el ' + x))}` : ''}`;
   const freno = mov.freno ? `; el freno, ${mov.freno.charAt(0).toLowerCase() + mov.freno.slice(1)}, no se dibuja` : '';
   const donde = mov.flechaEn === 'polo_inferior_rotula' ? 'el polo inferior de la rótula' : 'la tuberosidad tibial';
   const base = `con la rodilla a ${mov.base.angulo}° de flexión`;
   const vista = ['anterior', 'posterior'].includes(mov.direccion) ? 'De lado' : 'De frente';
   if (mov.tipo === 'traslacion') return `${vista}, solo los huesos (translúcidos, con su cartílago): ${mueve} se ${plural ? 'desplazan' : 'desplaza'} ${DIR[mov.direccion]} ${rango} ${base}, con una flecha magenta en ${donde} ${DIR[mov.direccion]}; ${tubos}${freno}.`;
-  if (mov.tipo === 'apertura') return `${vista}, solo los huesos (translúcidos, con su cartílago): ${mueve} ${plural ? 'basculan' : 'bascula'} hasta abrir ${LADO[mov.lado]} ${rango} ${base}, con una flecha magenta en ${donde} ${DIR[mov.direccion]}; ${tubos}.`;
+  if (mov.tipo === 'apertura') return `${vista}, solo los huesos (translúcidos, con su cartílago): ${mueve} ${plural ? 'basculan' : 'bascula'} ${mov.unidad === '°' ? `en ${mov.lado === 'lateral' ? 'varo' : 'valgo'} ${rango}, abriendo ${LADO[mov.lado]},` : `hasta abrir ${LADO[mov.lado]} ${rango}`} ${base}, con una flecha magenta en ${donde} ${DIR[mov.direccion]}; ${tubos}.`;
   return `${vista}, solo los huesos (translúcidos, con su cartílago): ${mueve} giran sobre la vertical del modelo de ${num(-mov.rango[0])}° de rotación interna a ${num(mov.rango[1])}° de externa ${base}, con una flecha magenta en ${donde} hacia el lado al que gira; ${tubos}.`;
 }
 
@@ -104,7 +109,7 @@ export function catalogo3d({ movimientos = MOVIMIENTOS_3D.rodilla, hipotesis = H
     const piezas = [...(mov.carga || []), ...(mov.resaltar || []), ...(mov.tipo ? [] : Object.keys(mov.ligamentos || {}))];
     const hipsTest = [...new Set(tests.map(x => x.h.id))];
     const hipsSitio = Object.values(hipotesis).filter(h => h.region === 'rodilla' && !hipsTest.includes(h.id) && (h.lugar?.piezas || []).some(p => piezas.includes(p))).map(h => h.id);
-    const estructuras = [...(mov.carga || []).map(id => `${nombre(id)} (carga)`), ...(mov.resaltar || []).map(id => `${nombre(id)} (se estira)`),
+    const estructuras = [...(mov.carga || []).map(id => `${nombre(id)} (carga)`), ...(mov.secundaria?.piezas || []).map(id => `${nombre(id)} (freno secundario)`), ...(mov.resaltar || []).map(id => `${nombre(id)} (se estira)`),
       ...(mov.tipo ? [] : Object.keys(mov.ligamentos || {}).map(id => `${nombre(id)} (su color según cuánto se alarga)`)),
       ...(mov.freno ? [`${mov.freno} (freno, sin pieza)`] : [])];
     const clavesEs = [mov.nombre, ...tests.map(x => x.t.name), ...piezas.map(nombre)];
@@ -120,6 +125,7 @@ export function catalogo3d({ movimientos = MOVIMIENTOS_3D.rodilla, hipotesis = H
       enlace: enlaceEscena3d('rodilla', e.id), valor: `${num(valorPorDefecto(mov))}${unidadTxt(mov)}`, unidad: unidadTxt(mov).trim(), rango: mov.rango,
       filtro: e.filtro, apoyo: e.apoyo, mirar: e.mirar, posicion: e.posicion, falta: e.falta || '',
       noTest: !mov.tipo,
+      lesion: mov.lesion ? `«${mov.lesion.corto}» (pendiente de revisión): ${lista(piezasLesion(mov.lesion).map(id => 'el ' + nombre(id).replace(/^Ligamento /, 'ligamento ').replace(/^Poplíteo$/, 'poplíteo')))}, discontinuo${piezasLesion(mov.lesion).length > 1 ? 's' : ''} y en gris oscuro en vez de en magenta; ${mov.lesion.texto ? `el deslizador acaba en ${mov.lesion.texto}` : `el deslizador no cambia: ${mov.lesion.sinCifra[0].toLowerCase()}${mov.lesion.sinCifra.slice(1)}`} · ${enlaceEscena3d('rodilla', e.id, null, { lesion: true })}` : '',
       estado: mov.separa ? 'con fuente (la separación de los huesos para que no se crucen es del modelo, sin fuente)' : 'con fuente',
     };
   });
@@ -132,6 +138,7 @@ export function catalogoMarkdown(c = catalogo3d()) {
     '<!-- Generado por `node tests/gen-catalogo-3d.mjs` desde data/movimientos3d.js, data/modelo3d.js, data/anatomia.js y los tests de la fase 4b (data/rodilla.js). No editar a mano: `node tests/unit.js` falla si no está al día. -->', '',
     'Escenas del visor 3D de Entrena (Explorar en 3D) con enlace fijo, para el proyecto de práctica de tests ortopédicos. Quien lea esto no ve la escena: «Qué se ve» sale tal cual de los datos de la escena.', '',
     '- **Enlace**: `entrena.html#rodilla/3d/<id>` abre la escena con solo huesos y ligamentos. Añade `?angulo=N` para el valor del deslizador (grados en la flexión y las rotaciones, mm en los demás), dentro de su rango (en las rotaciones, negativo = interna y positivo = externa); sin él, la flexión a 0° y cada test al final de su recorrido. Un `id` desconocido abre el visor sin movimiento y lo avisa. Atrás vuelve al inicio de Entrena.',
+    '- **Lesión** (Patología en 3D, niveles 1 y 2): en los tests que la tienen, «Rodilla sana / <lesión>» junto al deslizador (p. ej., «LCP roto» o «Esquina posterolateral rota»), o `?lesion=1` en el enlace (con `angulo`, dentro del rango de la rodilla lesionada). Lo roto va discontinuo (tramos alternos transparentes) y en gris oscuro, sin geometría nueva; la cifra a la que llega el deslizador es siempre una de las marcas del test, con su fuente. Sin cifra leída, solo lo discontinuo.',
     '- **Filtro, Qué mirar y Posición** son frases literales de PhysiQ (criterio o razonamiento del test, o nota de la escena) entre «comillas». El filtro es una propuesta pendiente de revisión, con la frase que lo apoya. Lo que falta va marcado con ⚠.',
     '- Sin diagnóstico diferencial: está en la guía de PhysiQ.', ''];
   c.escenas.forEach((e, k) => {
@@ -143,6 +150,7 @@ export function catalogoMarkdown(c = catalogo3d()) {
       `- **Hipótesis relacionadas**: ${e.hipotesis.join(' · ') || '—'}`,
       `- **Palabras clave**: ${e.claves.es.join(', ')} · en inglés: ${e.claves.en.join(', ') || '—'}`,
       `- **Qué se ve**: ${e.queSeVe}`,
+      ...(e.lesion ? [`- **Lesión**: ${e.lesion}`] : []),
       ...(e.noTest ? [`- **Filtro, Qué mirar y Posición**: ${NO_TEST}`] : [
         `- **Filtro**: ${e.filtro ? `${e.filtro} (propuesta, revisar; apoyo: ${cita(e.apoyo)})` : SIN_DATO}`,
         `- **Qué mirar**: ${e.mirar.length ? e.mirar.map(cita).join(' · ') : SIN_DATO}`,

@@ -141,7 +141,7 @@ const ancla = k => k.toLowerCase().replace(/[^\p{L}\d\s-]/gu, '').replace(/\s+/g
 
 // Todas las citas de data/: literatura (clave → citas y usos), tarjetas
 // (región → citas y usos), tests sin fuente y otras fuentes sin campo propio.
-export function recogerCitas({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPOS_TEJIDO = null, PLAN_TRATAMIENTO = null, IRRITABILIDAD = null, CONDICIONES = null, FARMACOS = null, EJERCICIO = null, IMPLANTES = null, NEURO = null, MOVIMIENTOS = null, REFERENCIAS = {}, testPuntua }) {
+export function recogerCitas({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPOS_TEJIDO = null, PLAN_TRATAMIENTO = null, IRRITABILIDAD = null, CONDICIONES = null, FARMACOS = null, EJERCICIO = null, IMPLANTES = null, NEURO = null, MOVIMIENTOS = null, MODELOS = null, REFERENCIAS = {}, testPuntua }) {
   // Las claves con el tema entre paréntesis («Hansrani 2023 (ensayo)») también valen tal cual en una `fuente`.
   const alias = Object.entries(REFERENCIAS).flatMap(([k, r]) => [...(r.citadaComo || []), ...(r.citadaComo ? [k] : [])].map(a => [k, a]));
   const lit = new Map();        // clave → { citas: [texto], usos: [] }
@@ -352,6 +352,13 @@ export function recogerCitas({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPO
       }
     });
   }
+  // Piezas de los modelos 3D (data/modelo3d.js) con `fuentes`: claves del registro que apoyan cómo se dibujó la pieza
+  // (p. ej., el polo de la rótula sin cartílago). Solo `fuentes`, nunca el texto de la nota: sus autor–año no son
+  // siempre claves del registro.
+  if (MODELOS) {
+    for (const [region, M] of Object.entries(MODELOS)) for (const p of M.piezas || []) for (const clave of p.fuentes || [])
+      anotar(lit, clave, p.nota || p.nombre, { region, hyp: '—', donde: `\`MODELOS_3D.${region}.piezas[${p.id}].fuentes\``, fase: 'Entrena · anatomía 3D (modelo)', efecto: 'texto' });
+  }
   if (IMPLANTES) {
     recorrer(IMPLANTES, ['IMPLANTES'], (texto, ruta) => {
       for (const { tipo, clave } of clavesDe(texto, alias)) {
@@ -398,9 +405,9 @@ function lineaRegistro(r) {
   return [xs.join('  \n'), ''];
 }
 
-export function construirReferencias({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPOS_TEJIDO = null, PLAN_TRATAMIENTO = null, IRRITABILIDAD = null, CONDICIONES = null, FARMACOS = null, EJERCICIO = null, IMPLANTES = null, NEURO = null, MOVIMIENTOS = null, REFERENCIAS, testPuntua }) {
+export function construirReferencias({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPOS_TEJIDO = null, PLAN_TRATAMIENTO = null, IRRITABILIDAD = null, CONDICIONES = null, FARMACOS = null, EJERCICIO = null, IMPLANTES = null, NEURO = null, MOVIMIENTOS = null, MODELOS = null, REFERENCIAS, testPuntua }) {
   const regiones = Object.keys(CIF_TREES);
-  const { lit, tarjetas, sinFuente, otras } = recogerCitas({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPOS_TEJIDO, PLAN_TRATAMIENTO, IRRITABILIDAD, CONDICIONES, FARMACOS, EJERCICIO, IMPLANTES, NEURO, MOVIMIENTOS, REFERENCIAS, testPuntua });
+  const { lit, tarjetas, sinFuente, otras } = recogerCitas({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPOS_TEJIDO, PLAN_TRATAMIENTO, IRRITABILIDAD, CONDICIONES, FARMACOS, EJERCICIO, IMPLANTES, NEURO, MOVIMIENTOS, MODELOS, REFERENCIAS, testPuntua });
   const claveBase = Object.keys(REFERENCIAS).find(k => REFERENCIAS[k].tarjetas);
 
   const L = [];

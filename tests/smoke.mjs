@@ -7994,7 +7994,121 @@ async function checkEntrena3dEnlace(browser, errors) {
     r.atras = !(await page.$('#anat3d .visor-3d[data-listo="1"]')) || !!(await page.$('.ini3d'));
   } catch (e) { r.error = e.message; }
   await context.close();
-  r.ok = !!(r.flexion && r.lachman && r.limite && r.desconocido && r.atras && !r.error);
+  // Panel ancho (1280 px) entrando por un enlace fijo: el nombre del selector se lee entero, no solo «▾» (fallo de
+  // main, 2026-12-11: las etiquetas «esquema» lo aplastaban a 0 px). Un test de nombre corto y uno largo.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), p2 = await ctx.newPage();
+    p2.on('pageerror', err => errors.push(`pageerror (entrena-3d-enlace ancho): ${err.message}`));
+    try {
+      r.selectorAncho = true;
+      for (const id of ['lachman', 'rotacion_30']) {
+        await p2.goto('about:blank'); await p2.goto(base + '#rodilla/3d/' + id, { waitUntil: 'networkidle' });
+        await p2.waitForSelector('#v3PanelMov .v3-mov-sel', { timeout: 60000 });
+        const sel = await p2.$eval('#v3PanelMov .v3-mov-sel', b => { const t = b.querySelector('.v3-mov-sel-txt'); return { w: t.getBoundingClientRect().width, entero: t.scrollWidth <= t.clientWidth + 1, texto: t.textContent }; });
+        if (!(sel.w > 40 && sel.entero)) { r.selectorAncho = false; r.selectorDetalle = { id, ...sel }; }
+      }
+    } catch (e) { r.errorAncho = e.message; }
+    await ctx.close();
+  }
+  r.ok = !!(r.flexion && r.lachman && r.limite && r.desconocido && r.atras && r.selectorAncho && !r.error && !r.errorAncho);
+  return r;
+}
+// Patología en 3D, niveles 1 y 2 (pendiente de revisión del usuario): «Rodilla sana / <ligamento> roto» junto al
+// deslizador (320 px y panel ancho) y el enlace fijo con ?lesion=1.
+async function checkEntrena3dLesion(browser, errors) {
+  const r = {};
+  const base = BASE_URL.replace(/\/$/, '') + '/entrena.html';
+  // Lo roto va discontinuo y en gris pizarra (usuario, 2026-12-11: el rojo translúcido era el «Más largo» de la escala).
+  const ROTO = '#334155', MAGENTA = '#ff2bd6', VIOLETA = '#8b5cf6';
+  const preparar = async (opts, etiqueta) => {
+    const context = await browser.newContext(opts);
+    const page = await context.newPage();
+    page.on('pageerror', err => errors.push(`pageerror (entrena-3d-lesion ${etiqueta}): ${err.message}`));
+    page.on('console', msg => { if (msg.type() === 'error' && !KNOWN_NOISE.some(n => msg.text().includes(n))) errors.push(`console (entrena-3d-lesion ${etiqueta}): ${msg.text()}`); });
+    return { context, page };
+  };
+  const abrir = async (page, hash) => { await page.goto('about:blank'); await page.goto(base + hash, { waitUntil: 'networkidle' }); await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 }); };
+  const esperar = (page, id, v, lesion) => page.waitForFunction(([id, v, lesion]) => { const t = document.querySelector('.visor-3d')?.estadoTest?.(); return t && t.id === id && Math.abs(t.angulo - v) < 1e-6 && t.lesion === lesion; }, [id, v, lesion], { timeout: 30000 });
+  const tubo = (page, lig) => page.evaluate(lig => document.querySelector('.visor-3d').estado().movimiento.tubos.find(t => t.id === lig)?.color, lig);
+  // Roto = color de lo roto y discontinuo (tubo y, si la tiene, su forma)
+  const rotoLig = (page, lig) => page.evaluate(([lig, c]) => { const m = document.querySelector('.visor-3d').estado().movimiento, t = m.tubos.find(x => x.id === lig), f = m.formasLig.find(x => x.id === lig); return !!t && t.color === c && t.discontinuo && (!f || (f.discontinuo && f.color === c)); }, [lig, ROTO]);
+  const enteroLig = (page, lig) => page.evaluate(lig => { const m = document.querySelector('.visor-3d').estado().movimiento, t = m.tubos.find(x => x.id === lig), f = m.formasLig.find(x => x.id === lig); return !!t && !t.discontinuo && (!f || !f.discontinuo); }, lig);
+  const est = page => page.evaluate(() => document.querySelector('.visor-3d').estadoTest());
+  // Móvil a 320 px
+  {
+    const { context, page } = await preparar({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true }, '320');
+    try {
+      await abrir(page, '#rodilla/3d/cajon_posterior');
+      await esperar(page, 'cajon_posterior', 16, false);
+      const ctrl = await page.$$eval('.v3-mov-lesion button', bs => bs.map(b => { const q = b.getBoundingClientRect(); return { t: b.textContent.trim(), p: b.getAttribute('aria-pressed'), cabe: b.scrollWidth <= b.clientWidth + 1 && q.left >= 0 && q.right <= innerWidth, alto: q.height }; }));
+      r.control = ctrl.length === 2 && ctrl[0].t === 'Rodilla sana' && ctrl[0].p === 'true' && ctrl[1].t === 'LCP roto' && ctrl[1].p === 'false' && ctrl.every(c => c.cabe && c.alto >= 40);
+      if (!r.control) r.controlDetalle = ctrl;
+      r.sanaMagenta = (await tubo(page, 'lcp')) === MAGENTA;
+      await page.tap('[data-v3-lesion="1"]');
+      await esperar(page, 'cajon_posterior', 9.8, true);
+      const t = await est(page);
+      r.lesion = JSON.stringify(t.rango) === '[0,9.8]' && (await rotoLig(page, 'lcp')) && (await page.$eval('#v3MovRango', el => +el.max)) === 9.8
+        && (await page.getAttribute('[data-v3-lesion="1"]', 'aria-pressed')) === 'true' && (await page.textContent('#v3MovGrados')) === '9,8 mm';
+      if (!r.lesion) r.lesionDetalle = { t, color: await tubo(page, 'lcp') };
+      r.sinDesborde = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+      await page.tap('[data-v3-lesion="0"]');
+      await esperar(page, 'cajon_posterior', 9.8, false);
+      r.sana = JSON.stringify((await est(page)).rango) === '[0,16]' && (await tubo(page, 'lcp')) === MAGENTA && (await enteroLig(page, 'lcp'));
+      // Enlace fijo con la lesión: el Lachman en 13 mm con el LCA roto
+      await abrir(page, '#rodilla/3d/lachman?lesion=1');
+      await esperar(page, 'lachman', 13, true);
+      r.enlace = (await rotoLig(page, 'lca')) && (await page.getAttribute('[data-v3-lesion="1"]', 'aria-pressed')) === 'true';
+      // La esquina posterolateral (Nau 2005): el varo a 0° en grados, con el LLE, el popliteoperoneo y el poplíteo
+      // discontinuos, hasta 5,18°; el botón cabe en dos líneas a 320 px
+      await abrir(page, '#rodilla/3d/varo_0?lesion=1');
+      await esperar(page, 'varo_0', 5.18, true);
+      const ev = await page.evaluate(() => document.querySelector('.visor-3d').estado().movimiento);
+      const bEpl = await page.$eval('[data-v3-lesion="1"]', b => ({ t: b.textContent.trim(), cabe: b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= innerWidth }));
+      // Del poplíteo, solo su tendón proximal (el vientre en su color; usuario, 2026-12-11)
+      r.tendon = JSON.stringify(ev.tendon) === '["popliteo"]';
+      if (!r.tendon) r.tendonDetalle = ev.tendon;
+      r.esquina = (await rotoLig(page, 'lle')) && ['popliteofibular', 'popliteo'].every(id => ev.piezasRotas.includes(id)) && JSON.stringify((await est(page)).rango) === '[0,5.18]'
+        && (await page.textContent('#v3MovGrados')) === '5,2°' && bEpl.t === 'Esquina posterolateral rota' && bEpl.cabe;
+      if (!r.esquina) r.esquinaDetalle = { ev: { tubos: ev.tubos.map(t => [t.id, t.color, t.discontinuo]), rotas: ev.piezasRotas }, b: bEpl, g: await page.textContent('#v3MovGrados') };
+      // La leyenda dice qué se ve roto y de dónde sale la cifra
+      await page.tap('.v3-mov-sel');
+      await page.waitForSelector('[data-v3-mas]');
+      await page.evaluate(() => { document.querySelector('[data-v3-mas]').open = true; });
+      const ley = await page.textContent('.v3-lesion-nota');
+      r.leyenda = /Esquina posterolateral rota/.test(ley) && /discontinuo/.test(ley) && /Nau 2005/.test(ley);
+      r.leyendaTendon = /tendón proximal/.test(await page.textContent('.v3-tendon-nota')) && /esquemático, sin fuente/.test(await page.textContent('.v3-tendon-nota'));
+      // Sana otra vez: nada discontinuo (tampoco las piezas resaltadas)
+      await page.keyboard.press('Escape');
+      await page.tap('[data-v3-lesion="0"]');
+      await esperar(page, 'varo_0', 5.18, false);
+      r.sinCifra = (await enteroLig(page, 'lle')) && !(await page.evaluate(() => document.querySelector('.visor-3d').estado().movimiento.piezasRotas.length));
+      // Sana: el tendón sigue resaltado solo hasta la interlínea, ahora en magenta
+      r.tendonSana = JSON.stringify(await page.evaluate(() => document.querySelector('.visor-3d').estado().movimiento.tendon)) === '["popliteo"]';
+      // El valgo a 0°: el LCA, freno secundario, en violeta
+      await abrir(page, '#rodilla/3d/valgo_0');
+      await esperar(page, 'valgo_0', 13, false);
+      r.secundaria = (await tubo(page, 'lca')) === VIOLETA && (await tubo(page, 'lcm_superficial')) === MAGENTA;
+      // La flexión no tiene lesión
+      await abrir(page, '#rodilla/3d/flexion?angulo=30');
+      await page.waitForFunction(() => document.querySelector('.visor-3d')?.estado?.()?.movimiento?.id === 'flexion', null, { timeout: 30000 });
+      r.flexion = !(await page.$('.v3-mov-lesion'));
+    } catch (e) { r.error = e.message; }
+    await context.close();
+  }
+  // Panel lateral ancho: el mismo control, dentro del panel
+  {
+    const { context, page } = await preparar({ viewport: { width: 1280, height: 800 } }, 'ancho');
+    try {
+      await abrir(page, '#rodilla/3d/valgo_30');
+      await esperar(page, 'valgo_30', 20, false);
+      r.panel = !!(await page.$('#v3PanelMov .v3-mov-lesion [data-v3-lesion="1"]'));
+      await page.click('#v3PanelMov [data-v3-lesion="1"]');
+      await esperar(page, 'valgo_30', 6, true);
+      r.panelLesion = await rotoLig(page, 'lcm_superficial');
+    } catch (e) { r.errorAncho = e.message; }
+    await context.close();
+  }
+  r.ok = !!(r.control && r.sanaMagenta && r.lesion && r.sinDesborde && r.sana && r.enlace && r.esquina && r.sinCifra && r.leyenda && r.tendon && r.leyendaTendon && r.tendonSana && r.secundaria && r.flexion && r.panel && r.panelLesion && !r.error && !r.errorAncho);
   return r;
 }
 async function checkEntrena3dTests(browser, errors) {
@@ -8011,7 +8125,7 @@ async function checkEntrena3dTests(browser, errors) {
     };
     r.lumbar = (await hoja('lumbar')).length === 0;
     const ids = await hoja('rodilla');
-    r.botones = ids.length === 7 && ['lachman', 'cajon_anterior', 'cajon_posterior', 'valgo_30', 'varo_30', 'rotacion_30,rotacion_90', 'glide_rotula'].every(x => ids.includes(x));
+    r.botones = ids.length === 7 && ['lachman', 'cajon_anterior', 'cajon_posterior', 'valgo_30', 'varo_30,varo_0', 'rotacion_30,rotacion_90', 'glide_rotula'].every(x => ids.includes(x));
     if (!r.botones) r.botonesDetalle = ids;
     const abrir = async id => {
       await page.evaluate(id => { const b = document.querySelector(`[data-ver3d="${id}"]`); b.closest('details').open = true; b.scrollIntoView({ block: 'center' }); }, id);
@@ -9993,9 +10107,15 @@ const SECCIONES = [
     return r.ok;
   } },
 
+  { id: 'entrena-3d-lesion', titulo: 'Entrena: patología en 3D, ligamento roto y cifra de la rodilla lesionada (320 px y panel ancho):', run: async ({ browser, errors }) => {
+    const r = await checkEntrena3dLesion(browser, errors);
+    console.log(`  ${r.ok ? '✓' : '✗'} el cajón posterior lleva «Rodilla sana / LCP roto» sobre el deslizador (sana marcada, el LCP en magenta, los dos botones caben a 320 px); «LCP roto» pinta el LCP discontinuo y en gris oscuro, lleva el deslizador a 9,8 mm y lo acaba ahí, sin desbordar; «Rodilla sana» vuelve al rango de 16 mm, entero y en magenta; #rodilla/3d/lachman?lesion=1 abre el Lachman en 13 mm con el LCA roto; #rodilla/3d/varo_0?lesion=1 abre el varo a 0° en 5,18° con la esquina posterolateral (LLE, popliteoperoneo y poplíteo) discontinua — del poplíteo solo su tendón proximal, con la nota de que el límite es esquemático —, su botón cabe a 320 px y la leyenda nombra a Nau 2005; sana otra vez, nada discontinuo y el tendón aún solo; el valgo a 0° pinta el LCA, freno secundario, en violeta; la flexión no tiene el control; en el panel ancho el valgo a 30° llega a 6 mm con el LCM roto${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    return r.ok;
+  } },
+
   { id: 'entrena-3d-enlace', titulo: 'Entrena: enlaces fijos a las escenas 3D de la rodilla (#rodilla/3d/<id>, 390 px):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dEnlace(browser, errors);
-    console.log(`  ${r.ok ? '✓' : '✗'} #rodilla/3d/flexion?angulo=90 abre Explorar en la flexión a 90°, de lado, con los cuatro ligamentos; #rodilla/3d/lachman, al final de su recorrido (13 mm), con la flecha y el LCA en otro color; un ángulo fuera del rango se queda en el límite y lo avisa; un id desconocido abre el visor sin movimiento y lo avisa; Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    console.log(`  ${r.ok ? '✓' : '✗'} #rodilla/3d/flexion?angulo=90 abre Explorar en la flexión a 90°, de lado, con los cuatro ligamentos; #rodilla/3d/lachman, al final de su recorrido (13 mm), con la flecha y el LCA en otro color; un ángulo fuera del rango se queda en el límite y lo avisa; un id desconocido abre el visor sin movimiento y lo avisa; Atrás vuelve al inicio; a 1280 px, en el panel ancho, el nombre del test en el selector se lee entero${r.ok ? '' : ' ' + JSON.stringify(r)}`);
     return r.ok;
   } },
   { id: 'entrena-3d-juego', titulo: 'Entrena: modos con puntos de la anatomía 3D (¿Dónde está?, ¿Qué sale aquí?, Del árbol al cuerpo):', run: async ({ browser, errors }) => {
