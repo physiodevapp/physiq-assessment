@@ -7947,6 +7947,56 @@ async function checkEntrena3dPanel(browser, errors) {
   return r;
 }
 
+// Enlaces fijos a una escena (#rodilla/3d/<id>[?angulo=N], docs/catalogo-3d-rodilla.md): abren Explorar en 3D en el
+// movimiento con su valor, al límite del rango si se pasa (con aviso), un id desconocido abre el visor sin movimiento
+// y lo dice, y Atrás vuelve al inicio. Esperas por condición, sin esperas fijas.
+async function checkEntrena3dEnlace(browser, errors) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  // Cada aviso que sale (el toast se borra a los 3,5 s: con la CI cargada podía irse antes de mirarlo)
+  await context.addInitScript(() => {
+    window.__avisos = [];
+    addEventListener('DOMContentLoaded', () => { const t = document.getElementById('toast'); if (t) new MutationObserver(() => { if (!t.hidden) window.__avisos.push(t.textContent); }).observe(t, { attributes: true, childList: true, subtree: true }); });
+  });
+  const page = await context.newPage();
+  page.on('pageerror', err => errors.push(`pageerror (entrena-3d-enlace): ${err.message}`));
+  page.on('console', msg => { if (msg.type() === 'error' && !KNOWN_NOISE.some(n => msg.text().includes(n))) errors.push(`console (entrena-3d-enlace): ${msg.text()}`); });
+  const r = {};
+  const base = BASE_URL.replace(/\/$/, '') + '/entrena.html';
+  const abrir = async hash => { await page.goto('about:blank'); await page.goto(base + hash, { waitUntil: 'networkidle' }); await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 }); };
+  const esperarMov = (id, v) => page.waitForFunction(([id, v]) => { const m = document.querySelector('.visor-3d')?.estado?.()?.movimiento; return m && m.id === id && Math.abs(m.angulo - v) < 1e-6; }, [id, v], { timeout: 30000 });
+  const estado = () => page.evaluate(() => document.querySelector('.visor-3d').estado());
+  const aviso = () => page.evaluate(() => window.__avisos.join(' | '));
+  const esperarAviso = () => page.waitForFunction(() => window.__avisos.length > 0, null, { timeout: 30000 });
+  try {
+    // Flexión a 90°: de lado, el deslizador en 90° y los cuatro ligamentos como tubos
+    await abrir('#rodilla/3d/flexion?angulo=90');
+    await esperarMov('flexion', 90);
+    const e1 = await estado();
+    r.flexion = e1.vista === 'lateral' && e1.movimiento.tubos.length === 4 && (await page.textContent('#v3MovGrados')) === '90°'
+      && (await page.$eval('#v3MovRango', el => +el.value)) === 90 && !(await aviso());
+    if (!r.flexion) r.flexionDetalle = { vista: e1.vista, tubos: e1.movimiento.tubos.length };
+    // Lachman sin valor: al final de su recorrido (13 mm), el LCA en magenta, con flecha
+    await abrir('#rodilla/3d/lachman');
+    await esperarMov('lachman', 13);
+    const e2 = await estado(), lca = e2.movimiento.tubos.find(t => t.id === 'lca'), lcp = e2.movimiento.tubos.find(t => t.id === 'lcp');
+    r.lachman = e2.movimiento.flecha && lca && lcp && lca.color !== lcp.color && e2.vista === 'lateral';
+    // Fuera de rango: al límite, con aviso
+    await abrir('#rodilla/3d/flexion?angulo=200');
+    await esperarMov('flexion', 140);
+    await esperarAviso();
+    r.limite = /140/.test(await aviso());
+    // Id desconocido: visor sin movimiento y aviso; Atrás vuelve al inicio
+    await abrir('#rodilla/3d/nada');
+    await esperarAviso();
+    r.desconocido = !(await estado()).movimiento && /nada/.test(await aviso());
+    await page.goBack();
+    await page.waitForSelector('[data-modo="anat3d"], .ini3d', { timeout: 15000 });
+    r.atras = !(await page.$('#anat3d .visor-3d[data-listo="1"]')) || !!(await page.$('.ini3d'));
+  } catch (e) { r.error = e.message; }
+  await context.close();
+  r.ok = !!(r.flexion && r.lachman && r.limite && r.desconocido && r.atras && !r.error);
+  return r;
+}
 async function checkEntrena3dTests(browser, errors) {
   const context = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
@@ -9943,6 +9993,11 @@ const SECCIONES = [
     return r.ok;
   } },
 
+  { id: 'entrena-3d-enlace', titulo: 'Entrena: enlaces fijos a las escenas 3D de la rodilla (#rodilla/3d/<id>, 390 px):', run: async ({ browser, errors }) => {
+    const r = await checkEntrena3dEnlace(browser, errors);
+    console.log(`  ${r.ok ? '✓' : '✗'} #rodilla/3d/flexion?angulo=90 abre Explorar en la flexión a 90°, de lado, con los cuatro ligamentos; #rodilla/3d/lachman, al final de su recorrido (13 mm), con la flecha y el LCA en otro color; un ángulo fuera del rango se queda en el límite y lo avisa; un id desconocido abre el visor sin movimiento y lo avisa; Atrás vuelve al inicio${r.ok ? '' : ' ' + JSON.stringify(r)}`);
+    return r.ok;
+  } },
   { id: 'entrena-3d-juego', titulo: 'Entrena: modos con puntos de la anatomía 3D (¿Dónde está?, ¿Qué sale aquí?, Del árbol al cuerpo):', run: async ({ browser, errors }) => {
     const r = await checkEntrena3dJuego(browser, errors);
     console.log(`  ${r.ok ? '✓' : '✗'} los tres modos en la sección 3D de rodilla y en ninguna otra región, cada uno con su línea de qué hace («Nombre → sitio»…); ¿Dónde está? sin «Estructuras», con Comprobar solo tras poner la marca; acertar pone la marca en verde, suma puntos y pasa sola a la siguiente pregunta, que empieza con el modelo como al entrar; fallar la pone en roja, enseña el lugar en verde y qué se tocó, y quita una vida; corrigiendo, tocar fuera del modelo lo enseña en su color real y otro toque lo vuelve a resaltar; con tres fallos termina y guarda el récord, y cada fallo del repaso abre el visor con su lugar en verde (‹ › entre fallos; Escape y Atrás vuelven al resultado); Recorre el árbol pinta cada hipótesis del paso en su color, una respuesta deja las suyas y una hipótesis la suya, tocar fuera las enseña en su color real, al tocar una pieza su ficha dice de qué hipótesis es, ‹ › y «sigue en el paso» cambian de paso, y «valorar en la región Cadera» lleva a Entrena en cadera; a 320 px, con letra normal y grande, el número del paso va a la izquierda con el título y «k de n» a su derecha; ¿Qué sale aquí? resalta el lugar sin dejar tocar y da cuatro hipótesis distintas, ninguna con el mismo lugar; ¿Qué test es? mueve la rodilla con un test sin nombre y en gris, da cuatro tests distintos, y acertar pinta en magenta lo que carga; con «Esperar para mirar el modelo» en Ajustes, un acierto no pasa solo y Siguiente pasa; Del árbol al cuerpo dice el paso y «1 de n», sin vidas; Atrás vuelve al inicio y suelta el visor${r.ok ? '' : ' ' + JSON.stringify(r)}`);

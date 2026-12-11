@@ -6,7 +6,7 @@
 import { CIF_TREES, HYPOTHESES, SYSTEMIC_SCREENING } from './data.js';
 import { ORDEN_REGIONES } from './lib/esquemas.js';
 import { VERSION_SHA, textoVersion, esVersionNueva } from './lib/version.js';
-import { datosRegion, columnasPasos, segundosLectura, mulberry32, semilla, codigoResultado as codigoRes, leerCodigo as leerCod } from './lib/entrena.js';
+import { datosRegion, columnasPasos, segundosLectura, mulberry32, semilla, codigoResultado as codigoRes, leerCodigo as leerCod, leerEnlace3d } from './lib/entrena.js';
 import { MODELOS_3D, COLORES_LUGARES } from './data/modelo3d.js';
 import { aciertaToque, zonaDetras, mismoLugar, lugarTexto, pieza as pieza3d } from './lib/modelo3d.js';
 import { indiceEstructura, vistaIndice, banderasRegion, piezasDeClaves } from './lib/indice3d.js';
@@ -1721,7 +1721,8 @@ function enlace3d(clave) {
 // La vista de una tarjeta ocupa una entrada del historial: Atrás vuelve a la pieza, como «‹ <pieza>».
 const HISTORIAL_3D = { abrir: f => abrirCapa(f), soltar: f => soltarCapa(f) };
 const OPCIONES_INDICE_3D = { indice: indice3d, ver: ver3d, verEnlace: enlace3d, historial: HISTORIAL_3D };
-function empezarAnat3d() {
+// `escena` (enlace fijo #<región>/3d/<id>, leerEnlace3d): entra en ese movimiento con su valor al cargar el modelo.
+function empezarAnat3d({ escena = null } = {}) {
   cerrar3d(); pararReloj(); J = null; window.scrollTo(0, 0);
   const gen = _visor3dGen;
   vista(`${barra({ salir: 'Inicio', centro: `<span class="progreso">Anatomía 3D · ${esc(REG.nombre)} derecha</span>` })}
@@ -1729,7 +1730,13 @@ function empezarAnat3d() {
   import('./entrena-3d.js').then(m => {
     const raiz = document.getElementById('anat3d');
     if (gen !== _visor3dGen || !raiz) return;
-    return m.montarVisor(raiz, REG.id, { ayuda: PREFS.ayuda3d !== false, alCambiarAyuda: v => { PREFS.ayuda3d = v; guardarPrefs(); }, ...OPCIONES_INDICE_3D, movimientos: MOVIMIENTOS_3D[REG.id] || [], panel: true }).then(v => { if (gen !== _visor3dGen) v.destruir(); else _visor3d = v; });
+    return m.montarVisor(raiz, REG.id, { ayuda: PREFS.ayuda3d !== false, alCambiarAyuda: v => { PREFS.ayuda3d = v; guardarPrefs(); }, ...OPCIONES_INDICE_3D, movimientos: MOVIMIENTOS_3D[REG.id] || [], panel: true }).then(v => {
+      if (gen !== _visor3dGen) return v.destruir();
+      _visor3d = v;
+      // El aviso del enlace (id desconocido, valor fuera del rango), ya con la escena puesta: antes se borraba solo
+      // mientras cargaba el modelo.
+      return (escena?.movimiento ? v.escena(escena.id, escena.valor) : Promise.resolve()).then(() => { if (escena?.aviso && gen === _visor3dGen) avisar(escena.aviso, { trofeo: false }); });
+    });
   }).catch(err => {
     const raiz = document.getElementById('anat3d');
     if (gen === _visor3dGen && raiz) raiz.innerHTML = `<section class="tarjeta"><p><b>No se ha podido cargar el modelo 3D.</b></p><p>${esc(err && err.message || err)}</p><div class="fila-btn"><button class="btn" data-acc="inicio">Inicio</button><button class="btn btn-pri" data-modo="anat3d">Reintentar</button></div></section>`;
@@ -2389,7 +2396,13 @@ usarRegion(PREFS.region);
 initAmpliarIA();
 initDeslizarAtras();
 const m = location.hash.match(/^#reto-(\d{4})$/);
-if (m) pintarDuelo(m[1]); else inicio();
+// Enlace fijo a una escena 3D (#rodilla/3d/lachman?angulo=10, docs/catalogo-3d-rodilla.md): Explorar en 3D en
+// esa escena; Atrás vuelve al inicio. Un id desconocido abre el visor sin movimiento y lo dice.
+const esc3d = leerEnlace3d(location.hash, MOVIMIENTOS_3D);
+if (esc3d && DATOS[esc3d.region]) { PREFS.region = esc3d.region; guardarPrefs(); usarRegion(esc3d.region); }
+if (m) pintarDuelo(m[1]);
+else if (esc3d && DATOS[esc3d.region] && MODELOS_3D[esc3d.region] && webgl()) empezarAnat3d({ escena: esc3d });
+else { inicio(); if (esc3d) avisar(!DATOS[esc3d.region] ? `No hay ninguna región «${esc3d.region}».` : !MODELOS_3D[esc3d.region] ? 'Esta región aún no tiene modelo 3D.' : 'Este dispositivo o navegador no puede mostrar gráficos 3D (WebGL).', { trofeo: false }); }
 // Instalable (entrena.webmanifest): el mismo service worker que la app, que también la deja sin conexión
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 comprobarVersion();

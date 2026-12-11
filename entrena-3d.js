@@ -1838,6 +1838,18 @@ export async function montarVisor(raiz, region, { ayuda = true, alCambiarAyuda =
       };
       animTest = requestAnimationFrame(paso);
     },
+    // Enlace fijo a una escena (#rodilla/3d/<id>, docs/catalogo-3d-rodilla.md): el movimiento con su nombre y lo que
+    // carga, desde el lado que mejor lo enseña (como test()), quieto en `valor` y con el deslizador. Solo huesos y
+    // ligamentos, como «Ver el movimiento en 3D»; al salir del movimiento vuelve lo que se veía.
+    async escena(id, valor) {
+      this.pararTest();
+      const i = movimientos.findIndex(m => m.id === id); if (i < 0) return false;
+      await entrarMovimiento(i, { soloEsqueleto: true });
+      // La flexión y las traslaciones hacia delante y atrás, de lado; las aperturas, el deslizamiento y las rotaciones, de frente.
+      ponerVista(!MOV.mov.tipo || ['anterior', 'posterior'].includes(MOV.mov.direccion) ? 'lateral' : 'anterior');
+      ponerValor(valor ?? MOV.mov.referencia); pintar();
+      return true;
+    },
     revelar() { if (!MOV) return; cancelAnimationFrame(animTest); MOV.oculto = false; posarMovimiento(); pintar(); },
     pararTest() { cancelAnimationFrame(animTest); animTest = 0; if (MOV) salirMovimiento(); },
     // Cada pregunta empieza igual: todo como al entrar (capas, tejidos, vista), sin marca ni lugar.
