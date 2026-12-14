@@ -1038,7 +1038,7 @@ export const hypotheses = {
   lu1: {
     id: 'lu1', region: 'lumbar', num: '①',
     name: 'Disfunción Segmentaria Lumbosacra (Déficit de Movilidad)',
-    prom: 'ODI (MCID: 8.5 pts) / RMDQ (MCID: 2.5–6.8 pts) / NPRS (MCID: 1.5–3.2 pts)',
+    prom: 'ODI (MCID: 10 pts o 30 %, Ostelo 2008) / RMDQ (MCID: 5 pts o 30 %, Ostelo 2008) / NPRS (MCID: 2 pts o 30 %, Ostelo 2008; Childs 2005)',
     dosis: 'Movilización articular con o sin thrust para reducir el dolor y la discapacidad, en la lumbalgia aguda y en la crónica (A), siempre dentro de un programa con ejercicio (NICE). Ejercicios repetidos en la dirección que mejore la movilidad y los síntomas (método McKenzie, MDT: C en la aguda, B en la crónica). Información para el autocuidado y animar a mantener la actividad habitual (NICE). Ninguna fuente fija aplicaciones, grados de movilización, repeticiones ni semanas: el volumen queda a criterio del clínico.',
     dosisFuente: 'George 2021, J Orthop Sports Phys Ther 51(11):CPG1–CPG60 (guía de práctica clínica APTA; letra = grado de la recomendación, deducido del verbo según la tabla de la guía: «should» A, «may» B, «can» C, «should not» D) · NICE NG59 (rec. 1.2.1 y 1.2.7; actualizada en julio de 2026)',
     tests: [
@@ -1049,7 +1049,7 @@ export const hypotheses = {
   lu2: {
     id: 'lu2', region: 'lumbar', num: '②',
     name: 'Inestabilidad Espinal Lumbar (Déficit de Coordinación)',
-    prom: 'ODI (MCID: 8.5 pts) / RMDQ (MCID: 2.5–6.8 pts)',
+    prom: 'ODI (MCID: 10 pts o 30 %, Ostelo 2008) / RMDQ (MCID: 5 pts o 30 %, Ostelo 2008)',
     dosis: 'Activación específica de la musculatura del tronco y ejercicio de control del movimiento: en la lumbalgia crónica con déficit de control del movimiento (A); en la aguda, activación específica del tronco (C). Efecto pequeño: sobre el dolor al terminar el programa, sin efecto al año; sobre la discapacidad, pequeño y mantenido al año. Ninguna fuente fija repeticiones, tiempo de contracción, intensidad ni plazos: el volumen queda a criterio del clínico.',
     dosisFuente: 'George 2021, J Orthop Sports Phys Ther 51(11):CPG1–CPG60 (guía de práctica clínica APTA; letra = grado de la recomendación, deducido del verbo según la tabla de la guía: «should» A, «may» B, «can» C, «should not» D)',
     tests: [
@@ -1061,7 +1061,7 @@ export const hypotheses = {
   lu3: {
     id: 'lu3', region: 'lumbar', num: '③',
     name: 'Dolor Radicular Lumbar',
-    prom: 'ODI (MCID: 8.5 pts) / NPRS (MCID: 1.5–3.2 pts)',
+    prom: 'ODI (MCID: 10 pts o 30 %, Ostelo 2008) / NPRS (MCID: 2 pts o 30 %, Ostelo 2008; Childs 2005)',
     dosis: 'Ejercicios repetidos en la dirección que centralice o reduzca el dolor (método McKenzie, MDT: C en la aguda, B en la crónica; más eficaz cuando se ajusta a la preferencia direccional). Con dolor en la pierna: aguda, fuerza y resistencia del tronco y activación específica de su musculatura (B); crónica, activación específica del tronco y control del movimiento (B), y movilización neural junto a otros tratamientos, a corto plazo (B). Terapia manual solo dentro de un programa con ejercicio (NICE). No usar tracción (D; NICE: no ofrecer). Ninguna fuente fija repeticiones, frecuencia ni amplitud: el volumen queda a criterio del clínico.',
     dosisFuente: 'George 2021, J Orthop Sports Phys Ther 51(11):CPG1–CPG60 (guía de práctica clínica APTA; letra = grado de la recomendación, deducido del verbo según la tabla de la guía: «should» A, «may» B, «can» C, «should not» D) · NICE NG59 (rec. 1.2.6 y 1.2.7; actualizada en julio de 2026)',
     pronostico: {
@@ -1080,7 +1080,7 @@ export const hypotheses = {
   lu4: {
     id: 'lu4', region: 'lumbar', num: '④',
     name: 'Estenosis Espinal / Claudicación Neurogénica',
-    prom: 'ODI (MCID: 8.5 pts) / NPRS (MCID: 2.8 pts para "mucha mejoría")',
+    prom: 'ODI (MCID: 8.5 pts si se nota mucho mejor, Young 2026) / NPRS (MCID: 2.8 pts si se nota mucho mejor, Young 2026)',
     dosis: 'Ejercicio general (A en mayores con lumbalgia crónica), con progresión de volumen e intensidad: en los ensayos con estenosis, un programa multimodal de ejercicio general y aeróbico mejoró dolor y discapacidad a los 6 meses, y el ejercicio general individualizado con terapia manual superó al ejercicio en grupo y a la atención médica habitual a los 2 meses. Estiramiento, fortalecimiento y ejercicio aeróbico; evitar caminar cuesta abajo y la extensión lumbar excesiva (Munakomi 2023). La revisión sistemática más reciente del tratamiento no quirúrgico (Ammendolia 2022) halla evidencia de calidad moderada de que un programa multimodal de terapia manual y ejercicio, con o sin educación, es eficaz y seguro, y de que las infiltraciones epidurales de corticoides no aportan mejoría clínicamente importante. Ninguna fuente fija repeticiones ni tiempos: el volumen queda a criterio del clínico.',
     dosisFuente: 'George 2021, J Orthop Sports Phys Ther 51(11):CPG1–CPG60 (guía de práctica clínica APTA; letra = grado de la recomendación, deducido del verbo según la tabla de la guía: «should» A, «may» B, «can» C, «should not» D) · Munakomi 2023, StatPearls, «Spinal Stenosis and Neurogenic Claudication» (tratamiento conservador) · Ammendolia 2022, BMJ Open 12:e057724 (revisión sistemática, actualización de la Cochrane de 2013; GRADE)',
     pronostico: {
@@ -1108,7 +1108,7 @@ export const hypotheses = {
   lu5: {
     id: 'lu5', region: 'lumbar', num: '⑤',
     name: 'Radiculopatía Lumbar (Déficit Neurológico)',
-    prom: 'ODI (MCID: 8.5 pts) / NPRS (MCID: 1.5–3.2 pts)',
+    prom: 'ODI (MCID: 10 pts o 30 %, Ostelo 2008) / NPRS (MCID: 2 pts o 30 %, Ostelo 2008; Childs 2005)',
     dosis: 'Ejercicio activo como base. Lumbalgia aguda con dolor irradiado: fuerza y resistencia del tronco y activación específica de su musculatura (B). Crónica: activación específica del tronco y control del movimiento (B). Terapia manual solo dentro de un programa con ejercicio (NICE): movilización articular con o sin thrust (B) y movilización neural junto a otros tratamientos, para mejorar a corto plazo (B). No usar tracción (D; NICE: no ofrecer). Información para el autocuidado y animar a mantener la actividad normal (NICE). Las guías hablan de lumbalgia con dolor en la pierna, no específicamente del déficit neurológico, y no fijan series, repeticiones ni semanas: el volumen queda a criterio del clínico.',
     dosisFuente: 'George 2021, J Orthop Sports Phys Ther 51(11):CPG1–CPG60 (guía de práctica clínica APTA; letra = grado de la recomendación, deducido del verbo según la tabla de la guía: «should» A, «may» B, «can» C, «should not» D) · NICE NG59 (rec. 1.2.1, 1.2.6 y 1.2.7; actualizada en julio de 2026)',
     pronostico: {
@@ -1125,7 +1125,7 @@ export const hypotheses = {
   lu6: {
     id: 'lu6', region: 'lumbar', num: '⑥',
     name: 'Dolor Lumbar Discogénico',
-    prom: 'ODI (MCID: 8.5 pts) / NPRS (MCID: 1.5–3.2 pts)',
+    prom: 'ODI (MCID: 10 pts o 30 %, Ostelo 2008) / NPRS (MCID: 2 pts o 30 %, Ostelo 2008; Childs 2005)',
     dosis: 'Las guías no tienen una pauta específica para el origen discogénico: estas son sus recomendaciones para la lumbalgia en general. Aguda: movilización articular con o sin thrust (A); ejercicio con activación específica del tronco (C); método McKenzie (MDT) (C). Crónica: ejercicio (A) —fuerza y resistencia del tronco, multimodal, activación específica, aeróbico, acuático o general—; movilización articular con o sin thrust (A), siempre dentro de un programa con ejercicio (NICE); MDT (B); educación en neurociencia del dolor junto al ejercicio o la terapia manual (A). Sin series, repeticiones ni semanas fijadas: el volumen queda a criterio del clínico.',
     dosisFuente: 'George 2021, J Orthop Sports Phys Ther 51(11):CPG1–CPG60 (guía de práctica clínica APTA; letra = grado de la recomendación, deducido del verbo según la tabla de la guía: «should» A, «may» B, «can» C) · NICE NG59 (rec. 1.2.7; actualizada en julio de 2026)',
     pronostico: {
@@ -1142,7 +1142,7 @@ export const hypotheses = {
   lu7: {
     id: 'lu7', region: 'lumbar', num: '⑦',
     name: 'Dolor Lumbar Facetario',
-    prom: 'ODI (MCID: 8.5 pts) / NPRS (MCID: 1.5–3.2 pts)',
+    prom: 'ODI (MCID: 10 pts o 30 %, Ostelo 2008) / NPRS (MCID: 2 pts o 30 %, Ostelo 2008; Childs 2005)',
     dosis: 'Las guías no tienen una pauta específica para el dolor facetario: estas son sus recomendaciones para la lumbalgia en general. Aguda: movilización articular con o sin thrust (A); masaje o movilización de partes blandas para aliviar el dolor a corto plazo (B); ejercicio con activación específica del tronco (C). Crónica: ejercicio (A) —fuerza y resistencia del tronco, multimodal, activación específica, aeróbico, acuático o general—; movilización articular con o sin thrust (A); movilización de partes blandas o masaje junto a otros tratamientos, a corto plazo (B); educación en neurociencia del dolor junto al ejercicio o la terapia manual (A). La terapia manual, siempre dentro de un programa con ejercicio (NICE). Sin series, repeticiones ni semanas fijadas: el volumen queda a criterio del clínico.',
     dosisFuente: 'George 2021, J Orthop Sports Phys Ther 51(11):CPG1–CPG60 (guía de práctica clínica APTA; letra = grado de la recomendación, deducido del verbo según la tabla de la guía: «should» A, «may» B, «can» C) · NICE NG59 (rec. 1.2.7; actualizada en julio de 2026)',
     pronostico: {
@@ -1160,7 +1160,7 @@ export const hypotheses = {
   lu8: {
     id: 'lu8', region: 'lumbar', num: '⑧',
     name: 'Dolor de la Articulación Sacroilíaca',
-    prom: 'ODI (MCID: 8.5 pts) / NPRS (MCID: 1.5–3.2 pts)',
+    prom: 'ODI (MCID: 10 pts o 30 %, Ostelo 2008) / NPRS (MCID: 2 pts o 30 %, Ostelo 2008; Childs 2005)',
     dosis: 'Terapia manual de la sacroilíaca (manipulación con thrust de alta velocidad y baja amplitud, movilización o técnicas de energía muscular), siempre junto a ejercicio (NICE: terapia manual solo dentro de un programa con ejercicio). En la revisión más reciente (16 ensayos, seguimiento mediano de 4 semanas) mejoró la discapacidad frente a ejercicio solo o placebo (efecto moderado, certeza baja), sin efecto demostrado sobre el dolor (certeza muy baja), y ninguna técnica superó a las demás. Ejercicio de estabilización lumbopélvica, como en los estudios incluidos: activar y controlar el transverso del abdomen y el multífido, puentes, y abducción y rotación de cadera en decúbito lateral, integrados en las actividades diarias. Los programas duraron de un día a 4 semanas (hasta 8 semanas el de ejercicio). El vendaje neuromuscular no superó al placebo en el ensayo de más calidad. Evidencia de calidad baja o media y sin un volumen reproducible: series y repeticiones a criterio del clínico.',
     dosisFuente: 'Al-Subahi 2017, J Phys Ther Sci 29(9):1689–1694 (revisión sistemática, 9 estudios de 2004–2014 de calidad baja o media: manipulación, ejercicio y vendaje neuromuscular) · Trager 2024, J Man Manip Ther 32(6):561–572 (revisión sistemática con metaanálisis, 16 ensayos; GRADE) · NICE NG59 (rec. 1.2.7; actualizada en julio de 2026)',
     pronostico: {
@@ -1186,7 +1186,7 @@ export const hypotheses = {
   lu9: {
     id: 'lu9', region: 'lumbar', num: '⑨',
     name: 'Síndrome de Dolor Miofascial Lumbar',
-    prom: 'ODI (MCID: 8.5 pts) / NPRS (MCID: 1.5–3.2 pts)',
+    prom: 'ODI (MCID: 10 pts o 30 %, Ostelo 2008) / NPRS (MCID: 2 pts o 30 %, Ostelo 2008; Childs 2005)',
     dosis: 'Las guías no tienen una pauta específica para el dolor miofascial: estas son sus recomendaciones para la lumbalgia en general. Aguda: movilización articular con o sin thrust (A); masaje o movilización de partes blandas para aliviar el dolor a corto plazo (B); ejercicio con activación específica del tronco (C). Crónica: ejercicio (A) —fuerza y resistencia del tronco, multimodal, activación específica, aeróbico, acuático o general—; movilización articular con o sin thrust (A); movilización de partes blandas o masaje junto a otros tratamientos, a corto plazo (B); punción seca junto a otros tratamientos, a corto plazo (C); educación en neurociencia del dolor junto al ejercicio o la terapia manual (A). La terapia manual, masaje incluido, siempre dentro de un programa con ejercicio (NICE). Sin series, repeticiones ni semanas fijadas: el volumen queda a criterio del clínico.',
     dosisFuente: 'George 2021, J Orthop Sports Phys Ther 51(11):CPG1–CPG60 (guía de práctica clínica APTA; letra = grado de la recomendación, deducido del verbo según la tabla de la guía: «should» A, «may» B, «can» C) · NICE NG59 (rec. 1.2.7; actualizada en julio de 2026)',
     tests: [

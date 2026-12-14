@@ -19,7 +19,7 @@ Antes de la calculadora (§8), ningún cuestionario se puntuaba en la app: solo 
 | Rodilla | KOOS, Kujala, VISA-P, LEFS, EVA | KOOS-12 e IKDC subjetivo → KOOS; KOOS-PF retirado |
 | Tobillo y pie | FAAM, LEFS, VISA-A, CAIT, IdFAI | Sin cambios |
 
-Validaciones de España de los instrumentos nuevos en el badge: WOMAC, Escobar 2002 (*Clin Rheumatol* 21(6):466–471, Bilbao, PMID 12447629); DASH, Hervás 2006 (*Med Clin* 127:441–447); HOS, Seijas 2014 (*HQLO* 12:70); LEFS, Cruz-Díaz 2014 (*Disabil Rehabil* 36(23):2005–2011); ODI, Flórez 1995 y Alcántara-Bumbiedro 2006 (*Rehabilitación*). Las MCID se mantienen solo donde ya estaban; a los sustitutos no se les añade ninguna. Un test unitario («PROM de las hipótesis») solo admite los instrumentos de esta tabla.
+Validaciones de España de los instrumentos nuevos en el badge: WOMAC, Escobar 2002 (*Clin Rheumatol* 21(6):466–471, Bilbao, PMID 12447629); DASH, Hervás 2006 (*Med Clin* 127:441–447); HOS, Seijas 2014 (*HQLO* 12:70); LEFS, Cruz-Díaz 2014 (*Disabil Rehabil* 36(23):2005–2011); ODI, Flórez 1995 y Alcántara-Bumbiedro 2006 (*Rehabilitación*). Las MCID se mantienen solo donde ya estaban; a los sustitutos no se les añade ninguna. Desde 2026-12 cada MCID lleva su fuente entre paréntesis y está en `data/referencias.js` (decisión del usuario: se corrigen las que no tenían fuente; artículos leídos enteros). Un test unitario («PROM de las hipótesis») solo admite los instrumentos de esta tabla.
 
 ## 2. Cómo se investigó y límites
 
@@ -48,8 +48,8 @@ Leyenda de licencia:
 | FABQ | 🟡 | Waddell 1993; sin licencia formal | Kovacs 2006, *Spine*, PMID 16395186 | Trabajo >34 (Fritz y George 2002); el >14 de actividad física no se usa (mediana de Burton 1999, no predijo la discapacidad: George 2008) |
 | TSK-11 | 🟡 | Woby 2005 / Kori 1990; sin información | Gómez-Pérez 2011, *J Pain*, PMID 20926355 (TSK-11SV) | Sin punto de corte consensuado |
 | PCS | 🔴 | Sullivan, a través de Mapi/ePROVIDE | García Campayo 2008, *Med Clin*, PMID 19007576 (fibromialgia) | ≥30 riesgo alto, 20–29 moderado (manual de Sullivan: P75 y P50) |
-| PSFS | 🟠 | Stratford | **No hay** para dolor musculoesquelético | Sin bandas; MCID ≈2 |
-| LEFS | 🟡 | Binkley | Cruz-Díaz 2014, *Disabil Rehabil*, PMID 24593163 | Sin bandas; MCID ≈9 |
+| PSFS | 🟠 | Stratford | **No hay** para dolor musculoesquelético | Sin bandas; MCID 1,3 (algo mejor) / 2,3 (bastante) / 2,7 (mucho), Abbott y Schmitt 2014 |
+| LEFS | 🟡 | Binkley | Cruz-Díaz 2014, *Disabil Rehabil*, PMID 24593163 | Sin bandas; MCID 9, Abbott y Schmitt 2014 |
 
 ### Columna y miembro superior
 
@@ -75,11 +75,11 @@ Leyenda de licencia:
 | KOOS-PF | 🟡 | ePROVIDE: «not copyrighted» | Solo Colombia (Martínez-Cano 2021, PMID 34078455) | Sin bandas; MIC 16 |
 | HAGOS | 🟡 | ePROVIDE: «not copyrighted» | No validada; existe traducción oficial «Spanish version LK 1.0» | Sin bandas |
 | iHOT-12 | 🟠 | Griffin y otros | González-de-la-Flor 2022, *J Clin Med*, PMID 36362462 | Sin bandas |
-| HOS | 🟠 | Martin | Seijas 2014, *HQLO*, PMID 24884511 | Sin bandas; MCID 9 (AVD) / 6 (deporte) |
+| HOS | 🟠 | Martin | Seijas 2014, *HQLO*, PMID 24884511 | Sin bandas; MCID 9 (AVD) / 6 (deporte), Martin y Philippon 2008 |
 | IKDC subjetivo | 🔴 | AOSSM; prohibido modificarlo | Pujol 2025, PMID 41094617 (solo traducción) | Sin bandas |
-| Kujala (AKPS) | 🟠 | Kujala | Gil-Gámez 2016, *KSSTA*, PMID 25649731 | Sin bandas; MCID 10 |
+| Kujala (AKPS) | 🟠 | Kujala | Gil-Gámez 2016, *KSSTA*, PMID 25649731 | Sin bandas; MCID 10, Crossley 2004 |
 | VISA-P / VISA-A | 🟠 | Visentini / Robinson. El VISA-P-SP lleva © JOSPT | Hernández-Sánchez 2011, PMID 21765223 / 2018, PMID 29237355 (JOSPT) | Sin bandas |
-| FAAM | 🟠 | Martin / Irrgang | Cervera-Garvi 2017, PMID 28852426; Membrilla-Mesa 2022, PMID 34716013 | Sin bandas; MCID 8 (AVD) / 9 (deporte) |
+| FAAM | 🟠 | Martin / Irrgang | Cervera-Garvi 2017, PMID 28852426; Membrilla-Mesa 2022, PMID 34716013 | Sin bandas; MCID 8 (AVD) / 9 (deporte), Martin 2005 |
 | VISA-A | Suma 0–100 con los puntos de la hoja española (apéndice de Hernández-Sánchez 2018, versión publicada, aportada por el usuario), los mismos del original | Ítems 2–5: el paciente marca el dolor de 0 (sin dolor) a 10 y puntúa 10 − lo marcado, así que la app pide el número marcado (antes pedía los puntos, como la versión chilena de Keller 2018). La hoja «no validada» que circula da los mismos puntos a 8A, 8B y 8C: está mal |
 | CAIT | 🟠 | Hiller | Cruz-Díaz 2013, PMID 23053687; Rodríguez-Fernández 2015, PMID 26292174 | ≤27 original; ≤25 (Wright 2014); <24 (International Ankle Consortium, Gribble 2014) |
 | IdFAI | 🟠 | Simon; © AOFAS | Cervera-Garvi 2020 (*Disabil Rehabil*, PMID 33296608); Izquierdo 2021, PMID 33582620 | ≥10,5 (Cervera-Garvi 2020); ≥11 con puntos enteros, como el original (Gribble 2014 lo cita como «> 11») |
@@ -107,7 +107,7 @@ Carpeta personal, nombres del usuario (prefijos `COL_`, `MINF_`, `MSUP_`, `TRANS
 | Archivo | Qué es | Notas |
 |---|---|---|
 | `COL_ROLAND-MORRIS_ESP` | RMDQ, versión Kovacs 2002 | «© Fundación Kovacs», libre para uso clínico |
-| `COL_OWESTRY_ESP` | ODI **versión 1.0** (ítem 1 sobre calmantes) | Línea Flórez 1995 / Alcántara 2006. Trae «suma × 2» y la MCID de la FDA (15 puntos, para fusión); la app cita 8,5 |
+| `COL_OWESTRY_ESP` | ODI **versión 1.0** (ítem 1 sobre calmantes) | Línea Flórez 1995 / Alcántara 2006. Trae «suma × 2» y la MCID de la FDA (15 puntos, para fusión); la app cita 10 o 30 % (Ostelo 2008) y 8,5 en la estenosis (Young 2026) |
 | `MINF_HAGOS_ESP` | HAGOS «Spanish version LK 1.0» | Traducción oficial de España |
 | `MINF_FAAM_ESP` | FAAM en español de España | No cita de qué validación sale |
 | `MINF_KOOS_ESP` | KOOS «Spanish version LK1.0, nov 2012» (Vaquero) | Erratas menores (S5 «¿Puedo doblar…?», orden de opciones de Q4) |
@@ -184,7 +184,7 @@ Artículo en acceso abierto sin la hoja: GAD-7 (García-Campayo 2010), PHQ-9 (Mu
 ## 6. Pendiente de revisión clínica
 
 - **Autoeficacia en la fase 1 — resuelto (decisión del usuario, 2026-10):** la PCS mide catastrofización, así que pasa a la pregunta «miedo al movimiento o catastrofización» (`psico_miedo`, junto a FABQ y TSK-11), y la de «baja autoeficacia o desesperanza» (`psico_autoef`) sugiere el CADC (Martín-Aragón y otros, 1999), creado en España. `updatePsicoRecomendacion()`, `app.js`.
-- **MCID del ODI — resuelto (decisión del usuario, 2026-10):** se mantiene la de la app. Los 15 puntos de la hoja del usuario son el criterio de la FDA para fusión vertebral, no una MCID general.
+- **MCID del ODI — resuelto (decisión del usuario, 2026-10; cambiada en 2026-12):** en 2026-10 se mantuvo la de la app (8,5, sin fuente); en 2026-12 pasa a 10 puntos o 30 % (Ostelo 2008), y 8,5 solo en la estenosis (Young 2026, «mucho mejor»). Los 15 puntos de la hoja del usuario son el criterio de la FDA para fusión vertebral, no una MCID general.
 
 ## 7. Pendiente de verificar
 

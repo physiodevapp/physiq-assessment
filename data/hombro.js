@@ -850,7 +850,7 @@ export const hypotheses = {
   h1: {
     id: 'h1', region: 'hombro', num: '①',
     name: 'Capsulitis Adhesiva',
-    prom: 'SPADI (MCID: 14.9–25.4 puntos)',
+    prom: 'SPADI (MCID: 8–13 pts, Roy 2009; error de medida 18 pts)',
     dosis: 'Por fases, ajustando la intensidad a la irritabilidad del tejido. Siempre: educar sobre la evolución natural, adaptar la actividad para mover sin dolor y ajustar la intensidad del estiramiento a la irritabilidad (B); estiramientos (B). Irritabilidad alta (dolor ≥7/10, dolor nocturno o en reposo constante, dolor antes del final del rango, activa claramente menor que pasiva): ejercicios de movilidad pasiva y activo-asistida sin dolor. La guía añade movilización glenohumeral de baja intensidad en rangos sin dolor (C); un consenso de expertos posterior (2025) no considera eficaz la terapia manual en la fase precoz dolorosa (93 %) y sí la información y tranquilizar (100 %) y la infiltración de corticoide (79 %). Irritabilidad moderada: movilización de intensidad moderada y estiramientos suaves a moderados hacia la resistencia del tejido, sin dolor ni inflamación después, e integrar la movilidad ganada en gestos de alcance. Irritabilidad baja (fase rígida): movilización al final del rango, de amplitud y duración altas, y estiramientos de duración progresiva; aquí el consenso sí considera eficaz la terapia manual (85 %). La infiltración intraarticular de corticoide junto con ejercicios de movilidad y estiramiento alivia más a corto plazo (4–6 semanas) que el ejercicio solo (A; la indica el médico). La guía admite añadir al ejercicio onda corta, ultrasonido o electroestimulación (C); el consenso no considera eficaces el masaje, la inmovilización, el frío, la electroestimulación ni el ultrasonido (tampoco el calor en la fase precoz). Ninguna fuente fija series, repeticiones ni frecuencia, y estirar más allá del dolor puede empeorar el resultado.',
     dosisFuente: 'Kelley 2013, J Orthop Sports Phys Ther 43(5):A1–A31 (guía de práctica clínica APTA; letra = grado de la recomendación, tal como la da la guía) · Salamh 2025, J Man Manip Ther 33(4):309–320 (consenso Delphi de 14 expertos; % = acuerdo del panel; es opinión de expertos, no evidencia de eficacia)',
     pronostico: {
@@ -872,7 +872,7 @@ export const hypotheses = {
   h2: {
     id: 'h2', region: 'hombro', num: '②',
     name: 'Síndrome de Pinzamiento Subacromial (Impingement)',
-    prom: 'DASH (MCID: 10.8 pts)',
+    prom: 'DASH (MCID: 10.8 pts, Franchignoni 2014)',
     dosis: 'Educación individualizada y centrada en el paciente sobre su problema, las opciones para manejar el dolor, la modificación de la actividad y el automanejo (C). Tratamiento inicial: programa de ejercicio activo, de control motor o de fuerza con cargas variadas (A); la carga alta no ha demostrado ser mejor que la baja, y el ejercicio supervisado no supera al de casa. Puede añadirse terapia manual vertebral o del miembro superior (partes blandas, movilización o manipulación) para aliviar el dolor a corto plazo (B) y vendaje como complemento del ejercicio (D). No usar ultrasonido terapéutico (B; C en la tendinopatía calcificada, donde pueden usarse ondas de choque o láser, C). Adaptaciones ergonómicas si el dolor es laboral (C). La guía no fija series, repeticiones ni semanas: el volumen queda a criterio del clínico.',
     dosisFuente: 'Desmeules 2025, J Orthop Sports Phys Ther 55(4):235–274 (guía de práctica clínica; incluye el síndrome de dolor subacromial dentro de la tendinopatía del manguito; letra = grado de la recomendación, tal como la da la guía)',
     pronostico: {
@@ -892,7 +892,7 @@ export const hypotheses = {
   h3: {
     id: 'h3', region: 'hombro', num: '③',
     name: 'Rotura del Manguito Rotador',
-    prom: 'SPADI (MCID: 14.9–25.4 pts) o ASES (MCID: 9–26.9 pts)',
+    prom: 'SPADI (MCID: 8–13 pts, Roy 2009; error de medida 18 pts) o ASES (MCID: 9–26.9 pts)',
     dosis: 'Rotura parcial: la misma pauta que la tendinopatía del manguito, que la guía incluye: educación (C), programa de ejercicio activo de control motor o de fuerza como tratamiento inicial (A), terapia manual para el dolor a corto plazo (B) y sin ultrasonido terapéutico (B); imagen y derivación al especialista si no mejora en un máximo de 12 semanas (F). Rotura completa: la guía la excluye y no se ha leído ninguna fuente con pauta, así que queda a criterio del clínico; si es consecuencia de una luxación anterior, el consenso ESSKA-ESA la considera indicación de reparación quirúrgica (B). Ninguna fuente fija series, repeticiones ni semanas.',
     dosisFuente: 'Desmeules 2025, J Orthop Sports Phys Ther 55(4):235–274 (guía de práctica clínica; incluye la rotura parcial y excluye la completa; letra = grado de la recomendación, tal como la da la guía) · Alentorn-Geli 2026, Knee Surg Sports Traumatol Arthrosc 34:3040–3051 (consenso formal de la ESSKA-ESA, parte 2: tratamiento y vuelta al deporte; letra = grado de la recomendación, tal como la da el consenso; ninguna llega a A)',
     pronostico: {
@@ -918,7 +918,7 @@ export const hypotheses = {
   h4: {
     id: 'h4', region: 'hombro', num: '④',
     name: 'Inestabilidad Glenohumeral (Anterior o Posterior)',
-    prom: 'DASH (MCID: 10.8 pts)',
+    prom: 'DASH (MCID: 10.8 pts, Franchignoni 2014)',
     dosis: 'Inestabilidad anterior traumática (el consenso no trata la posterior ni la multidireccional, que quedan a criterio del clínico). Primer episodio: cabestrillo para el dolor, preferiblemente en rotación interna; movilizar pronto, dentro de la primera semana, puede dar resultados parecidos a 3 semanas de cabestrillo (C). En mayores, inmovilizar para el dolor hasta descartar lesiones asociadas (C). Rehabilitación siempre, se opere o no (D): tras la inmovilización, movilidad pasiva controlada por el dolor que progresa a activo-asistida y, cuando el dolor lo permita, fuerza periescapular y del manguito, habiendo descartado antes lesiones asociadas. Recidiva: en general se recomienda cirugía, y en deportes de contacto o colisión la rehabilitación difícilmente basta; como preparación, ejercicios pasivos y activo-asistidos en cuanto se toleren y después propiocepción y fuerza del manguito, el deltoides y los periescapulares (C); cabestrillo solo 1–2 semanas para el dolor (C). Vuelta al deporte sin cirugía cuando haya rango completo sin dolor, hombro estable con aprensión negativa y fuerza y resistencia suficientes, por lo general a las 6–16 semanas (C). El consenso no fija series ni repeticiones.',
     dosisFuente: 'Alentorn-Geli 2026, Knee Surg Sports Traumatol Arthrosc 34:3040–3051 (consenso formal de la ESSKA-ESA, parte 2: tratamiento y vuelta al deporte; letra = grado de la recomendación, tal como la da el consenso; ninguna llega a A)',
     pronostico: {
@@ -941,7 +941,7 @@ export const hypotheses = {
   h5: {
     id: 'h5', region: 'hombro', num: '⑤',
     name: 'Lesión Labral Superior (SLAP)',
-    prom: 'DASH (MCID: 10.8 pts)',
+    prom: 'DASH (MCID: 10.8 pts, Franchignoni 2014)',
     dosis: '',
     pronostico: {
       notas: 'La artro-RM es más precisa que la RM sin contraste. La lesión SLAP aislada es rara y es frecuente en personas sin síntomas: tratarla solo tiene sentido si explica los síntomas. Suele acompañar a una rotura del manguito rotador, una inestabilidad, una rotura del bíceps o una bursitis.',
@@ -958,7 +958,7 @@ export const hypotheses = {
   h6: {
     id: 'h6', region: 'hombro', num: '⑥',
     name: 'Disfunción Cervical con Dolor Referido a Hombro',
-    prom: 'DASH (MCID: 10.8 pts)',
+    prom: 'DASH (MCID: 10.8 pts, Franchignoni 2014)',
     dosis: 'Se trata como dolor de cuello con déficit de movilidad (la categoría de la guía que incluye el dolor referido a la cintura escapular o al miembro superior), según la fase. Aguda: manipulación torácica, ejercicios de movilidad cervical y fortalecimiento escapulotorácico y de miembro superior, que además favorecen la adherencia (B); puede añadirse manipulación o movilización cervical (C). Subaguda: ejercicios de resistencia de cuello y cintura escapular (B); manipulación torácica y manipulación o movilización cervical (C). Crónica: abordaje multimodal con manipulación torácica y manipulación o movilización cervical, ejercicio mixto cervical y escapulotorácico (neuromuscular, estiramientos, fuerza, resistencia, aeróbico y componente cognitivo-afectivo) y punción seca, láser o tracción mecánica o manual intermitente (B); ejercicio de resistencia de cuello, cintura escapular y tronco, y educación que promueva una vida activa y aborde los factores cognitivos y afectivos (C). La guía no fija series, repeticiones ni semanas: el volumen queda a criterio del clínico, ajustado a la irritabilidad.',
     dosisFuente: 'Blanpied 2017, J Orthop Sports Phys Ther 47(7):A1–A83 (guía de práctica clínica APTA; letra = grado de la recomendación, tal como la da la guía)',
     tests: [
@@ -969,7 +969,7 @@ export const hypotheses = {
   h7: {
     id: 'h7', region: 'hombro', num: '⑦',
     name: 'Artropatía Acromioclavicular',
-    prom: 'SPADI (MCID: 14.9–25.4 pts)',
+    prom: 'SPADI (MCID: 8–13 pts, Roy 2009; error de medida 18 pts)',
     dosis: '',
     pronostico: {
       notas: 'La radiografía y la RM muestran patología acromioclavicular, pero muchos de esos cambios aparecen en personas sin síntomas. La infiltración ecoguiada tiene efecto diagnóstico y terapéutico; la decide el médico.',
@@ -991,7 +991,7 @@ export const hypotheses = {
   h8: {
     id: 'h8', region: 'hombro', num: '⑧',
     name: 'Discinesia Escapular',
-    prom: 'DASH (MCID: 10.8 pts)',
+    prom: 'DASH (MCID: 10.8 pts, Franchignoni 2014)',
     dosis: 'Fuerza activa, no solo movilidad. Frente a pendulares, escalera de dedos y bastón, la estabilización escapular según el tipo de discinesia mejoró más la función (Constant, unos 10 puntos) y el dolor con la actividad, en casa una vez al día durante 6 semanas, con bandas de 5–15 lb o mancuernas de 0,5–1,5 kg (dolor de 5/10 o menos): tipo I (ángulo inferior prominente), estirar pectoral menor y fortalecer serrato anterior y trapecio medio e inferior; tipo II (borde medial), estirar redondo mayor y fortalecer serrato, trapecio medio e inferior y romboides; tipo III (borde superior elevado), estirar pectoral menor, trapecio superior y elevador de la escápula y fortalecer trapecio medio e inferior (Tang 2024; sus series y repeticiones están en un suplemento no leído). Pero en dolor de más de 3 meses, entrenar el movimiento de la escápula no fue mejor que un programa estándar: 16 sesiones de 45–60 min, 2 por semana durante 8 semanas; autoestiramientos de trapecio superior, pectoral menor y hombro posterior, 3 × 30 s con 30 s de descanso; fuerza con banda elástica, 3 × 10 con 1 min de descanso (extensión en prono, abducción horizontal con rotación externa en prono, serratus punch, rotación externa en decúbito lateral), subiendo de banda cuando las series salen sin fatiga (Kamonseki 2022). La mejoría del dolor y la discapacidad no se asoció a cambios en el movimiento de la escápula (Kamonseki 2022). Son dos ensayos pequeños sin cegar al paciente y la dosis ideal no se conoce.',
     dosisFuente: 'Kamonseki 2022, Disabil Rehabil 45(18):2925–35 (ensayo aleatorizado, n = 64, dolor de hombro de más de 3 meses con discinesia y test de asistencia escapular positivo; leído entero: intervenciones p. 3, resultados pp. 4–7, limitaciones p. 8) · Tang 2024, Am J Phys Med Rehabil 103(9):771–6 (ensayo aleatorizado multicéntrico, n = 90, dolor de hombro con discinesia; leído entero sin los suplementos: intervenciones p. 772, resultados pp. 773–4)',
     tests: [
@@ -1002,7 +1002,7 @@ export const hypotheses = {
   h9: {
     id: 'h9', region: 'hombro', num: '⑨',
     name: 'Disfunción de Primera Costilla (Zona Cervicotorácica)',
-    prom: 'DASH (MCID: 10.8 pts)',
+    prom: 'DASH (MCID: 10.8 pts, Franchignoni 2014)',
     dosis: '',
     tests: [
       { name: 'Palpación posteroanterior de 1ª costilla', cargaOsea: 'costilla', anatomia: ['costillas', 'escalenos'], sn: null, sp: null, lr_pos: null, lr_neg: null, criterio: 'Restricción de movilidad de primera costilla a la palpación posteroanterior.', razonamiento: { detalle: 'En un Delphi de 12 expertos en terapia manual hubo consenso en que el movimiento accesorio posteroanterior doloroso y restringido de la 1.ª costilla, y su palpación dolorosa, ayudan a identificar su disfunción; es opinión de expertos y los autores piden estudiar su fiabilidad y validez. Sin S ni E.' }, fuente: 'Mastromarchi 2021 (J Man Manip Ther 29(3):181–188, Delphi, tabla 2)', noData: true },
@@ -1014,7 +1014,7 @@ export const hypotheses = {
   h10: {
     id: 'h10', region: 'hombro', num: '⑩',
     name: 'Artrosis Glenohumeral',
-    prom: 'SPADI (MCID: 14.9–25.4 puntos)',
+    prom: 'SPADI (MCID: 8–13 pts, Roy 2009; error de medida 18 pts)',
     dosis: 'Ejercicio terapéutico adaptado a la persona (por ejemplo, fortalecimiento local y forma física aeróbica general), para todos: recomendación firme (rec. 1.3.1). Valorar sesiones supervisadas (1.3.2) y combinarlo con educación o cambio de conducta en un paquete estructurado (1.3.4). Avisar de que el dolor puede aumentar al empezar y de que es la constancia a largo plazo la que reduce el dolor y mejora la función (1.3.3). Con sobrepeso, cualquier pérdida de peso ayuda, y el 10 % más que el 5 % (1.3.5). NICE solo considera la terapia manual en la artrosis de cadera o rodilla (1.3.6), no en la del hombro. No ofrecer acupuntura ni punción seca (1.3.8), ni TENS, ultrasonido, interferenciales, láser, onda corta pulsada o electroestimulación neuromuscular (1.3.9). Ortesis, vendajes o soportes solo si hay inestabilidad o carga anómala y el ejercicio solo no basta (1.3.11). La guía no fija series, repeticiones ni semanas: el volumen queda a criterio del clínico.',
     dosisFuente: 'NICE NG226 (2022; recomendaciones 1.3.1–1.3.11, leídas en nice.org.uk en 2026-10; vale para la artrosis de cualquier articulación salvo donde nombra la cadera o la rodilla; NICE marca la fuerza con el verbo: «offer» = recomendación firme, «consider» = más débil, «do not offer» = no hacer)',
     tests: [
@@ -1024,7 +1024,7 @@ export const hypotheses = {
   h11: {
     id: 'h11', region: 'hombro', num: '⑪',
     name: 'Luxación Bloqueada o Fractura (→ Rx)',
-    prom: 'DASH (MCID: 10.8 pts)',
+    prom: 'DASH (MCID: 10.8 pts, Franchignoni 2014)',
     dosis: DOSIS_DERIVAR,
     pronostico: {
       notas: 'En la luxación bloqueada suele haber un traumatismo previo, puede darse a cualquier edad y la rigidez activa y pasiva se parece a la del hombro congelado; la radiografía simple la detecta. En la fractura hay un traumatismo previo y antecedentes de osteoporosis; puede hacer falta una radiografía, o una RM si es una fractura no desplazada del troquíter.',

@@ -594,10 +594,10 @@ export const HIP_POSQUIRURGICA = {
   posquirurgica: true,
   tests: [],
   promPorRegion: {
-    hombro: 'DASH (MCID: 10.8 pts)',
+    hombro: 'DASH (MCID: 10.8 pts, Franchignoni 2014)',
     cadera: 'iHOT-12 o LEFS',
-    cervical: 'NDI (MCID: 7.5–18 puntos)',
-    lumbar: 'ODI (MCID: 8.5 pts) / NPRS (MCID: 1.5–3.2 pts)',
+    cervical: 'NDI (MCID: 10 pts sobre 50, 5.5 sin síntomas en el brazo; Young 2009; Young 2019)',
+    lumbar: 'ODI (MCID: 10 pts o 30 %, Ostelo 2008) / NPRS (MCID: 2 pts o 30 %, Ostelo 2008; Childs 2005)',
     rodilla: 'KOOS',
     codo: 'DASH',
     tobillo_pie: 'FAAM o LEFS',

@@ -1068,7 +1068,7 @@ export const hypotheses = {
   ca2: {
     id: 'ca2', region: 'cadera', num: '②',
     name: 'Síndrome de Pinzamiento Femoroacetabular (SIFA)',
-    prom: 'iHOT-12 (MCID: 14–26 puntos)',
+    prom: 'iHOT-12 (MCID: 13 pts tras artroscopia, Martin 2019)',
     dosis: 'Abordaje multimodal (B): modificar la actividad y fortalecer la musculatura propia de la cadera (psoas ilíaco, glúteo medio y mayor, rotadores internos y externos), el tronco (abdominales y paravertebrales) y el resto del miembro inferior, junto con terapia manual, corrección postural y del movimiento, estiramientos y equilibrio. Evitar los ejercicios que provoquen síntomas o que lleven a rangos que reproduzcan el pinzamiento. Educación para modificar los factores agravantes y manejar el dolor (C); entrenamiento del patrón de movimiento en las actividades que duelen (C); movilización articular si el dolor o la cápsula limitan la movilidad, y de tejidos blandos si lo hacen músculo y fascia (F); reeducación neuromuscular progresiva (F). La ortesis sola no se recomienda (D, evidencia contradictoria). Duración de al menos 3 meses; recomendar actividad física, incluido el deporte, y hablar de expectativas, decidir juntos y educar (consenso de Zúrich). En el ensayo FASHIoN, 6–10 contactos en 12–24 semanas; la artroscopia mejoró algo más a los 12 meses (6,8 puntos de iHOT-33). En el ensayo PhysioFIRST (n = 154, de 18 a 50 años), 6 meses de fisioterapia (los 3 primeros, 6 consultas quincenales y 12 sesiones de ejercicio supervisadas semanales, más 2 sesiones semanales por su cuenta; después, 3 consultas mensuales y gimnasio por su cuenta) mejoraron la calidad de vida de forma clínicamente relevante tanto con fortalecimiento dirigido como con estiramientos estandarizados (unos 20 puntos de iHOT-33, sin diferencia entre ellos); con el fortalecimiento mejoraron más la fuerza y el dolor percibido (72 % frente a 52 %). Ninguna fuente fija series ni repeticiones: el volumen queda a criterio del clínico.',
     dosisFuente: 'Enseki 2023, J Orthop Sports Phys Ther 53(7):CPG1–CPG70 (guía de práctica clínica APTA; letra = grado de la recomendación, tal como la da la guía) · consenso de Zúrich del IHiPRN (Kemp, Risberg, Mosler et al., Br J Sports Med 54:504–511) · Griffin 2018, Lancet 391:2225–2235 (ensayo aleatorizado UK FASHIoN, n = 348) · Kemp 2026, Br J Sports Med 60:951–961 (ensayo aleatorizado PhysioFIRST, n = 154, fortalecimiento dirigido frente a estiramientos)',
     pronostico: {
@@ -1087,7 +1087,7 @@ export const hypotheses = {
   ca3: {
     id: 'ca3', region: 'cadera', num: '③',
     name: 'Desgarro del Labrum Acetabular',
-    prom: 'iHOT-12 (MCID: 9–26 pts)',
+    prom: 'iHOT-12 (MCID: 13 pts tras artroscopia, Martin 2019)',
     dosis: 'El mismo abordaje multimodal que en el SIFA, que la guía recomienda en particular para el SIFA y las lesiones del labrum (B): modificar la actividad y fortalecer cadera (psoas ilíaco, glúteos, rotadores), tronco y miembro inferior, junto con terapia manual, corrección postural y del movimiento, estiramientos y equilibrio, evitando los ejercicios y rangos que provoquen síntomas. Educación sobre los factores agravantes y el dolor (C) y entrenamiento del patrón de movimiento (C). Al menos 3 meses (consenso de Zúrich). En adolescentes con rotura labral en la RM, el 73 % de los tratados solo con fisioterapia y modificación de la actividad alcanzó la mejoría mínima importante a los 3 años, igual que con infiltración o artroscopia (serie de casos). Ninguna fuente fija series ni repeticiones: el volumen queda a criterio del clínico.',
     dosisFuente: 'Enseki 2023, J Orthop Sports Phys Ther 53(7):CPG1–CPG70 (guía de práctica clínica APTA; letra = grado de la recomendación, tal como la da la guía; serie de Murtha citada en ella) · consenso de Zúrich del IHiPRN (Kemp, Risberg, Mosler et al., Br J Sports Med 54:504–511) · Kemp 2020, Br J Sports Med 54:1382–1394 (revisión sistemática)',
     pronostico: {
@@ -1139,7 +1139,7 @@ export const hypotheses = {
   ca6: {
     id: 'ca6', region: 'cadera', num: '⑥',
     name: 'Disfunción de Control Neuromuscular de Cadera',
-    prom: 'iHOT-12 (MCID: 14–26 pts)',
+    prom: 'iHOT-12 (MCID: 13 pts tras artroscopia, Martin 2019)',
     dosis: '',
     tests: [
       { name: 'Test de Sentadilla Monopodal (Single-Leg Squat)', anatomia: ['gluteo_medio'], sn: null, sp: null, lr_pos: null, lr_neg: null, criterio: 'Calidad del movimiento: buscar inclinación lateral, rotación o inclinación del tronco, y flexión o valgo de rodilla.', razonamiento: { detalle: 'Una revisión sistemática respalda su validez y fiabilidad en deportistas con dolor de cadera e ingle; fiabilidad entre examinadores moderada a excelente (0,603–0,939) en el dolor de cadera no artrósico. Sin S ni E.' }, fuente: 'Lluch 2020, cap. 4.1.4 (Llopis San Juan, Molina Martínez, Oviaño y Thorborg), p. 174. Enseki 2023 (J Orthop Sports Phys Ther 53(7), guía de práctica clínica APTA, p. CPG20)' },
@@ -1180,7 +1180,7 @@ export const hypotheses = {
   ca10: {
     id: 'ca10', region: 'cadera', num: '⑩',
     name: 'Dolor Articular Sacroilíaco',
-    prom: 'ODI (MCID: 8.5 pts)',
+    prom: 'ODI (MCID: 10 pts o 30 %, Ostelo 2008)',
     dosis: '',
     tests: [
       { name: 'Test de Compresión Pélvica', cargaOsea: true, anatomia: ['art_sacroiliaca'], sn: null, sp: null, lr_pos: null, lr_neg: null, criterio: 'Decúbito lateral; presión hacia la camilla sobre la cresta ilíaca de arriba. Positivo: reproduce su dolor conocido. Cuenta dentro del cluster de Laslett.', razonamiento: { porque: 'Es un test de provocación: carga la sacroilíaca para reproducir el dolor conocido. Como ningún test la carga sola, un positivo aislado puede venir de una estructura vecina; que varios tests distintos reproduzcan el dolor da más confianza, y por eso cuenta dentro del cluster (Laslett 2005).', detalle: 'En el estudio de los creadores del cluster daba LR+ 2,20 (IC 95 % 1,18–4,09) y LR− 0,46 (IC 0,20–0,87) con 48 pacientes no consecutivos (16 con bloqueo positivo), pero agrupado en 2 estudios (83 pacientes) queda en LR+ 1,79 (IC 1,03–3,11) y LR− 0,74 (IC 0,52–1,05).', fuentes: ['Laslett 2005'], citas: ['Laslett 2005 (Man Ther 10(3):207–218; introducción, p. 208)'] }, fuente: 'Laslett 2005 (Man Ther 10:207–218, tabla 2; referencia: bloqueo anestésico intraarticular). Agrupado: Han 2023 (eClinicalMedicine 59:101960, revisión sistemática, tabla 1)' },
