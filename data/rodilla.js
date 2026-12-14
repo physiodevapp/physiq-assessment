@@ -880,7 +880,7 @@ export const hypotheses = {
     id: 'ro6', region: 'rodilla', num: '⑥',
     lugar: { piezas: ['cintilla_iliotibial'], zonas: ['epicondilo_femoral_lateral'] },
     name: 'Síndrome de la Banda Iliotibial',
-    prom: 'KOOS / LEFS (MCID: 8.4–22.5 pts)',
+    prom: 'KOOS / LEFS (MCID: 9 pts, Abbott y Schmitt 2014)',
     dosis: 'El fortalecimiento de los abductores de cadera es el elemento común de los tratamientos que funcionan, mejor junto a terapia manual u ondas de choque; en un ensayo pequeño, el fortalecimiento multiplanar superó al convencional y a los estiramientos. La revisión sugiere 4 a 8 semanas de progresión gradual. Los estiramientos tienen poco respaldo, y la reeducación de la carrera es prometedora pero sin ensayos sólidos. Evidencia baja (13 estudios pequeños, solo corredores, sin metaanálisis) y sin guía de práctica clínica. No fija series ni repeticiones: el volumen queda a criterio del clínico.',
     dosisFuente: 'Sanchez-Alvarado 2024, Front Sports Act Living 6:1386456 (revisión sistemática; 13 estudios, 5 de ellos ensayos aleatorizados, 201 corredores)',
     pronostico: {

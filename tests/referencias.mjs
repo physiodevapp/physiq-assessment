@@ -120,6 +120,7 @@ function lugar(hyp, ruta, testPuntua) {
   }
   if (a === 'dosisFuente') return { donde: 'Pauta de tratamiento', fase: '5 · cita de la pauta', efecto: 'pauta' };
   if (a === 'dosis') return { donde: 'Dosis (en el texto)', fase: '5 · mención en el texto', efecto: 'texto' };
+  if (a === 'prom') return { donde: 'Cuestionario (MCID)', fase: '5 y 6 · MCID del cuestionario', efecto: 'texto' };
   return { donde: `\`${ruta.join('.')}\``, fase: '—', efecto: 'texto' };
 }
 // Orden de prioridad de la revisión (y de la columna «Afecta a»). Todo `efecto`
@@ -158,7 +159,7 @@ export function recogerCitas({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPO
   };
 
   for (const hyp of Object.values(HYPOTHESES)) {
-    for (const campo of ['tests', 'clusters', 'pronostico', 'dosis', 'dosisFuente']) {
+    for (const campo of ['tests', 'clusters', 'pronostico', 'dosis', 'dosisFuente', 'prom']) {
       recorrer(hyp[campo], [campo], (texto, ruta) => {
         // «¿Por qué?» de un test: sus fuentes se recogen abajo, por clave; el
         // `detalle` (texto movido del criterio) se sigue contando aquí.

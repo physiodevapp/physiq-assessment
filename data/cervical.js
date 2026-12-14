@@ -913,7 +913,7 @@ export const hypotheses = {
   ce1: {
     id: 'ce1', region: 'cervical', num: '①',
     name: 'Disfunción Articular Cervical',
-    prom: 'NDI — Neck Disability Index (MCID: 7.5–18 puntos)',
+    prom: 'NDI — Neck Disability Index (MCID: 10 pts sobre 50, 5.5 sin síntomas en el brazo; Young 2009; Young 2019)',
     dosis: 'Se trata como dolor de cuello con déficit de movilidad (categoría de la guía), según la fase. Aguda: manipulación torácica, ejercicios de movilidad cervical y fortalecimiento escapulotorácico y de miembro superior, que además favorecen la adherencia (B); puede añadirse manipulación o movilización cervical (C). Subaguda: ejercicios de resistencia de cuello y cintura escapular (B); manipulación torácica y manipulación o movilización cervical (C). Crónica: abordaje multimodal con manipulación torácica y manipulación o movilización cervical, ejercicio mixto cervical y escapulotorácico (neuromuscular, estiramientos, fuerza, resistencia, aeróbico y componente cognitivo-afectivo) y punción seca, láser o tracción mecánica intermitente (B); educación que promueva una vida activa (C). En la subaguda y la crónica la terapia manual pierde peso y la manipulación no supera a la movilización. La guía no fija series, repeticiones ni semanas: el volumen queda a criterio del clínico, ajustado a la irritabilidad.',
     dosisFuente: 'Blanpied 2017, J Orthop Sports Phys Ther 47(7):A1–A83 (guía de práctica clínica APTA; letra = grado de la recomendación, tal como la da la guía)',
     tests: [
@@ -924,7 +924,7 @@ export const hypotheses = {
   ce2: {
     id: 'ce2', region: 'cervical', num: '②',
     name: 'Disfunción Neuromuscular Cervical',
-    prom: 'NDI (MCID: 7.5–18 puntos)',
+    prom: 'NDI (MCID: 10 pts sobre 50, 5.5 sin síntomas en el brazo; Young 2009; Young 2019)',
     dosis: 'Ejercicio neuromuscular (coordinación, propiocepción, entrenamiento postural, coordinación ojo-cabeza-cuello) dentro del abordaje multimodal de la fase crónica (B). El fortalecimiento isométrico de los flexores profundos redujo dolor y discapacidad a corto plazo, pero el entrenamiento con biofeedback de presión no fue mejor que el fortalecimiento de los flexores con pesas. Para dosificar el entrenamiento craneocervical (Lluch 2020): test de flexión craneocervical en supino con biofeedback de presión inflado a 20 mmHg y cinco escalones de 2 mmHg (22–30), sin activar en exceso el esternocleidomastoideo ni los escalenos y sin retraer la cabeza; la resistencia se mide con apoyos repetidos de 5–10 s en cada nivel y el entrenamiento empieza en el nivel inferior al del fallo. Ni la guía ni el libro fijan series ni semanas.',
     dosisFuente: 'Blanpied 2017, J Orthop Sports Phys Ther 47(7):A1–A83 (guía de práctica clínica APTA; letra = grado de la recomendación, tal como la da la guía) · Lluch 2020, cap. 5.3 (Jull y Falla), p. 378 (test de flexión craneocervical para dosificar)',
     tests: [
@@ -935,7 +935,7 @@ export const hypotheses = {
   ce3: {
     id: 'ce3', region: 'cervical', num: '③',
     name: 'Radiculopatía Cervical',
-    prom: 'NDI (MCID: 7.5–18 puntos)',
+    prom: 'NDI (MCID: 10 pts sobre 50, 5.5 sin síntomas en el brazo; Young 2009; Young 2019)',
     dosis: 'Aguda: ejercicios de movilización y estabilización, láser y collarín a corto plazo (C); el collarín, solo poco tiempo, en la fase aguda y si no alivian otros tratamientos. Crónica: tracción cervical mecánica intermitente (la continua no ha mostrado beneficio) combinada con estiramientos y fortalecimiento más movilización o manipulación cervical y torácica (B); educación para seguir con la actividad laboral y el ejercicio (B). Vigilar la irritabilidad y ajustar la terapia manual y el ejercicio. Para la fase aguda hay una pauta con volumen de un ensayo (Kuijper 2009) en «Dolor radicular cervical». La guía no fija series, repeticiones ni semanas: el volumen queda a criterio del clínico, ajustado a la irritabilidad.',
     dosisFuente: 'Blanpied 2017, J Orthop Sports Phys Ther 47(7):A1–A83 (guía de práctica clínica APTA; letra = grado de la recomendación, tal como la da la guía)',
     pronostico: {
@@ -957,7 +957,7 @@ export const hypotheses = {
   ce4: {
     id: 'ce4', region: 'cervical', num: '④',
     name: 'Cefalea Cervicogénica',
-    prom: 'NDI (MCID: 7.5–18 puntos)',
+    prom: 'NDI (MCID: 10 pts sobre 50, 5.5 sin síntomas en el brazo; Young 2009; Young 2019)',
     dosis: 'Según la fase (dolor de cuello con cefalea). Aguda: instrucción supervisada en ejercicios de movilidad activa (B); autoSNAG C1–2 (C). Subaguda: manipulación y movilización cervical (B); autoSNAG C1–2 (C). Crónica: manipulación o movilización cervical o cervicotorácica combinada con estiramiento, fortalecimiento y resistencia de cuello y cintura escapular (B); el fortalecimiento cervicoescapular con entrenamiento de flexión craneocervical con biofeedback mejoró dolor y función a largo plazo, y los autores de la guía señalan, como opinión, que el entrenamiento craneocervical puede ser especialmente útil. Con algún signo de disfunción temporomandibular, la terapia manual y el ejercicio dirigidos a la ATM mejoraron más que los centrados solo en la región craneocervical. Aplicar antes el cribado vascular del marco IFOMPT. Para dosificar el entrenamiento craneocervical (Lluch 2020): test de flexión craneocervical en supino con biofeedback de presión inflado a 20 mmHg y cinco escalones de 2 mmHg (22–30), sin activar en exceso el esternocleidomastoideo ni los escalenos y sin retraer la cabeza; la resistencia se mide con apoyos repetidos de 5–10 s en cada nivel y el entrenamiento empieza en el nivel inferior al del fallo. La guía no fija series ni semanas (la manipulación 3–4 veces por semana, 12–18 sesiones, superó a una vez por semana a corto plazo, pero no a medio).',
     dosisFuente: 'Blanpied 2017, J Orthop Sports Phys Ther 47(7):A1–A83 (guía de práctica clínica APTA; letra = grado de la recomendación, tal como la da la guía) · Lluch 2020, cap. 5.3 (Jull y Falla), p. 378 (test de flexión craneocervical para dosificar)',
     pronostico: {
@@ -978,7 +978,7 @@ export const hypotheses = {
   ce5: {
     id: 'ce5', region: 'cervical', num: '⑤',
     name: 'Trastornos Asociados a Latigazo Cervical (WAD)',
-    prom: 'NDI (MCID: 7.5–18 pts) / EVA dolor (MCID: 2.5 pts)',
+    prom: 'NDI (MCID: 10 pts sobre 50, 5.5 sin síntomas en el brazo; Young 2009; Young 2019) / EVA dolor (MCID: 2.5 pts)',
     dosis: 'Aguda: educar para volver cuanto antes a las actividades previas que no provoquen síntomas, usar el collarín lo mínimo y hacer ejercicios de postura y movilidad, y tranquilizar: la recuperación se espera en los primeros 2–3 meses (B). Si se prevé una recuperación moderada o lenta con déficits persistentes: movilización manual más ejercicio de fuerza, resistencia, flexibilidad, postura, coordinación, aeróbico y funcional (B). Con riesgo bajo de cronificar: una sola sesión de consejo, ejercicio y educación, un programa completo de ejercicio o TENS (C); el ejercicio supervisado (al menos una sesión y un seguimiento) es preferible al no supervisado, y no se recomiendan programas intensivos en la fase aguda ni en la subaguda. Vigilar la evolución para detectar el retraso y ofrecer rehabilitación más intensiva y educación en dolor (F). Crónica: educación (tranquilizar, animar, pronóstico, manejo del dolor) y movilización con un programa progresivo e individualizado de ejercicio submáximo de fuerza, resistencia, flexibilidad y coordinación con principios cognitivo-conductuales; TENS (C). La guía no fija series, repeticiones ni semanas: el volumen queda a criterio del clínico, ajustado a la irritabilidad.',
     dosisFuente: 'Blanpied 2017, J Orthop Sports Phys Ther 47(7):A1–A83 (guía de práctica clínica APTA; letra = grado de la recomendación, tal como la da la guía)',
     pronostico: {
@@ -998,7 +998,7 @@ export const hypotheses = {
   ce6: {
     id: 'ce6', region: 'cervical', num: '⑥',
     name: 'Debilidad Muscular Cérvico-Escapular',
-    prom: 'NDI (MCID: 7.5–18 puntos)',
+    prom: 'NDI (MCID: 10 pts sobre 50, 5.5 sin síntomas en el brazo; Young 2009; Young 2019)',
     dosis: 'Fortalecimiento escapulotorácico y de miembro superior desde la fase aguda (B, dentro de la pauta del déficit de movilidad). En la crónica, estiramiento y fortalecimiento cervical y escapulotorácico combinados dentro del abordaje multimodal (B), que mejoraron dolor y función a medio y largo plazo; el fortalecimiento isométrico de los flexores profundos del cuello redujo dolor y discapacidad a corto plazo. La guía no fija cargas, series ni semanas: el volumen queda a criterio del clínico, ajustado a la irritabilidad.',
     dosisFuente: 'Blanpied 2017, J Orthop Sports Phys Ther 47(7):A1–A83 (guía de práctica clínica APTA; letra = grado de la recomendación, tal como la da la guía)',
     tests: [
@@ -1009,7 +1009,7 @@ export const hypotheses = {
   ce7: {
     id: 'ce7', region: 'cervical', num: '⑦',
     name: 'Dolor Mecánico Cervical Inespecífico Crónico',
-    prom: 'NDI (MCID: 7.5–18 pts)',
+    prom: 'NDI (MCID: 10 pts sobre 50, 5.5 sin síntomas en el brazo; Young 2009; Young 2019)',
     dosis: 'Fase crónica (dolor de cuello con déficit de movilidad): abordaje multimodal con manipulación torácica y manipulación o movilización cervical, ejercicio mixto cervical y escapulotorácico (neuromuscular, estiramientos, fuerza, resistencia, aeróbico y componente cognitivo-afectivo) y punción seca, láser o tracción mecánica intermitente (B); ejercicios de resistencia de cuello, cintura escapular y tronco, y educación que promueva una vida activa y atienda lo cognitivo y emocional (C). Los programas supervisados de fuerza y estiramiento de cuello y tren superior mejoraron más que un programa individual en casa. Integrar estrategias de adherencia al ejercicio en casa. La guía no fija series, repeticiones ni semanas: el volumen queda a criterio del clínico, ajustado a la irritabilidad.',
     dosisFuente: 'Blanpied 2017, J Orthop Sports Phys Ther 47(7):A1–A83 (guía de práctica clínica APTA; letra = grado de la recomendación, tal como la da la guía)',
     tests: [
@@ -1020,7 +1020,7 @@ export const hypotheses = {
   ce8: {
     id: 'ce8', region: 'cervical', num: '⑧',
     name: 'Mielopatía Espondilótica Cervical',
-    prom: 'NDI (MCID: 10.5–17.5 pts según severidad)',
+    prom: 'NDI (MCID: 10 pts sobre 50, 5.5 sin síntomas en el brazo; Young 2009; Young 2019)',
     dosis: DOSIS_DERIVAR,
     tests: [
       { name: 'Signo de Hoffmann', anatomia: ['medula_espinal'], sn: null, sp: null, lr_pos: null, lr_neg: null, criterio: 'Mano relajada; se percute hacia abajo la falange distal del dedo medio. Positivo: flexión involuntaria del pulgar o del índice, que sugiere afectación de la vía corticoespinal. Un estudio citado encontró que 3 de 5 hallazgos (Hoffmann, reflejo supinador invertido, Babinski, alteración de la marcha y más de 45 años) elevan la probabilidad postest de mielopatía por encima del 90 %. La guía advierte que las pruebas clínicas de mielopatía tienen sensibilidad baja: no sirven para descartarla; la resonancia ayuda al diagnóstico.', razonamiento: { detalle: 'Sin S ni E.' }, fuente: 'Margetis y Donnally 2025 (StatPearls, «Cervical Myelopathy», exploración) · Blanpied 2017 (J Orthop Sports Phys Ther 47(7), p. A15)' },
@@ -1032,7 +1032,7 @@ export const hypotheses = {
   ce9: {
     id: 'ce9', region: 'cervical', num: '⑨',
     name: 'Disfunción Postural Cérvico-Torácica',
-    prom: 'NDI (MCID: 7.5–18 puntos)',
+    prom: 'NDI (MCID: 10 pts sobre 50, 5.5 sin síntomas en el brazo; Young 2009; Young 2019)',
     dosis: 'La guía no tiene una categoría postural: se trata como dolor de cuello con déficit de movilidad. El ejercicio postural aparece dentro de programas mixtos (en la crónica, B, junto con fuerza, resistencia, estiramientos y aeróbico); el ejercicio postural, de estabilización y de movilidad específico del cuello no superó al ejercicio general, y el ejercicio postural e isométrico añadido a una almohada cervical mejoró dolor y función a corto plazo. La guía no fija series, repeticiones ni semanas: el volumen queda a criterio del clínico, ajustado a la irritabilidad.',
     dosisFuente: 'Blanpied 2017, J Orthop Sports Phys Ther 47(7):A1–A83 (guía de práctica clínica APTA; letra = grado de la recomendación, tal como la da la guía)',
     tests: [
@@ -1043,7 +1043,7 @@ export const hypotheses = {
   ce10: {
     id: 'ce10', region: 'cervical', num: '⑩',
     name: 'Disfunción de 1ª Costilla (Articulación Costo-Vertebral Superior)',
-    prom: 'NDI (MCID: 7.5–18 puntos)',
+    prom: 'NDI (MCID: 10 pts sobre 50, 5.5 sin síntomas en el brazo; Young 2009; Young 2019)',
     dosis: '',
     tests: [
       { name: 'Palpación de 1ª costilla (sensibilidad y restricción)', cargaOsea: 'costilla', anatomia: ['costillas', 'escalenos'], sn: null, sp: null, lr_pos: null, lr_neg: null, criterio: 'Palpación dolorosa de la 1.ª costilla y movimientos accesorios (caudal, anteroposterior, posteroanterior) dolorosos y restringidos. También el test de resorte de la 1.ª costilla (deslizamiento caudal en sedestación), doloroso y restringido.', razonamiento: { detalle: 'En un Delphi de 12 expertos en terapia manual hubo consenso en que estos hallazgos ayudan a identificar su disfunción; es opinión de expertos y los autores piden estudiar su fiabilidad y validez. Sin S ni E. El Delphi enumera los hallazgos, pero no describe cómo se hace cada prueba.' }, fuente: 'Mastromarchi 2021 (J Man Manip Ther 29(3):181–188, Delphi, tabla 2)', noData: true },
@@ -1053,7 +1053,7 @@ export const hypotheses = {
   ce11: {
     id: 'ce11', region: 'cervical', num: '⑪',
     name: 'Fatiga Muscular Cérvico-Escapular',
-    prom: 'NDI (MCID: 7.5–18 puntos)',
+    prom: 'NDI (MCID: 10 pts sobre 50, 5.5 sin síntomas en el brazo; Young 2009; Young 2019)',
     dosis: 'Ejercicios de resistencia de cuello y cintura escapular: B en la fase subaguda; C en la crónica, junto con resistencia del tronco y educación para una vida activa. Resistencia y fortalecimiento dieron resultados parecidos entre sí. Única cifra de la guía, como evidencia y no como recomendación: un programa en casa de resistencia de flexores del cuello 3 veces por semana durante un año, más fortalecimiento y estiramiento del miembro superior, mejoró más que el ejercicio aeróbico; en otra tabla, la misma guía da esa comparación, con el mismo estudio, como sin beneficio frente a aeróbico más estiramientos. La guía no fija series, repeticiones ni semanas: el volumen queda a criterio del clínico, ajustado a la irritabilidad.',
     dosisFuente: 'Blanpied 2017, J Orthop Sports Phys Ther 47(7):A1–A83 (guía de práctica clínica APTA; letra = grado de la recomendación, tal como la da la guía)',
     tests: [
@@ -1066,7 +1066,7 @@ export const hypotheses = {
   ce12: {
     id: 'ce12', region: 'cervical', num: '⑫',
     name: 'Dolor Radicular Cervical',
-    prom: 'NDI (MCID: 7.5–18 puntos)',
+    prom: 'NDI (MCID: 10 pts sobre 50, 5.5 sin síntomas en el brazo; Young 2009; Young 2019)',
     dosis: 'Fase aguda (menos de 1 mes, dolor de brazo por debajo del codo): fisioterapia 2 veces por semana durante 6 semanas (12 sesiones), sin terapia manual, con ejercicio graduado para fortalecer la musculatura cervical superficial y profunda, orientado a movilizar y estabilizar, más ejercicios en casa a diario. Alternativa de eficacia casi igual: collarín semirrígido de día 3 semanas, retirándolo en las 3 siguientes, con reposo. Ambas redujeron el dolor de brazo unos 12 mm (EVA 0–100) más que esperar, a las 6 semanas; a los 6 meses ya no había diferencias con esperar (la mayoría tenía poco o ningún dolor). La guía limita el collarín a poco tiempo, en fase aguda y solo si no alivian otros tratamientos. Agudo, guía (C): ejercicios de movilización y estabilización, láser y collarín a corto plazo. Crónico, guía (B): tracción cervical mecánica intermitente (la continua no ha mostrado beneficio) combinada con estiramientos y fortalecimiento más movilización o manipulación cervical y torácica; educación para seguir con la actividad laboral y el ejercicio (B). Vigilar la irritabilidad y ajustar la terapia manual y el ejercicio.',
     dosisFuente: 'Kuijper 2009, BMJ 339:b3883 (ensayo aleatorizado, n = 205; la lista de ejercicios está en su apéndice web, no revisado) · Blanpied 2017, J Orthop Sports Phys Ther 47(7):A1–A83 (guía de práctica clínica APTA; letra = grado de la recomendación)',
     pronostico: {
@@ -1083,7 +1083,7 @@ export const hypotheses = {
   ce13: {
     id: 'ce13', region: 'cervical', num: '⑬',
     name: 'Mareo Cervicogénico',
-    prom: 'NDI (MCID: 7.5–18 puntos)',
+    prom: 'NDI (MCID: 10 pts sobre 50, 5.5 sin síntomas en el brazo; Young 2009; Young 2019)',
     dosis: 'Mareo cervicogénico crónico (3 meses o más, con inestabilidad y dolor o rigidez cervical; excluidos vértigo, migraña, insuficiencia vertebrobasilar y otras causas de mareo). 2–6 sesiones en 6 semanas, según la respuesta. Opción 1, SNAG de Mulligan: sentado, el paciente mueve la cabeza hacia la dirección que le marea mientras el fisio desliza hacia anterior C2 (flexión o extensión, por la apófisis espinosa) o C1 (rotación, por la apófisis transversa); 6 repeticiones, sin síntomas en la primera sesión y con sobrepresión suave en las siguientes. Tras la 2.ª sesión, autoSNAG en casa con los dedos o una cinta, 6 repeticiones una vez al día. Opción 2, movilización de Maitland de hasta 3 niveles cervicales altos rígidos o dolorosos, normalmente 3 aplicaciones de 30 s por nivel (grado a criterio), más movilidad activa en casa tras la 2.ª sesión (flexión, extensión, rotación e inclinación, 3 veces cada una, una vez al día). Las dos redujeron la intensidad del mareo frente a placebo al terminar y a las 12 semanas, y su frecuencia a las 12 semanas, sin diferencias entre ellas.',
     dosisFuente: 'Reid 2014, Phys Ther 94(4):466–476 (ensayo aleatorizado doble ciego frente a placebo, n = 86)',
     pronostico: {
@@ -1100,7 +1100,7 @@ export const hypotheses = {
   ce14: {
     id: 'ce14', region: 'cervical', num: '⑭',
     name: 'Dolor Cervical Idiopático',
-    prom: 'NDI (MCID: 7.5–18 puntos)',
+    prom: 'NDI (MCID: 10 pts sobre 50, 5.5 sin síntomas en el brazo; Young 2009; Young 2019)',
     dosis: 'Se trata como dolor de cuello con déficit de movilidad (categoría de la guía), según la fase. Aguda: manipulación torácica, ejercicios de movilidad cervical y fortalecimiento escapulotorácico y de miembro superior, que además favorecen la adherencia (B); puede añadirse manipulación o movilización cervical (C). Subaguda: ejercicios de resistencia de cuello y cintura escapular (B); manipulación torácica y manipulación o movilización cervical (C). Crónica: abordaje multimodal con manipulación torácica y manipulación o movilización cervical, ejercicio mixto cervical y escapulotorácico (neuromuscular, estiramientos, fuerza, resistencia, aeróbico y componente cognitivo-afectivo) y punción seca, láser o tracción mecánica intermitente (B); educación que promueva una vida activa (C). En la subaguda y la crónica la terapia manual pierde peso y la manipulación no supera a la movilización. La guía no fija series, repeticiones ni semanas: el volumen queda a criterio del clínico, ajustado a la irritabilidad.',
     dosisFuente: 'Blanpied 2017, J Orthop Sports Phys Ther 47(7):A1–A83 (guía de práctica clínica APTA; letra = grado de la recomendación, tal como la da la guía)',
     pronostico: {
