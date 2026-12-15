@@ -287,7 +287,11 @@
   <div class="session-panel tejidos-panel" id="tejidosPanel" role="dialog" aria-modal="true" aria-labelledby="tejidosTitulo" tabindex="-1" onclick="event.stopPropagation()">
     <div class="session-panel-handle"></div>
     <button type="button" class="herr-volver-btn" onclick="volverAHerramientas()"><span aria-hidden="true">‹</span> Herramientas</button>
-    <div class="session-panel-title" id="tejidosTitulo">Tiempos de recuperación de tejidos</div>
+    <!-- ⓘ «Cómo leer el diagrama»: la leyenda, las notas y las fuentes en su propia vista (verLeyendaTejidos, app.js) -->
+    <div class="tejidos-cabecera">
+      <div class="session-panel-title" id="tejidosTitulo">Tiempos de recuperación de tejidos</div>
+      <button type="button" id="tejLeyendaBtn" class="tej-ley-btn" onclick="verLeyendaTejidos(true)" aria-label="Cómo leer el diagrama" title="Cómo leer el diagrama"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+    </div>
     <div class="tejidos-cuerpo" id="tejidosCuerpo"></div>
   </div>
 </div>

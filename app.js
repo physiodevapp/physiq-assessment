@@ -6124,9 +6124,28 @@ function _bordesScroll(fila) {
   fila.classList.toggle('mas-izda', fila.scrollLeft > 2);
   fila.classList.toggle('mas-dcha', fila.scrollLeft < max - 2);
 }
+// ⓘ «Cómo leer el diagrama» (decisión del usuario, 2026-12): la franja de fases, la leyenda,
+// la ayuda de «Hoy», las notas y las fuentes salen del final de la lista a su propia vista,
+// como «← Cuestionarios» en la calculadora: «← Diagrama» (o Escape) vuelve al mismo sitio.
+// Solo cambia lo que se ve (clase .ver-leyenda en el panel): al imprimir sale todo, como antes.
+let _yTejidos = 0;
+function verLeyendaTejidos(ver, { fases = false } = {}) {
+  const panel = document.getElementById('tejidosPanel'), cuerpo = document.getElementById('tejidosCuerpo');
+  if (!panel || !cuerpo || panel.classList.contains('ver-leyenda') === ver) return;
+  _cerrarInfoBarra({ sinFoco: true });
+  if (ver) _yTejidos = cuerpo.scrollTop;
+  panel.classList.toggle('ver-leyenda', ver);
+  document.getElementById('tejidosTitulo').textContent = ver ? 'Cómo leer el diagrama' : 'Tiempos de recuperación de tejidos';
+  cuerpo.scrollTop = ver ? 0 : _yTejidos;
+  if (ver && fases) cuerpo.querySelector('.tej-fases')?.scrollIntoView({ block: 'start' });
+  (ver ? cuerpo.querySelector('[data-tej-volver]') : document.getElementById('tejLeyendaBtn'))?.focus({ preventScroll: true });
+}
 document.getElementById('tejidosCuerpo')?.addEventListener('click', e => {
   const barra = e.target instanceof Element ? e.target.closest('.tej-barra[data-barra]') : null;
   if (barra) { _alternarInfoBarra(barra); return; }
+  if (e.target instanceof Element && e.target.closest('[data-tej-volver]')) { verLeyendaTejidos(false); return; }
+  // La tira de fases del eje lleva a su explicación
+  if (e.target instanceof Element && e.target.closest('.tej-eje')) { verLeyendaTejidos(true, { fases: true }); return; }
   const b = e.target instanceof Element ? e.target.closest('[data-filtro-tejido]') : null;
   if (!b) return;
   if (b.dataset.filtroTejido === FILTRO_PACIENTE) _filtroTejidosSesion = FILTRO_PACIENTE;
@@ -6192,6 +6211,7 @@ function cerrarTiemposTejido({ desdeHistorial = false, sinHistorial = false } = 
   if (!overlay?.classList.contains('open')) return;
   overlay.classList.remove('open');
   _cerrarInfoBarra({ sinFoco: true });
+  verLeyendaTejidos(false);
   const panel = document.getElementById('tejidosPanel');
   panel.style.transform = ''; panel.style.transition = '';
   unlockBodyScroll();
@@ -6205,7 +6225,10 @@ function cerrarTiemposTejido({ desdeHistorial = false, sinHistorial = false } = 
   if (!sinHistorial) _botonCabecera(btn)?.focus({ preventScroll: true });
 }
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && document.getElementById('tejidosOverlay')?.classList.contains('open')) cerrarTiemposTejido();
+  if (e.key !== 'Escape' || !document.getElementById('tejidosOverlay')?.classList.contains('open')) return;
+  // Desde «Cómo leer el diagrama», un paso atrás: vuelve al diagrama
+  if (document.getElementById('tejidosPanel')?.classList.contains('ver-leyenda')) verLeyendaTejidos(false);
+  else cerrarTiemposTejido();
 });
 
 // ─── Condiciones especiales (cabecera, cualquier fase, también en el hub) ───
@@ -7095,7 +7118,7 @@ export { saveSession, showConfirmBanner, paintNav, buildPhysiQPayload, getUrgenc
 // scope, never a module's private scope.
 Object.assign(window, {
   abrirFormularioPrevio, abrirRazonamiento, abrirRazonBandera, toggleRazonBandera, cerrarRazonamiento, irACronologia, irAPreguntaCribado, appendQuickPhrase, buildResults, closePhaseSheet, closeSessionPanel, compartirNotas,
-  abrirMenuCompartir, cerrarMenuCompartir, abrirHerramientas, cerrarHerramientas, herramientaElegir, volverAHerramientas, abrirPreguntaIA, cerrarPreguntaIA, abrirTiemposTejido, cerrarTiemposTejido, abrirCondiciones, cerrarCondiciones, irACondicion, abrirFarmacos, cerrarFarmacos, abrirEjercicio, cerrarEjercicio, selectACEstado, toggleACToma, irATarjetaAC, selectPKEstado, selectPKFila, selectIEEstado, toggleIETipo, irATarjetaIE, selectONEstado, selectONFila, toggleONChip, irATarjetaOP, pkTensionHacer, pkTensionQuitar, updatePKTension, pkRelojEmpezar, pkRelojParar, toggleFarmaco, farmacosPreguntarIA, abrirCuestionarios, cerrarCuestionarios, compartirInformePaciente, compartirInformeIA, finalizarValoracion, goToPhase, goToPhase2Next, handleTranslateClick, hideTranslateBanner,
+  abrirMenuCompartir, cerrarMenuCompartir, abrirHerramientas, cerrarHerramientas, herramientaElegir, volverAHerramientas, abrirPreguntaIA, cerrarPreguntaIA, abrirTiemposTejido, cerrarTiemposTejido, verLeyendaTejidos, abrirCondiciones, cerrarCondiciones, irACondicion, abrirFarmacos, cerrarFarmacos, abrirEjercicio, cerrarEjercicio, selectACEstado, toggleACToma, irATarjetaAC, selectPKEstado, selectPKFila, selectIEEstado, toggleIETipo, irATarjetaIE, selectONEstado, selectONFila, toggleONChip, irATarjetaOP, pkTensionHacer, pkTensionQuitar, updatePKTension, pkRelojEmpezar, pkRelojParar, toggleFarmaco, farmacosPreguntarIA, abrirCuestionarios, cerrarCuestionarios, compartirInformePaciente, compartirInformeIA, finalizarValoracion, goToPhase, goToPhase2Next, handleTranslateClick, hideTranslateBanner,
   navStepClick, promptClearSession, resetApp, saveSession, scrollToActiveSisHeader, scrollToFormularioPrevio, irAResumenIrritabilidad, selectIrritab,
   selectNRS, selectOption, selectPsico, selectRegion, selectSQ, selectSistQ,
   tocarZonaSilueta, elegirSexoSilueta,
