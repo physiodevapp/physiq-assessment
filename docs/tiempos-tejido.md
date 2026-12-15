@@ -361,3 +361,14 @@ Doce filas y dos subtipos nuevos, cada una con su fuente releída en la sesión 
 
 Sin fuente para el bíceps distal sin cirugía.
 
+
+## Leyenda, notas y fuentes tras la ⓘ (2026-12)
+
+Decisión del usuario: reducir el scroll todo lo posible sin perder claridad ni información. Se probaron, con capturas y vídeos, las mismas opciones que en Escaleras (que recibe esta hoja al construir). La tarjeta flotante de cada barra se queda como estaba.
+
+- En pantalla, el diagrama **acaba en la última barra**. La franja con los nombres de las fases, la leyenda de gravedad y relleno, el texto de las fases, la ayuda de «Hoy», las notas generales y las fuentes de las fases pasan a la vista **«Cómo leer el diagrama»**.
+- Esa vista se abre con la **ⓘ** junto al título (`#tejLeyendaBtn`) o tocando el eje fijo (la tira de colores de las fases).
+- **«← Diagrama»** (el mismo botón que «← Cuestionarios» en la calculadora) o Escape vuelven al diagrama en el mismo sitio. El atrás del sistema cierra el panel, como en la calculadora.
+- La línea «Hoy: …» del paciente posquirúrgico se sigue viendo bajo el diagrama, porque es del paciente, no una leyenda.
+- Solo cambia lo que se ve: la clase `.ver-leyenda` en `#tejidosPanel` (`verLeyendaTejidos()`, `app.js`) y reglas `@media screen` en `styles.css`. El HTML de `tiemposTejidoHTML()` es el mismo, con un botón más (`[data-tej-volver]`). **Al imprimir sale todo, como antes.**
+- Lo comprueba el smoke test (`tejidos`): sin leyenda al final, la ⓘ la enseña sin las barras, «← Diagrama» vuelve al mismo scroll, el eje lleva a las fases, Escape da un paso atrás y al imprimir sale todo.

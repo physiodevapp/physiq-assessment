@@ -4552,6 +4552,24 @@ async function checkTiemposTejido(browser, errors) {
   await page.click(barraSel);
   await page.evaluate(() => { document.getElementById('tejidosCuerpo').scrollTop -= 200; });
   await page.waitForFunction(() => document.getElementById('tejInfo').hidden);
+  // ⓘ «Cómo leer el diagrama» (2026-12): en pantalla el diagrama acaba en la última barra; la ⓘ enseña
+  // la franja de fases, la leyenda, las notas y las fuentes sin las barras; «← Diagrama» vuelve al mismo
+  // sitio, tocar el eje lleva a las fases y Escape da un paso atrás. Al imprimir sale todo, como antes.
+  const ve = sel => page.evaluate(s => { const e = document.querySelector('#tejidosCuerpo ' + s); return !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0; }, sel);
+  r.leyenda = !(await ve('.tej-leyenda')) && !(await ve('.tej-notas')) && !(await ve('.tej-fases')) && await ve('.tej-bloque');
+  const y0 = await page.evaluate(() => { const c = document.getElementById('tejidosCuerpo'); c.scrollTop = 300; return c.scrollTop; });
+  await page.click('#tejLeyendaBtn');
+  r.leyenda = r.leyenda && await ve('.tej-leyenda') && await ve('.tej-notas') && await ve('.tej-fases') && await ve('.tej-fuente') && !(await ve('.tej-bloque'))
+    && await page.evaluate(() => document.getElementById('tejidosTitulo').textContent === 'Cómo leer el diagrama');
+  await page.click('#tejidosCuerpo [data-tej-volver]');
+  r.leyenda = r.leyenda && !(await ve('.tej-leyenda')) && await page.evaluate(y => document.getElementById('tejidosCuerpo').scrollTop === y, y0);
+  await page.click('#tejidosCuerpo .tej-eje .tej-col');
+  r.leyenda = r.leyenda && await ve('.tej-fases');
+  await page.keyboard.press('Escape');
+  r.leyenda = r.leyenda && await abierto() && !(await ve('.tej-leyenda'));
+  await page.emulateMedia({ media: 'print' });
+  r.leyenda = r.leyenda && await ve('.tej-leyenda') && await ve('.tej-bloque') && await ve('.tej-notas');
+  await page.emulateMedia({ media: 'screen' });
   await page.mouse.click(10, 10);   // velo
   r.velo = !(await abierto());
   // «Este paciente» (Fase J): con un esguince lateral activo (y Post-quirúrgico, puesto
@@ -10060,7 +10078,7 @@ const SECCIONES = [
 
   { id: 'tejidos', titulo: '«⏱ Tiempos de recuperación»:', run: async ({ browser, errors }) => {
     const tejidos = await checkTiemposTejido(browser, errors);
-    console.log(`  ${tejidos.ok ? '✓' : '✗'} «⏱ Tiempos de recuperación» (cabecera): diálogo ancho con una barra por fila y el eje fijo al hacer scroll (con la tira de colores de las fases), filtro por tejido en una fila sin «Todos» (se recuerda; un segundo toque o el título del grupo vuelven a todos; «Menisco», grupo propio), qué mide cada barra por su relleno, subtipos plegados que se despliegan, «Este paciente» según las hipótesis activas, el mecanismo y la cronología (y aviso de las que no tienen plazo), tarjeta de una barra con sus fuentes enlazadas en línea con « · » (líneas de 24 px y toque de 32 px en táctil) y las de la nota de grupo plegadas, sin «Hoy» sin cirugía y con «Hoy» a las 6 semanas posquirúrgicas, Escape y velo cierran, fuera del payload; hoja inferior en móvil que atrás cierra; cabecera y panel caben a 320 px; también en el hub${tejidos.ok ? '' : ' ' + JSON.stringify(tejidos)}`);
+    console.log(`  ${tejidos.ok ? '✓' : '✗'} «⏱ Tiempos de recuperación» (cabecera): diálogo ancho con una barra por fila y el eje fijo al hacer scroll (con la tira de colores de las fases), filtro por tejido en una fila sin «Todos» (se recuerda; un segundo toque o el título del grupo vuelven a todos; «Menisco», grupo propio), qué mide cada barra por su relleno, subtipos plegados que se despliegan, «Este paciente» según las hipótesis activas, el mecanismo y la cronología (y aviso de las que no tienen plazo), leyenda, notas y fuentes tras la ⓘ «Cómo leer el diagrama» (se imprimen igual), tarjeta de una barra con sus fuentes enlazadas en línea con « · » (líneas de 24 px y toque de 32 px en táctil) y las de la nota de grupo plegadas, sin «Hoy» sin cirugía y con «Hoy» a las 6 semanas posquirúrgicas, Escape y velo cierran, fuera del payload; hoja inferior en móvil que atrás cierra; cabecera y panel caben a 320 px; también en el hub${tejidos.ok ? '' : ' ' + JSON.stringify(tejidos)}`);
     return tejidos.ok;
   } },
 

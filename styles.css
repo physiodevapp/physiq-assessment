@@ -3446,6 +3446,23 @@ body.parkinson .solo-pk { display: block; }
 .tej-grupo-fuentes summary { cursor: pointer; width: max-content; color: var(--accent); }
 .tej-grupo-fuentes .tej-fuentes-lista { margin-top: 4px; }
 @media print { .tejidos-btn { display: none !important; } .tej-info { display: none !important; } }
+/* ⓘ «Cómo leer el diagrama» (verLeyendaTejidos, app.js; decisión del usuario, 2026-12): en pantalla, el
+   diagrama acaba en la última barra y la franja de fases, la leyenda, la ayuda, las notas y las fuentes
+   van en su propia vista. Al imprimir sale todo, como antes (solo @media screen). */
+.tejidos-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; touch-action: none; }
+.tejidos-cabecera .session-panel-title { margin-bottom: 0; min-width: 0; }
+.tej-ley-btn { flex: none; width: 44px; height: 44px; margin: -12px -10px -12px 0; display: grid; place-items: center; border: none; border-radius: 50%; background: none; color: var(--text2); cursor: pointer; }
+@media (hover: hover) { .tej-ley-btn:hover { background: var(--hover-tint); color: var(--text); } }
+.tej-ley-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tej-volver { display: none; margin: -6px 0 8px; }
+.tej-eje { cursor: pointer; }
+@media screen {
+  .tejidos-panel:not(.ver-leyenda) :is(.tej-fases, .tej-leyenda, .tej-fases-texto, .tej-ayuda, .tej-notas, .tej-fuente) { display: none; }
+  .tejidos-panel.ver-leyenda :is(.tej-filtro, .tej-paciente, .tej-eje, .tej-bloque, .tej-hoy-texto) { display: none; }
+  .tejidos-panel.ver-leyenda .tej-volver { display: inline-flex; align-items: center; }
+  .tejidos-panel.ver-leyenda .tej-ley-btn { visibility: hidden; }
+}
+@media print { .tej-ley-btn, .tej-volver { display: none !important; } }
 
 /* ─── Condiciones especiales (cabecera, lib/condiciones.js) ───
    Caja y velo del panel de sesión, como la calculadora. Una fila por
