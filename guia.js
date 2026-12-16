@@ -8,7 +8,7 @@ import { citasHTML, citasEnTexto, registroReferencias, enlaceCita } from './lib/
 import { iaParrafoHTML, ctxCribado, ctxArbol, ctxTest, ctxIrritabilidad, ctxPauta, ctxPronostico, attrIA, atributosIA, initAmpliarIA } from './ampliar-ia.js';
 import { initRazonPlegable } from './razon-plegable.js';
 import { ITEMS_IRRITABILIDAD, CORTES_OTROS, TEXTOS_IRRITABILIDAD } from './data/irritabilidad.js';
-import { nivelMatriz, NOMBRE_NIVEL, reglaIrritabilidad, bandaIrritabilidad, gruposMatriz, avisoReposo } from './lib/irritabilidad.js';
+import { nivelMatriz, puntosOpcion, NOMBRE_NIVEL, reglaIrritabilidad, bandaIrritabilidad, gruposMatriz, avisoReposo } from './lib/irritabilidad.js';
 import { lrEfectiva, pesoTest, anatomiaPanelHTML, citasTest, calcLRScore, etiquetaHipHTML, progresoTests, textoProgreso } from './lib/tests-4b.js';
 import { resolveOptionTargets } from './lib/arbol.js';
 import { cuestionariosEnTexto } from './lib/cuestionarios.js';
@@ -373,7 +373,7 @@ function filaIrritabHTML(it) {
   return `<div class="guia-item guia-irr-fila"><div class="guia-texto">${esc(it.nombre)}</div>
     ${it.ayuda ? `<div class="guia-criterio">${citasEnTexto(esc(it.ayuda))}</div>` : ''}
     <div class="option-group guia-irr-ops" role="group" aria-label="${esc(it.nombre)}">${it.opciones.map((o, i) =>
-      `<button type="button" class="option-btn${v === o.valor ? ' selected' : ''}" data-irr="${it.clave}" data-valor="${esc(o.valor)}" aria-pressed="${v === o.valor}"><span class="guia-irr-n">${i}</span> ${esc(o.valor)}</button>`).join('')}</div></div>`;
+      `<button type="button" class="option-btn${v === o.valor ? ' selected' : ''}" data-irr="${it.clave}" data-valor="${esc(o.valor)}" aria-pressed="${v === o.valor}"><span class="guia-irr-n">${puntosOpcion(it, i)}</span> ${esc(o.valor)}</button>`).join('')}</div></div>`;
 }
 function htmlIrritabilidad(region, { conTitulo = true } = {}) {
   return `${conTitulo ? '<h2>Irritabilidad (fase 3)</h2>' : ''}

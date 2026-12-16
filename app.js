@@ -50,8 +50,8 @@ import { IE, implantesVacio, normalizarImplantes, ieActivo, alternarTipo, claves
   estimuladorEnImplantes, pendientesIE, iePayload, lineaLleva, lineasRecomendacionIE, lineasPautaIE } from './lib/implantes.js';
 import { ON, LISTAS_ON, oncologicoVacio, normalizarOncologico, onActivo, revisionVisible, conSecuela, conHormonal,
   alternarChip, elementoONVisible, lineasTarjetaON, pendientesON, onPayload, datosON, lineasRecomendacionON } from './lib/oncologico.js';
-import { nivelMatriz, matrizVacia, NOMBRE_NIVEL, bandaIrritabilidad, gruposMatriz, avisoReposo } from './lib/irritabilidad.js';
-import { ITEMS_IRRITABILIDAD, ITEM_IMPACTO, TEXTOS_IRRITABILIDAD } from './data/irritabilidad.js';
+import { nivelMatriz, matrizVacia, NOMBRE_NIVEL, bandaIrritabilidad, gruposMatriz, avisoReposo, detalleMovimiento, textoMovimiento } from './lib/irritabilidad.js';
+import { ITEMS_IRRITABILIDAD, ITEM_IMPACTO, TEXTOS_IRRITABILIDAD, DETALLE_MOVIMIENTO } from './data/irritabilidad.js';
 import { BANDERAS_FASE1, TEXTOS_FASE1, PREGUNTAS_PSICO } from './data/fase1.js';
 import { sintomaVacio, normalizarSintomas, payloadSintomas, lineaP1, lineaSecundario } from './lib/sintomas.js';
 import { pintarSintomas } from './sintomas.js';
@@ -4475,10 +4475,10 @@ function pintarMatrizIrritabilidad() {
   const nota = `<p class="irritab-decide">${TEXTOS_IRRITABILIDAD.decideConfirma}</p>`;
   const tabla = document.getElementById('irritabTabla');
   if (tabla) tabla.innerHTML = `${nota}<table class="irritab-table"><thead><tr><th>Criterio</th><th>Seleccione nivel</th></tr></thead><tbody>${
-    grupos.map(g => `<tr class="irritab-grupo"><th colspan="2">${g.nombre}</th></tr>${g.items.map(it => `<tr><td>${it.nombre}${it.ayuda ? `<div class="irritab-ayuda">${it.ayuda}</div>` : ''}</td><td><div class="irritab-select">${it.opciones.map(o => _btnIrritab(it.clave, o)).join('')}</div></td></tr>`).join('')}`).join('')
+    grupos.map(g => `<tr class="irritab-grupo"><th colspan="2">${g.nombre}</th></tr>${g.items.map(it => `<tr><td>${it.nombre}${it.ayuda ? `<div class="irritab-ayuda">${it.ayuda}</div>` : ''}</td><td><div class="irritab-select">${it.opciones.map(o => _btnIrritab(it.clave, o)).join('')}</div>${_detalleMovContenedor(it)}</td></tr>`).join('')}`).join('')
   }</tbody></table>`;
   const tarjetas = document.getElementById('irritabTarjetas');
-  if (tarjetas) tarjetas.innerHTML = nota + grupos.map(g => `<div class="irritab-grupo-titulo">${g.nombre}</div>${g.items.map(it => `<div class="irritab-card"><div class="irritab-card-label">${it.nombre}</div>${it.ayuda ? `<div class="irritab-ayuda">${it.ayuda}</div>` : ''}<div class="irritab-card-btns">${it.opciones.map(o => _btnIrritab(it.clave, o)).join('')}</div></div>`).join('')}`).join('');
+  if (tarjetas) tarjetas.innerHTML = nota + grupos.map(g => `<div class="irritab-grupo-titulo">${g.nombre}</div>${g.items.map(it => `<div class="irritab-card"><div class="irritab-card-label">${it.nombre}</div>${it.ayuda ? `<div class="irritab-ayuda">${it.ayuda}</div>` : ''}<div class="irritab-card-btns${it.opciones.length > 3 ? ' irritab-card-btns-4' : ''}">${it.opciones.map(o => _btnIrritab(it.clave, o)).join('')}</div>${_detalleMovContenedor(it)}</div>`).join('')}`).join('');
   const impacto = document.getElementById('impactoActividades');
   if (impacto) impacto.innerHTML = `<div class="irritab-card-label">${ITEM_IMPACTO.nombre}</div><div class="irritab-card-btns">${ITEM_IMPACTO.opciones.map(o => _btnIrritab(ITEM_IMPACTO.clave, o)).join('')}</div>`;
   const pista = document.getElementById('irritabPistaBreve');
@@ -4490,12 +4490,54 @@ function _pintarSeleccionIrritab() {
   document.querySelectorAll('.irritab-btn[data-key]').forEach(b => {
     b.classList.toggle('selected', (state.irritabilidad || {})[b.dataset.key] === b.dataset.valor);
   });
+  _pintarDetalleMov();
+}
+
+// Detalle del dolor con movimiento (usuario, 2026-12; DETALLE_MOVIMIENTO): con
+// «Antes FR», desde qué grado; con «Arco doloroso», de qué grado a qué grado y
+// en qué fase (ida, vuelta o ambas). No cuenta para el nivel. Va en las dos
+// vistas (tabla y tarjetas); escribir en una copia el valor a la otra.
+const _detalleMovContenedor = it => it.clave === 'movimiento' ? '<div class="irritab-mov-detalle" data-mov-detalle hidden></div>' : '';
+function _pintarDetalleMov() {
+  const irr = state.irritabilidad || {};
+  const campos = DETALLE_MOVIMIENTO.campos[irr.movimiento] || [];
+  const conFase = DETALLE_MOVIMIENTO.conFase.includes(irr.movimiento);
+  const d = irr.movDetalle || {};
+  const nombre = { desde: campos.length > 1 ? 'Duele desde' : 'Empieza a doler en', hasta: 'Deja de doler en' };
+  const html = !campos.length ? '' : `<div class="irritab-mov-grados">${campos.map(c => `<label class="irritab-mov-campo"><span>${nombre[c]}</span><span class="irritab-mov-num"><input type="number" inputmode="numeric" min="0" max="360" step="1" class="irritab-grados" data-campo="${c}" value="${d[c] ?? ''}" oninput="gradosMovimiento(this)" aria-label="${nombre[c]} (grados)">°</span></label>`).join('')}<span class="irritab-ayuda irritab-mov-opc">Opcional</span></div>${
+    conFase ? `<div class="irritab-mov-fase"><span class="irritab-mov-fase-lbl">Fase</span><div class="irritab-mov-fase-btns" role="group" aria-label="Fase del movimiento">${DETALLE_MOVIMIENTO.fases.map(f => `<button type="button" class="irritab-btn${d.fase === f.valor ? ' selected' : ''}" data-fase="${f.valor}" aria-pressed="${d.fase === f.valor}" onclick="faseMovimiento(this)">${f.corto}</button>`).join('')}</div></div><div class="irritab-ayuda">${DETALLE_MOVIMIENTO.ayudaFase}</div>` : ''}`;
+  document.querySelectorAll('[data-mov-detalle]').forEach(el => {
+    // No repintar mientras se escribe en esta copia (se perdería el foco)
+    if (el.contains(document.activeElement) && el.dataset.para === (irr.movimiento || '')) return;
+    el.innerHTML = html; el.hidden = !html; el.dataset.para = irr.movimiento || '';
+  });
+}
+
+function gradosMovimiento(input) {
+  if (!state.irritabilidad) state.irritabilidad = matrizVacia();
+  const d = state.irritabilidad.movDetalle = { ...(state.irritabilidad.movDetalle || {}) };
+  d[input.dataset.campo] = input.value === '' ? '' : String(Math.round(Number(input.value)));
+  document.querySelectorAll(`.irritab-grados[data-campo="${input.dataset.campo}"]`).forEach(x => { if (x !== input) x.value = input.value; });
+  saveSession();
+}
+
+function faseMovimiento(btn) {
+  if (!state.irritabilidad) state.irritabilidad = matrizVacia();
+  const d = state.irritabilidad.movDetalle = { ...(state.irritabilidad.movDetalle || {}) };
+  d.fase = d.fase === btn.dataset.fase ? '' : btn.dataset.fase;
+  document.querySelectorAll('[data-fase]').forEach(b => { const on = d.fase === b.dataset.fase; b.classList.toggle('selected', on); b.setAttribute('aria-pressed', on); });
+  saveSession();
 }
 
 function selectIrritab(btn) {
   const { key, valor } = btn.dataset;
   if (!state.irritabilidad) state.irritabilidad = matrizVacia();
   state.irritabilidad[key] = state.irritabilidad[key] === valor ? '' : valor;
+  // Al cambiar la opción del movimiento, se queda solo el detalle que pide la nueva
+  if (key === 'movimiento') {
+    const d = detalleMovimiento(state.irritabilidad);
+    if (Object.keys(d).length) state.irritabilidad.movDetalle = d; else delete state.irritabilidad.movDetalle;
+  }
   // El impacto en las actividades es gravedad: no toca el nivel ni lo estimado
   if (key !== ITEM_IMPACTO.clave) _usarMatrizIrritabilidad();
   _pintarSeleccionIrritab();
@@ -4820,6 +4862,7 @@ function buildResults() {
     ${_sintomasResultadosHTML()}
     <div class="summary-row"><span class="summary-label">Severidad (EVN)${_hayVariosSintomas() ? ' de P1' : ''}</span><span class="summary-value">${state.severidad != null ? `${state.severidad}/10` : 'No registrada'}</span></div>
     <div class="summary-row"><span class="summary-label">Irritabilidad${_hayVariosSintomas() ? ' de P1' : ''}</span><span class="summary-value">${state.irritabilidadNivel || 'No registrada'}${state.irritabilidadDirecta && state.irritabilidadNivel ? ' (estimada, sin matriz)' : ''}</span></div>
+    ${!state.irritabilidadDirecta && state.irritabilidad?.movimiento ? `<div class="summary-row"><span class="summary-label">Dolor con movimiento</span><span class="summary-value">${textoMovimiento(state.irritabilidad)}</span></div>` : ''}
     ${!state.irritabilidadDirecta && state.irritabilidad?.calma ? `<div class="summary-row"><span class="summary-label">Tiempo en calmarse</span><span class="summary-value">${state.irritabilidad.calma}</span></div>` : ''}
     ${state.irritabilidad?.discapacidad ? `<div class="summary-row"><span class="summary-label">Impacto en las actividades</span><span class="summary-value">${state.irritabilidad.discapacidad}</span></div>` : ''}
     <div class="summary-row"><span class="summary-label">Naturaleza</span><span class="summary-value">${state.naturaleza || '—'}</span></div>
@@ -7119,7 +7162,7 @@ export { saveSession, showConfirmBanner, paintNav, buildPhysiQPayload, getUrgenc
 Object.assign(window, {
   abrirFormularioPrevio, abrirRazonamiento, abrirRazonBandera, toggleRazonBandera, cerrarRazonamiento, irACronologia, irAPreguntaCribado, appendQuickPhrase, buildResults, closePhaseSheet, closeSessionPanel, compartirNotas,
   abrirMenuCompartir, cerrarMenuCompartir, abrirHerramientas, cerrarHerramientas, herramientaElegir, volverAHerramientas, abrirPreguntaIA, cerrarPreguntaIA, abrirTiemposTejido, cerrarTiemposTejido, verLeyendaTejidos, abrirCondiciones, cerrarCondiciones, irACondicion, abrirFarmacos, cerrarFarmacos, abrirEjercicio, cerrarEjercicio, selectACEstado, toggleACToma, irATarjetaAC, selectPKEstado, selectPKFila, selectIEEstado, toggleIETipo, irATarjetaIE, selectONEstado, selectONFila, toggleONChip, irATarjetaOP, pkTensionHacer, pkTensionQuitar, updatePKTension, pkRelojEmpezar, pkRelojParar, toggleFarmaco, farmacosPreguntarIA, abrirCuestionarios, cerrarCuestionarios, compartirInformePaciente, compartirInformeIA, finalizarValoracion, goToPhase, goToPhase2Next, handleTranslateClick, hideTranslateBanner,
-  navStepClick, promptClearSession, resetApp, saveSession, scrollToActiveSisHeader, scrollToFormularioPrevio, irAResumenIrritabilidad, selectIrritab,
+  navStepClick, promptClearSession, resetApp, saveSession, scrollToActiveSisHeader, scrollToFormularioPrevio, irAResumenIrritabilidad, selectIrritab, gradosMovimiento, faseMovimiento,
   selectNRS, selectOption, selectPsico, selectRegion, selectSQ, selectSistQ,
   tocarZonaSilueta, elegirSexoSilueta,
   toggleAccordionRow, toggleDictation, toggleImpact, togglePhaseSheet, toggleSessionPanel,
