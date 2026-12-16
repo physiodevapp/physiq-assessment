@@ -22,7 +22,7 @@ const { dolorInespecifico } = await import('../../lib/region.js');
 const { qrSVG } = await import('./qr.mjs');
 const { CONDICIONES, TEXTOS_CONDICIONES } = await import('../../data/condiciones.js');
 const { ITEMS_IRRITABILIDAD, ITEM_IMPACTO, TEXTOS_IRRITABILIDAD } = await import('../../data/irritabilidad.js');
-const { reglaIrritabilidad, gruposMatriz } = await import('../../lib/irritabilidad.js');
+const { reglaIrritabilidad, gruposMatriz, puntosOpcion } = await import('../../lib/irritabilidad.js');
 const { BANDERAS_FASE1, TEXTOS_FASE1, NIVELES_PSICO, PREGUNTAS_PSICO, RESPUESTAS_PSICO } = await import('../../data/fase1.js');
 const { BLOQUES_EJERCICIO, TEXTOS_EJERCICIO } = await import('../../data/ejercicio.js');
 const { FAMILIAS_FARMACO, TEXTOS_FARMACOS } = await import('../../data/farmacos.js');
@@ -837,7 +837,7 @@ export function htmlFarmacos() {
 export function htmlIrritabilidad() {
   const T = TEXTOS_IRRITABILIDAD;
   const fila = it => `<tr><th>${esc(it.nombre)}${it.ayuda ? `<div class="ayuda">${esc(it.ayuda)}</div>` : ''}</th>
-    ${it.opciones.map((o, i) => `<td><div class="op"><span class="n">${i}</span><span>${esc(o.valor)}</span></div></td>`).join('')}</tr>`;
+    ${[0, 1, 2].map(n => { const ops = it.opciones.filter((o, i) => puntosOpcion(it, i) === n); return `<td>${ops.map(o => `<div class="op"><span class="n">${n}</span><span>${esc(o.valor)}</span></div>`).join('')}</td>`; }).join('')}</tr>`;
   // Decisión 124: dos grupos, lo que cuenta el paciente decide y la exploración confirma
   const filas = gruposMatriz().map(g => `<tr class="grupo"><th colspan="4">${esc(g.nombre)}</th></tr>${g.items.map(fila).join('')}`).join('');
   const nivel = (n, clase, textos) => `<div class="nivel ${clase}"><b>${n}</b>${textos.map(t => `<p>${esc(t)}</p>`).join('')}</div>`;

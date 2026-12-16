@@ -1793,6 +1793,20 @@
   .irritab-table tr.irritab-grupo:first-child th { padding-top: 8px; }
   .irritab-grupo-titulo { font-family: 'DM Mono', monospace; font-size: 0.65rem; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); margin: 4px 0 -6px; }
   /* Impacto en las actividades, en la tarjeta de severidad (gravedad, decisión 100) */
+  /* Detalle del dolor con movimiento (Antes FR, arco doloroso): grados y fase */
+  .irritab-mov-detalle { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .irritab-mov-grados { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 12px; }
+  .irritab-mov-campo { display: flex; flex-direction: column; gap: 3px; font-size: 0.72rem; color: var(--text2); }
+  .irritab-mov-num { display: inline-flex; align-items: center; gap: 3px; color: var(--text2); }
+  .irritab-grados { width: 4.5em; min-height: 32px; padding: 3px 6px; border-radius: 5px; border: 1px solid var(--border2); background: var(--surface); color: var(--text); font: inherit; font-size: 0.8rem; }
+  .irritab-mov-opc { margin: 0 0 8px; }
+  .irritab-mov-fase { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .irritab-mov-fase-lbl { font-size: 0.72rem; color: var(--text2); }
+  .irritab-mov-fase-btns { display: flex; gap: 6px; }
+  .irritab-card .irritab-mov-fase-btns { flex: 1; }
+  .irritab-card .irritab-mov-fase-btns .irritab-btn { flex: 1; }
+  /* Cuatro opciones (dolor con movimiento) en móvil: dos por fila */
+  .irritab-card-btns.irritab-card-btns-4 { display: grid; grid-template-columns: 1fr 1fr; }
   .irritab-impacto { margin-top: 14px; }
   .irritab-impacto .irritab-card-label { margin-bottom: 6px; }
 

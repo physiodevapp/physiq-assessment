@@ -20,8 +20,11 @@ test('irritabilidad: cuatro ítems, el último el tiempo en calmarse con tres op
   assert.deepEqual(calma.opciones.map(o => o.corto), ['Minutos', 'Horas', 'Día siguiente']);
   assert.match(calma.ayuda, /Petersen 2021/);
   for (const it of [...DI.ITEMS_IRRITABILIDAD, DI.ITEM_IMPACTO]) {
-    assert.equal(it.opciones.length, 3, it.clave);
-    assert.equal(new Set(it.opciones.map(o => o.valor)).size, 3, it.clave);
+    const n = it.clave === 'movimiento' ? 4 : 3;
+    assert.equal(it.opciones.length, n, it.clave);
+    assert.equal(new Set(it.opciones.map(o => o.valor)).size, n, it.clave);
+    // Cada opción suma 0–2 y las tres puntuaciones están
+    assert.deepEqual([...new Set(it.opciones.map((o, i) => I.puntosOpcion(it, i)))].sort(), [0, 1, 2], it.clave);
   }
   assert.equal(DI.ITEM_IMPACTO.clave, 'discapacidad', 'el impacto conserva la clave de las sesiones antiguas');
   assert.ok(!DI.ITEMS_IRRITABILIDAD.some(i => i.clave === 'dolor' || i.clave === 'discapacidad'), 'nivel de dolor y discapacidad no son irritabilidad (decisión 100)');
@@ -71,6 +74,27 @@ test('irritabilidad: sin preselección; nada contestado → no registrada; lo qu
   assert.ok(!/irritab-btn selected/.test(leer('index.html')), 'ningún botón de la matriz viene marcado');
 });
 
+test('irritabilidad: arco doloroso — suma como «Antes FR», con grados y fase opcionales que no cuentan', () => {
+  const mov = DI.ITEMS_IRRITABILIDAD.find(i => i.clave === 'movimiento');
+  assert.deepEqual(mov.opciones.map(o => o.corto), ['FR + SP', 'Final rango', 'Antes FR', 'Arco doloroso']);
+  assert.match(mov.ayuda, /FR = final del rango; SP = sobrepresión/, 'leyenda de las siglas');
+  for (const r of ['Ausente', 'Intermitente', 'Presente']) for (const c of ['', MIN, HORAS, NOCHE]) {
+    assert.equal(I.nivelMatriz(M(r, 'Arco doloroso', 'Alta', c)).nivel, I.nivelMatriz(M(r, 'Antes del final del rango', 'Alta', c)).nivel);
+  }
+  const arco = { ...M('', 'Arco doloroso'), movDetalle: { desde: '90', hasta: '100', fase: 'ida' } };
+  assert.equal(I.textoMovimiento(arco), 'Arco doloroso de 90° a 100°, a la ida');
+  assert.equal(I.nivelMatriz(arco).nivel, I.nivelMatriz(M('', 'Arco doloroso')).nivel, 'el detalle no cuenta');
+  // Antes FR: solo «desde»; la fase y «hasta» se descartan
+  const antes = { ...M('', 'Antes del final del rango'), movDetalle: { desde: '70', hasta: '100', fase: 'ida' } };
+  assert.deepEqual(I.detalleMovimiento(antes), { desde: '70' });
+  assert.equal(I.textoMovimiento(antes), 'Antes del final del rango, desde 70°');
+  assert.equal(I.textoMovimiento(M('', 'Al final del rango', '', '')), 'Al final del rango');
+  assert.equal(I.textoMovimiento({ ...M('', 'Arco doloroso'), movDetalle: { fase: 'ambas' } }), 'Arco doloroso, a la ida y a la vuelta');
+  // Al prompt de la IA, con su detalle
+  const b = IN.bloquesAmpliados({ irritabilidad: arco }).join('\n');
+  assert.match(b, /dolor con movimiento: Arco doloroso de 90° a 100°, a la ida/);
+});
+
 test('irritabilidad: dos grupos (decisión 124) — lo que cuenta el paciente decide, la exploración confirma; la regla no cambia', () => {
   assert.deepEqual(I.gruposMatriz().map(g => [g.nombre, g.items.map(i => i.clave)]), [
     ['Lo que cuenta el paciente', ['reposo', 'tolerancia', 'calma']],
@@ -104,7 +128,7 @@ test('irritabilidad: la fase 3 y la fase 6 dan el mismo nivel con cualquier matr
     assert.equal(P.irritabilidadSINSS({ irritabilidad: matriz }).nivel, I.nivelMatriz(matriz).nivel, JSON.stringify(matriz));
     n++;
   }
-  assert.equal(n, 256);
+  assert.equal(n, 4 * 5 * 4 * 4);
   // La fase 3 calcula con la misma función
   assert.match(leer('app.js'), /function calcIrritabilidad\(\) \{[\s\S]*?nivelMatriz\(state\.irritabilidad\)/);
 });

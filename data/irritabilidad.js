@@ -18,11 +18,20 @@ export const ITEMS_IRRITABILIDAD = [
     { valor: 'Intermitente', corto: 'Intermitente' },
     { valor: 'Presente', corto: 'Presente' },
   ] },
-  { clave: 'movimiento', nombre: 'Dolor con movimiento', grupo: 'exploracion', opciones: [
-    { valor: 'Al final del rango con SP', corto: 'FR + SP' },
-    { valor: 'Al final del rango', corto: 'Final rango' },
-    { valor: 'Antes del final del rango', corto: 'Antes FR' },
-  ] },
+  // Arco doloroso (usuario, 2026-12): duele en un tramo del recorrido y deja de
+  // doler al pasarlo; es otra cosa que «Antes FR» (empieza antes del final y
+  // sigue hasta él). `puntos`: lo que suma en la regla cuando no es su índice.
+  // El arco suma como «Antes FR» (2): el dolor aparece antes del final del
+  // rango, y quedarse corto es el error peligroso (decisión 25). Criterio
+  // propio de PhysiQ, sin fuente que puntúe el arco en la irritabilidad.
+  { clave: 'movimiento', nombre: 'Dolor con movimiento', grupo: 'exploracion',
+    ayuda: 'FR = final del rango; SP = sobrepresión. Antes FR: empieza antes del final y sigue hasta él. Arco doloroso: duele en un tramo del recorrido y deja de doler al pasarlo (p. ej., abducción de hombro de 90 a 100°). Cualquier articulación.',
+    opciones: [
+      { valor: 'Al final del rango con SP', corto: 'FR + SP' },
+      { valor: 'Al final del rango', corto: 'Final rango' },
+      { valor: 'Antes del final del rango', corto: 'Antes FR' },
+      { valor: 'Arco doloroso', corto: 'Arco doloroso', puntos: 2 },
+    ] },
   { clave: 'tolerancia', nombre: 'Tolerancia al estrés físico', grupo: 'entrevista', opciones: [
     { valor: 'Alta', corto: 'Alta' },
     { valor: 'Moderada', corto: 'Moderada' },
@@ -41,6 +50,24 @@ export const ITEMS_IRRITABILIDAD = [
       { valor: 'No cede hasta tras una noche', corto: 'Día siguiente' },
     ] },
 ];
+
+// Detalle del dolor con movimiento (usuario, 2026-12): dónde empieza (y, en el
+// arco, dónde deja de doler), en grados, y en qué fase del movimiento. Se guarda
+// en state.irritabilidad.movDetalle = { desde, hasta, fase } y no cuenta para el
+// nivel. `campos`: los grados que pide cada opción; la fase, solo el arco.
+export const DETALLE_MOVIMIENTO = {
+  campos: {
+    'Antes del final del rango': ['desde'],
+    'Arco doloroso': ['desde', 'hasta'],
+  },
+  conFase: ['Arco doloroso'],
+  fases: [
+    { valor: 'ida', corto: 'Ida', texto: 'a la ida' },
+    { valor: 'vuelta', corto: 'Vuelta', texto: 'a la vuelta' },
+    { valor: 'ambas', corto: 'Ambas', texto: 'a la ida y a la vuelta' },
+  ],
+  ayudaFase: 'Ida = el movimiento que se explora (p. ej., subir el brazo); vuelta = regresar (bajarlo).',
+};
 
 // Decisión 124 (usuario, 2026-11): la matriz se pinta en dos grupos, lo que se
 // decide con lo que cuenta el paciente y lo que se confirma explorando (el dolor
