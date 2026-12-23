@@ -214,8 +214,8 @@ const { FAMILIAS_FARMACO: FARMACOS } = await import('../../data/farmacos.js');
 const { BLOQUES_EJERCICIO: EJERCICIO } = await import('../../data/ejercicio.js');
 const { IMPLANTES } = await import('../../data/comun.js');
 const NEURO = await import('../../data/neuro.js');
-const { MOVIMIENTOS_3D: MOVIMIENTOS } = await import('../../data/movimientos3d.js');
-const { MODELOS_3D: MODELOS } = await import('../../data/modelo3d.js');
+const { MOVIMIENTOS_3D: MOVIMIENTOS } = await import('../../lib/visor3d.js');
+const { MODELOS_3D: MODELOS } = await import('../../lib/visor3d.js');
 const problemas = problemasRegistro(recogerCitas({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPOS_TEJIDO, PLAN_TRATAMIENTO, IRRITABILIDAD, CONDICIONES, FARMACOS, EJERCICIO, IMPLANTES, NEURO, MOVIMIENTOS, MODELOS, REFERENCIAS, testPuntua }), REFERENCIAS);
 
 test('«Estado de revisión»: todo tipo de uso tiene su prioridad, ninguna referencia sale con «Afecta a: —»', () => {

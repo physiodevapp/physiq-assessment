@@ -2744,3 +2744,24 @@ y el modelo solo se piden al entrar» (`entrena-3d`) miraba cualquier petición 
 - Partir `tests/unit/entrena-3d.mjs` y las secciones de smoke entre los dos repositorios.
 - Paso (c): llevarse las 19 referencias de arriba (y una copia de las 2 compartidas) a un registro propio, y dar
   entrada a las 4 que hoy solo están en el texto de las notas.
+
+## Entrena usa kinatomia (paso (b), 2026-12-23)
+
+Entrena abre el visor de `physiodevapp/kinatomia`, copiado en `vendor/kinatomia/` y fijado al commit que dice su
+`VERSION.json` (hoy `0d865d8`, contrato de ids 1.2.0). Copia versionada y no submódulo: se despliega sin red ni pasos
+nuevos y cada actualización se ve entera en su PR.
+
+- **Traer otra versión:** `node tools/vendor-kinatomia.mjs <clon de kinatomia> <commit>`. Lee los archivos del commit, no
+  de la carpeta de trabajo. La copia no se edita a mano: `tests/unit/vendor-kinatomia.mjs` compara cada SHA-256.
+- **Solo la rodilla.** Los datos de kinatomia traen también el hombro, en desarrollo. `lib/visor3d.js` es la única puerta
+  de Entrena al visor y `REGIONES_3D` dice qué regiones abre; los modelos del hombro no se copian. Abrir otra región es
+  añadirla ahí y a la lista de `tools/vendor-kinatomia.mjs`.
+- **Sigue en Entrena:** «Relacionado» (`lib/indice3d.js`), Kenhub y los colores (`data/anatomia3d.js`), los juegos, la
+  puntuación, los enlaces fijos y el catálogo. Entrena pasa además `textoMas` («Relacionado y Kenhub»).
+- **Único cambio visible:** las notas de los tres cartílagos dicen «Chen 2022, cartílago», para distinguirlo del otro
+  Chen 2022 del registro (hematoma epidural).
+- **La copia anterior** (`entrena-3d.js`, `entrena-3d.css`, `lib/modelo3d.js`, `lib/movimiento3d.js`, `data/modelo3d.js`,
+  `data/movimientos3d.js`, `modelos/`, `lib/vendor/three/`) ya no la carga Entrena. Se conserva y se despliega una versión
+  más: quien tenga Entrena abierta al desplegar aún la pide. Se retira en otro PR, tras la revisión del usuario, junto con
+  `tools/modelo-3d/`, que sigue trabajando sobre ella.
+- **Volver atrás:** revertir el PR; la copia anterior está intacta.

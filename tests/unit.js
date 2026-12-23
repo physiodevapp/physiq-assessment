@@ -44,6 +44,7 @@ for (const tema of [
   'guia.mjs',
   'entrena.mjs',
   'entrena-3d.mjs',
+  'vendor-kinatomia.mjs',
   'modo-guia.mjs',
 ]) await import(`./unit/${tema}`);
 

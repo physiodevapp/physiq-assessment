@@ -10272,7 +10272,7 @@ Nota: Radiografías laterales de 500 pacientes (pp. 61-62); tabla 1 (n = 200): t
 
 Citada como:
 
-1. Cara posterior, sin el cuarto inferior (el vértice, no articular). Grosor: 1,7–3,1 mm, el mayor de la rodilla, en el centro de la carilla medial (Chen 2022). Ese cuarto es aproximado: en radiografías laterales, la superficie articular de la rótula más frecuente mide unos 3,3 de sus 4,5 cm (Grelsamer 1994); el resto, ≈27 %, es una cuenta nuestra.
+1. Cara posterior, sin el cuarto inferior (el vértice, no articular). Grosor: 1,7–3,1 mm, el mayor de la rodilla, en el centro de la carilla medial (Chen 2022, cartílago). Ese cuarto es aproximado: en radiografías laterales, la superficie articular de la rótula más frecuente mide unos 3,3 de sus 4,5 cm (Grelsamer 1994); el resto, ≈27 %, es una cuenta nuestra.
 
 | Región | Hipótesis | Dónde | Fase | Cita |
 |---|---|---|---|---|

@@ -1,0 +1,30 @@
+{
+ "repositorio": "physiodevapp/kinatomia",
+ "commit": "0d865d838f2ba2e9716c316584da3417313eda3a",
+ "archivos": {
+  "LICENSE": "b1889eb0ae87d457a1be4b7fb5b173fc64120a2c8a5e6a78e34f410cc234a9ae",
+  "data/modelo3d.js": "374491faf4feff4a685030f71095d9534c1928471135baaf6f6517713f9fa7e1",
+  "data/movimientos3d.js": "051cef271e4b66bfc23f9d94d8e8457b07613b048fdf30d6726af97250da97dc",
+  "entrena-3d.css": "a0f4ca250d5da80652a4b170c1c7bf392467bd51e97423e78c0b3c43368b3b18",
+  "entrena-3d.js": "3161b4862e65ef851149e3b6f0ce1f4483be2aac4a71b0143e10a4961e2474d8",
+  "lib/modelo3d.js": "f57befa673f3821f4ee6bc1e839660d4fe8039fbac0e2f877845f60a7dbd574e",
+  "lib/movimiento3d.js": "590367266b7e887dfb8d94f98d41043d7bfbc1eccb2bf8c2c6da53d399cd1746",
+  "lib/vendor/three/LEEME.md": "5eb56f843544f502dcc3299f3b759710b6cd0a1e07dd20a87d1230a73a751392",
+  "lib/vendor/three/LICENSE": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc",
+  "lib/vendor/three/addons/controls/OrbitControls.js": "1591ca0aadf47c55d1c0ee4f3dc9d47db0672e5345190f215e46f1948ca1fb6f",
+  "lib/vendor/three/addons/libs/meshopt_decoder.module.js": "d428e73a000057c6c94bfcedc3412d0c2dc14ca8800e88553aab05113ad2bf19",
+  "lib/vendor/three/addons/loaders/GLTFLoader.js": "03952cb129d558f92b8e6c757fbf7c1f718b3126c4d34f264d574b40ea36054f",
+  "lib/vendor/three/addons/utils/BufferGeometryUtils.js": "259085a7dac89e0840393a9347c77123fbc4206ec2146bf0c29ffc72e14a2800",
+  "lib/vendor/three/addons/utils/SkeletonUtils.js": "28017bf37d0ecb0c4be6048db759ff14df729a562464830b064d4cc239c5af17",
+  "lib/vendor/three/three.core.js": "9edde002b066a9a05676a6127f67735b62baf399bdea529f2f7e31657da769e6",
+  "lib/vendor/three/three.module.js": "9052042d676cb0fdc1ddfefe193053f34b7ac0513a616fdac4535d49987812ea",
+  "modelos/LICENCIA.txt": "8d8de1a2a0148fbfd9f47fe1c815af6de46de5420f5632eff713c7af32efba62",
+  "modelos/rodilla-colateral.json": "197c45835144a24e47568b57b15cd13e116d8ed122f84cfa255e2e2ed3ef015d",
+  "modelos/rodilla-cruzados.json": "d8d3eee4a5f3e9aa84a6a93897e4c82d0c3b84bd92cf24c701d70f9b88897061",
+  "modelos/rodilla-inserciones.json": "a22404fd17787de491e417816929a5d15f5ff86022ce6b9a02ebc5b598269c5c",
+  "modelos/rodilla-meniscos.json": "5e513fbb00958f331796ba5be4118340f9622728e8720ee9dbf39ba6ed0b644b",
+  "modelos/rodilla-pliegue.json": "31581cfc1965a2c13b24a99cd6bbffe732a490dcf2771cdd9d21440dae9d175d",
+  "modelos/rodilla-puntos.json": "b492a17d5e8240b824336889be65ba35ca800e3f113acaa8528bc8d848a64867",
+  "modelos/rodilla.glb": "2da24145a783b0ca19b9e85b1a960c48d001500d37cac123dc1e27b5cd2d16dd"
+ }
+}
