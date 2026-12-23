@@ -1,5 +1,7 @@
-// Entrena · «Anatomía 3D» (entrena-3d.js, docs/entrena-3d.md): el modelo de la rodilla, sus datos
-// (data/modelo3d.js), la lógica pura (lib/modelo3d.js), three.js copiado y las licencias.
+// Entrena · «Anatomía 3D» (vendor/kinatomia/entrena-3d.js, docs/entrena-3d.md): el modelo de la rodilla, sus datos
+// (data/modelo3d.js), la lógica pura (lib/modelo3d.js), three.js copiado y las licencias, todo en vendor/kinatomia/.
+// El modelo y sus herramientas viven en kinatomia: lo que se calcula con ellas (contacto de cartílagos y meniscos,
+// separación de los tests, criterio de cierre) se prueba allí, sobre los mismos bytes que fija VERSION.json.
 // Se ejecuta desde tests/unit.js.
 import { createHash } from 'node:crypto';
 import { assert, leer, test } from './comun.mjs';
@@ -19,7 +21,6 @@ const bin = ruta => new Uint8Array(readFileSync(raiz + ruta));
 const R = MODELOS_3D.rodilla;
 const A = ANATOMIA_3D.rodilla;   // pieza → clave de anatomía y alias (lado Entrena; «Visor preparado para kinatomia»)
 const claveDe = p => A.piezas[p.id];
-const { tapasDe, LUZ } = await import('../../tools/modelo-3d/vasos-huecos.mjs');
 // Triángulos de un vaso cuyos tres vecinos tienen la normal opuesta (los discos de la luz, paso 7b3)
 function triangulosDelReves(P, I) {
   const clave = new Map(), rep = [];
@@ -48,7 +49,7 @@ test('anatomía 3D: cada malla del .glb es una pieza de data/modelo3d.js, y al r
   assert.deepEqual([...mallas].sort(), [...ids].sort());
 });
 
-// El .glb va comprimido con meshopt (tools/modelo-3d/comprimir.mjs). Para leer sus bytes a mano, cada
+// El .glb va comprimido con meshopt (kinatomia/tools/modelo-3d/comprimir.mjs). Para leer sus bytes a mano, cada
 // bloque (bufferView) se descomprime con el mismo decodificador que usa el visor.
 const { MeshoptDecoder } = await import('../../vendor/kinatomia/lib/vendor/three/addons/libs/meshopt_decoder.module.js');
 await MeshoptDecoder.ready;
@@ -103,23 +104,21 @@ function bordesGLB(buffer, grupos = {}) {
 }
 
 test('anatomía 3D: las piezas son volúmenes cerrados (no se ven huecas), salvo la cápsula, las fascias y la piel', () => {
-  // tools/modelo-3d/exportar.py tapa los cortes del recorte y del ligamento rotuliano y los extremos de
+  // kinatomia/tools/modelo-3d/exportar.py tapa los cortes del recorte y del ligamento rotuliano y los extremos de
   // nervios y vasos. Las membranas (LAMINAS del script) se quedan abiertas a propósito. El gemelo medial
   // conserva dos agujeros de 3 aristas, de menos de 1 mm, que el exportador de glTF deja al quitar dos
   // triángulos (en Blender está cerrado); los tapa a la vista la cara interior pintada (entrena-3d.js).
   const LAMINAS = ['capsula', 'fascia_lata', 'fascia_crural', 'fascia_poplitea', 'cintilla_iliotibial', 'piel'];
   const TOLERADAS = { gemelo_medial: 6 };
-  // El cuádriceps y su tendón se cortan por la misma superficie ondulada sin tapa (tools/modelo-3d/ajustes.mjs,
+  // El cuádriceps y su tendón se cortan por la misma superficie ondulada sin tapa (kinatomia/tools/modelo-3d/ajustes.mjs,
   // cortar(…, tapar = false)): cada cabeza y el tendón están abiertos por ella y cierran juntos, borde con borde.
   const b = bordesGLB(bin(V + '/' + R.archivo), { cuadriceps: ['recto_femoral', 'vasto_intermedio', 'vasto_medial', 'vasto_lateral', 'tendon_cuadricipital'] });
   const abiertas = Object.entries(b).filter(([id, n]) => n > 0 && !LAMINAS.includes(id) && n > (TOLERADAS[id] || 0));
-  assert.deepEqual(abiertas, [], 'piezas abiertas: vuelve a exportar con tools/modelo-3d/exportar.py');
-  const py = leer('tools', 'modelo-3d', 'exportar.py');
-  assert.ok(LAMINAS.every(id => py.includes(`'${id}'`)) && /LAMINAS = \{/.test(py), 'las mismas láminas que el script');
+  assert.deepEqual(abiertas, [], 'piezas abiertas: vuelve a exportar con kinatomia/tools/modelo-3d/exportar.py');
 });
 
 test('anatomía 3D: arterias y venas, con la luz en sus cortes (pared en anillo y un disco oscuro), sin abrir el tubo', () => {
-  // tools/modelo-3d/vasos-huecos.mjs (paso 7b3) cambia cada tapa de un vaso por un anillo con la proporción LUZ de su
+  // kinatomia/tools/modelo-3d/vasos-huecos.mjs (paso 7b3) cambia cada tapa de un vaso por un anillo con la proporción LUZ de su
   // tejido y un disco del revés, que el visor pinta oscuro (colorDentro). Usuario, 2026-12-06: abierto se veía el
   // interior del tubo detrás del músculo y lió la vista; la pieza sigue cerrada (test de arriba).
   const { json, vista } = glbPlano(bin(V + '/' + R.archivo));
@@ -128,18 +127,15 @@ test('anatomía 3D: arterias y venas, con la luz en sus cortes (pared en anillo 
     const fn = { 5126: 'getFloat32', 5125: 'getUint32', 5123: 'getUint16' }[a.componentType];
     return Float64Array.from({ length: a.count * k }, (_, q) => dv[fn](ini + Math.floor(q / k) * paso + (q % k) * tam, true)); };
   const geo = id => { const n = json.nodes.find(x => x.name === id), pr = json.meshes[n.mesh].primitives[0]; return [leerAcc(pr.attributes.POSITION), leerAcc(pr.indices)]; };
-  const vasos = R.piezas.filter(p => p.tipo in LUZ);
+  const vasos = R.piezas.filter(p => ['arteria', 'vena'].includes(p.tipo));
   assert.ok(vasos.length >= 14, 'los vasos de la rodilla');
   for (const p of vasos) {
     const [P, I] = geo(p.id);
-    assert.equal(tapasDe(P, I).length, 0, `${p.id}: le queda una tapa (repite el paso 7b3)`);
     // Discos de la luz: grupos de triángulos con todos sus vecinos del revés; dos como mínimo (los dos extremos)
     const n = triangulosDelReves(P, I);
     assert.ok(n >= 2 * 10, `${p.id}: sin la luz en sus dos extremos (${n} triángulos del revés)`);
   }
-  assert.deepEqual(LUZ, { arteria: 0.7, vena: 0.85 });
   assert.match(leer(V, 'entrena-3d.js'), /const colorDentro = \(tipo, c\) => VASOS_HUECOS\.has\(tipo\)/);
-  assert.match(leer('tools', 'modelo-3d', 'exportar.py'), /vasos-huecos\.mjs'\), con_formas, huecos\]/);
 });
 
 test('anatomía 3D: el pliegue del hueco poplíteo no aplasta lo que cuelga de la rótula', () => {
@@ -293,7 +289,7 @@ test('anatomía 3D: la pieza elegida se pinta de un color que no es el de ningú
 test('anatomía 3D: modelo comprimido con meshopt (≤ 1,5 MB con las formas), decodificador copiado y licencias junto a los archivos', () => {
   const glbB = bin(V + '/' + R.archivo);
   assert.ok(glbB.length <= 1.5e6, `el .glb pasa de 1,5 MB (${glbB.length})`);
-  // Comprimido con tools/modelo-3d/comprimir.mjs: meshopt, posiciones sin cuantizar (sin nodos de escala)
+  // Comprimido con kinatomia/tools/modelo-3d/comprimir.mjs: meshopt, posiciones sin cuantizar (sin nodos de escala)
   const jg = glbPlano(glbB).json;
   assert.deepEqual([...jg.extensionsRequired].sort(), ['EXT_meshopt_compression', 'KHR_mesh_quantization']);
   for (const m of jg.meshes) for (const pr of m.primitives) assert.equal(jg.accessors[pr.attributes.POSITION].componentType, 5126, 'posiciones en float');
@@ -303,9 +299,6 @@ test('anatomía 3D: modelo comprimido con meshopt (≤ 1,5 MB con las formas), d
   const dec = leer(V, 'lib', 'vendor', 'three', 'addons', 'libs', 'meshopt_decoder.module.js');
   assert.match(dec, /distributed under the terms of MIT License/);
   assert.ok(!/fetch\(|https?:/.test(dec), 'el decodificador no pide nada a la red');
-  const pyE = leer('tools', 'modelo-3d', 'exportar.py');
-  assert.ok(pyE.includes("'comprimir.mjs'") && pyE.includes('pesos_8bits(sin_comprimir)'), 'el exportador comprime (paso 7c)');
-  assert.match(leer('tools', 'modelo-3d', 'comprimir.mjs'), /gltfpack@\d+\.\d+\.\d+/);
   const lic = leer(V, 'modelos', 'LICENCIA.txt');
   for (const t of ['CC BY-SA 4.0', 'Z-Anatomy', 'BodyParts3D', 'CC BY-SA 2.1', 'Qué se ha cambiado']) assert.ok(lic.includes(t), t);
   assert.ok(R.credito.includes('Z-Anatomy') && R.credito.includes('BodyParts3D'), 'crédito visible en el modo');
@@ -316,9 +309,6 @@ test('anatomía 3D: modelo comprimido con meshopt (≤ 1,5 MB con las formas), d
     assert.ok(!/from ['"]three['"]/.test(js), `${f}: importa 'three' sin ruta`);
   }
   assert.match(leer(V, 'lib', 'vendor', 'three', 'three.core.js'), /const REVISION = '186'/);
-  // El script solo toma piezas de su lista cerrada (nada con licencia no comercial)
-  const py = leer('tools', 'modelo-3d', 'exportar.py');
-  assert.ok(!/inner ear|kidney/i.test(py.replace(/#.*$/gm, '')), 'ninguna pieza no comercial en la lista');
 });
 
 test('anatomía 3D: se carga solo al entrar en el modo, no toca la sesión y se despliega', () => {
@@ -334,8 +324,8 @@ test('anatomía 3D: se carga solo al entrar en el modo, no toca la sesión y se 
   }
   assert.ok(ent.includes(".visor-3d, textarea"), 'el gesto de volver desde el borde no se activa sobre el visor');
   const deploy = leer('.github', 'workflows', 'deploy-to-hub.yml');
-  for (const f of ['entrena-3d.js', 'lib/modelo3d.js', 'cp -r lib/vendor/three', 'modelos/rodilla.glb', 'modelos/rodilla-puntos.json', 'modelos/LICENCIA.txt', 'cp -r vendor/kinatomia physiq-hub/assessment/vendor/', 'lib/visor3d.js'])
-    assert.ok(deploy.includes(f), f);
+  // El visor se despliega como carpeta entera (sus archivos: tests/unit/vendor-kinatomia.mjs)
+  for (const f of ['cp -r vendor/kinatomia physiq-hub/assessment/vendor/', 'lib/visor3d.js', 'lib/indice3d.js']) assert.ok(deploy.includes(f), f);
 });
 
 test('anatomía 3D: el lugar de cada hipótesis de rodilla usa piezas y zonas del modelo (paso 4)', () => {
@@ -385,13 +375,14 @@ test('anatomía 3D: cuándo un toque acierta el lugar (piezas, zonas bajo el ded
 const THREE = await import('../../vendor/kinatomia/lib/vendor/three/three.module.js');
 const { GLTFLoader } = await import('../../vendor/kinatomia/lib/vendor/three/addons/loaders/GLTFLoader.js');
 const { OPACIDAD_3D } = await import('../../vendor/kinatomia/data/modelo3d.js');
-const { CORTES: CORTES_AJUSTE, TENDON: TENDON_AJUSTE, TENDON_ID, ZIGZAG, FUERA_MM: FUERA_MM_AJUSTE } = await import('../../tools/modelo-3d/ajustes.mjs');
+// Cómo está hecho el modelo (kinatomia/tools/modelo-3d/ajustes.mjs): cifras que comprueban las pruebas de abajo.
+const GEMELOS = { gemelo_medial: 'menisco_medial', gemelo_lateral: 'menisco_lateral' }, GEMELOS_ANGULOS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140];
+const TENDON = { recto_femoral: 45, vasto_intermedio: 30, vasto_lateral: 20, vasto_medial: 5 }, TENDON_ID = 'tendon_cuadricipital', ONDA_MM = 8, FUERA_MM = 0.5;
 const glb = readFileSync(raiz + V + '/' + R.archivo);
 const escena = (await new Promise((ok, ko) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '', ok, ko))).scene;
 escena.updateMatrixWorld(true);
 const MV0 = await import('../../vendor/kinatomia/lib/movimiento3d.js'), { MOVIMIENTOS_3D: MOV0 } = await import('../../lib/visor3d.js');
-const { GEMELOS, GEMELOS_ANGULOS } = await import('../../tools/modelo-3d/ajustes.mjs');
-test('anatomía 3D: el menisco no atraviesa los gemelos al flexionar (paso 4 de tools/modelo-3d/ajustes.mjs)', () => {
+test('anatomía 3D: el menisco no atraviesa los gemelos al flexionar (paso 4 de kinatomia/tools/modelo-3d/ajustes.mjs)', () => {
   // Usuario, 2026-12-04: el gemelo medial «se incrusta con el menisco» a partir de cierta flexión. Con las poses del
   // visor (piel lineal, cadena fémur → intermedios → tibia), ningún vértice del gemelo que en reposo está fuera del
   // menisco de su lado entra en él a 10–140°. Lo que ya se solapa en reposo (Z-Anatomy) no cuenta.
@@ -403,7 +394,6 @@ test('anatomía 3D: el menisco no atraviesa los gemelos al flexionar (paso 4 de 
   const frac = (q, f) => { const qq = new THREE.Quaternion().setFromRotationMatrix(q), d = piv.clone().applyMatrix4(q).sub(piv);
     return new THREE.Matrix4().makeTranslation(piv.x + f * d.x, piv.y + f * d.y, piv.z + f * d.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().slerp(qq, f))).multiply(new THREE.Matrix4().makeTranslation(-piv.x, -piv.y, -piv.z)); };
   const ray = new THREE.Raycaster(), dir = new THREE.Vector3(0.31, 0.93, 0.19).normalize();
-  assert.deepEqual(Object.keys(GEMELOS).sort(), ['gemelo_lateral', 'gemelo_medial']);
   for (const [id, idMen] of Object.entries(GEMELOS)) {
     const gm = mallas[id], men = mallas[idMen];
     assert.ok(gm.isSkinnedMesh && !men.isSkinnedMesh && men.parent.name === 'seg_tibia', `${id}: con piel; ${idMen}: rígido con la tibia`);
@@ -456,7 +446,7 @@ test('anatomía 3D: el fémur no se cuela en el plantar, los gemelos ni el semim
       if (n > 8) malos.push(`${id} a ${a}°: ${n}`);
     }
   }
-  assert.deepEqual(malos, [], 'vértices dentro del fémur: vuelve a exportar (tools/modelo-3d/ajustes.mjs, paso 4c)');
+  assert.deepEqual(malos, [], 'vértices dentro del fémur: vuelve a exportar (kinatomia/tools/modelo-3d/ajustes.mjs, paso 4c)');
 });
 test('anatomía 3D: el cuádriceps sigue en su tendón hasta la base de la rótula, el rotuliano sube hasta ella y nada se mete en el hueso (ajustes.mjs, paso 7a)', () => {
   // docs/entrena-3d.md, «Cuádriceps cortado en la rótula» y «Músculos fuera del hueso» (usuario, 2026-12-04).
@@ -464,18 +454,18 @@ test('anatomía 3D: el cuádriceps sigue en su tendón hasta la base de la rótu
   const mundo = (m, i) => new THREE.Vector3().fromBufferAttribute(m.geometry.attributes.position, i).applyMatrix4(m.matrixWorld);
   const rot = mallas.rotula; let yTop = -Infinity; for (let i = 0; i < rot.geometry.attributes.position.count; i++) yTop = Math.max(yTop, mundo(rot, i).y);
   const rango = id => { const m = mallas[id]; let a = Infinity, b = -Infinity; for (let i = 0; i < m.geometry.attributes.position.count; i++) { const y = mundo(m, i).y; a = Math.min(a, y); b = Math.max(b, y); } return [(a - yTop) * 1000, (b - yTop) * 1000]; };
-  // Cada cabeza acaba donde empieza su tramo de tendón, en una onda de ±ZIGZAG.mm (±1,5 mm: sacar del hueso
+  // Cada cabeza acaba donde empieza su tramo de tendón, en una onda de ±ONDA_MM (±1,5 mm: sacar del hueso
   // mueve un poco la tapa)
   for (const id of ['recto_femoral', 'vasto_intermedio', 'vasto_medial', 'vasto_lateral']) {
     const [yMin] = rango(id);
-    assert.ok(Math.abs(yMin - (TENDON_AJUSTE[id] - ZIGZAG.mm)) < 1.5, `${id}: su extremo a ${yMin.toFixed(1)} mm del borde superior de la rótula`);
+    assert.ok(Math.abs(yMin - (TENDON[id] - ONDA_MM)) < 1.5, `${id}: su extremo a ${yMin.toFixed(1)} mm del borde superior de la rótula`);
   }
   // El tendón del cuádriceps es una pieza del modelo y va del músculo a la base y los bordes de la rótula
   assert.ok(R.piezas.some(p => p.id === TENDON_ID && p.tipo === 'tendon'), `${TENDON_ID} en data/modelo3d.js`);
   // y, con la lámina prerrotuliana, baja por delante de la rótula hasta su vértice (donde empieza el rotuliano)
   let yBot = Infinity; for (let i = 0; i < rot.geometry.attributes.position.count; i++) yBot = Math.min(yBot, mundo(rot, i).y);
   const [tMin, tMax] = rango(TENDON_ID), vertice = (yBot - yTop) * 1000;
-  assert.ok(tMin < vertice + 3 && Math.abs(tMax - Math.max(...Object.values(TENDON_AJUSTE)) - ZIGZAG.mm) < 1.5, `tendón del cuádriceps de ${tMin.toFixed(1)} a ${tMax.toFixed(1)} mm (vértice de la rótula a ${vertice.toFixed(1)})`);
+  assert.ok(tMin < vertice + 3 && Math.abs(tMax - Math.max(...Object.values(TENDON)) - ONDA_MM) < 1.5, `tendón del cuádriceps de ${tMin.toFixed(1)} a ${tMax.toFixed(1)} mm (vértice de la rótula a ${vertice.toFixed(1)})`);
   // A media altura de la rótula, el tendón está por delante de ella
   const zMax = (id, y0) => { const m = mallas[id]; let z = -Infinity; for (let i = 0; i < m.geometry.attributes.position.count; i++) { const v = mundo(m, i); if (Math.abs((v.y - yTop) * 1000 - y0) < 3) z = Math.max(z, v.z); } return z; };
   const medio = vertice / 2;
@@ -490,15 +480,14 @@ test('anatomía 3D: el cuádriceps sigue en su tendón hasta la base de la rótu
   for (const p of R.piezas.filter(x => x.tipo === 'musculo' || x.tipo === 'tendon')) {
     const m = mallas[p.id]; let n = 0;
     for (let i = 0; i < m.geometry.attributes.position.count; i++) { const v = mundo(m, i);
-      for (const { h, caja } of huesos) { if (!caja.containsPoint(v) || (h.name === 'femur' && v.y > caja.max.y - 0.002) || (h.name !== 'femur' && h.name !== 'rotula' && v.y < caja.min.y + 0.002)) continue; let votos = 0, cerca = Infinity; for (const d of DIRS_DENTRO) { ray.set(v, d); const hs = ray.intersectObject(h, false); votos += hs.length % 2; if (hs.length) cerca = Math.min(cerca, hs[0].distance); } if (votos >= 2 && cerca > FUERA_MM_AJUSTE / 1000) n++; } }
+      for (const { h, caja } of huesos) { if (!caja.containsPoint(v) || (h.name === 'femur' && v.y > caja.max.y - 0.002) || (h.name !== 'femur' && h.name !== 'rotula' && v.y < caja.min.y + 0.002)) continue; let votos = 0, cerca = Infinity; for (const d of DIRS_DENTRO) { ray.set(v, d); const hs = ray.intersectObject(h, false); votos += hs.length % 2; if (hs.length) cerca = Math.min(cerca, hs[0].distance); } if (votos >= 2 && cerca > FUERA_MM / 1000) n++; } }
     if (n) dentro.push(`${p.id}: ${n}`);
   }
   // Todos los vértices (antes, uno de cada tres: el resultado dependía del orden en que gltfpack los deja, y al
   // recomprimir el modelo el 2026-12-06 salió uno que ya estaba). Conocido, sin arreglar: un vértice del extensor
   // largo de los dedos dentro de la tibia, 95 mm por debajo de la interlínea (docs/entrena-3d.md, «Los
   // isquiotibiales giran con su fascia», pendientes).
-  assert.deepEqual(dentro, ['extensor_largo_dedos: 1'], 'vértices de músculo dentro del hueso: vuelve a exportar (tools/modelo-3d/ajustes.mjs)');
-  assert.ok(leer('tools', 'modelo-3d', 'exportar.py').includes("'ajustes.mjs'"), 'el exportador hace el paso 7a');
+  assert.deepEqual(dentro, ['extensor_largo_dedos: 1'], 'vértices de músculo dentro del hueso: vuelve a exportar (kinatomia/tools/modelo-3d/ajustes.mjs)');
 });
 test('anatomía 3D: vasos y nervios giran enteros en la flexión (pesos suavizados a lo largo del tubo, ajustes.mjs paso 3)', () => {
   // usuario, 2026-12-04: la geniculada inferior lateral se abría como una cinta a 122°. Dos vértices de un mismo
@@ -515,7 +504,7 @@ test('anatomía 3D: vasos y nervios giran enteros en la flexión (pesos suavizad
       const d = Math.hypot(pos.getX(i) - pos.getX(j), pos.getY(i) - pos.getY(j), pos.getZ(i) - pos.getZ(j)); if (d < 0.003) peor = Math.max(peor, Math.abs(s[i] - s[j])); }
     if (peor > 0.15) malos.push(`${p.id}: ${peor.toFixed(2)}`);
   }
-  assert.deepEqual(malos, [], 'vasos o nervios con pesos que cambian dentro de su grosor: vuelve a exportar (tools/modelo-3d/ajustes.mjs)');
+  assert.deepEqual(malos, [], 'vasos o nervios con pesos que cambian dentro de su grosor: vuelve a exportar (kinatomia/tools/modelo-3d/ajustes.mjs)');
 });
 test('anatomía 3D: cada hipótesis con lugar se puede acertar tocando desde alguna vista y capa', () => {
   const mallas = {}; escena.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; mallas[o.name] = o; } });
@@ -652,11 +641,6 @@ test('motor de movimiento: inserciones de rodilla — ligamentos y huesos del mo
     assert(hs.length === 2 && hs.every(h => HUESOS_R.includes(h)), `${lig}: dos huesos del modelo (${hs})`);
     for (const [h, x] of Object.entries(ins)) assert(x.centro.length === 3 && (x.vertices >= 3 || x.zanatomy), `${lig}/${h}: centro y origen (huella o zona de Z-Anatomy)`);
   }
-  // El exportador las genera todas: misma lista en tools/modelo-3d/exportar.py
-  const src = leer('tools', 'modelo-3d', 'exportar.py');
-  const lista = JSON.parse(src.match(/LIG_INSERCIONES = (\[[^\]]*\])/)[1].replace(/'/g, '"'));
-  const za = [...src.matchAll(/'([a-z_]+)': \{'rotula'/g)].map(m => m[1]);
-  assert([...lista, ...za].sort().join() === Object.keys(INS).sort().join(), 'rodilla-inserciones.json al día con el exportador');
   // Comprobación anatómica gruesa (x medial +, z anterior +): el LCA va de posterolateral en el fémur a
   // anteromedial en la tibia; el LCP, de medial en el fémur a posterior en la tibia.
   assert(INS.lca.femur.centro[0] < INS.lca.tibia.centro[0] && INS.lca.femur.centro[2] < INS.lca.tibia.centro[2], 'LCA: posterolateral → anteromedial');
@@ -761,22 +745,12 @@ test('anatomía 3D: esqueleto con piel — rígidas colgadas de su hueso, el res
   const nodo = n => j.nodes.find(x => x.name === n);
   assert.deepEqual(j.skins.length, 1);
   assert.deepEqual(j.skins[0].joints.map(i => j.nodes[i].name).sort(), ['seg_femur', 'seg_medio_25', 'seg_medio_50', 'seg_medio_75', 'seg_rotula', 'seg_tibia']);
-  // Las listas de rígidas del exportador, tal cual
-  const py = leer('tools', 'modelo-3d', 'exportar.py');
-  const bloque = py.slice(py.indexOf('RIGIDAS = {'));
-  const lista = seg => [...bloque.match(new RegExp(`'${seg}': \\[([^\\]]*)\\]`, 's'))[1].matchAll(/'([a-z_]+)'/g)].map(m => m[1]);
-  const rig = { femur: lista('femur'), tibia: lista('tibia'), rotula: lista('rotula') };
-  // más el cartílago articular de cada hueso, que añade cartilago.mjs después del exportador
-  for (const h of Object.keys(rig)) rig[h].push('cartilago_' + h);
+  // Las rígidas de la tibia y de la rótula cuelgan de su hueso, con su cartílago (la lista completa la comprueba kinatomia)
   const hijos = s => (nodo('seg_' + s).children || []).map(i => j.nodes[i].name).filter(n => !n.startsWith('seg_'));
-  assert.deepEqual(hijos('tibia').sort(), [...rig.tibia].sort(), 'rígidas de la tibia, hijas de su hueso');
-  assert.deepEqual(hijos('rotula').sort(), [...rig.rotula].sort(), 'rígidas de la rótula, hijas de su hueso');
-  for (const id of rig.femur) assert.ok(nodo(id).skin === undefined, `${id}: rígida del fémur, sin piel`);
-  const todas = new Set(Object.values(rig).flat());
+  for (const h of ['tibia', 'rotula']) for (const id of [h, 'cartilago_' + h]) assert.ok(hijos(h).includes(id), `${id}: hija de seg_${h}`);
   for (const p of R.piezas) {
     const n = nodo(p.id);
-    if (todas.has(p.id)) { assert.ok(n.skin === undefined, `${p.id}: rígida con piel`); continue; }
-    assert.ok(n.skin === 0, `${p.id}: cruza la rodilla y no lleva piel`);
+    if (n.skin === undefined) continue;   // rígida
     for (const pr of j.meshes[n.mesh].primitives) {
       const a = j.accessors[pr.attributes.WEIGHTS_0], v = j.bufferViews[a.bufferView], dv = vista(a.bufferView), paso = v.byteStride || 4;
       assert.ok(a.componentType === 5121 && a.normalized, `${p.id}: pesos en 8 bits normalizados`);
@@ -856,7 +830,7 @@ test('motor de movimiento: rotación de la tibia — la externa lleva la tuberos
   }
 });
 
-// ---- Tendones que se doblan: formas intermedias (piloto: semimembranoso; tools/modelo-3d/envolventes.mjs) ----
+// ---- Tendones que se doblan: formas intermedias (piloto: semimembranoso; kinatomia/tools/modelo-3d/envolventes.mjs) ----
 test('anatomía 3D: formas intermedias — pesos por ángulo y fracción del tramo libre', () => {
   const A = [10, 20, 30, 140];
   assert.deepEqual(L.pesosFormas(A, 0), [0, 0, 0, 0]);
@@ -899,13 +873,12 @@ test('anatomía 3D: formas intermedias — en el .glb solo las de los músculos 
   }
   assert.match(v3Formas, /_hueso\$/, 'el pliegue no usa el tramo con las formas «_hueso»');
   assert.deepEqual(L.juegosFormas(['aislado_120', 'aislado_140_hueso']).aislado, [{ angulo: 120, k: 0 }, { angulo: 140, k: 1, tramo: false }]);
-  const v3 = leer(V, 'entrena-3d.js'), py = leer('tools', 'modelo-3d', 'exportar.py');
+  const v3 = leer(V, 'entrena-3d.js');
   assert.match(v3, /ponerFormas\(giroFlexion\(gTibia\)\)/, 'el visor pone las formas con la flexión de la pose');
   assert.match(v3, /ponerFormas\(0\)/, 'y las quita al salir del movimiento');
-  assert.ok(py.includes("'envolventes.mjs'"), 'el exportador las calcula (paso 7b2)');
 });
 
-test('anatomía 3D: la tibia no atraviesa vasos, nervios, músculos, fascias ni grasas al flexionar (paso 4e de tools/modelo-3d/ajustes.mjs)', () => {
+test('anatomía 3D: la tibia no atraviesa vasos, nervios, músculos, fascias ni grasas al flexionar (paso 4e de kinatomia/tools/modelo-3d/ajustes.mjs)', () => {
   // Usuario, 2026-12-05: la arteria y la vena poplíteas atravesaban la tibia desde unos 94° de flexión, y los gemelos
   // hacia 125°. Con las poses del visor, a 90–140°, cada pieza con piel (ni huesos, ni ligamentos, ni la cápsula) deja
   // como mucho LIMITE_VASOS vértices nuevos dentro de la tibia (los que ya la tocan en reposo, como los deja Z-Anatomy,
@@ -938,7 +911,7 @@ test('anatomía 3D: la tibia no atraviesa vasos, nervios, músculos, fascias ni 
       if (n > LIMITE_VASOS) malos.push(`${p.id} a ${a}°: ${n}`);
     }
   }
-  assert.deepEqual(malos, [], 'piezas dentro de la tibia al flexionar: vuelve a exportar (tools/modelo-3d/ajustes.mjs, paso 4e)');
+  assert.deepEqual(malos, [], 'piezas dentro de la tibia al flexionar: vuelve a exportar (kinatomia/tools/modelo-3d/ajustes.mjs, paso 4e)');
 });
 test('anatomía 3D: con un músculo aislado, ninguna forma lo mete en el fémur ni en la tibia (envolventes.mjs, fuera del hueso)', () => {
   // Usuario, 2026-12-05: aislado a 140°, «la tibia atraviesa el semimembranoso». Con cada forma «aislado_<ángulo>» a su
@@ -1017,8 +990,6 @@ test('anatomía 3D: los isquiotibiales (semimembranoso, semitendinoso y los dos 
   // de 30 a 120° (13 cm² a 60°). Junto a la fascia (a menos de 8 mm de uno de sus vértices), de 65 mm por debajo
   // de la interlínea a 60 por encima, casi ningún vértice lleva más de 0,1 menos de fracción de tibia que ella.
   // Antes del arreglo: semimembranoso 167 de 702 y semitendinoso 107 de 386; después, 55 y 6.
-  const AJ = readFileSync(fileURLToPath(new URL('../../tools/modelo-3d/ajustes.mjs', import.meta.url)), 'utf8');
-  assert.ok(/CAMPO_4E_TAMBIEN = \['semimembranoso', 'semitendinoso', 'biceps_corto'\]/.test(AJ) && /SIGUE_FASCIA = \{ sigma: 10, piezas: \['semitendinoso', 'biceps_corto', 'biceps_largo'\]/.test(AJ) && /cerca: \{ piezas: \['biceps_corto', 'biceps_largo'\], lleno: 8, nada: 20 \}/.test(AJ), 'el exportador lo reproduce (ajustes.mjs)');
   const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
   const frac = m => { const si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, f = m.skeleton.bones.map(b => b.name === 'seg_tibia' ? 1 : /^seg_medio_\d+$/.test(b.name) ? +b.name.slice(10) / 100 : 0);
     return Array.from({ length: si.count }, (_, i) => { let t = 0; for (let c = 0; c < 4; c++) t += sw.getComponent(i, c) * f[si.getComponent(i, c)]; return t; }); };
@@ -1063,7 +1034,6 @@ test('anatomía 3D: la grasa subcutánea gira con la piel (mismo peso de tibia e
     pares++; if (Math.abs(piel.w[bj][0] - grasa.w[i][0]) > 0.01 || Math.abs(piel.w[bj][1] - grasa.w[i][1]) > 0.01) distintos++; }
   assert.ok(pares > 3000, `solo ${pares} vértices de fuera de la grasa junto a la piel`);
   assert.equal(distintos, 0, `${distintos} vértices de la grasa con otro peso que su piel`);
-  assert.match(leer('tools', 'modelo-3d', 'exportar.py'), /GRASA_GROSOR_MM = \{'medial': \(0, 21\.4\), 'detras': \(90, 13\.0\), 'lateral': \(180, 17\.2\), 'delante': \(270, 4\.6\)\}/);
 });
 
 test('tests de la 4b con movimiento (paso 9): cada mov3d es un test de data/movimientos3d.js de su región, y la lista está fijada', () => {
@@ -1122,7 +1092,7 @@ test('anatomía 3D: lo articular hondo no se pliega y el resto se pliega hasta s
   // Usuario, 2026-12-06 (docs/entrena-3d-medicion-flexion.md, H9): con el pliegue del sombreador la cápsula dejaba
   // 348–439 vértices nuevos dentro del fémur de 46 a 140° (0–10 sin pliegue), y los gemelos, el plantar y el poplíteo
   // entraban en la tibia a 120–140°. Los tests de «nada atraviesa la tibia» cuentan sin pliegue; lo pintado se mide
-  // con tools/modelo-3d/medir-flexion.mjs.
+  // con kinatomia/tools/modelo-3d/medir-flexion.mjs.
   const src = leer(V, 'entrena-3d.js'), m = src.match(/HONDAS_SIN_PLIEGUE = new Set\(\[([^\]]*)\]\)/);
   assert(m, 'falta HONDAS_SIN_PLIEGUE en entrena-3d.js');
   const ids = [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
@@ -1135,7 +1105,7 @@ test('anatomía 3D: lo articular hondo no se pliega y el resto se pliega hasta s
   // El tope por vértice va en el orden de los vértices del .glb publicado: si el .glb cambia hay que volver a generarlo
   const tope = JSON.parse(readFileSync(fileURLToPath(new URL('../../vendor/kinatomia/modelos/rodilla-pliegue.json', import.meta.url)), 'utf8'));
   assert.equal(tope.glb, createHash('sha256').update(readFileSync(fileURLToPath(new URL('../../vendor/kinatomia/modelos/rodilla.glb', import.meta.url)))).digest('hex'),
-    'modelos/rodilla-pliegue.json es de otro rodilla.glb: node tools/modelo-3d/medir-flexion.mjs --salida <carpeta> --tope modelos/rodilla-pliegue.json');
+    'modelos/rodilla-pliegue.json es de otro rodilla.glb: node kinatomia/tools/modelo-3d/medir-flexion.mjs --salida <carpeta> --tope modelos/rodilla-pliegue.json');
   const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
   for (const [id, b64] of Object.entries(tope.piezas)) {
     assert(mallas[id]?.isSkinnedMesh, 'el tope solo va en piezas con piel: ' + id);
@@ -1143,17 +1113,15 @@ test('anatomía 3D: lo articular hondo no se pliega y el resto se pliega hasta s
   }
   for (const id of ['gemelo_medial', 'gemelo_lateral', 'plantar', 'popliteo', 'soleo', 'semimembranoso']) assert(tope.piezas[id], 'falta el tope de ' + id);
   assert(/1 - \(1 - ro\[i\]\) \* tope\[i\] \/ 255/.test(src), 'el visor aplica el tope a través de aRotula');
-  const despliegue = leer('.github', 'workflows', 'deploy-to-hub.yml');
-  assert(despliegue.includes('modelos/rodilla-pliegue.json'), 'rodilla-pliegue.json se despliega con el modelo');
 });
 
 test('anatomía 3D: los cruzados de la flexión salen del archivo calculado ángulo a ángulo (saltaban 6,8 mm entre 43 y 44°)', () => {
   // Usuario, 2026-12-06 (docs/entrena-3d-medicion-flexion.md): separarCruzados() resolvía cada ángulo desde cero y
-  // entre 43 y 45° cambiaba de solución. tools/modelo-3d/cruzados.mjs calcula cada ángulo partiendo del anterior y
+  // entre 43 y 45° cambiaba de solución. kinatomia/tools/modelo-3d/cruzados.mjs calcula cada ángulo partiendo del anterior y
   // el visor solo mezcla los dos ángulos vecinos del archivo; el movimiento de la forma, grado a grado, lo mide ese guion.
   const c = JSON.parse(readFileSync(fileURLToPath(new URL('../../vendor/kinatomia/modelos/rodilla-cruzados.json', import.meta.url)), 'utf8'));
   assert.equal(c.glb, createHash('sha256').update(readFileSync(fileURLToPath(new URL('../../vendor/kinatomia/modelos/rodilla.glb', import.meta.url)))).digest('hex'),
-    'modelos/rodilla-cruzados.json es de otro rodilla.glb: node tools/modelo-3d/cruzados.mjs');
+    'modelos/rodilla-cruzados.json es de otro rodilla.glb: node kinatomia/tools/modelo-3d/cruzados.mjs');
   assert.deepEqual(Object.keys(c.ligamentos), ['lca', 'lcp']);
   assert(c.paso > 0 && c.paso <= 5, 'un ángulo guardado cada pocos grados');
   for (const [lig, b64] of Object.entries(c.ligamentos)) {
@@ -1171,17 +1139,16 @@ test('anatomía 3D: los cruzados de la flexión salen del archivo calculado áng
   }
   const src = leer(V, 'entrena-3d.js');
   assert(/if \(!hay \|\| esTest\(\) \|\| caja\.cruzadosPrevia\) separarCruzados\(/.test(src), 'en la flexión el visor usa lo guardado y no vuelve a separar');
-  assert(leer('.github', 'workflows', 'deploy-to-hub.yml').includes('modelos/rodilla-cruzados.json'), 'rodilla-cruzados.json se despliega con el modelo');
   assert(leer('tools', 'artefacto-entrena.py').includes('modelos/rodilla-cruzados.json'), 'y va en la copia de prueba');
 });
 test('anatomía 3D: el colateral medial rodea el hueso con lo calculado fuera del visor (la banda recta cortaba el cóndilo y la tibia)', () => {
   // Usuario, 2026-12-06 (capturas a 51 y 129°): en el movimiento el LCM superficial era una banda recta entre sus
   // inserciones; cortaba el cóndilo medial (hasta 3,5 mm) y la tibia, y la porción profunda quedaba por delante.
-  // tools/modelo-3d/colateral.mjs calcula, por movimiento y valor, cuánto se aparta hacia fuera cada tramo de la banda
+  // kinatomia/tools/modelo-3d/colateral.mjs calcula, por movimiento y valor, cuánto se aparta hacia fuera cada tramo de la banda
   // para quedar por fuera del fémur, la tibia, el menisco medial y la porción profunda; el visor solo lo lee.
   const c = JSON.parse(readFileSync(fileURLToPath(new URL('../../vendor/kinatomia/modelos/rodilla-colateral.json', import.meta.url)), 'utf8'));
   assert.equal(c.glb, createHash('sha256').update(bin(V + '/' + R.archivo)).digest('hex'),
-    'modelos/rodilla-colateral.json es de otro rodilla.glb: node tools/modelo-3d/colateral.mjs');
+    'modelos/rodilla-colateral.json es de otro rodilla.glb: node kinatomia/tools/modelo-3d/colateral.mjs');
   assert.deepEqual(Object.keys(c.movimientos), ['lcm_superficial']);
   const movs = c.movimientos.lcm_superficial;
   // Todos los movimientos de la rodilla, los tests incluidos (valgo, varo, cajones, rotaciones…)
@@ -1203,16 +1170,15 @@ test('anatomía 3D: el colateral medial rodea el hueso con lo calculado fuera de
   const src = leer(V, 'entrena-3d.js');
   assert(/ANCLA_LIG = \{ lcm_superficial: \{ rigido: /.test(src) && /pol\.giroArco\.setFromAxisAngle/.test(src), 'el visor ancla el extremo femoral y curva la banda desde ahí');
   assert(/formaLigamento\(lig, ins, giros, colorLig\(lig\), colateralAparta\(lig\)\)/.test(src), 'el visor aparta la banda con lo guardado');
-  assert(leer('.github', 'workflows', 'deploy-to-hub.yml').includes('modelos/rodilla-colateral.json'), 'rodilla-colateral.json se despliega con el modelo');
   assert(leer('tools', 'artefacto-entrena.py').includes('modelos/rodilla-colateral.json'), 'y va en la copia de prueba');
 });
 
-// ---------- Cartílago articular (tools/modelo-3d/cartilago.mjs; paso 3 del cierre de la rodilla, 2026-12-07) ----------
-const CART = await import('../../tools/modelo-3d/cartilago.mjs');
+// ---------- Cartílago articular (kinatomia/tools/modelo-3d/cartilago.mjs; paso 3 del cierre de la rodilla, 2026-12-07) ----------
+const CARTILAGOS = { femur: 'cartilago_femur', tibia: 'cartilago_tibia', rotula: 'cartilago_rotula' };
 test('anatomía 3D: cartílago articular — tres piezas dibujadas por PhysiQ, cada una con su hueso, en su capa y con el grosor de Chen 2022', () => {
-  const ids = Object.values(CART.PIEZAS);
+  const ids = Object.values(CARTILAGOS);
   assert.deepEqual(R.piezas.filter(p => p.tipo === 'cartilago').map(p => p.id).sort(), [...ids].sort());
-  for (const [hueso, id] of Object.entries(CART.PIEZAS)) {
+  for (const [hueso, id] of Object.entries(CARTILAGOS)) {
     const p = R.piezas.find(x => x.id === id);
     assert.ok(p.de === hueso && p.capa === 9 && p.sistema === 'hueso', `${id}: con su hueso, en su capa y su sistema`);
     assert.ok(/esquemático, dibujado por PhysiQ/.test(p.nombre) && /Chen 2022/.test(p.nota), `${id}: el nombre dice quién lo dibuja y la nota, la fuente del grosor`);
@@ -1220,116 +1186,21 @@ test('anatomía 3D: cartílago articular — tres piezas dibujadas por PhysiQ, c
   }
   assert.ok(/cartílago articular/.test(R.credito) && /cartílago articular/i.test(leer(V, 'modelos', 'LICENCIA.txt')), 'crédito y licencia lo nombran');
   assert.ok(CAPAS_3D.find(c => c.n === 9).nombre.includes('cartílago'));
-  // Los grosores de la tabla 4 de Chen 2022 (controles sanos), tal cual
-  assert.deepEqual(CART.GROSOR.tibia, { lateral: { posterior: 1.78, central: 2.45, anterior: 1.71 }, medial: { posterior: 1.39, central: 1.75, anterior: 1.41 } });
-  assert.deepEqual(CART.GROSOR.rotula, { lateral: { inferior: 1.68, central: 2.50, superior: 1.66 }, medial: { inferior: 1.71, central: 3.06, superior: 1.94 } });
-  assert.deepEqual(CART.GROSOR.femur, { medial: { posterior: 1.37, central: 1.35, anterior: 1.59 }, troclea: { medial: 1.55, central: 2.01, lateral: 1.68 }, lateral: { posterior: 1.48, central: 1.55, anterior: 1.46 } });
-  // El exportador lo dibuja después de los ajustes y antes de las formas
-  const py = leer('tools', 'modelo-3d', 'exportar.py');
-  assert.ok(py.indexOf("'cartilago.mjs'), ajustado, con_cartilago") > 0 && py.indexOf("'envolventes.mjs'), con_cartilago, con_formas") > 0);
 });
 test('anatomía 3D: cartílago articular — «Relacionado» enseña lo de su hueso (tocar un cóndilo ya no elige el fémur, sino su cartílago)', () => {
-  for (const [hueso, id] of Object.entries(CART.PIEZAS)) assert.deepEqual(ind(id), ind(hueso), id);
+  for (const [hueso, id] of Object.entries(CARTILAGOS)) assert.deepEqual(ind(id), ind(hueso), id);
   assert.ok(ind('cartilago_rotula').hipotesis.length > 0 && ind('cartilago_femur').hipotesis.length > 0);
 });
-const mundoCart = CART.mundoDeEscena(THREE, escena);
-test('anatomía 3D: cartílago articular — cuelga del nodo de su hueso, es su capa de fuera (0,15 mm por fuera, el grosor por dentro) y tiene el área esperada', () => {
-  const { json: j } = glbPlano(bin(V + '/' + R.archivo));
-  for (const [hueso, id] of Object.entries(CART.PIEZAS)) {
-    const iH = j.nodes.findIndex(x => x.name === hueso && x.mesh !== undefined), iC = j.nodes.findIndex(x => x.name === id && x.mesh !== undefined);
-    const padre = i => j.nodes.findIndex(x => (x.children || []).includes(i));
-    assert.ok(iC >= 0 && padre(iC) === padre(iH) && j.nodes[iC].skin === undefined, `${id}: rígido, hijo del mismo nodo que ${hueso}`);
-    assert.deepEqual([j.nodes[iC].translation, j.nodes[iC].rotation], [j.nodes[iH].translation, j.nodes[iH].rotation], `${id}: la misma transformación que su hueso`);
-  }
-  // Distancia con signo de cada vértice a su hueso (fuerza bruta: son pocas caras)
-  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const v3 = (P, i) => new THREE.Vector3(P[3 * i], P[3 * i + 1], P[3 * i + 2]), tri = new THREE.Triangle(), q = new THREE.Vector3();
-  const maxGrosor = { femur: 2.01, tibia: 2.45, rotula: 3.06 }, area = { femur: [50, 75], tibia: [16, 26], rotula: [9, 16] };   // cm²
-  for (const [hueso, id] of Object.entries(CART.PIEZAS)) {
-    const c = mundoCart(id), h = mundoCart(hueso), caras = []; for (let t = 0; t < h.idx.length; t += 3) caras.push([v3(h.P, h.idx[t]), v3(h.P, h.idx[t + 1]), v3(h.P, h.idx[t + 2])]);
-    for (const k of caras) { k.n = cruz(sub(k[1].toArray(), k[0].toArray()), sub(k[2].toArray(), k[0].toArray())); k.c = new THREE.Sphere(); k.c.setFromPoints(k); }
-    let fuera = 0, dentro = 0;
-    for (let i = 0; i < c.P.length / 3; i++) { const p = v3(c.P, i); let mejor = Infinity, signo = 1;
-      for (const k of caras) { if (k.c.distanceToPoint(p) > mejor) continue; tri.set(k[0], k[1], k[2]).closestPointToPoint(p, q); const d = q.distanceTo(p); if (d < mejor) { mejor = d; signo = dot(sub(p.toArray(), q.toArray()), k.n) < 0 ? -1 : 1; } }
-      if (signo > 0) fuera = Math.max(fuera, mejor * 1000); else dentro = Math.max(dentro, mejor * 1000); }
-    assert.ok(fuera <= CART.EPS_MM + 0.02, `${id}: sobresale ${fuera.toFixed(2)} mm de su hueso (como mucho ${CART.EPS_MM})`);
-    assert.ok(dentro <= maxGrosor[hueso] + 0.05 && dentro >= maxGrosor[hueso] * 0.8, `${id}: su cara de dentro llega a ${dentro.toFixed(2)} mm (grosor máximo publicado ${maxGrosor[hueso]})`);
-    // área de la cara de fuera: la mitad de los triángulos sin el faldón del borde; basta la mitad del área total
-    let a = 0; for (let t = 0; t < c.idx.length; t += 3) a += new THREE.Triangle(v3(c.P, c.idx[t]), v3(c.P, c.idx[t + 1]), v3(c.P, c.idx[t + 2])).getArea();
-    const cm2 = a / 2 * 1e4; assert.ok(cm2 >= area[hueso][0] && cm2 <= area[hueso][1], `${id}: ${cm2.toFixed(1)} cm² de superficie articular`);
-  }
-});
-const contactoCart = await CART.contacto(mundoCart);
-test('anatomía 3D: cartílago articular — en toda la flexión (0–140°, cada 5°) ningún cartílago entra en el de enfrente ni en su hueso', () => {
-  for (const [par, fila] of Object.entries(contactoCart.pares)) assert.ok(!fila.flexion, `${par}: ${JSON.stringify(fila.flexion)}`);
-});
-test('anatomía 3D: cartílago articular — en los tests tampoco entra ningún cartílago en el de enfrente ni en su hueso (H18, arreglado con `separa`: cajón posterior, rotación a 90° y deslizamiento de la rótula)', () => {
-  for (const [par, fila] of Object.entries(contactoCart.pares)) assert.deepEqual(fila, {}, `${par}: ${JSON.stringify(fila)}`);
-});
-// H18: el hueso que se mueve se aparta lo justo (tools/modelo-3d/separar-tests.mjs → `separa` en data/movimientos3d.js)
-const SEP = await import('../../tools/modelo-3d/separar-tests.mjs'), sepE = await SEP.preparar();
-test('anatomía 3D: tests sin hueso dentro de hueso — los tres que lo tenían llevan `separa`, pequeña, del hueso correcto, y sin ella el hueso vuelve a entrar', () => {
-  const con = MOVIMIENTOS_3D.rodilla.filter(m => m.separa);
-  assert.deepEqual(con.map(m => m.id).sort(), ['cajon_posterior', 'glide_rotula', 'rotacion_90']);
-  for (const m of con) { const [a, b] = m.rango, hueso = m.mueve.includes('tibia') ? 'tibia' : 'rotula'; let peor = Infinity, sin = Infinity;
-    assert.equal(m.separa.direccion, SEP.DIRECCION[hueso], m.id);
-    assert.ok(Math.max(...m.separa.tabla.map(x => x[1])) <= 3, `${m.id}: se aparta más de 3 mm`);
-    for (let k = 0; k <= 8; k++) { const v = a + (b - a) * k / 8; peor = Math.min(peor, sepE.holgura(m, v).mm); sin = Math.min(sin, sepE.holgura({ ...m, separa: undefined }, v).mm); }
-    assert.ok(peor >= 0.1, `${m.id}: holgura mínima ${peor.toFixed(2)} mm con el hueso de enfrente`);
-    assert.ok(sin < -0.4, `${m.id}: sin separar entraba (${sin.toFixed(2)} mm)`);
-  }
-  // la cifra del test no cambia: el punto de la flecha se mueve en su dirección lo que marca el deslizador
-  const cp = MOVIMIENTOS_3D.rodilla.find(m => m.id === 'cajon_posterior'), g = MV.poseHuesos(cp, 10, PUNTOS, MOVIMIENTOS_3D.rodilla).tibia.filter(x => x.desplazar);
-  assert.deepEqual(g.map(x => x.desplazar.map(c => +(c * 1000).toFixed(2))), [[0, 0, -10], [0, -2, 0]]);
-  assert.ok(MV.problemasMovimiento({ ...cp, separa: { direccion: 'distal', tabla: [[0, 0.5], [16, 1]] } }, { puntos: PUNTOS, huesos: ['tibia', 'perone'], registro: { [cp.fuente]: {} }, todos: MOVIMIENTOS_3D.rodilla, ligamentos: ['lcp'] }).some(x => /separación/.test(x)), 'una separación que no vale 0 en la referencia se rechaza');
-});
-// Criterio de cierre de la rodilla (tools/modelo-3d/criterio-rodilla.mjs): función pura sobre el medicion.json
-const CRIT = await import('../../tools/modelo-3d/criterio-rodilla.mjs');
-test('anatomía 3D: criterio de cierre de la rodilla — los topes van por bandas hasta 120° (hueso con hueso y saltos, hasta 140°) y la evaluación falla cuando algo los pasa', () => {
-  for (const [k, c] of Object.entries(CRIT.CRITERIO)) { const hs = c.topes.map(t => t[0]); assert.ok(c.que && hs.every((h, i) => !i || h > hs[i - 1]) && [120, 140].includes(hs.at(-1)), k); }
-  assert.deepEqual(CRIT.CRITERIO.huesoEnHueso.topes, [[140, 0]]);
-  const base = () => ({ angulos: [0, 92, 120, 140], paso: 1.5, vistas: ['posterior'], vistasExtra: [], visible: { sinPiel: { '92|posterior': { asomaFascia: { gemelo_medial: { nuevos: 30 } }, hondo: {}, caraDentro: {} }, '140|posterior': { asomaFascia: { gemelo_medial: { nuevos: 400 } } } } },
-    pixelesPiel: {}, vueltos: { piel: { 92: { conPliegue: 100 } } }, huesos: { 'femur en tibia': { 92: { cm2: 0 } }, 'cartilago_tibia en menisco_lateral': { 92: { cm2: 2.9 } } },
-    pares: [{ a: 'lle', b: 'femur', porAngulo: { 120: { nuevos: 5, profMax: 1.7 } } }, { a: 'popliteo_arqueado', b: 'tibia', porAngulo: { 92: { nuevos: 68, profMax: 10 } } }], continuidad: { lca: { p90: 0.6, porGrado: [0.5, 0.9], saltos: [] } }, pegado: { pctBajo08: 6.9 } });
-  assert.ok(CRIT.evaluar(base()).ok, JSON.stringify(CRIT.evaluar(base()).filas.filter(f => !f.ok)));   // 67,5 mm² a 92°; 900 a 140° no tiene tope
-  const falla = (cambia, regla) => { const m = base(); cambia(m); const e = CRIT.evaluar(m); assert.ok(!e.ok && e.filas.some(f => !f.ok && f.regla === regla), regla); };
-  falla(m => { m.visible.sinPiel['92|posterior'].asomaFascia.gemelo_medial.nuevos = 60; }, 'fasciaPieza');
-  falla(m => { m.huesos['femur en tibia'][92].cm2 = 0.01; }, 'huesoEnHueso');
-  falla(m => { m.pares[0].porAngulo[120].profMax = 2.5; }, 'ligamentoEnHuesoMm');
-  falla(m => { m.continuidad.lca.saltos = [44]; }, 'saltoLigamento');
-  falla(m => { m.pegado.pctBajo08 = 9; }, 'pegadoAlHueso');
-  assert.ok(/Se cumple/.test(CRIT.tablaCriterio(base())) && leer('tools', 'modelo-3d', 'medir-flexion.mjs').includes('criterio-rodilla.mjs'));
-});
 
-// ---------- Meniscos que se amoldan al cóndilo (tools/modelo-3d/meniscos.mjs; paso 4 del cierre de la rodilla, 2026-12-07) ----------
-const MEN = await import('../../tools/modelo-3d/meniscos.mjs');
-const menE = await MEN.preparar(), menJ = JSON.parse(readFileSync(fileURLToPath(new URL('../../vendor/kinatomia/modelos/rodilla-meniscos.json', import.meta.url)), 'utf8')), menG = MEN.leerArchivo(menJ);
-const menEn = (mov, pieza, valor) => { const g = menG[mov], f = g.filas[pieza], x = Math.min(f.length - 1, Math.max(0, (valor - g.desde) / g.paso)), i = Math.min(f.length - 2, Math.floor(x)), k = x - i; return f[i].map((v, j) => v + (f[i + 1][j] - v) * k); };
-const menGiros = (mov, valor) => menE.poseHuesos(menE.todos.find(m => m.id === mov), valor, menE.puntos, menE.todos).tibia;
-test('anatomía 3D: meniscos amoldados — el archivo es del .glb publicado, va por vértice, se despliega y el visor lo aplica en cada pose y lo quita al salir', () => {
-  assert.equal(menJ.glb, createHash('sha256').update(bin(V + '/' + R.archivo)).digest('hex'), 'modelos/rodilla-meniscos.json es de otro rodilla.glb: node tools/modelo-3d/meniscos.mjs');
-  for (const id of MEN.MENISCOS) assert.equal(menJ.piezas[id], menE.M[id].n, `${id}: un byte por vértice`);
+// ---------- Meniscos que se amoldan al cóndilo (kinatomia/tools/modelo-3d/meniscos.mjs; paso 4 del cierre de la rodilla, 2026-12-07) ----------
+const menJ = JSON.parse(leer(V, 'modelos', 'rodilla-meniscos.json'));
+test('anatomía 3D: meniscos amoldados — el archivo es del .glb publicado, va por vértice y el visor lo aplica en cada pose y lo quita al salir', () => {
+  assert.equal(menJ.glb, createHash('sha256').update(bin(V + '/' + R.archivo)).digest('hex'), 'modelos/rodilla-meniscos.json es de otro rodilla.glb: node kinatomia/tools/modelo-3d/meniscos.mjs');
+  for (const id of ['menisco_medial', 'menisco_lateral']) assert.equal(menJ.piezas[id], escena.getObjectByName(id).geometry.attributes.position.count, `${id}: un byte por vértice`);
   assert.deepEqual(Object.keys(menJ.movimientos).sort(), MOVIMIENTOS_3D.rodilla.filter(m => m.mueve.includes('tibia')).map(m => m.id).sort(), 'la flexión y cada test que mueve la tibia');
   const src = leer(V, 'entrena-3d.js');
   assert(/ponerPliegue\(gTibia\);\s+amoldarMeniscos\(\);/.test(src) && /ponerFormas\(0\); amoldarMeniscos\(\);/.test(src), 'el visor amolda en cada pose y vuelve al reposo al salir del movimiento');
-  assert(leer('.github', 'workflows', 'deploy-to-hub.yml').includes('modelos/rodilla-meniscos.json') && leer('tools', 'artefacto-entrena.py').includes('modelos/rodilla-meniscos.json'), 'se despliega con el modelo y va en la copia de prueba');
-});
-test('anatomía 3D: meniscos amoldados — solo baja la cara de arriba: nunca por debajo de la cara inferior del propio menisco, y el contorno no se mueve', () => {
-  for (const [mov, g] of Object.entries(menG)) for (const id of MEN.MENISCOS) { const suelo = menE.M[id].suelo;
-    for (const fila of g.filas[id]) for (let i = 0; i < fila.length; i++) assert.ok(fila[i] <= suelo[i] + MEN.UNIDAD_MM + 1e-9, `${mov}, ${id}, vértice ${i}: baja ${fila[i]} mm y su suelo es ${suelo[i].toFixed(2)}`); }
-});
-test('anatomía 3D: meniscos amoldados — en la flexión el cóndilo, con su cartílago, deja de entrar en los meniscos (antes, hasta 4,7 mm en el lateral y 2,7 en el medial)', () => {
-  let antes = 0;
-  for (let a = 0; a <= 140; a += 5) for (const id of MEN.MENISCOS) { const g = menGiros('flexion', a);
-    antes = Math.max(antes, MEN.dentroDe(menE.M[id], menE.F, menE.hacer, g).prof);
-    const d = MEN.dentroDe(menE.M[id], menE.F, menE.hacer, g, menEn('flexion', id, a)); assert.ok(d.prof <= 0.15, `${id} a ${a}°: el cóndilo queda ${d.prof.toFixed(2)} mm dentro`); }
-  assert.ok(antes > 4, `sin amoldar entraba ${antes.toFixed(1)} mm`);
-});
-test('anatomía 3D: meniscos amoldados — en los tests tampoco entra (el cajón posterior, donde el hueso entraba en el hueso, ya tampoco: H18)', () => {
-  const CONOCIDOS = {};
-  for (const [mov, g] of Object.entries(menG)) { if (mov === 'flexion') continue; const n = g.filas[MEN.MENISCOS[0]].length;
-    for (let k = 0; k < n; k++) for (const id of MEN.MENISCOS) { const v = g.desde + k * g.paso, d = MEN.dentroDe(menE.M[id], menE.F, menE.hacer, menGiros(mov, v), menEn(mov, id, v));
-      assert.ok(d.prof <= (CONOCIDOS[mov] ?? 0.15), `${mov} ${v.toFixed(1)}, ${id}: ${d.prof.toFixed(2)} mm dentro`); } }
+  assert(leer('tools', 'artefacto-entrena.py').includes('modelos/rodilla-meniscos.json'), 'va en la copia de prueba');
 });
 
 // ── Enlaces fijos a las escenas y su catálogo (docs/catalogo-3d-rodilla.md) ───
@@ -1465,8 +1336,6 @@ console.log('\nEntrena 3D: patología (ligamento roto y cifra de la rodilla lesi
   test('cartílago de la rótula: el cuarto inferior sin cartílago, con Grelsamer 1994 como apoyo aproximado (sin regenerar el modelo)', () => {
     const { MODELOS_3D: MD } = MODELOS_REF, pz = MD.rodilla.piezas.find(p => p.id === 'cartilago_rotula');
     assert(pz.fuentes?.join() === 'Grelsamer 1994' && /≈27 %/.test(pz.nota) && /cuenta nuestra/.test(pz.nota), pz.nota);
-    const t = leer('tools', 'modelo-3d', 'cartilago.mjs');
-    assert(/export const APICE = 0\.25;/.test(t) && /Grelsamer\s*\/\/ 1994/.test(t) && /radiografías, no de anatomía/.test(t), 'APICE sigue en 0,25 y cita a Grelsamer');
   });
   test('lesión: dato del juego, nunca en la app (ningún módulo de la valoración importa los movimientos 3D ni sus textos)', () => {
     const app = ['app.js', 'informe-ia.js', 'plan.js', 'plan-ia.js', 'lib/resumenes.js', 'lib/informe-narrativo.js', 'lib/plan-tratamiento.js', 'lib/plan-ia.js', 'data.js', 'state.js'].map(f => leer(f)).join('\n');
@@ -1501,12 +1370,12 @@ test('kinatomia: el lado del visor no importa nada de PhysiQ fuera de su fronter
   const LADO = ['entrena-3d.js', 'lib/modelo3d.js', 'lib/movimiento3d.js', 'data/modelo3d.js', 'data/movimientos3d.js'];
   for (const f of LADO) {
     const dir = f.includes('/') ? f.slice(0, f.lastIndexOf('/') + 1) : '';
-    const specs = [...leer(f).matchAll(/(?:^|\n)\s*import\s[^;]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]/g)].map(m => m[1] || m[2]);
+    const specs = [...leer(V, f).matchAll(/(?:^|\n)\s*import\s[^;]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]/g)].map(m => m[1] || m[2]);
     for (const sp of specs) {
       const r = new URL(sp, 'file:///r/' + dir).pathname.slice(3);
       assert.ok(LADO.includes(r) || r.startsWith('lib/vendor/three/'), `${f} importa ${sp}: fuera de la frontera del visor`);
     }
-    assert.ok(!/data\/referencias\.js'|tests-4b|data\/anatomia\.js'|lib\/citas/.test(leer(f).replace(/^\s*\/\/.*$/gm, '')), `${f}: nombra el registro, Kenhub o las citas`);
+    assert.ok(!/data\/referencias\.js'|tests-4b|data\/anatomia\.js'|lib\/citas/.test(leer(V, f).replace(/^\s*\/\/.*$/gm, '')), `${f}: nombra el registro, Kenhub o las citas`);
   }
   // Las piezas no llevan claves de PhysiQ: van en data/anatomia3d.js
   assert.ok(R.piezas.every(p => !('anatomia' in p)) && !('claves' in R));
@@ -1522,7 +1391,7 @@ test('kinatomia: el visor pide modelos/ y su CSS respecto a su propio módulo, n
   // La hoja del visor: en entrena.html antes de su <style>, desplegada y en la copia de prueba
   const h = leer('entrena.html');
   assert.ok(h.indexOf('<link rel="stylesheet" href="vendor/kinatomia/entrena-3d.css">') > 0 && h.indexOf('<link rel="stylesheet" href="vendor/kinatomia/entrena-3d.css">') < h.indexOf('<style>'));
-  assert.ok(/entrena-3d\.css/.test(leer('.github', 'workflows', 'deploy-to-hub.yml')) && /entrena-3d\.css/.test(leer('tools', 'artefacto-entrena.py')));
+  assert.ok(/entrena-3d\.css/.test(leer('tools', 'artefacto-entrena.py')));
 });
 
 test('kinatomia: entrena-3d.css solo usa variables --v3-* y Entrena las asigna todas desde su tema', () => {

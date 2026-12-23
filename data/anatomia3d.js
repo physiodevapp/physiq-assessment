@@ -4,7 +4,7 @@
 // kinatomia»): lo que une las piezas del modelo con el contenido de PhysiQ y
 // que, por eso, no se irá con el visor al repositorio aparte (kinatomia).
 //
-//   piezas — pieza del modelo (id de data/modelo3d.js) → clave de ESTRUCTURAS
+//   piezas — pieza del modelo (id de vendor/kinatomia/data/modelo3d.js) → clave de ESTRUCTURAS
 //            (data/anatomia.js): el enlace a Kenhub de su ficha
 //            (enlacesPieza, entrena.js) y «Relacionado» (lib/indice3d.js).
 //   claves — claves de ESTRUCTURAS que usan los tests y el cribado de la región

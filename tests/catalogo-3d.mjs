@@ -1,7 +1,7 @@
 // ============================================================
 // Catálogo de las escenas 3D de la rodilla (docs/catalogo-3d-rodilla.md)
 // Lógica compartida por tests/gen-catalogo-3d.mjs (que escribe el archivo) y tests/unit/entrena-3d.mjs
-// (que falla si no está al día). Todo sale de data/: data/movimientos3d.js (la escena), data/modelo3d.js
+// (que falla si no está al día). Todo sale de data/: vendor/kinatomia/data/movimientos3d.js (la escena), vendor/kinatomia/data/modelo3d.js
 // (los nombres de las piezas), data/anatomia3d.js y data/anatomia.js (el nombre en inglés de cada estructura, de su artículo de
 // Kenhub) y los tests de la fase 4b con `mov3d` (data/rodilla.js).
 // «Filtro», «Qué mirar» y «Posición» no se redactan: son frases LITERALES del criterio o el razonamiento de
@@ -69,8 +69,8 @@ export function testsDeEscena(id, hipotesis = HYPOTHESES) {
 }
 const textosDe = (mov, tests) => [mov.nota || '', ...tests.flatMap(({ t }) => [t.criterio || '', t.razonamiento?.porque || '', t.razonamiento?.detalle || ''])].join('\n');
 
-// Una frase, generada de los datos de la escena (nada que no esté en data/movimientos3d.js) y de lo que el
-// visor pinta en ella (entrena-3d.js, escena()): solo huesos, los ligamentos con curva de la flexión como tubos,
+// Una frase, generada de los datos de la escena (nada que no esté en vendor/kinatomia/data/movimientos3d.js) y de lo que el
+// visor pinta en ella (vendor/kinatomia/entrena-3d.js, escena()): solo huesos, los ligamentos con curva de la flexión como tubos,
 // en magenta lo que el test carga o estira y el resto en gris, y una flecha donde empuja la mano.
 export function queSeVe(mov, { M = MODELOS_3D.rodilla, movimientos = MOVIMIENTOS_3D.rodilla } = {}) {
   const nombre = id => { const n = M.piezas.find(p => p.id === id)?.nombre || id; return n.charAt(0).toLowerCase() + n.slice(1); };
@@ -137,7 +137,7 @@ export function catalogo3d({ movimientos = MOVIMIENTOS_3D.rodilla, hipotesis = H
 const cita = f => `«${f}»`;
 export function catalogoMarkdown(c = catalogo3d()) {
   const L = ['# Catálogo de escenas 3D · Rodilla', '',
-    '<!-- Generado por `node tests/gen-catalogo-3d.mjs` desde data/movimientos3d.js, data/modelo3d.js, data/anatomia3d.js, data/anatomia.js y los tests de la fase 4b (data/rodilla.js). No editar a mano: `node tests/unit.js` falla si no está al día. -->', '',
+    '<!-- Generado por `node tests/gen-catalogo-3d.mjs` desde vendor/kinatomia/data/movimientos3d.js, vendor/kinatomia/data/modelo3d.js, data/anatomia3d.js, data/anatomia.js y los tests de la fase 4b (data/rodilla.js). No editar a mano: `node tests/unit.js` falla si no está al día. -->', '',
     'Escenas del visor 3D de Entrena (Explorar en 3D) con enlace fijo, para el proyecto de práctica de tests ortopédicos. Quien lea esto no ve la escena: «Qué se ve» sale tal cual de los datos de la escena.', '',
     '- **Enlace**: `entrena.html#rodilla/3d/<id>` abre la escena con solo huesos y ligamentos. Añade `?angulo=N` para el valor del deslizador (grados en la flexión y las rotaciones, mm en los demás), dentro de su rango (en las rotaciones, negativo = interna y positivo = externa); sin él, la flexión a 0° y cada test al final de su recorrido. Un `id` desconocido abre el visor sin movimiento y lo avisa. Atrás vuelve al inicio de Entrena.',
     '- **Lesión** (Patología en 3D, niveles 1 y 2): en los tests que la tienen, «Rodilla sana / <lesión>» junto al deslizador (p. ej., «LCP roto» o «Esquina posterolateral rota»), o `?lesion=1` en el enlace (con `angulo`, dentro del rango de la rodilla lesionada). Lo roto va discontinuo (tramos alternos transparentes) y en gris oscuro, sin geometría nueva; la cifra a la que llega el deslizador es siempre una de las marcas del test, con su fuente. Sin cifra leída, solo lo discontinuo.',

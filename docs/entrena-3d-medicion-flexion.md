@@ -1,5 +1,8 @@
 # Entrena 3D: medición de lo que se superpone mal al flexionar la rodilla (2026-12-06)
 
+> **Desde el 2026-12-23** las herramientas (`tools/modelo-3d/`) y el modelo (`modelos/`) que cita este documento están solo
+> en `physiodevapp/kinatomia`; los comandos se ejecutan allí. Se conserva como registro de la medida.
+
 Inventario medido de los fallos visuales de `modelos/rodilla.glb` durante la flexión. **No cambia el modelo, el
 exportador ni el visor**: los arreglos van después, de uno en uno y con revisión del usuario en el móvil. Rama de
 partida: `entrena-3d-meshopt` en `048148e` («Ver ›» y el ojo de las filas…), sin commits nuevos durante la medida.
