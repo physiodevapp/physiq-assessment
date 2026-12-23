@@ -1,6 +1,7 @@
 // Entrena usa el visor 3D de kinatomia copiado en vendor/kinatomia/ y fijado a un commit
 // (tools/vendor-kinatomia.mjs; docs/entrena-3d.md, «Entrena usa kinatomia»). Se ejecuta desde tests/unit.js.
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { assert, leer, test, RAIZ, readFileSync, readdirSync, join } from './comun.mjs';
 const { REGIONES_3D, MODELOS_3D, MOVIMIENTOS_3D } = await import('../../lib/visor3d.js');
 
@@ -34,7 +35,7 @@ test('Entrena abre en 3D solo la rodilla, y sus archivos están en la copia', ()
   for (const r of REGIONES_3D) for (const f of [MODELOS_3D[r].archivo, MODELOS_3D[r].puntos, MODELOS_3D[r].inserciones]) assert.ok(V.archivos[f], f);
 });
 
-test('Entrena llega al visor solo por lib/visor3d.js, nunca por la copia anterior ni directamente a vendor/', () => {
+test('Entrena llega al visor solo por lib/visor3d.js, nunca directamente a vendor/', () => {
   const vistos = new Set(), pila = ['entrena.js'];
   while (pila.length) {
     const f = pila.pop(); if (vistos.has(f)) continue; vistos.add(f);
@@ -46,5 +47,15 @@ test('Entrena llega al visor solo por lib/visor3d.js, nunca por la copia anterio
     }
   }
   assert.ok(vistos.has('vendor/kinatomia/entrena-3d.js'));
-  for (const f of ['entrena-3d.js', 'lib/modelo3d.js', 'lib/movimiento3d.js', 'data/modelo3d.js', 'data/movimientos3d.js']) assert.ok(!vistos.has(f), `Entrena aún carga ${f}`);
+});
+
+test('un solo visor: la copia anterior no está en el repositorio ni en el despliegue, y vendor/kinatomia va entera', () => {
+  const retirado = ['entrena-3d.js', 'entrena-3d.css', 'lib/modelo3d.js', 'lib/movimiento3d.js', 'lib/vendor', 'data/modelo3d.js',
+    'data/movimientos3d.js', 'modelos', 'tools/modelo-3d'];
+  const deploy = leer('.github', 'workflows', 'deploy-to-hub.yml').replace(/^\s*#.*$/gm, '');
+  for (const f of retirado) assert.ok(!existsSync(join(RAIZ, f)), `${f}: el visor se cambia en kinatomia y se trae con tools/vendor-kinatomia.mjs`);
+  assert.ok(!/entrena-3d|modelo3d|movimientos?3d|modelos\/|lib\/vendor/.test(deploy), 'el despliegue aún nombra la copia anterior');
+  assert.ok(deploy.includes('cp -r vendor/kinatomia physiq-hub/assessment/vendor/'));
+  // Se vacía la carpeta del hub antes de copiar, así que lo retirado desaparece también de allí
+  assert.ok(deploy.indexOf('rm -rf physiq-hub/assessment') < deploy.indexOf('cp index.html') && deploy.includes('git add -A assessment/'));
 });

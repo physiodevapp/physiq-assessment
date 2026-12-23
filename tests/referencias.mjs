@@ -343,7 +343,7 @@ export function recogerCitas({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPO
       }
     });
   }
-  // Movimientos del modo 3D de Entrena (data/movimientos3d.js)
+  // Movimientos del modo 3D de Entrena (vendor/kinatomia/data/movimientos3d.js)
   if (MOVIMIENTOS) {
     recorrer(MOVIMIENTOS, ['MOVIMIENTOS_3D'], (texto, ruta) => {
       for (const { tipo, clave } of clavesDe(texto, alias)) {
@@ -353,7 +353,7 @@ export function recogerCitas({ HYPOTHESES, SYSTEMIC_SCREENING, CIF_TREES, TIEMPO
       }
     });
   }
-  // Piezas de los modelos 3D (data/modelo3d.js) con `fuentes`: claves del registro que apoyan cómo se dibujó la pieza
+  // Piezas de los modelos 3D (vendor/kinatomia/data/modelo3d.js) con `fuentes`: claves del registro que apoyan cómo se dibujó la pieza
   // (p. ej., el polo de la rótula sin cartílago). Solo `fuentes`, nunca el texto de la nota: sus autor–año no son
   // siempre claves del registro.
   if (MODELOS) {

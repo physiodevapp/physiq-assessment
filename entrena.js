@@ -1932,7 +1932,7 @@ function opcionesDeQuien3d(hid) {
   return barajar([hid, ...otras]);
 }
 // ¿Qué test es? (propuesta 0.8 de docs/entrena-3d.md, aceptada por el usuario 2026-12-02): el visor hace el
-// movimiento de un test de data/movimientos3d.js, sin su nombre ni lo que carga, y se elige entre cuatro.
+// movimiento de un test de vendor/kinatomia/data/movimientos3d.js, sin su nombre ni lo que carga, y se elige entre cuatro.
 const TIPOS_TEST_3D = ['traslacion', 'apertura', 'rotacion'];
 const testsMov3d = () => (MOVIMIENTOS_3D[REG.id] || []).filter(m => TIPOS_TEST_3D.includes(m.tipo));
 const testMov3d = id => testsMov3d().find(m => m.id === id);

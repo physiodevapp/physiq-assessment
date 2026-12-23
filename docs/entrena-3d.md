@@ -1,5 +1,11 @@
 # Entrena 3D: piloto de rodilla
 
+> **Dónde está hoy cada cosa (2026-12-23).** El visor, el modelo, el motor de movimiento y sus herramientas viven en
+> `physiodevapp/kinatomia`; aquí solo hay una copia fijada en `vendor/kinatomia/` («Entrena usa kinatomia», al final).
+> Este documento es la historia de cuando estaban en este repositorio. Las rutas que cita se leen así: `entrena-3d.js`,
+> `entrena-3d.css`, `lib/modelo3d.js`, `lib/movimiento3d.js`, `data/modelo3d.js`, `data/movimientos3d.js`, `modelos/` y
+> `lib/vendor/three/`, dentro de `vendor/kinatomia/`; `tools/modelo-3d/`, solo en kinatomia. No se cambian aquí.
+
 **Estado (2026-11-26):** el usuario aceptó las 11 decisiones de abajo («Adelante con tus
 recomendaciones»). **Hechos los pasos 1 y 2**: inventario de Z-Anatomy, script de exportación,
 `modelos/rodilla.glb` y el modo **Explorar** en Entrena (girar, vistas, capas, sistemas, tocar para
@@ -2760,8 +2766,13 @@ nuevos y cada actualización se ve entera en su PR.
   puntuación, los enlaces fijos y el catálogo. Entrena pasa además `textoMas` («Relacionado y Kenhub»).
 - **Único cambio visible:** las notas de los tres cartílagos dicen «Chen 2022, cartílago», para distinguirlo del otro
   Chen 2022 del registro (hematoma epidural).
-- **La copia anterior** (`entrena-3d.js`, `entrena-3d.css`, `lib/modelo3d.js`, `lib/movimiento3d.js`, `data/modelo3d.js`,
-  `data/movimientos3d.js`, `modelos/`, `lib/vendor/three/`) ya no la carga Entrena. Se conserva y se despliega una versión
-  más: quien tenga Entrena abierta al desplegar aún la pide. Se retira en otro PR, tras la revisión del usuario, junto con
-  `tools/modelo-3d/`, que sigue trabajando sobre ella.
-- **Volver atrás:** revertir el PR; la copia anterior está intacta.
+- **La copia anterior se retiró el 2026-12-23**, tras la revisión del usuario en el móvil y una versión desplegada con
+  las dos: `entrena-3d.js`, `entrena-3d.css`, `lib/modelo3d.js`, `lib/movimiento3d.js`, `data/modelo3d.js`,
+  `data/movimientos3d.js`, `modelos/`, `lib/vendor/three/` y `tools/modelo-3d/`. Antes se comparó archivo por archivo con
+  kinatomia: todo está allí, igual o más nuevo. Un test unitario falla si algo de eso vuelve al repositorio o al despliegue.
+- **Pruebas.** Las que calculan con las herramientas del modelo (contacto de cartílagos y meniscos, separación de los
+  tests, criterio de cierre) están solo en kinatomia, que las pasa en su CI. Aquí siguen las demás, sobre la copia fijada.
+  Antes de traer otro commit, comprueba que sus pruebas están en verde allí.
+- **Rodadura experimental.** La rama `claude/rodadura-rodilla` parte de la copia anterior y no se ha tocado: si se retoma,
+  hay que llevarla a kinatomia.
+- **Volver atrás:** revertir el PR que la retiró deja la copia como estaba; Entrena no la usa, así que no cambia nada.

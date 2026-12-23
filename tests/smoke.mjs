@@ -7197,7 +7197,7 @@ async function checkLetra(browser, errors) {
 // Guía de consulta (guia.html): la página que abre el QR de cada esquema impreso
 // Entrena (entrena.html): el juego. Lógica en lib/entrena.js (tests/unit/entrena.mjs); aquí, lo
 // que solo se ve en el navegador: Atrás, el gesto del borde, la hoja «Papel» y que cabe.
-// Anatomía 3D de Entrena (entrena-3d.js, docs/entrena-3d.md): WebGL en Chromium sin pantalla
+// Anatomía 3D de Entrena (vendor/kinatomia/entrena-3d.js, docs/entrena-3d.md): WebGL en Chromium sin pantalla
 // (por software). three.js y el modelo solo se piden al entrar en el modo.
 let TOTAL3D = 0;
 // Modos con puntos de la anatomía 3D (paso 5): ¿Dónde está?, ¿Qué sale aquí?, Del árbol al cuerpo.
@@ -8352,7 +8352,7 @@ async function checkEntrena3dMovimiento(browser, errors) {
       if (!(grisH && !grisH2 && vacio && av1 !== av0)) r.arrastreVacioDetalle = { grisH, grisH2, vacio, av0, av1, pv };
       await poner(30); await page.waitForTimeout(100);
     }
-    // Tendones con formas intermedias (tools/modelo-3d/envolventes.mjs; una cada 10°): a 30° pesa solo la de 30°,
+    // Tendones con formas intermedias (kinatomia/tools/modelo-3d/envolventes.mjs; una cada 10°): a 30° pesa solo la de 30°,
     // a 25° mitad la de 20° y mitad la de 30°; los que solo tienen juego aislado (el grácil…), ninguna con todo a la vista
     const formas = () => page.evaluate(() => document.querySelector('.visor-3d').formas());
     await poner(30); await page.waitForTimeout(100); const f30 = (await formas()).semimembranoso || [], fGr = (await formas()).gracil || [1];
