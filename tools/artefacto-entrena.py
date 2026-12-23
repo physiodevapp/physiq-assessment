@@ -20,8 +20,9 @@ import base64, json, os, re, shutil, sys
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 SALIDA = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else sys.exit('Uso: python3 tools/artefacto-entrena.py <carpeta>')
-EXTRA = ['entrena.html', 'entrena-3d.css', 'entrena.svg', 'entrena.webmanifest', 'icons/entrena-192.png',
-         'modelos/rodilla-puntos.json', 'modelos/rodilla-inserciones.json', 'modelos/rodilla-pliegue.json', 'modelos/rodilla-cruzados.json', 'modelos/rodilla-colateral.json', 'modelos/rodilla-meniscos.json', 'modelos/LICENCIA.txt']
+EXTRA = ['entrena.html', 'vendor/kinatomia/entrena-3d.css', 'vendor/kinatomia/LICENSE', 'vendor/kinatomia/VERSION.json', 'vendor/kinatomia/lib/vendor/three/LICENSE', 'entrena.svg', 'entrena.webmanifest', 'icons/entrena-192.png',
+         'vendor/kinatomia/modelos/rodilla-puntos.json', 'vendor/kinatomia/modelos/rodilla-inserciones.json', 'vendor/kinatomia/modelos/rodilla-pliegue.json', 'vendor/kinatomia/modelos/rodilla-cruzados.json', 'vendor/kinatomia/modelos/rodilla-colateral.json', 'vendor/kinatomia/modelos/rodilla-meniscos.json', 'vendor/kinatomia/modelos/LICENCIA.txt']
+VISOR = os.path.join(SALIDA, 'vendor', 'kinatomia')   # el visor 3D, copia fijada de kinatomia
 IMPORT = re.compile(r"""(?:from|import)\s*\(?\s*['"](\.[^'"]+)['"]""")
 
 def modulos(inicio):
@@ -40,14 +41,14 @@ def sustituir(ruta, viejo, nuevo):
     open(ruta, 'w', encoding='utf-8').write(s.replace(viejo, nuevo))
 
 shutil.rmtree(SALIDA, ignore_errors=True)
-for f in sorted(modulos(['entrena.js', 'entrena-3d.js']) | set(EXTRA)):
+for f in sorted(modulos(['entrena.js']) | set(EXTRA)):
     destino = os.path.join(SALIDA, f)
     os.makedirs(os.path.dirname(destino), exist_ok=True)
     shutil.copy(os.path.join(REPO, f), destino)
-with open(os.path.join(SALIDA, 'modelos', 'rodilla-glb.txt'), 'w') as t:
-    t.write(base64.b64encode(open(os.path.join(REPO, 'modelos', 'rodilla.glb'), 'rb').read()).decode())
-sustituir(os.path.join(SALIDA, 'data', 'modelo3d.js'), 'modelos/rodilla.glb', 'modelos/rodilla-glb.txt')
-sustituir(os.path.join(SALIDA, 'entrena-3d.js'), 'cargador().loadAsync(ruta(M.archivo))',
+with open(os.path.join(VISOR, 'modelos', 'rodilla-glb.txt'), 'w') as t:
+    t.write(base64.b64encode(open(os.path.join(REPO, 'vendor', 'kinatomia', 'modelos', 'rodilla.glb'), 'rb').read()).decode())
+sustituir(os.path.join(VISOR, 'data', 'modelo3d.js'), 'modelos/rodilla.glb', 'modelos/rodilla-glb.txt')
+sustituir(os.path.join(VISOR, 'entrena-3d.js'), 'cargador().loadAsync(ruta(M.archivo))',
           "fetch(ruta(M.archivo)).then(r => { if (!r.ok) throw new Error('modelo ' + r.status); return r.text(); })"
           ".then(t => { const b = Uint8Array.from(atob(t.trim()), c => c.charCodeAt(0)); "
           "return new Promise((ok, ko) => cargador().parse(b.buffer, '', ok, ko)); })")

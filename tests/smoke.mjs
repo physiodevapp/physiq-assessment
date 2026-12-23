@@ -7218,10 +7218,10 @@ async function checkEntrena3dJuego(browser, errors) {
   page.on('pageerror', err => errors.push(`pageerror (entrena-3d-juego): ${err.message}`));
   page.on('console', msg => { if (msg.type() === 'error' && !KNOWN_NOISE.some(n => msg.text().includes(n))) errors.push(`console (entrena-3d-juego): ${msg.text()}`); });
   const r = {};
-  const { MODELOS_3D: M3 } = await import('../data/modelo3d.js');
-  const L3 = await import('../lib/modelo3d.js');
+  const { MODELOS_3D: M3 } = await import('../lib/visor3d.js');
+  const L3 = await import('../vendor/kinatomia/lib/modelo3d.js');
   const { HYPOTHESES: HYP } = await import('../data.js');
-  const PUNTOS = JSON.parse((await import('node:fs')).readFileSync(new URL('../modelos/rodilla-puntos.json', import.meta.url), 'utf8'));
+  const PUNTOS = JSON.parse((await import('node:fs')).readFileSync(new URL('../vendor/kinatomia/modelos/rodilla-puntos.json', import.meta.url), 'utf8'));
   const R3 = M3.rodilla;
   const estado = () => page.evaluate(() => document.querySelector('.visor-3d').estado());
   const hid = () => page.$eval('#j3Preg', el => el.dataset.hid);
@@ -7426,7 +7426,7 @@ async function checkEntrena3dJuego(browser, errors) {
     await entrar('quetest3d');
     await page.waitForFunction(() => { const e = document.querySelector('.visor-3d').estadoTest?.(); return e && e.angulo !== 0; }, null, { timeout: 8000 }).catch(() => {});
     const tid = await hid(), t0 = await page.evaluate(() => document.querySelector('.visor-3d').estadoTest());
-    const MOVS = (await page.evaluate(() => import('./data/movimientos3d.js').then(m => m.MOVIMIENTOS_3D.rodilla.map(x => ({ id: x.id, nombre: x.nombre, carga: x.carga, tipo: x.tipo })))));
+    const MOVS = (await page.evaluate(() => import('./lib/visor3d.js').then(m => m.MOVIMIENTOS_3D.rodilla.map(x => ({ id: x.id, nombre: x.nombre, carga: x.carga, tipo: x.tipo })))));
     const opsT = await page.$$eval('[data-q3]', bs => bs.map(b => b.textContent.trim()));
     const mT = MOVS.find(x => x.id === tid), buenaT = opsT.indexOf(mT?.nombre);
     r.queTest = !!t0 && t0.id === tid && t0.oculto && t0.colores.every(c => c === '#9ca3af') && opsT.length === 4 && new Set(opsT).size === 4 && buenaT >= 0
@@ -8658,7 +8658,7 @@ async function checkEntrena3d(browser, errors) {
     await page.click('[data-modo="anat3d"]');
     await page.waitForSelector('.visor-3d[data-listo="1"]', { timeout: 60000 });
     const e0 = await estado(), entrada = e0;
-    const { MODELOS_3D: M3 } = await import('../data/modelo3d.js');
+    const { MODELOS_3D: M3 } = await import('../lib/visor3d.js');
     TOTAL3D = M3.rodilla.piezas.length;
     // Cada pieza opaca lleva su cara interior pintada como superficie de corte; las translúcidas no. Se entra sin la
     // piel ni la grasa (capa 3: la piel es la 1 y la grasa la 2, apagadas al entrar; usuario, 2026-12-03 y 2026-12-05), sin insignia en Capas
@@ -8723,7 +8723,7 @@ async function checkEntrena3d(browser, errors) {
     if (!r.carril) r.carrilDetalle = { enUno: [enUno.capa, enUno.visibles], enTres, enCinco, rel };
     // «Solo esta»: solo las piezas de la capa elegida, con los huesos de fondo (que no cuentan ni se eligen);
     // el carril marca solo esa parada y se sigue deslizando de una capa a otra; «Hacia dentro» vuelve
-    const { MODELOS_3D } = await import('../data/modelo3d.js');
+    const { MODELOS_3D } = await import('../lib/visor3d.js');
     const enCapa = n => MODELOS_3D.rodilla.piezas.filter(p => p.capa === n).length;
     await page.click('[data-v3="solo-capa"]');
     const s5 = await estado();

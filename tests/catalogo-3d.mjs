@@ -8,13 +8,13 @@
 // sus tests, o de la nota de la escena; `catalogo3d()` falla si una ya no está en esos textos. Lo que no está
 // se deja vacío y marcado «⚠ Sin dato en PhysiQ: revisar». El filtro es una propuesta que Edu revisa.
 // ============================================================
-import { MOVIMIENTOS_3D } from '../data/movimientos3d.js';
-import { MODELOS_3D } from '../data/modelo3d.js';
+import { MOVIMIENTOS_3D } from '../lib/visor3d.js';
+import { MODELOS_3D } from '../lib/visor3d.js';
 import { ESTRUCTURAS } from '../data/anatomia.js';
 import { ANATOMIA_3D } from '../data/anatomia3d.js';
 import { HYPOTHESES } from '../data.js';
 import { enlaceEscena3d, valorPorDefecto, unidadTxt } from '../lib/entrena.js';
-import { piezasLesion } from '../lib/movimiento3d.js';
+import { piezasLesion } from '../vendor/kinatomia/lib/movimiento3d.js';
 
 export const RUTA_CATALOGO = 'docs/catalogo-3d-rodilla.md';
 export const FILTROS = ['1 ¿Es mío?', '2 ¿Está roto?', '3 ¿Se sale?', '4 ¿Qué lo cambia?'];

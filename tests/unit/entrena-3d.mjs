@@ -5,13 +5,15 @@ import { createHash } from 'node:crypto';
 import { assert, leer, test } from './comun.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-const { MODELOS_3D, CAPAS_3D, SISTEMAS_3D, TIPOS_PIEZA } = await import('../../data/modelo3d.js');
-const L = await import('../../lib/modelo3d.js');
+const { CAPAS_3D, SISTEMAS_3D, TIPOS_PIEZA } = await import('../../vendor/kinatomia/data/modelo3d.js');
+const { MODELOS_3D } = await import('../../lib/visor3d.js');   // lo que abre Entrena (solo la rodilla)
+const L = await import('../../vendor/kinatomia/lib/modelo3d.js');
 const { ESTRUCTURAS } = await import('../../data/anatomia.js');
 const { ANATOMIA_3D, COLORES_LUGARES: COLORES_3D } = await import('../../data/anatomia3d.js');
 const { HYPOTHESES } = await import('../../data.js');
-const PUNTOS = JSON.parse(readFileSync(fileURLToPath(new URL('../../modelos/rodilla-puntos.json', import.meta.url)), 'utf8'));
+const PUNTOS = JSON.parse(readFileSync(fileURLToPath(new URL('../../vendor/kinatomia/modelos/rodilla-puntos.json', import.meta.url)), 'utf8'));
 
+const V = 'vendor/kinatomia';   // el visor: copia fijada de kinatomia (tools/vendor-kinatomia.mjs)
 const raiz = fileURLToPath(new URL('../../', import.meta.url));
 const bin = ruta => new Uint8Array(readFileSync(raiz + ruta));
 const R = MODELOS_3D.rodilla;
@@ -40,7 +42,7 @@ function triangulosDelReves(P, I) {
 }
 
 test('anatomía 3D: cada malla del .glb es una pieza de data/modelo3d.js, y al revés', () => {
-  const mallas = L.mallasGLB(bin(R.archivo));
+  const mallas = L.mallasGLB(bin(V + '/' + R.archivo));
   const ids = R.piezas.map(p => p.id);
   assert.equal(new Set(ids).size, ids.length, 'ids repetidos');
   assert.deepEqual([...mallas].sort(), [...ids].sort());
@@ -48,7 +50,7 @@ test('anatomía 3D: cada malla del .glb es una pieza de data/modelo3d.js, y al r
 
 // El .glb va comprimido con meshopt (tools/modelo-3d/comprimir.mjs). Para leer sus bytes a mano, cada
 // bloque (bufferView) se descomprime con el mismo decodificador que usa el visor.
-const { MeshoptDecoder } = await import('../../lib/vendor/three/addons/libs/meshopt_decoder.module.js');
+const { MeshoptDecoder } = await import('../../vendor/kinatomia/lib/vendor/three/addons/libs/meshopt_decoder.module.js');
 await MeshoptDecoder.ready;
 function glbPlano(buffer) {
   const dv = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
@@ -109,7 +111,7 @@ test('anatomía 3D: las piezas son volúmenes cerrados (no se ven huecas), salvo
   const TOLERADAS = { gemelo_medial: 6 };
   // El cuádriceps y su tendón se cortan por la misma superficie ondulada sin tapa (tools/modelo-3d/ajustes.mjs,
   // cortar(…, tapar = false)): cada cabeza y el tendón están abiertos por ella y cierran juntos, borde con borde.
-  const b = bordesGLB(bin(R.archivo), { cuadriceps: ['recto_femoral', 'vasto_intermedio', 'vasto_medial', 'vasto_lateral', 'tendon_cuadricipital'] });
+  const b = bordesGLB(bin(V + '/' + R.archivo), { cuadriceps: ['recto_femoral', 'vasto_intermedio', 'vasto_medial', 'vasto_lateral', 'tendon_cuadricipital'] });
   const abiertas = Object.entries(b).filter(([id, n]) => n > 0 && !LAMINAS.includes(id) && n > (TOLERADAS[id] || 0));
   assert.deepEqual(abiertas, [], 'piezas abiertas: vuelve a exportar con tools/modelo-3d/exportar.py');
   const py = leer('tools', 'modelo-3d', 'exportar.py');
@@ -120,7 +122,7 @@ test('anatomía 3D: arterias y venas, con la luz en sus cortes (pared en anillo 
   // tools/modelo-3d/vasos-huecos.mjs (paso 7b3) cambia cada tapa de un vaso por un anillo con la proporción LUZ de su
   // tejido y un disco del revés, que el visor pinta oscuro (colorDentro). Usuario, 2026-12-06: abierto se veía el
   // interior del tubo detrás del músculo y lió la vista; la pieza sigue cerrada (test de arriba).
-  const { json, vista } = glbPlano(bin(R.archivo));
+  const { json, vista } = glbPlano(bin(V + '/' + R.archivo));
   const leerAcc = i => { const a = json.accessors[i], v = json.bufferViews[a.bufferView], dv = vista(a.bufferView), ini = a.byteOffset || 0;
     const k = a.type === 'VEC3' ? 3 : 1, tam = { 5126: 4, 5125: 4, 5123: 2 }[a.componentType], paso = v.byteStride || tam * k;
     const fn = { 5126: 'getFloat32', 5125: 'getUint32', 5123: 'getUint16' }[a.componentType];
@@ -136,7 +138,7 @@ test('anatomía 3D: arterias y venas, con la luz en sus cortes (pared en anillo 
     assert.ok(n >= 2 * 10, `${p.id}: sin la luz en sus dos extremos (${n} triángulos del revés)`);
   }
   assert.deepEqual(LUZ, { arteria: 0.7, vena: 0.85 });
-  assert.match(leer('entrena-3d.js'), /const colorDentro = \(tipo, c\) => VASOS_HUECOS\.has\(tipo\)/);
+  assert.match(leer(V, 'entrena-3d.js'), /const colorDentro = \(tipo, c\) => VASOS_HUECOS\.has\(tipo\)/);
   assert.match(leer('tools', 'modelo-3d', 'exportar.py'), /vasos-huecos\.mjs'\), con_formas, huecos\]/);
 });
 
@@ -144,7 +146,7 @@ test('anatomía 3D: el pliegue del hueco poplíteo no aplasta lo que cuelga de l
   // A mucha flexión el plano del pliegue cruza la rótula: aplastaba la lámina del tendón del cuádriceps y asomaban
   // las bursas prerrotulianas, rígidas con la rótula (usuario, 2026-12-04). entrena-3d.js da a cada vértice su peso
   // en seg_rotula (aRotula) y el pliegue se multiplica por (1 − aRotula).
-  const v3 = leer('entrena-3d.js');
+  const v3 = leer(V, 'entrena-3d.js');
   assert.match(v3, /setAttribute\('aRotula'/);
   assert.match(v3, /attribute float aRotula;/);
   assert.match(v3, /float kPl = uPliegueActivo \* abs\(lado\) \* \(1\.0 - aRotula\)/);
@@ -181,7 +183,7 @@ test('anatomía 3D: cada pieza con nombre, tipo, capa (1–9), sistema y, si Ent
 });
 
 test('anatomía 3D: las zonas están en el archivo de puntos que escribe el script', () => {
-  const puntos = JSON.parse(leer(R.puntos));
+  const puntos = JSON.parse(leer(V, R.puntos));
   assert.deepEqual(Object.keys(puntos).sort(), R.zonas.map(z => z.id).sort());
   for (const [k, v] of Object.entries(puntos)) {
     assert.equal(v.length, 3, k);
@@ -279,7 +281,7 @@ test('anatomía 3D: ocultar piezas a mano (se suma a capas y tejidos, la lista l
 });
 
 test('anatomía 3D: la pieza elegida se pinta de un color que no es el de ningún tejido', () => {
-  const js = leer('entrena-3d.js');
+  const js = leer(V, 'entrena-3d.js');
   const elegida = js.match(/COLOR_ELEGIDA = (0x[0-9a-f]{6})/i)[1].toLowerCase();
   const tejidos = [...js.match(/const COLOR = \{([\s\S]*?)\};/)[1].matchAll(/0x[0-9a-f]{6}/gi)].map(m => m[0].toLowerCase());
   assert.ok(tejidos.length >= 12 && !tejidos.includes(elegida));
@@ -289,40 +291,42 @@ test('anatomía 3D: la pieza elegida se pinta de un color que no es el de ningú
 });
 
 test('anatomía 3D: modelo comprimido con meshopt (≤ 1,5 MB con las formas), decodificador copiado y licencias junto a los archivos', () => {
-  const glbB = bin(R.archivo);
+  const glbB = bin(V + '/' + R.archivo);
   assert.ok(glbB.length <= 1.5e6, `el .glb pasa de 1,5 MB (${glbB.length})`);
   // Comprimido con tools/modelo-3d/comprimir.mjs: meshopt, posiciones sin cuantizar (sin nodos de escala)
   const jg = glbPlano(glbB).json;
   assert.deepEqual([...jg.extensionsRequired].sort(), ['EXT_meshopt_compression', 'KHR_mesh_quantization']);
   for (const m of jg.meshes) for (const pr of m.primitives) assert.equal(jg.accessors[pr.attributes.POSITION].componentType, 5126, 'posiciones en float');
-  const v3 = leer('entrena-3d.js');
+  const v3 = leer(V, 'entrena-3d.js');
   assert.match(v3, /import \{ MeshoptDecoder \} from '\.\/lib\/vendor\/three\/addons\/libs\/meshopt_decoder\.module\.js'/);
   assert.match(v3, /setMeshoptDecoder\(MeshoptDecoder\)/);
-  const dec = leer('lib', 'vendor', 'three', 'addons', 'libs', 'meshopt_decoder.module.js');
+  const dec = leer(V, 'lib', 'vendor', 'three', 'addons', 'libs', 'meshopt_decoder.module.js');
   assert.match(dec, /distributed under the terms of MIT License/);
   assert.ok(!/fetch\(|https?:/.test(dec), 'el decodificador no pide nada a la red');
   const pyE = leer('tools', 'modelo-3d', 'exportar.py');
   assert.ok(pyE.includes("'comprimir.mjs'") && pyE.includes('pesos_8bits(sin_comprimir)'), 'el exportador comprime (paso 7c)');
   assert.match(leer('tools', 'modelo-3d', 'comprimir.mjs'), /gltfpack@\d+\.\d+\.\d+/);
-  const lic = leer('modelos', 'LICENCIA.txt');
+  const lic = leer(V, 'modelos', 'LICENCIA.txt');
   for (const t of ['CC BY-SA 4.0', 'Z-Anatomy', 'BodyParts3D', 'CC BY-SA 2.1', 'Qué se ha cambiado']) assert.ok(lic.includes(t), t);
   assert.ok(R.credito.includes('Z-Anatomy') && R.credito.includes('BodyParts3D'), 'crédito visible en el modo');
-  assert.match(leer('lib', 'vendor', 'three', 'LICENSE'), /The MIT License/);
+  assert.match(leer(V, 'lib', 'vendor', 'three', 'LICENSE'), /The MIT License/);
   // three.js sin tocar salvo la importación de 'three' de los addons
   for (const f of ['controls/OrbitControls.js', 'loaders/GLTFLoader.js', 'utils/BufferGeometryUtils.js', 'utils/SkeletonUtils.js']) {
-    const js = leer('lib', 'vendor', 'three', 'addons', ...f.split('/'));
+    const js = leer(V, 'lib', 'vendor', 'three', 'addons', ...f.split('/'));
     assert.ok(!/from ['"]three['"]/.test(js), `${f}: importa 'three' sin ruta`);
   }
-  assert.match(leer('lib', 'vendor', 'three', 'three.core.js'), /const REVISION = '186'/);
+  assert.match(leer(V, 'lib', 'vendor', 'three', 'three.core.js'), /const REVISION = '186'/);
   // El script solo toma piezas de su lista cerrada (nada con licencia no comercial)
   const py = leer('tools', 'modelo-3d', 'exportar.py');
   assert.ok(!/inner ear|kidney/i.test(py.replace(/#.*$/gm, '')), 'ninguna pieza no comercial en la lista');
 });
 
 test('anatomía 3D: se carga solo al entrar en el modo, no toca la sesión y se despliega', () => {
-  const ent = leer('entrena.js'), v3 = leer('entrena-3d.js'), lib = leer('lib', 'modelo3d.js');
-  assert.ok(!/from '\.\/(entrena-3d|lib\/vendor)/.test(ent), 'entrena.js no importa three.js de forma estática');
-  assert.match(ent, /import\('\.\/entrena-3d\.js'\)/);
+  const ent = leer('entrena.js'), v3 = leer(V, 'entrena-3d.js'), lib = leer(V, 'lib', 'modelo3d.js');
+  assert.ok(!/from '[^']*(entrena-3d|vendor\/)/.test(ent), 'entrena.js no importa three.js de forma estática');
+  const puerta = leer('lib', 'visor3d.js');
+  assert.match(puerta, /cargarVisor3d = \(\) => import\('\.\.\/vendor\/kinatomia\/entrena-3d\.js'\)/);
+  assert.ok(!/from '[^']*(entrena-3d|lib\/vendor)/.test(puerta), 'lib/visor3d.js no importa three.js de forma estática');
   for (const js of [v3, lib]) {
     const imports = [...js.matchAll(/from '([^']+)'/g)].map(m => m[1]);
     for (const m of imports) assert.ok(!/\/(app|state|phase4b?|formulario|informe-ia|grabadora|plan)\.js$/.test(m), m);
@@ -330,7 +334,7 @@ test('anatomía 3D: se carga solo al entrar en el modo, no toca la sesión y se 
   }
   assert.ok(ent.includes(".visor-3d, textarea"), 'el gesto de volver desde el borde no se activa sobre el visor');
   const deploy = leer('.github', 'workflows', 'deploy-to-hub.yml');
-  for (const f of ['entrena-3d.js', 'lib/modelo3d.js', 'cp -r lib/vendor/three', 'modelos/rodilla.glb', 'modelos/rodilla-puntos.json', 'modelos/LICENCIA.txt'])
+  for (const f of ['entrena-3d.js', 'lib/modelo3d.js', 'cp -r lib/vendor/three', 'modelos/rodilla.glb', 'modelos/rodilla-puntos.json', 'modelos/LICENCIA.txt', 'cp -r vendor/kinatomia physiq-hub/assessment/vendor/', 'lib/visor3d.js'])
     assert.ok(deploy.includes(f), f);
 });
 
@@ -378,14 +382,14 @@ test('anatomía 3D: cuándo un toque acierta el lugar (piezas, zonas bajo el ded
 // Cada hipótesis con lugar se puede acertar tocando: rayos desde la cámara del visor (las cuatro
 // vistas fijas) hacia su lugar, con las capas y «Solo esta» que lo dejan a la vista, y las mismas
 // reglas que el visor (piezas visibles hasta la primera opaca; el primer hueso bajo el dedo).
-const THREE = await import('../../lib/vendor/three/three.module.js');
-const { GLTFLoader } = await import('../../lib/vendor/three/addons/loaders/GLTFLoader.js');
-const { OPACIDAD_3D } = await import('../../data/modelo3d.js');
+const THREE = await import('../../vendor/kinatomia/lib/vendor/three/three.module.js');
+const { GLTFLoader } = await import('../../vendor/kinatomia/lib/vendor/three/addons/loaders/GLTFLoader.js');
+const { OPACIDAD_3D } = await import('../../vendor/kinatomia/data/modelo3d.js');
 const { CORTES: CORTES_AJUSTE, TENDON: TENDON_AJUSTE, TENDON_ID, ZIGZAG, FUERA_MM: FUERA_MM_AJUSTE } = await import('../../tools/modelo-3d/ajustes.mjs');
-const glb = readFileSync(raiz + R.archivo);
+const glb = readFileSync(raiz + V + '/' + R.archivo);
 const escena = (await new Promise((ok, ko) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '', ok, ko))).scene;
 escena.updateMatrixWorld(true);
-const MV0 = await import('../../lib/movimiento3d.js'), { MOVIMIENTOS_3D: MOV0 } = await import('../../data/movimientos3d.js');
+const MV0 = await import('../../vendor/kinatomia/lib/movimiento3d.js'), { MOVIMIENTOS_3D: MOV0 } = await import('../../lib/visor3d.js');
 const { GEMELOS, GEMELOS_ANGULOS } = await import('../../tools/modelo-3d/ajustes.mjs');
 test('anatomía 3D: el menisco no atraviesa los gemelos al flexionar (paso 4 de tools/modelo-3d/ajustes.mjs)', () => {
   // Usuario, 2026-12-04: el gemelo medial «se incrusta con el menisco» a partir de cierta flexión. Con las poses del
@@ -548,7 +552,7 @@ test('anatomía 3D: cada hipótesis con lugar se puede acertar tocando desde alg
 
 // ---- Bloque 0.1: «Relacionado» (lib/indice3d.js) ----
 const I = await import('../../lib/indice3d.js');
-const MODELOS_3D_MOD = await import('../../data/modelo3d.js');
+const MODELOS_3D_MOD = await import('../../vendor/kinatomia/data/modelo3d.js');
 const { CIF_TREES, SYSTEMIC_SCREENING } = await import('../../data.js');
 const { datosRegion } = await import('../../lib/entrena.js');
 const D = datosRegion('rodilla', CIF_TREES, HYPOTHESES), SIS = SYSTEMIC_SCREENING.rodilla.sistemas;
@@ -592,7 +596,7 @@ test('anatomía 3D: «Relacionado» cruza lugar, tests, pasos y cribado sin inve
 });
 
 test('anatomía 3D: «Relacionado» se monta desde Entrena y no toca la sesión', () => {
-  const e = leer('entrena.js'), v = leer('entrena-3d.js');
+  const e = leer('entrena.js'), v = leer(V, 'entrena-3d.js');
   assert.ok(/indice: indice3d/.test(e) && /indiceEstructura/.test(e));
   assert.ok(!/data\.js|indice3d/.test(v.replace(/data\/modelo3d\.js/g, '')), 'el visor no importa los datos clínicos');
   assert.ok(!/state\.js|app\.js|indexedDB|localStorage/.test(leer('lib/indice3d.js')));
@@ -626,10 +630,10 @@ test('anatomía 3D: cada tarjeta de «Relacionado» enseña en el modelo lo que 
 });
 
 // ---------- Motor de movimiento (bloque 0.3 de docs/entrena-3d.md) ----------
-const MV = await import('../../lib/movimiento3d.js');
-const { MOVIMIENTOS_3D } = await import('../../data/movimientos3d.js');
+const MV = await import('../../vendor/kinatomia/lib/movimiento3d.js');
+const { MOVIMIENTOS_3D } = await import('../../lib/visor3d.js');
 const { REFERENCIAS } = await import('../../data/referencias.js');
-const INS = JSON.parse(readFileSync(fileURLToPath(new URL('../../modelos/rodilla-inserciones.json', import.meta.url)), 'utf8'));
+const INS = JSON.parse(readFileSync(fileURLToPath(new URL('../../vendor/kinatomia/modelos/rodilla-inserciones.json', import.meta.url)), 'utf8'));
 const HUESOS_R = R.piezas.filter(p => p.tipo === 'hueso').map(p => p.id);
 const cerca = (a, b, tol = 1e-9) => a.every((x, i) => Math.abs(x - b[i]) < tol);
 
@@ -683,9 +687,9 @@ test('motor de movimiento: cada movimiento de data/movimientos3d.js está bien f
   assert(MV.problemasMovimiento({ ...PRUEBA, fuente: 'Nadie 2099', rango: [10, 0] }, { puntos: PUNTOS, huesos: HUESOS_R, registro: REFERENCIAS }).length === 2, 'detecta rango y fuente');
   for (const [region, lista] of Object.entries(MOVIMIENTOS_3D)) {
     assert(MODELOS_3D[region], `${region}: región sin modelo`);
-    const pts = JSON.parse(readFileSync(raiz + `modelos/${region}-puntos.json`, 'utf8'));
+    const pts = JSON.parse(readFileSync(raiz + `vendor/kinatomia/modelos/${region}-puntos.json`, 'utf8'));
     const hs = MODELOS_3D[region].piezas.filter(p => p.tipo === 'hueso').map(p => p.id);
-    const ins = JSON.parse(readFileSync(raiz + `modelos/${region}-inserciones.json`, 'utf8'));
+    const ins = JSON.parse(readFileSync(raiz + `vendor/kinatomia/modelos/${region}-inserciones.json`, 'utf8'));
     for (const m of lista) { const p = MV.problemasMovimiento(m, { puntos: pts, huesos: hs, registro: REFERENCIAS, todos: lista, ligamentos: Object.keys(ins) }); assert(!p.length, `${region}/${m.id}: ${p.join('; ')}`); }
   }
 });
@@ -753,7 +757,7 @@ test('motor de movimiento: deslizamiento lateral de la rótula — solo la rótu
 
 // ---------- Esqueleto con piel virtual (bloque 0.4b de docs/entrena-3d.md) ----------
 test('anatomía 3D: esqueleto con piel — rígidas colgadas de su hueso, el resto con pesos de 8 bits que suman 1', () => {
-  const b = bin(R.archivo), { json: j, vista } = glbPlano(b);
+  const b = bin(V + '/' + R.archivo), { json: j, vista } = glbPlano(b);
   const nodo = n => j.nodes.find(x => x.name === n);
   assert.deepEqual(j.skins.length, 1);
   assert.deepEqual(j.skins[0].joints.map(i => j.nodes[i].name).sort(), ['seg_femur', 'seg_medio_25', 'seg_medio_50', 'seg_medio_75', 'seg_rotula', 'seg_tibia']);
@@ -804,7 +808,7 @@ test('motor de movimiento: la rótula se mete en la escotadura lo que hace la de
   for (const [a, mm] of [[0, 0], [90, 11.1], [120, 12.7], [140, 12.7]])
     assert.ok(Math.abs(d0 - dist(a) - mm) < 0.05, `rótula a ${a}°: ${(d0 - dist(a)).toFixed(2)} mm más cerca (esperado ${mm})`);
   // La licencia MIT de Stanford va con los modelos
-  assert.ok(/MIT License[\s\S]*Copyright \(c\) 2015, Stanford University/.test(leer('modelos', 'LICENCIA.txt')));
+  assert.ok(/MIT License[\s\S]*Copyright \(c\) 2015, Stanford University/.test(leer(V, 'modelos', 'LICENCIA.txt')));
 });
 
 test('motor de movimiento: al meterse en la escotadura, la rótula nunca atraviesa el fémur (0–140°)', () => {
@@ -868,9 +872,9 @@ test('anatomía 3D: formas intermedias — pesos por ángulo y fracción del tra
   assert.equal(L.fraccionEnvolvente(-15, env), 0.5); assert.ok(L.fraccionEnvolvente(0, env) < 0.5 && L.fraccionEnvolvente(0, env) > 0);
 });
 
-const v3Formas = leer('entrena-3d.js');
+const v3Formas = leer(V, 'entrena-3d.js');
 test('anatomía 3D: formas intermedias — en el .glb solo las de los músculos con tramo, una por ángulo, y el visor las mezcla', () => {
-  const { json: j } = glbPlano(bin(R.archivo));
+  const { json: j } = glbPlano(bin(V + '/' + R.archivo));
   const ANG = [10, 20, 30, 40, 50, 60, 70, 80];
   const conFlexion = Object.keys(R.envolventes).filter(k => !R.envolventes[k].soloAislado && !R.envolventes[k].completo).sort();
   assert.deepEqual(conFlexion, ['biceps_corto', 'semimembranoso', 'semitendinoso'], 'con todo a la vista, los que no dejan asomar nada nuevo hasta 70° (docs/entrena-3d.md)');
@@ -895,7 +899,7 @@ test('anatomía 3D: formas intermedias — en el .glb solo las de los músculos 
   }
   assert.match(v3Formas, /_hueso\$/, 'el pliegue no usa el tramo con las formas «_hueso»');
   assert.deepEqual(L.juegosFormas(['aislado_120', 'aislado_140_hueso']).aislado, [{ angulo: 120, k: 0 }, { angulo: 140, k: 1, tramo: false }]);
-  const v3 = leer('entrena-3d.js'), py = leer('tools', 'modelo-3d', 'exportar.py');
+  const v3 = leer(V, 'entrena-3d.js'), py = leer('tools', 'modelo-3d', 'exportar.py');
   assert.match(v3, /ponerFormas\(giroFlexion\(gTibia\)\)/, 'el visor pone las formas con la flexión de la pose');
   assert.match(v3, /ponerFormas\(0\)/, 'y las quita al salir del movimiento');
   assert.ok(py.includes("'envolventes.mjs'"), 'el exportador las calcula (paso 7b2)');
@@ -1040,7 +1044,7 @@ test('anatomía 3D: la grasa subcutánea gira con la piel (mismo peso de tibia e
   // ajustes.mjs, 4d: el campo de los gemelos va por posición y separaba la grasa de la piel (asomaba por ella en la
   // cara lateral a 90–140°). Cada vértice de fuera de la grasa, a 1 mm por dentro de su vértice de la piel, lleva
   // la misma fracción de tibia y el mismo peso de la rótula.
-  const { json, vista } = glbPlano(bin(R.archivo));
+  const { json, vista } = glbPlano(bin(V + '/' + R.archivo));
   const leerA = i => { const a = json.accessors[i], v = json.bufferViews[a.bufferView], d = vista(a.bufferView), ini = a.byteOffset || 0;
     const k = { VEC3: 3, VEC4: 4 }[a.type], tam = { 5126: 4, 5123: 2, 5121: 1 }[a.componentType], paso = v.byteStride || tam * k;
     const fn = { 5126: 'getFloat32', 5123: 'getUint16', 5121: 'getUint8' }[a.componentType];
@@ -1103,7 +1107,7 @@ test('anatomía 3D: la grasa del hueco poplíteo (dibujada sin cifra) va detrás
 });
 
 test('anatomía 3D: los vasos y nervios hondos del hueco poplíteo no se pliegan en el visor (el pliegue los metía en la tibia desde 115–130°)', () => {
-  const src = leer('entrena-3d.js'), m = src.match(/TUBOS_SIN_PLIEGUE = new Set\(\[([^\]]*)\]\)/);
+  const src = leer(V, 'entrena-3d.js'), m = src.match(/TUBOS_SIN_PLIEGUE = new Set\(\[([^\]]*)\]\)/);
   assert(m, 'falta TUBOS_SIN_PLIEGUE en entrena-3d.js');
   const ids = [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
   // Medido con las aristas de cada tubo contra la tibia, con y sin el pliegue del sombreador (usuario, 2026-12-05);
@@ -1119,7 +1123,7 @@ test('anatomía 3D: lo articular hondo no se pliega y el resto se pliega hasta s
   // 348–439 vértices nuevos dentro del fémur de 46 a 140° (0–10 sin pliegue), y los gemelos, el plantar y el poplíteo
   // entraban en la tibia a 120–140°. Los tests de «nada atraviesa la tibia» cuentan sin pliegue; lo pintado se mide
   // con tools/modelo-3d/medir-flexion.mjs.
-  const src = leer('entrena-3d.js'), m = src.match(/HONDAS_SIN_PLIEGUE = new Set\(\[([^\]]*)\]\)/);
+  const src = leer(V, 'entrena-3d.js'), m = src.match(/HONDAS_SIN_PLIEGUE = new Set\(\[([^\]]*)\]\)/);
   assert(m, 'falta HONDAS_SIN_PLIEGUE en entrena-3d.js');
   const ids = [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
   assert(ids.join() === 'capsula,lcm_profundo,popliteo_arqueado,popliteo_oblicuo,popliteofibular,plica_medial,grasa_hoffa,meniscopatelar,retinaculo_medial,retinaculo_lateral,bursa_gemelo_medial,bursa_gemelo_lateral,bursa_semimembranoso', 'lista cambiada: ' + ids.join());
@@ -1129,8 +1133,8 @@ test('anatomía 3D: lo articular hondo no se pliega y el resto se pliega hasta s
   for (const id of ids) assert(porId[id].capa >= 7 || /^retinaculo_/.test(id), 'solo piezas hondas: ' + id);
   assert(/if \(HONDAS_SIN_PLIEGUE\.has\(m\.name\)\) ro\.fill\(1\)/.test(src), 'las piezas de la lista deben quedar fuera del pliegue (aRotula = 1)');
   // El tope por vértice va en el orden de los vértices del .glb publicado: si el .glb cambia hay que volver a generarlo
-  const tope = JSON.parse(readFileSync(fileURLToPath(new URL('../../modelos/rodilla-pliegue.json', import.meta.url)), 'utf8'));
-  assert.equal(tope.glb, createHash('sha256').update(readFileSync(fileURLToPath(new URL('../../modelos/rodilla.glb', import.meta.url)))).digest('hex'),
+  const tope = JSON.parse(readFileSync(fileURLToPath(new URL('../../vendor/kinatomia/modelos/rodilla-pliegue.json', import.meta.url)), 'utf8'));
+  assert.equal(tope.glb, createHash('sha256').update(readFileSync(fileURLToPath(new URL('../../vendor/kinatomia/modelos/rodilla.glb', import.meta.url)))).digest('hex'),
     'modelos/rodilla-pliegue.json es de otro rodilla.glb: node tools/modelo-3d/medir-flexion.mjs --salida <carpeta> --tope modelos/rodilla-pliegue.json');
   const mallas = {}; escena.traverse(o => { if (o.isMesh) mallas[o.name] = o; });
   for (const [id, b64] of Object.entries(tope.piezas)) {
@@ -1147,8 +1151,8 @@ test('anatomía 3D: los cruzados de la flexión salen del archivo calculado áng
   // Usuario, 2026-12-06 (docs/entrena-3d-medicion-flexion.md): separarCruzados() resolvía cada ángulo desde cero y
   // entre 43 y 45° cambiaba de solución. tools/modelo-3d/cruzados.mjs calcula cada ángulo partiendo del anterior y
   // el visor solo mezcla los dos ángulos vecinos del archivo; el movimiento de la forma, grado a grado, lo mide ese guion.
-  const c = JSON.parse(readFileSync(fileURLToPath(new URL('../../modelos/rodilla-cruzados.json', import.meta.url)), 'utf8'));
-  assert.equal(c.glb, createHash('sha256').update(readFileSync(fileURLToPath(new URL('../../modelos/rodilla.glb', import.meta.url)))).digest('hex'),
+  const c = JSON.parse(readFileSync(fileURLToPath(new URL('../../vendor/kinatomia/modelos/rodilla-cruzados.json', import.meta.url)), 'utf8'));
+  assert.equal(c.glb, createHash('sha256').update(readFileSync(fileURLToPath(new URL('../../vendor/kinatomia/modelos/rodilla.glb', import.meta.url)))).digest('hex'),
     'modelos/rodilla-cruzados.json es de otro rodilla.glb: node tools/modelo-3d/cruzados.mjs');
   assert.deepEqual(Object.keys(c.ligamentos), ['lca', 'lcp']);
   assert(c.paso > 0 && c.paso <= 5, 'un ángulo guardado cada pocos grados');
@@ -1165,7 +1169,7 @@ test('anatomía 3D: los cruzados de la flexión salen del archivo calculado áng
     // en un grado. La cifra que importa, que ningún vértice de la forma se mueva más de 1 mm por grado, la mide el guion.
     assert(salto <= 100, `${lig}: lo apartado cambia ${salto / 100} mm entre dos ángulos guardados (tope 1)`);
   }
-  const src = leer('entrena-3d.js');
+  const src = leer(V, 'entrena-3d.js');
   assert(/if \(!hay \|\| esTest\(\) \|\| caja\.cruzadosPrevia\) separarCruzados\(/.test(src), 'en la flexión el visor usa lo guardado y no vuelve a separar');
   assert(leer('.github', 'workflows', 'deploy-to-hub.yml').includes('modelos/rodilla-cruzados.json'), 'rodilla-cruzados.json se despliega con el modelo');
   assert(leer('tools', 'artefacto-entrena.py').includes('modelos/rodilla-cruzados.json'), 'y va en la copia de prueba');
@@ -1175,8 +1179,8 @@ test('anatomía 3D: el colateral medial rodea el hueso con lo calculado fuera de
   // inserciones; cortaba el cóndilo medial (hasta 3,5 mm) y la tibia, y la porción profunda quedaba por delante.
   // tools/modelo-3d/colateral.mjs calcula, por movimiento y valor, cuánto se aparta hacia fuera cada tramo de la banda
   // para quedar por fuera del fémur, la tibia, el menisco medial y la porción profunda; el visor solo lo lee.
-  const c = JSON.parse(readFileSync(fileURLToPath(new URL('../../modelos/rodilla-colateral.json', import.meta.url)), 'utf8'));
-  assert.equal(c.glb, createHash('sha256').update(bin(R.archivo)).digest('hex'),
+  const c = JSON.parse(readFileSync(fileURLToPath(new URL('../../vendor/kinatomia/modelos/rodilla-colateral.json', import.meta.url)), 'utf8'));
+  assert.equal(c.glb, createHash('sha256').update(bin(V + '/' + R.archivo)).digest('hex'),
     'modelos/rodilla-colateral.json es de otro rodilla.glb: node tools/modelo-3d/colateral.mjs');
   assert.deepEqual(Object.keys(c.movimientos), ['lcm_superficial']);
   const movs = c.movimientos.lcm_superficial;
@@ -1196,7 +1200,7 @@ test('anatomía 3D: el colateral medial rodea el hueso con lo calculado fuera de
     // y lo tocaba por un punto): sus tramos no se apartan en ningún valor de ningún movimiento
     for (let i = 0; i < k; i++) assert(a[i * c.puntos] === 0 && a[i * c.puntos + 1] === 0, m.id + ': el extremo femoral no se aparta del hueso');
   }
-  const src = leer('entrena-3d.js');
+  const src = leer(V, 'entrena-3d.js');
   assert(/ANCLA_LIG = \{ lcm_superficial: \{ rigido: /.test(src) && /pol\.giroArco\.setFromAxisAngle/.test(src), 'el visor ancla el extremo femoral y curva la banda desde ahí');
   assert(/formaLigamento\(lig, ins, giros, colorLig\(lig\), colateralAparta\(lig\)\)/.test(src), 'el visor aparta la banda con lo guardado');
   assert(leer('.github', 'workflows', 'deploy-to-hub.yml').includes('modelos/rodilla-colateral.json'), 'rodilla-colateral.json se despliega con el modelo');
@@ -1214,7 +1218,7 @@ test('anatomía 3D: cartílago articular — tres piezas dibujadas por PhysiQ, c
     assert.ok(/esquemático, dibujado por PhysiQ/.test(p.nombre) && /Chen 2022/.test(p.nota), `${id}: el nombre dice quién lo dibuja y la nota, la fuente del grosor`);
     assert.ok(L.esHueso(p) && L.piezaFondo(p, { ...L.estadoInicial3d(R), aislada: 'lca' }), `${id}: en el visor cuenta como hueso`);
   }
-  assert.ok(/cartílago articular/.test(R.credito) && /cartílago articular/i.test(leer('modelos', 'LICENCIA.txt')), 'crédito y licencia lo nombran');
+  assert.ok(/cartílago articular/.test(R.credito) && /cartílago articular/i.test(leer(V, 'modelos', 'LICENCIA.txt')), 'crédito y licencia lo nombran');
   assert.ok(CAPAS_3D.find(c => c.n === 9).nombre.includes('cartílago'));
   // Los grosores de la tabla 4 de Chen 2022 (controles sanos), tal cual
   assert.deepEqual(CART.GROSOR.tibia, { lateral: { posterior: 1.78, central: 2.45, anterior: 1.71 }, medial: { posterior: 1.39, central: 1.75, anterior: 1.41 } });
@@ -1230,7 +1234,7 @@ test('anatomía 3D: cartílago articular — «Relacionado» enseña lo de su hu
 });
 const mundoCart = CART.mundoDeEscena(THREE, escena);
 test('anatomía 3D: cartílago articular — cuelga del nodo de su hueso, es su capa de fuera (0,15 mm por fuera, el grosor por dentro) y tiene el área esperada', () => {
-  const { json: j } = glbPlano(bin(R.archivo));
+  const { json: j } = glbPlano(bin(V + '/' + R.archivo));
   for (const [hueso, id] of Object.entries(CART.PIEZAS)) {
     const iH = j.nodes.findIndex(x => x.name === hueso && x.mesh !== undefined), iC = j.nodes.findIndex(x => x.name === id && x.mesh !== undefined);
     const padre = i => j.nodes.findIndex(x => (x.children || []).includes(i));
@@ -1299,14 +1303,14 @@ test('anatomía 3D: criterio de cierre de la rodilla — los topes van por banda
 
 // ---------- Meniscos que se amoldan al cóndilo (tools/modelo-3d/meniscos.mjs; paso 4 del cierre de la rodilla, 2026-12-07) ----------
 const MEN = await import('../../tools/modelo-3d/meniscos.mjs');
-const menE = await MEN.preparar(), menJ = JSON.parse(readFileSync(fileURLToPath(new URL('../../modelos/rodilla-meniscos.json', import.meta.url)), 'utf8')), menG = MEN.leerArchivo(menJ);
+const menE = await MEN.preparar(), menJ = JSON.parse(readFileSync(fileURLToPath(new URL('../../vendor/kinatomia/modelos/rodilla-meniscos.json', import.meta.url)), 'utf8')), menG = MEN.leerArchivo(menJ);
 const menEn = (mov, pieza, valor) => { const g = menG[mov], f = g.filas[pieza], x = Math.min(f.length - 1, Math.max(0, (valor - g.desde) / g.paso)), i = Math.min(f.length - 2, Math.floor(x)), k = x - i; return f[i].map((v, j) => v + (f[i + 1][j] - v) * k); };
 const menGiros = (mov, valor) => menE.poseHuesos(menE.todos.find(m => m.id === mov), valor, menE.puntos, menE.todos).tibia;
 test('anatomía 3D: meniscos amoldados — el archivo es del .glb publicado, va por vértice, se despliega y el visor lo aplica en cada pose y lo quita al salir', () => {
-  assert.equal(menJ.glb, createHash('sha256').update(bin(R.archivo)).digest('hex'), 'modelos/rodilla-meniscos.json es de otro rodilla.glb: node tools/modelo-3d/meniscos.mjs');
+  assert.equal(menJ.glb, createHash('sha256').update(bin(V + '/' + R.archivo)).digest('hex'), 'modelos/rodilla-meniscos.json es de otro rodilla.glb: node tools/modelo-3d/meniscos.mjs');
   for (const id of MEN.MENISCOS) assert.equal(menJ.piezas[id], menE.M[id].n, `${id}: un byte por vértice`);
   assert.deepEqual(Object.keys(menJ.movimientos).sort(), MOVIMIENTOS_3D.rodilla.filter(m => m.mueve.includes('tibia')).map(m => m.id).sort(), 'la flexión y cada test que mueve la tibia');
-  const src = leer('entrena-3d.js');
+  const src = leer(V, 'entrena-3d.js');
   assert(/ponerPliegue\(gTibia\);\s+amoldarMeniscos\(\);/.test(src) && /ponerFormas\(0\); amoldarMeniscos\(\);/.test(src), 'el visor amolda en cada pose y vuelve al reposo al salir del movimiento');
   assert(leer('.github', 'workflows', 'deploy-to-hub.yml').includes('modelos/rodilla-meniscos.json') && leer('tools', 'artefacto-entrena.py').includes('modelos/rodilla-meniscos.json'), 'se despliega con el modelo y va en la copia de prueba');
 });
@@ -1332,7 +1336,7 @@ test('anatomía 3D: meniscos amoldados — en los tests tampoco entra (el cajón
 console.log('\nEntrena 3D: enlaces fijos a las escenas y catálogo');
 {
   const { leerEnlace3d, enlaceEscena3d } = await import('../../lib/entrena.js');
-  const { MOVIMIENTOS_3D } = await import('../../data/movimientos3d.js');
+  const { MOVIMIENTOS_3D } = await import('../../lib/visor3d.js');
   const { catalogo3d, catalogoMarkdown, ESCENAS, RUTA_CATALOGO, FILTROS } = await import('../catalogo-3d.mjs');
   test('enlace 3D: #rodilla/3d/<id> con ángulo opcional, dentro del rango', () => {
     assert(leerEnlace3d('#rodilla', MOVIMIENTOS_3D) === null && leerEnlace3d('#reto-1234', MOVIMIENTOS_3D) === null, 'un hash que no es 3D');
@@ -1371,11 +1375,11 @@ console.log('\nEntrena 3D: enlaces fijos a las escenas y catálogo');
 // ── Patología en 3D, niveles 1 y 2 (docs/entrena-3d.md; pendiente de revisión del usuario) ───
 console.log('\nEntrena 3D: patología (ligamento roto y cifra de la rodilla lesionada)');
 {
-  const { MOVIMIENTOS_3D } = await import('../../data/movimientos3d.js');
+  const { MOVIMIENTOS_3D } = await import('../../lib/visor3d.js');
   const { leerEnlace3d, enlaceEscena3d } = await import('../../lib/entrena.js');
-  const MVp = await import('../../lib/movimiento3d.js');
+  const MVp = await import('../../vendor/kinatomia/lib/movimiento3d.js');
   const conLesion = MOVIMIENTOS_3D.rodilla.filter(m => m.lesion);
-  const MODELOS_REF = await import('../../data/modelo3d.js');
+  const MODELOS_REF = await import('../../vendor/kinatomia/data/modelo3d.js');
   test('lesión: los tests candidatos la llevan, sobre lo que cargan, y la lista está fijada', () => {
     const EPL = 'lle+popliteofibular+popliteo';
     assert(JSON.stringify(conLesion.map(m => [m.id, MVp.piezasLesion(m.lesion).join('+'), m.lesion.valor ?? null])) === JSON.stringify([
@@ -1429,7 +1433,7 @@ console.log('\nEntrena 3D: patología (ligamento roto y cifra de la rodilla lesi
     assert(enlaceEscena3d('rodilla', 'lachman', 6, { lesion: true }).endsWith('#rodilla/3d/lachman?angulo=6&lesion=1'));
   });
   test('lesión: el ligamento roto va discontinuo y en un gris que no está en la escala de alargamiento ni es el magenta de «carga»', () => {
-    const src = leer('entrena-3d.js'), color = +/const COLOR_ROTO = (0x[0-9a-f]{6})/.exec(src)[1];
+    const src = leer(V, 'entrena-3d.js'), color = +/const COLOR_ROTO = (0x[0-9a-f]{6})/.exec(src)[1];
     assert(!MVp.ESCALA_ALARGAMIENTO.some(x => x.color === color) && color !== 0xff2bd6 && color !== 0x9ca3af, 'COLOR_ROTO se confunde con la escala, la carga o «no lo carga»');
     assert(/function discontinuo\(mat, activo, a, b\)/.test(src) && /fract\(dot\(vDiscW - uDiscA, uDiscD\) \/ uDiscPaso\) > 0\.5\) discard/.test(src), 'tramos alternos transparentes en el fragmento');
     assert(/if \(roto\(lig\)\) for \(const x of \[tubo, grupoMov\.getObjectByName\('forma:' \+ lig\)\]\.filter\(Boolean\)\) discontinuo\(x\.material, true, a, b\)/.test(src), 'el tubo y la forma del ligamento roto');
@@ -1444,7 +1448,7 @@ console.log('\nEntrena 3D: patología (ligamento roto y cifra de la rodilla lesi
     assert(!p(v0.secundaria).length, p(v0.secundaria).join('; '));
     assert(p({ piezas: ['lcm_superficial'], fuente: 'Briese 2025 (valgo)' }).some(x => /ya es principal/.test(x)), 'lo que ya carga no es secundario');
     assert(p({ piezas: ['lca'] }).some(x => /sin fuente/.test(x)), 'sin fuente');
-    const src = leer('entrena-3d.js'), color = +/const COLOR_SECUNDARIA = (0x[0-9a-f]{6})/.exec(src)[1];
+    const src = leer(V, 'entrena-3d.js'), color = +/const COLOR_SECUNDARIA = (0x[0-9a-f]{6})/.exec(src)[1];
     assert(!MVp.ESCALA_ALARGAMIENTO.some(x => x.color === color) && color !== 0xff2bd6, 'el violeta del freno secundario no es de la escala ni el magenta');
   });
   test('esquina posterolateral (Nau 2005): el varo en grados, a 0° y a 30°, y el dial, con sus cifras y sin las marcas antiguas en mm', () => {
@@ -1472,7 +1476,7 @@ console.log('\nEntrena 3D: patología (ligamento roto y cifra de la rodilla lesi
 }
 
 // ---- Visor preparado para kinatomia (docs/entrena-3d.md, «Visor preparado para kinatomia», 2026-12-11) ----
-const { idsModelo } = await import('../../data/modelo3d.js');
+const { idsModelo } = await import('../../vendor/kinatomia/data/modelo3d.js');
 
 test('kinatomia: los ids de pieza y de zona de cada modelo están fijados (tests/fixtures/ids-modelo3d.json)', () => {
   const fijados = JSON.parse(leer('tests', 'fixtures', 'ids-modelo3d.json'));
@@ -1509,20 +1513,20 @@ test('kinatomia: el lado del visor no importa nada de PhysiQ fuera de su fronter
 });
 
 test('kinatomia: el visor pide modelos/ y su CSS respecto a su propio módulo, nunca a la página', () => {
-  const v = leer('entrena-3d.js');
+  const v = leer(V, 'entrena-3d.js');
   assert.ok(/const RAIZ = new URL\('\.\/', import\.meta\.url\)/.test(v));
   const fetches = [...v.matchAll(/fetch\(([^)]*)\)/g)].map(m => m[1]);
-  assert.ok(fetches.length >= 6 && fetches.every(a => a.startsWith('ruta(')), `fetch sin ruta(): ${fetches.filter(a => !a.startsWith('ruta('))}`);
+  assert.ok(fetches.length >= 4 && fetches.every(a => a.startsWith('ruta(')), `fetch sin ruta(): ${fetches.filter(a => !a.startsWith('ruta('))}`);
   assert.ok(/loadAsync\(ruta\(M\.archivo\)\)/.test(v) && /ruta\('modelos\/LICENCIA\.txt'\)/.test(v));
   assert.ok(!/href="modelos\//.test(v), 'enlace a modelos/ relativo a la página');
   // La hoja del visor: en entrena.html antes de su <style>, desplegada y en la copia de prueba
   const h = leer('entrena.html');
-  assert.ok(h.indexOf('<link rel="stylesheet" href="entrena-3d.css">') > 0 && h.indexOf('<link rel="stylesheet" href="entrena-3d.css">') < h.indexOf('<style>'));
+  assert.ok(h.indexOf('<link rel="stylesheet" href="vendor/kinatomia/entrena-3d.css">') > 0 && h.indexOf('<link rel="stylesheet" href="vendor/kinatomia/entrena-3d.css">') < h.indexOf('<style>'));
   assert.ok(/entrena-3d\.css/.test(leer('.github', 'workflows', 'deploy-to-hub.yml')) && /entrena-3d\.css/.test(leer('tools', 'artefacto-entrena.py')));
 });
 
 test('kinatomia: entrena-3d.css solo usa variables --v3-* y Entrena las asigna todas desde su tema', () => {
-  const css = leer('entrena-3d.css'), h = leer('entrena.html');
+  const css = leer(V, 'entrena-3d.css'), h = leer('entrena.html');
   const usadas = new Set([...css.matchAll(/var\(--([a-z0-9-]+)/g)].map(m => m[1]));
   assert.deepEqual([...usadas].filter(n => !n.startsWith('v3-')), [], 'variables de Entrena en la hoja del visor');
   const porDefecto = new Set([...css.matchAll(/(--v3-[a-z0-9-]+):/g)].map(m => m[1].slice(2)));
@@ -1540,9 +1544,10 @@ test('kinatomia: entrena-3d.css solo usa variables --v3-* y Entrena las asigna t
 });
 
 test('kinatomia: la ficha de una pieza lleva los enlaces que da Entrena (enlacesPieza), sin Kenhub en el visor', () => {
-  const v = leer('entrena-3d.js'), e = leer('entrena.js');
+  const v = leer(V, 'entrena-3d.js'), e = leer('entrena.js');
   assert.ok(/enlacesPieza = null/.test(v) && /enlacesPieza\(pz\.id\)/.test(v) && !/enlacesAnatomia/.test(v));
   // Todos los visores de Entrena la llevan, así que la ficha sigue enlazando Kenhub en todos los modos
   const llamadas = [...e.matchAll(/montarVisor\(.*?REG\.id, \{([^}]*)/g)].map(m => m[1]);
   assert.ok(llamadas.length >= 7 && llamadas.every(o => /enlacesPieza: enlacesPieza3d/.test(o)), 'un montarVisor sin enlacesPieza');
+  assert.ok(llamadas.every(o => /textoMas: TEXTO_MAS_3D/.test(o)) && /TEXTO_MAS_3D = 'Relacionado y Kenhub'/.test(e), 'el título de «Más» lo da Entrena');
 });
